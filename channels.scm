@@ -13,8 +13,9 @@
 ;;; a pin says which release of the collection this configuration was tested
 ;;; against, and `maak guix-pull' only has to fetch that one.  The channel
 ;;; carries the collection this configuration is built from - maak, veritas,
-;;; scriba, kracht, hygguile, ggg, lambdock, heks-toon, the Emacs packages and
-;;; the rest - and it comes after guix in the list, so its packages take
+;;; scriba, kracht, hygguile, ggg, balkr, gagn, gna, hittir, kveld, loka,
+;;; skyla, lambdock, heks-toon, the Emacs packages and the rest - and it comes
+;;; after guix in the list, so its packages take
 ;;; precedence over the copies Guix carries, which is the point: the system gets
 ;;; the newest release instead of whatever the last Guix import happened to pick
 ;;; up.
@@ -37,7 +38,7 @@
        (name 'guix)
        (url "https://codeberg.org/guix/guix.git")
        (branch "master")
-       (commit "c2cb76176093793e633c6620f755f2200502c436")
+       (commit "cd0edbf1ac5eed295f52e27c2382310864fd0c7b")
        (introduction
         (make-channel-introduction "9edb3f66fd807b096b48283debdcddccfea34bad"
                                    (openpgp-fingerprint
@@ -46,7 +47,7 @@
        (name 'jointhefreeworld)
        (url "https://github.com/jjba23/guix-jointhefreeworld")
        (branch "trunk")
-       (commit "0ce99bcb786e4b624fa57eb97a1e8b615a86ccb2")
+       (commit "ce7c3b4bda7ac5a634e8e64d56b594833cb4f1a8")
        (introduction
         (make-channel-introduction
          "b0ac3f05075d7959860fc9e1db5871acddea3986"
