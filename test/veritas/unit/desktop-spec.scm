@@ -1,0 +1,245 @@
+;; heks-linux
+;;
+;; SPDX-License-Identifier: MIT
+;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
+
+;;; Commentary:
+;;
+;; Unit tests for the seven programs that make the desktop: Bálkr (the bar),
+;; gagn (the cards), Gná (notifications), hittir (the launcher), kveld (the
+;; night light), loka (the lock screen) and Skýla (the wallpaper).
+;;
+;; Each rendered file is a Guile program, so the tests read it back and ask the
+;; tree what the program will be told, instead of looking for a substring of a
+;; template: @code{read} either returns the form the program is going to
+;; evaluate or fails, which is a stronger claim than any search through the text.
+
+;;; Code:
+
+(define-module (veritas unit desktop-spec)
+  #:use-module (veritas veritas)
+  #:use-module (heks-linux balkr)
+  #:use-module (heks-linux gagn)
+  #:use-module (heks-linux gna)
+  #:use-module (heks-linux hittir)
+  #:use-module (heks-linux kveld)
+  #:use-module (heks-linux loka)
+  #:use-module (heks-linux skyla)
+  #:use-module (srfi srfi-1)
+  #:export (spec))
+
+(define (rendered text)
+  "Return the entry form of @var{text}, skipping the @code{use-modules} header."
+  (call-with-input-string text
+    (lambda (port)
+      (let loop ((form (read port)))
+        (cond
+          [(eof-object? form) #f]
+          [(and (pair? form) (eq? (car form) 'use-modules)) (loop (read port))]
+          [else form])))))
+
+(define (find-form tree head)
+  "Return the first sub-form of @var{tree} whose car is @var{head}."
+  (cond
+    [(not (pair? tree)) #f]
+    [(and (symbol? (car tree)) (eq? (car tree) head)) tree]
+    [else (or (find-form (car tree) head)
+            (find-form (cdr tree) head))]))
+
+(define (find-card tree kind)
+  "Return the @code{(card 'KIND ...)} form for @var{kind}."
+  (let loop ((node tree))
+    (cond
+      [(not (pair? node)) #f]
+      [(and (symbol? (car node))
+         (eq? (car node) 'card)
+         (pair? (cdr node))
+         (pair? (cadr node))
+         (eq? (car (cadr node)) 'quote)
+         (eq? (cadr (cadr node)) kind))
+       node]
+      [else (or (loop (car node)) (loop (cdr node)))])))
+
+(define (keyword-value form key)
+  "Return the value after @var{key} in @var{form}, or @code{#f}."
+  (let ((pair (memq key (cdr form))))
+    (and pair (cadr pair))))
+
+(define (unquoted value)
+  (if (and (pair? value) (eq? (car value) 'quote))
+    (cadr value)
+    value))
+
+(define (mentions? text needle)
+  (and (string-contains text needle) #t))
+
+(define balkr-suite
+  (suite "Bálkr"
+    (test "Bálkr's settings file reads back as one program"
+      (let ((tree (rendered (balkr-config))))
+        (assert-true (eq? 'balkr! (car tree))
+          #:name "The file the bar evaluates should start with balkr!")))
+    (test "The bar carries the palette's ink and accent"
+      (let* ((tree (rendered (balkr-config)))
+             (bar (find-form tree 'bar)))
+        (assert-true (not (eq? #f (keyword-value bar #:foreground)))
+          #:name "The bar should name a foreground")
+        (assert-true (not (eq? #f (keyword-value bar #:accent)))
+          #:name "The bar should name an accent")))
+    (test "The bar's height and radius are parameters"
+      (assert-equal #:expect 32 #:got (balkr-bar-height)
+        #:name "The bar is 32px thick by default")
+      (assert-equal #:expect 40
+        #:got (parameterize ((balkr-bar-height 40)) (balkr-bar-height))
+        #:name "A machine can make it thicker"))
+    (test "The readings are the collection's own, not one shell's"
+      (let ((kinds (map car (balkr-rows))))
+        (assert-true (not (eq? #f (memq 'mpris kinds)))
+          #:name "The bar should carry the player")
+        (assert-true (not (eq? #f (memq 'clock kinds)))
+          #:name "The bar should carry the clock")
+        (assert-true (eq? #f (memq 'notifications kinds))
+          #:name "Notifications are Gná's, not a bar reading")))
+    (test "The launcher, clipboard and session menu are hittir's verbs"
+      (let ((text (balkr-config)))
+        (assert-true (mentions? text "hittir --launcher")
+          #:name "A click on the search glyph should open hittir")
+        (assert-true (mentions? text "hittir --mode clipboard")
+          #:name "The clipboard glyph should open hittir's mode")
+        (assert-true (mentions? text "hittir --session-menu")
+          #:name "The battery glyph should open the session menu")))
+    (test "The notification glyph opens Gná"
+      (let ((text (balkr-config)))
+        (assert-true (mentions? text "gna --show")
+          #:name "A click should open the centre")
+        (assert-true (mentions? text "gna --toggle")
+          #:name "A right click should toggle do-not-disturb")))))
+
+(define gagn-suite
+  (suite "gagn"
+    (test "gagn's settings file reads back as one program"
+      (let ((tree (rendered (gagn-config))))
+        (assert-true (eq? 'gagn! (car tree))
+          #:name "The file gagn evaluates should start with gagn!")))
+    (test "The cards are a list of card forms"
+      (let* ((tree (rendered (gagn-config)))
+             (widgets (keyword-value tree #:widgets))
+             (cards (if (and (pair? widgets) (eq? (car widgets) 'list))
+                      (cdr widgets)
+                      '())))
+        (assert-true (>= (length cards) 5)
+          #:name "The desktop should carry several cards")
+        (assert-true (not (eq? #f (find (lambda (card)
+                                          (equal? (cadr card) '(quote clock)))
+                                        cards)))
+          #:name "The clock card should be one of them")
+        (assert-true (not (eq? #f (find (lambda (card)
+                                          (equal? (cadr card) '(quote weather)))
+                                        cards)))
+          #:name "The weather card should be one of them")))
+    (test "The weather coordinates are text, as gagn reads them"
+      (let* ((tree (rendered (gagn-config)))
+             (weather (find-card tree 'weather))
+             (options (unquoted (keyword-value weather #:options)))
+             (latitude (cdr (assq 'latitude options))))
+        (assert-true (string? latitude)
+          #:name "A number would be ignored by the card")))
+    (test "The stocks are one comma-separated line"
+      (assert-true (string? (gagn-stocks-symbols))
+        #:name "gagn reads the option as text"))
+    (test "The skins' radius is a parameter"
+      (assert-equal #:expect 12 #:got (gagn-card-radius)
+        #:name "Cards round at twelve pixels"))))
+
+(define gna-suite
+  (suite "Gná"
+    (test "Gná's settings file reads back as one program"
+      (let ((tree (rendered (gna-config))))
+        (assert-true (eq? 'gna! (car tree))
+          #:name "The file Gná evaluates should start with gna!")))
+    (test "The centre's position and timeout are parameters"
+      (assert-equal #:expect 'top-right #:got (gna-position)
+        #:name "Toasts start in the top-right corner")
+      (assert-equal #:expect 8000 #:got (gna-timeout)
+        #:name "A toast stays eight seconds"))
+    (test "The daemon's verbs are one spelling each"
+      (assert-equal #:expect "gna --toggle" #:got (gna-toggle-command))
+      (assert-equal #:expect "gna --show" #:got (gna-show-command)))))
+
+(define hittir-suite
+  (suite "hittir"
+    (test "hittir's settings file reads back as one program"
+      (let ((tree (rendered (hittir-config))))
+        (assert-true (eq? 'hittir! (car tree))
+          #:name "The file hittir evaluates should start with hittir!")))
+    (test "The launcher's geometry starts at the desk's size"
+      (assert-equal #:expect 720 #:got (hittir-width))
+      (assert-equal #:expect 680 #:got (hittir-height)))
+    (test "The launcher's radius is hittir's own floor"
+      (assert-equal #:expect 16 #:got (hittir-window-radius)
+        #:name "Sixteen is the smallest radius hittir paints"))
+    (test "The modes are one command each"
+      (assert-equal #:expect "hittir --launcher"
+        #:got (hittir-launcher-command))
+      (assert-equal #:expect "hittir --mode window"
+        #:got (hittir-window-switcher-command))
+      (assert-equal #:expect "hittir --mode clipboard"
+        #:got (hittir-clipboard-command))
+      (assert-equal #:expect "hittir --session-menu"
+        #:got (hittir-session-menu-command))
+      (assert-equal #:expect "hittir --lock"
+        #:got (hittir-lock-command)))))
+
+(define kveld-suite
+  (suite "kveld"
+    (test "kveld's settings file reads back as one program"
+      (let ((tree (rendered (kveld-config))))
+        (assert-true (eq? 'kveld! (car tree))
+          #:name "The file kveld evaluates should start with kveld!")))
+    (test "The filter is on, warm, and scheduled"
+      (let ((tree (rendered (kveld-config))))
+        (assert-equal #:expect #t #:got (keyword-value tree #:enabled?))
+        (assert-equal #:expect 3400 #:got (keyword-value tree #:temperature))))
+    (test "The toggle is one command"
+      (assert-equal #:expect "kveld --toggle" #:got (kveld-toggle-command)))))
+
+(define loka-suite
+  (suite "loka"
+    (test "loka's settings file reads back as one program"
+      (let ((tree (rendered (loka-config))))
+        (assert-true (eq? 'loka! (car tree))
+          #:name "The file loka evaluates should start with loka!")))
+    (test "The lock's colours come from the palette"
+      (let ((tree (rendered (loka-config))))
+        (assert-true (not (eq? #f (keyword-value tree #:background)))
+          #:name "The lock names a background")
+        (assert-true (not (eq? #f (keyword-value tree #:foreground)))
+          #:name "The lock names an ink")))
+    (test "The lock is one command"
+      (assert-equal #:expect "loka --lock" #:got (loka-lock-command)))))
+
+(define skyla-suite
+  (suite "Skýla"
+    (test "Skýla's settings file reads back as one program"
+      (let ((tree (rendered (skyla-config))))
+        (assert-true (eq? 'skyla! (car tree))
+          #:name "The file Skýla evaluates should start with skyla!")))
+    (test "The collection is the palette's own pictures"
+      (let* ((tree (rendered (skyla-config)))
+             (paths (keyword-value tree #:paths)))
+        (assert-true (and (pair? paths) (eq? (car paths) 'list))
+          #:name "The paths should be a list form")
+        (assert-true (> (length (cdr paths)) 0)
+          #:name "The palette should name at least one picture")))
+    (test "The engine rotates on the desktop's interval"
+      (let ((tree (rendered (skyla-config))))
+        (assert-true (number? (keyword-value tree #:interval))
+          #:name "The interval should be seconds")
+        (assert-equal #:expect 'cover
+          #:got (unquoted (keyword-value tree #:fit)))))))
+
+(define (spec)
+  (veritas-run balkr-suite gagn-suite gna-suite hittir-suite
+    kveld-suite loka-suite skyla-suite))
+
+;;; desktop-spec.scm ends here

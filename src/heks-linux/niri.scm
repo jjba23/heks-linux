@@ -7,7 +7,10 @@
   #:declarative? #t
   #:use-module (heks-linux palette)
   #:use-module (heks-linux toon)
-  #:use-module (heks-linux whelk)
+  #:use-module (heks-linux balkr)
+  #:use-module (heks-linux gagn)
+  #:use-module (heks-linux gna)
+  #:use-module (heks-linux hittir)
   #:use-module (heks-linux wallpaper)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux session)
@@ -493,7 +496,7 @@ escaped for the KDL string here, so a caller escapes nothing itself."
         (bnd #:mod "s-C"
              #:bind "W"
              #:desc "Restart the desktop shell"
-             #:cmd (spawn-sh (whelk-restart-command)))
+             #:cmd (spawn-sh (desktop-restart-command)))
         (bnd #:mod "s-C"
              #:bind "E"
              #:desc "Restart the Emacs daemon"
@@ -551,12 +554,12 @@ escaped for the KDL string here, so a caller escapes nothing itself."
         (bnd #:mod "s"
              #:bind "P"
              #:desc "Open the session menu"
-             #:cmd (spawn-sh (whelk-power-menu-command)))
+             #:cmd (spawn-sh (hittir-session-menu-command)))
         ;; s-Tab-style window switcher.
         (bnd #:mod "s"
              #:bind "Tab"
              #:desc "Switch between open windows"
-             #:cmd (spawn-sh (whelk-window-switcher-command)))
+             #:cmd (spawn-sh (hittir-window-switcher-command)))
         ;; Omarchy Super+Ctrl+Shift+Space: theme / palette picker.
         (bnd #:mod "s-S"
              #:bind "C"
@@ -566,11 +569,11 @@ escaped for the KDL string here, so a caller escapes nothing itself."
         (bnd #:mod "s"
              #:bind "V"
              #:desc "Browse clipboard history"
-             #:cmd (spawn-sh (whelk-clipboard-command)))
+             #:cmd (spawn-sh (hittir-clipboard-command)))
         (bnd #:mod "s-S"
              #:bind "N"
              #:desc "Toggle do-not-disturb notifications"
-             #:cmd (spawn-sh (whelk-dnd-command)))
+             #:cmd (spawn-sh (gna-toggle-command)))
         (bnd #:mod "s-S"
              #:bind "B"
              #:desc "Shuffle system decorative background canvas"
@@ -634,7 +637,7 @@ escaped for the KDL string here, so a caller escapes nothing itself."
              ;; compositor (ext-session-lock-v1 on niri), paints its lock
              ;; screen over every output, and asks PAM for the password that
              ;; releases it.  Nothing here hands it a background image or a
-             ;; palette - whelk draws its own, and a second program deciding
+             ;; palette - Bálkr draws its own, and a second program deciding
              ;; what the lock screen looks like is what this binding used to be.
              #:cmd (spawn-sh (session-lock-command)))
         (bnd #:mod "s-S"
@@ -1035,7 +1038,7 @@ why that is the default."
     '()))
 
 (define (niri-pane-shadow-node)
-  "Return the @code{shadow} rule a floating whelk pane wears.
+  "Return the @code{shadow} rule a floating panel wears.
 
 Longer and lower than anything the bar has: a panel that drops from the bar
 should read as floating above the window behind it, and a layer surface is
@@ -1054,31 +1057,32 @@ thrown away.  The measurement lives in the menu shadow parameters above."
 
 (define* (niri-layer-rules)
   "Return the layer rules for the surfaces this desktop draws itself: the menu
-bar, the shell's floating panes, and the dock's launchpad.
+bar, the launcher, the notification centre, the desktop cards and the dock's
+launchpad.
 
-The bar and the panes want two things a Wayland client cannot do for itself.  A
+The bar and the panels want two things a Wayland client cannot do for itself.  A
 layer surface is clipped to its own rectangle, so a CSS box-shadow around one is
 thrown away, and it cannot blur what is behind it either: layer-shell has no
 backdrop filter.  Niri draws both, told which surfaces to touch by the namespace
-whelk gives each - and whelk renames none of them, so these are the names
-@code{niri msg layers} prints.  The panes get the longer shadow, because a panel
-that drops from the bar should read as floating above the window behind it.  The
-bar gets none unless a machine asks: a menu bar is the top of the screen, and
-@code{niri-bar-shadow-node} carries the measurement.  `draw-behind-window' stays
-off on purpose: every surface here is translucent, and a shadow painted behind
-one would darken the material it is made of.
+each program gives its own surface - the names @code{niri msg layers} prints.
+The panels get the longer shadow, because a panel that drops from the bar should
+read as floating above the window behind it.  The bar gets none unless a machine
+asks: a menu bar is the top of the screen, and @code{niri-bar-shadow-node}
+carries the measurement.  `draw-behind-window' stays off on purpose: every
+surface here is translucent, and a shadow painted behind one would darken the
+material it is made of.
 
 Every @code{geometry-corner-radius} is the radius the surface paints its own
-corners with - @code{whelk-bar-radius} for the bar and the panes,
-@code{whelk-window-radius} for the launcher - so the blur and the shadow stop
-where the pane stops instead of leaving a square halo behind a rounded corner.
+corners with - @code{balkr-bar-radius} for the bar, @code{hittir-window-radius}
+for the launcher, @code{gna-radius} for the notification centre and
+@code{gagn-card-radius} for the cards - so the blur and the shadow stop where
+the surface stops instead of leaving a square halo behind a rounded corner.
 
-The shell's floating panes - the notification centre, its toasts, the network
-panel, the on-screen display and the desktop's cards - are matched together,
-with `xray' off: each one drops over a window, and the window is what its glass
-should show.  They are listed one by one rather than matched by whelk's prefix,
-because the wallpaper surface carries that prefix too and is the one surface
-that must never be blurred: its own glass would have nothing left to show.
+The notification centre, its toasts and the desktop's cards are matched, with
+`xray' off: each one drops over a window, and the window is what its glass
+should show.  The wallpaper surface is deliberately not matched: it is the one
+surface that must never be blurred, because its own glass would have nothing
+left to show.
 
 The launchpad wants neither a shadow nor rounded corners -- it covers the whole
 screen -- but it does want the frost: its backdrop is translucent, and a Wayland
@@ -1088,28 +1092,39 @@ way the panes are, with `xray' off, because the launchpad drops over windows:
 what its glass shows is the desktop it is covering."
   (list (rul 'layer-rule
              (dec 'match
-                  (prop '((namespace "\"^whelk-rust$\""))))
+                  (prop '((namespace "\"^balkr$\""))))
              (niri-bar-shadow-node)
              (dec 'geometry-corner-radius
-                  (whelk-bar-radius))
+                  (balkr-bar-radius))
              (niri-glass-effect))
         (rul 'layer-rule
              (dec 'match
-                  (prop '((namespace "\"^whelk-rust-launcher$\""))))
+                  (prop '((namespace "\"^hittir$\""))))
              (niri-pane-shadow-node)
              (dec 'geometry-corner-radius
-                  (whelk-window-radius))
+                  (hittir-window-radius))
              (niri-glass-effect #:xray? #f))
-        ;; The shell's five other floating surfaces, in the namespaces whelk
-        ;; gives them: the notification centre, its toasts, the network panel,
-        ;; the volume and brightness display, and each desktop card.
+        ;; The notification centre and its toasts, in the two namespaces Gná
+        ;; gives them.  They drop over a window, so `xray' is off: the window is
+        ;; what their glass should show.
         (rul 'layer-rule
              (dec 'match
                   (prop '((namespace
-                           "\"^(whelk-rust-(notifications|toasts|network|osd)|whelk-widget)$\""))))
+                           "\"^gna-(notifications|toasts)$\""))))
              (niri-pane-shadow-node)
              (dec 'geometry-corner-radius
-                  (whelk-bar-radius))
+                  (gna-radius))
+             (niri-glass-effect #:xray? #f))
+        ;; The desktop cards, in the namespace gagn gives each one.  The
+        ;; namespace still carries the collection's old prefix - it is the name
+        ;; the program sets on its own surface, not a name this tree chose - so
+        ;; the rule matches what `niri msg layers' prints.
+        (rul 'layer-rule
+             (dec 'match
+                  (prop '((namespace "\"^whelk-widget$\""))))
+             (niri-pane-shadow-node)
+             (dec 'geometry-corner-radius
+                  (gagn-card-radius))
              (niri-glass-effect #:xray? #f))
         ;; The dock's launchpad: the namespace is the one lambdock sets on the
         ;; overlay it opens (lambdock-launchpad), and the frost only shows

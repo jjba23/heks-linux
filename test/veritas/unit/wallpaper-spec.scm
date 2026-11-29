@@ -5,20 +5,21 @@
 
 ;;; Commentary:
 ;;
-;; Unit tests for (heks-linux wallpaper) after the port to whelk.
+;; Unit tests for (heks-linux wallpaper) after the port to Skýla.
 ;;
-;; The module no longer draws anything: whelk owns the layer surface, the
-;; transition, the rotation and the picker.  What is left here is the half whelk
+;; The module no longer draws anything: Skýla owns the layer surface, the
+;; transition and the rotation.  What is left here is the half Skýla
 ;; cannot know - which pictures go with which palette - and the one command a
 ;; keybinding runs, so the tests are about that half: the curated sets, the
 ;; interval written the way a person says it, the fit words kept from the old
-;; engine, and the preference file the front end writes where whelk reads it.
+;; engine, and the state file the front end writes where the renderer reads it.
 
 ;;; Code:
 
 (define-module (veritas unit wallpaper-spec)
   #:use-module (veritas veritas)
   #:use-module (heks-linux wallpaper)
+  #:use-module (heks-linux skyla)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux user-settings)
   #:use-module (heks-linux palette)
@@ -81,25 +82,25 @@
       (parameterize ((wallpaper-scaling "fill"))
         (assert-equal #:expect 'cover
           #:got (wallpaper-fit)
-          #:name "fill is whelk's cover")))
+          #:name "fill is Skýla's cover")))
     (test "fit Letterboxes"
       (parameterize ((wallpaper-scaling "fit"))
         (assert-equal #:expect 'contain
           #:got (wallpaper-fit)
-          #:name "fit is whelk's contain")))
+          #:name "fit is Skýla's contain")))
     (test "stretch Distorts"
       (parameterize ((wallpaper-scaling "stretch"))
         (assert-equal #:expect 'fill
           #:got (wallpaper-fit)
-          #:name "stretch is whelk's fill")))))
+          #:name "stretch is Skýla's fill")))))
 
-(define (whelk-form-suite)
-  (suite "Whelk settings"
+(define (skyla-form-suite)
+  (suite "Skyla settings"
     (test "The Form Carries The Palette's Pictures"
       (parameterize ((heks-linux-palette 'kanagawa))
-        (let ((form (wallpaper-whelk-form)))
+        (let ((form (skyla-settings)))
           (assert-true (if (memv #:paths form) #t #f)
-            #:name "The form hands whelk a path list")
+            #:name "The form hands Skýla a path list")
           (assert-true (not (eq? #f (string-contains (format #f "~s" form)
                                                      "wallpapers/kanagawa.jpg")))
             #:name "kanagawa's picture is the one in the catalog")
@@ -109,11 +110,11 @@
     (test "The Interval Is In Seconds"
       (parameterize ((wallpaper-rotation-interval "1h30m"))
         (assert-equal #:expect 5400
-          #:got (cadr (memv #:interval (wallpaper-whelk-form)))
+          #:got (cadr (memv #:interval (skyla-settings)))
           #:name "1h30m is handed over as 5400")))
     (test "The Form Starts Nothing"
       (assert-true (not (eq? #f (string-contains
-                                 (format #f "~s" (wallpaper-whelk-form))
+                                 (format #f "~s" (skyla-settings))
                                  "#:paths")))
         #:name "The form is settings, not a unit"))))
 
@@ -142,14 +143,15 @@
           #:name "The launcher says it is generated")
         (assert-true (string-contains script "(setenv \"HEKS_WALLPAPER_LIST\"")
           #:name "The candidate list is exported")
-        (assert-true (string-contains script "(setenv \"HEKS_WALLPAPER_PREFERENCES\"")
-          #:name "The preference file is exported")
+        (assert-true (string-contains script "(setenv \"HEKS_WALLPAPER_STATE\"")
+          #:name "The state file is exported")
         (assert-true (string-contains script "(heks-linux wallpaper-shim)")
           #:name "The Scheme half is what runs"))))
-  (test "Whelk's Preference File Is Where Whelk Reads It"
-    (assert-true (string-suffix? "whelk/preferences-settings.scm"
-                                 (wallpaper-preferences-file))
-      #:name "The path ends in whelk's settings file")))
+  (test "The Renderer Reads The Choice Back"
+    ;; A missing state file is no choice yet; when one exists, the form carries
+    ;; it as @code{#:current}.
+    (assert-true (not (eq? #f (memv #:current (skyla-settings))))
+      #:name "The settings file always names a current picture")))
 
 (define (catalogue-suite)
   (suite "Palette catalogue"
@@ -172,6 +174,6 @@
   (veritas-run
     (interval-suite)
     (fit-suite)
-    (whelk-form-suite)
+    (skyla-form-suite)
     (front-end-suite)
     (catalogue-suite)))

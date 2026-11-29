@@ -130,14 +130,15 @@
     ("the manual reader" man-db man-db)
     ("the manual pages" man-pages manpages)
     ;; The shell's fallback: a bar and a launcher both distributions carry, for
-    ;; the machines that never built the shell this tree packages itself.  Void's
-    ;; repository spells the bar's package with the capital its upstream uses, and
+    ;; the machines that never built the collection this tree packages itself.
+    ;; Void's repository spells the bar's package with the capital its upstream
+    ;; uses, and
     ;; xbps matches a package name exactly: `waybar' is a name neither xbps-query
     ;; nor xbps-install can find.
-    ("the bar without whelk" Waybar waybar)
-    ("the launcher without whelk" rofi rofi)
-    ("notifications without whelk" mako mako-notifier)
-    ("the lock screen without whelk" swaylock swaylock)
+    ("the bar without the collection" Waybar waybar)
+    ("the launcher without the collection" rofi rofi)
+    ("notifications without the collection" mako mako-notifier)
+    ("the lock screen without the collection" swaylock swaylock)
     ;; Font Awesome is a version apart: Void carries the 6 Free face, Debian 13
     ;; carries the 4.7 release.  The bar names both families in order, so either
     ;; one draws the glyphs it knows.

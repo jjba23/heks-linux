@@ -56,16 +56,19 @@ login that prints a shell error instead of a greeting."
 (define session-suite
   (suite "Session Startup"
     (test "The Desktop Starts Once In Every Session"
-      ;; One command that picks the shell rather than two that race: whelk when
-      ;; the machine has it, Waybar when it does not, and never both.
-      (assert-equal #:expect 1
-        #:got (command-count "exec whelk")
-        #:name "The shell is on the list once")
+      ;; Five programs now make the desktop's own surfaces, each started once;
+      ;; Waybar is the bar behind them for a machine without the collection,
+      ;; and never beside it.
+      (for-each (lambda (program)
+                  (assert-equal #:expect 1
+                    #:got (command-count (format #f "exec ~a" program))
+                    #:name (format #f "~a is on the list once" program)))
+                '("balkr" "gna" "skyla" "gagn" "kveld"))
       (assert-equal #:expect 1
         #:got (command-count "exec waybar")
         #:name "With the bar both distributions carry behind it")
-      (assert-true (command-starts-with? "sh -c 'if command -v whelk")
-        #:name "And the choice is made at login, not when the file was written")
+      (assert-true (command-starts-with? "sh -c 'command -v balkr")
+        #:name "And the fallback is chosen at login, not when the file was written")
       (assert-true (command-starts-with? "xdg-user-dirs-update")
         #:name "The user directories are made once per session")
       (assert-true (command-starts-with?

@@ -34,7 +34,7 @@ approach to package management and system deployment.
   package builds, and full system configurations.
 
 The honest limit: Guix is where the *tools* are reproducible, not where the whole
-desktop is. Niri, whelk and the dock are not Guix packages here — Void carries
+desktop is. Niri, the collection's programs and the dock are not Guix packages here — Void carries
 them on the machine built from the medium, and Nix carries them elsewhere — so
 what Guix guarantees is the environment that *renders* the desktop, and
 ~channels.scm~ is the lock file for that. The rendered files themselves are made
@@ -60,7 +60,7 @@ test for instead of a screenshot you have to look at.
 This is what makes per-machine overrides, per-run overrides, and REPL-driven
 hacking possible without threading keyword arguments through twenty call frames.
 
-What it buys: an override file that says ~(whelk-bar-height 38)~ and nothing else,
+What it buys: an override file that says ~(balkr-bar-height 38)~ and nothing else,
 and a REPL that can change one value and re-render to see it. What it costs: the
 override file is *code*, evaluated in the module's own namespace, so nothing can
 check it before it runs. That is a deliberate trade — a typed schema would be
@@ -70,7 +70,7 @@ tree writes down what it can check elsewhere, in the specs and the manifest.
 
 *** 3. Every module is independently useful
 
-You can call ~install-whelk-config~ without owning the rest of the project. There
+You can call ~install-balkr-config~ without owning the rest of the project. There
 is no central registry that must be updated, no global mutable state, no daemon.
 Modules are opt-in.
 

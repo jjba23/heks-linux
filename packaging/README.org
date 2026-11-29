@@ -3,8 +3,9 @@
 
 [[file:../README.org][← Back to the README]]
 
-whelk, Lambdock, heks-toon and [[https://github.com/jjba23/maak][Maak]] are
-programs of their own, and no distribution repository carries the first three.
+Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, Lambdock, heks-toon and
+[[https://github.com/jjba23/maak][Maak]] are
+programs of their own, and no distribution repository carries the first nine.
 A desktop that drew its bar from a Nix store would be a desktop that stops when
 the store does, so each one is packaged here for the machine's own manager -
 xbps on Void, apt on Debian - and a session needs neither Guix nor Nix to start.
@@ -23,7 +24,7 @@ read it:
 #+begin_src shell
 maak xbps-build          # copies each template into dist/void-packages, builds, leaves dist/xbps
 maak deb-build           # fetches the same archive, checks the same digest, builds, leaves dist/deb
-maak install-collection  # installs whelk, Lambdock and heks-toon with the manager this machine has
+maak install-collection  # installs the desktop's programs and Lambdock with the manager this machine has
 #+end_src
 
 ~maak install-collection~ leaves Maak itself alone: a machine running the task
@@ -35,13 +36,13 @@ step.  The package is still built, for anyone who wants it system-wide.
 A release of one of those programs is two lines in its Void template:
 
 #+begin_src shell
-# packaging/void/whelk/template
-version=0.53.1
+# packaging/void/balkr/template
+version=0.8.4
 checksum=<sha256sum of the archive of that version>
 #+end_src
 
 and the same version in ~packaging/debian/<name>/debian/changelog~, whose first
-line is ~whelk (0.53.1-1) unstable; urgency=medium~.  The two are checked against
+line is ~balkr (0.8.4-1) unstable; urgency=medium~.  The two are checked against
 each other by ~test/veritas/unit/collection-spec.scm~, and ~maak deb-build~
 refuses to build when they disagree: two packagings of one program must not hand
 two machines different releases.

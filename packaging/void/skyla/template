@@ -1,0 +1,45 @@
+# Template file for 'skyla'
+#
+# SPDX-License-Identifier: MIT
+# Copyright © Josep Bigorra <jjbigorra@gmail.com>
+#
+# Skýla owns the background layer: one layer-shell surface per output, images
+# and videos, crossfades and a rotated collection.  It reads its own Scheme
+# settings and talks to the compositor, so the recipe is the GTK stack,
+# gdk-pixbuf (image decoding), Guile and the Wayland client libraries.  Nothing
+# it does involves a session manager, so Void needs nothing extra for it.
+#
+# Video wallpapers are the one optional layer: they are decoded by GStreamer,
+# which is a plugin set a user installs (gst-plugins-good, gst-plugins-bad,
+# gst-libav) rather than something the wallpaper should drag in.  A still image
+# needs none of it.
+#
+# Copied from skyla's own tree at v0.4.0 by this repository,
+# so a build of the image and a build of its .deb read one checkout
+# instead of whatever upstream is at today.  The checksum is the one
+# `sha256sum` gives for the GitHub archive of v0.4.0.
+pkgname=skyla
+version=0.4.0
+revision=1
+build_style=cargo
+hostmakedepends="pkg-config"
+makedepends="gtk4-devel gtk4-layer-shell-devel gdk-pixbuf-devel guile-devel wayland-devel"
+depends="gtk4 gtk4-layer-shell gdk-pixbuf guile"
+short_desc="Wallpaper engine for Wayland, written in Rust, GTK4 and GNU Guile Scheme"
+maintainer="Josep Bigorra <jjbigorra@gmail.com>"
+license="MIT"
+homepage="https://github.com/jjba23/skyla"
+changelog="https://raw.githubusercontent.com/jjba23/skyla/trunk/NEWS.org"
+distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
+checksum=60872de96533c7544906aa99d094b16f1eac18f2ee25051f8d158d52c9937aa7
+
+do_install() {
+	# scripts/install.sh stages the binary, the (skyla config) settings
+	# language, the documents and the licence: the same tree the Guix and Nix
+	# recipes install.  The cargo build style compiles into
+	# target/$RUST_TARGET/release, and --binary names that binary so nothing
+	# is compiled twice.  The documents and the licence arrive with it, so
+	# vdoc and vlicense would only copy the same bytes.
+	scripts/install.sh --prefix=/usr --destdir="${DESTDIR}" \
+		--binary="target/${RUST_TARGET}/release/${pkgname}"
+}

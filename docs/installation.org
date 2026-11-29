@@ -33,7 +33,13 @@ palettes, the task deck - is the same on both.
 | GNU Guix                   | Reproducible environments and pinned channels.                 | [[https://guix.gnu.org/][guix.gnu.org]]                                       |
 | Maak                       | The task runner that drives every install.                     | ~guix install maak~                                   |
 | Niri and Kitty             | The core Wayland session Heks targets.                         | ~maak install-xbps~ on Void, ~maak install-apt~ on Debian, or your package manager. |
-| whelk                      | The shell: bar, launcher, notifications, network and clipboard panels, lock screen. | ~maak install-collection~, from the packages this repository builds (`packaging/`); [[https://github.com/jjba23/whelk][its project page]] otherwise. |
+| Bálkr                      | The bar: readings, the overflow shelf and its clicks.          | ~maak install-collection~ for the program, then ~maak install-balkr~ for its settings; [[https://github.com/jjba23/balkr][its project page]] otherwise. |
+| gagn                       | The desktop cards: clock, calendar, weather, notes, stocks.    | ~maak install-collection~, then ~maak install-gagn~.          |
+| Gná                        | Notifications and the notification centre.                     | ~maak install-collection~, then ~maak install-gna~.           |
+| hittir                     | The launcher, window switcher, clipboard and session menu.     | ~maak install-collection~, then ~maak install-hittir~.        |
+| kveld                      | The night light.                                               | ~maak install-collection~, then ~maak install-kveld~.         |
+| loka                       | The lock screen and PAM authentication.                        | ~maak install-collection~, then ~maak install-loka~.          |
+| Skýla                      | The wallpaper engine.                                          | ~maak install-collection~, then ~maak install-skyla~.         |
 | Lambdock                   | The application dock.                                          | ~maak install-collection~ (the same packages; no distribution repository carries it). |
 | Fonts and icons            | The intended look: JuliaMono, Work Sans, Source Serif 4, Tela icons. | ~maak install-xbps~ for the fonts Void carries (Source Serif 4 is =font-adobe-source-serif-pro=), ~maak install-apt~ for the ones Debian carries, ~maak install-icon-files~ for the icons; JuliaMono and Work Sans have no package on either and are installed by hand. |
 | heks-toon                  | The keyboard reference, the wall chooser and the palette chooser, one GTK4 window. | ~maak install-heks-toon~. |
@@ -267,7 +273,7 @@ wants are already on.
 
 | *Entry*                          | *On by default* | *What it does*                                                    |
 |----------------------------------+-----------------+-------------------------------------------------------------------|
-| Clone lambdock and whelk         | yes             | ~git clone~ the two projects the image does not carry into =~/Hacking=, and ~git pull~ the three it does. |
+| Clone the desktop programs       | yes             | ~git clone~ the programs the image does not carry into =~/Hacking=, and ~git pull~ the ones it does. |
 | The workstation package sets     | yes             | ~maak install-xbps~ in the checkout: the dev toolchain, the graphics and music sets the image leaves out.  A desktop that asks for this on its first day is one the installer left half finished. |
 | The Flatpak applications         | no              | ~maak install-flatpak~: registers Flathub if it is missing and installs the applications the tree declares - a few gigabytes nobody asked for. |
 | Emacs master with PGTK           | no              | Clones =emacs-mirror/emacs= into =~/Scratch/emacs-build= and runs ~maak emacs-update~ *in the heks-emacs checkout*: configure, one job per core, ~make install~.  About an hour. |
@@ -643,35 +649,31 @@ configure.
 
 * The lock screen and PAM
 
-The shell owns the lock screen, so the password check is whelk's.  It loads
-the host's =libpam= at run time - the copy the distribution installed, from
-=/usr/lib64= or =/usr/lib/x86_64-linux-gnu= - because that is the one whose
-=pam_unix= can run the distribution's setuid =unix_chkpwd=.  A
-=ldd $(command -v whelk)= therefore does not list libpam: nothing is linked,
-and nothing has to be installed at build time on the machine that runs it.
+The lock screen is loka's, and it links the host's =libpam=.  The package
+depends on it, so the library is present before a lock is ever asked for, and
+the =pam_unix= module it runs is the distribution's own setuid
+=unix_chkpwd=.  A =ldd $(command -v loka)= lists libpam: this is a link
+dependency, not something the lock loads at run time.
 
-The service whelk asks is =/etc/pam.d/whelk-lock= when you installed one, and
-=/etc/pam.d/login= otherwise.  A minimal image can have neither - only
-the =common-*= fragments - and then whelk writes a per-user =pam_unix= service
-under =$XDG_RUNTIME_DIR/whelk/pam.d= (mode 0600) and authenticates local
-accounts through it.  Install =packaging/pam/whelk-lock= from the whelk tree if
-you want =pam_faillock= throttling on top; review it against the distribution's
-PAM policy first.
+The reviewed service is shipped as documentation, not as
+=/etc/pam.d/loka-lock=: a package may not decide how a machine authenticates.
+Read =/usr/share/doc/loka/pam/loka-lock= and copy it into =/etc/pam.d/= if you
+want =pam_faillock= throttling on top; review it against the distribution's
+PAM policy first.  Without it loka borrows a session stack, writes a private
+=pam_unix= service, or falls back to =unix_chkpwd=, in that order.
 
-If the screen reports that authentication is unavailable, the shell's own
-stderr names the reason: start ~whelk~ from a terminal inside the session and
-the line appears, or read the session journal where one is kept:
+If the screen reports that authentication is unavailable, loka itself says how
+this machine would lock and authenticate:
 
 #+begin_src sh
-  journalctl --user -b | grep '\[C:Locker\]'
+  loka --check          # the lock path, the PAM library and the stack
+  loka --compliance     # the security matrix; exits 1 when it would refuse
+  loka --test-auth      # type a password and see which stack checked it
 #+end_src
 
-=no PAM library found= means the system has no libpam whelk could load;
-=status 9= (=PAM_AUTHINFO_UNAVAIL=) means the library that answered cannot read
-the credential store, which is what a libpam from a private store does on a
-system whose PAM lives in =/usr=.  Current whelk names its own libpam as a last
-candidate, so both cases are a matter of the system's PAM packages rather than
-the build.
+A lock that cannot find a surface exits with =75= (=EXIT_NO_SURFACE=) rather
+than leaving the session uncovered by accident.  loka's settings file is read
+on every lock, so a broken colour is a colour, never a session left open.
 
 * Quick start
 
@@ -685,7 +687,7 @@ git clone https://codeberg.org/jjba23/heks-linux.git
 cd heks-linux
 
 SCRIBA_LOG_LEVEL=error guix time-machine --channels=channels.scm -- shell -m manifest.scm -- \
-  guile -L ./src -c '(begin (use-modules (heks-linux whelk)) (display (whelk-config)))'
+  guile -L ./src -c '(begin (use-modules (heks-linux balkr)) (display (balkr-config)))'
 #+end_src
 
 You will see the shell's settings file that Heks would write, with your fonts,
@@ -742,7 +744,7 @@ a step on Void: ~uidmap~ for Guix's installer, and Niri and
 carries none of the three.  [[file:install-debian.org][The Debian page]] is the
 same install in that order, and its first step is the apt line for ~uidmap~.
 
-whelk, Lambdock and heks-toon arrive in one step too, and from this repository
+Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, Lambdock and heks-toon arrive in one step too, and from this repository
 rather than from a store: ~maak xbps-build~ (Void) or ~maak deb-build~ (Debian)
 builds the three packages from ~packaging/~, ~maak install-collection~ installs
 them with the machine's own manager, and ~maak install-lambdock~ is the same
@@ -778,7 +780,7 @@ You can also install one piece at a time:
 
 #+begin_src shell
 maak install-niri
-maak install-whelk
+maak install-balkr
 maak install-kitty
 maak install-lambdock
 #+end_src
@@ -813,7 +815,7 @@ The one line that changes is the package list, and the pages say why:
 
 | *Target*  | *The desktop packages* | *What that list does not carry*                                  |
 |-----------+------------------------+-------------------------------------------------------------------|
-| Void      | ~maak install-xbps~    | whelk, Lambdock and heks-toon - they are packages this repository builds (~maak xbps-build~), and ~rmpc~, ~wbg~ and the two faces, which no repository carries. |
+| Void      | ~maak install-xbps~    | Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, Lambdock and heks-toon - they are packages this repository builds (~maak xbps-build~), and ~rmpc~, ~wbg~ and the two faces, which no repository carries. |
 | Debian    | ~maak install-apt~     | The same three programs (~maak deb-build~), and ~rmpc~, ~wbg~, the two faces and the Void-only tools. |
 
 Nothing else about the install is per-distribution.  The renderer writes files

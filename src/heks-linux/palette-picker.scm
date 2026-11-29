@@ -17,8 +17,8 @@
 ;;
 ;; It is a *generated* Bash script for one reason: its two callers are programs,
 ;; not people.  heks-toon runs it with @code{WHELK_RETV=1} and the palette's name
-;; when a card is chosen, and whelk reads @code{WHELK_RETV=0} from it to draw the
-;; swatch list, which is whelk's menu script protocol.
+;; when a card is chosen, and hittir reads @code{WHELK_RETV=0} from it to draw
+;; the swatch list, which is the launcher's menu script protocol.
 ;;
 ;; What this module refuses to do: it does not know which surfaces depend on the
 ;; palette (that list is @code{theme-surfaces} in @code{maak.scm}), and it does
@@ -175,7 +175,7 @@ builds them once and every later open is instant."
 #
 # auto-generated file, DO NOT EDIT!
 #
-# whelk's menu protocol: no argument prints the palettes, the accepted entry is
+# hittir's menu protocol: no argument prints the palettes, the accepted entry is
 # accepted entry is passed as $1 and applied to the whole desktop.
 
 set -u
@@ -426,7 +426,7 @@ esac
 
 (define (palette-picker-command)
   "Return the command that opens the palette picker from a keybinding or a bar."
-  (format #f "whelk --menu ~a/~a"
+  (format #f "hittir --menu ~a/~a"
           (theme-picker-dir)
           (theme-picker-filename)))
 

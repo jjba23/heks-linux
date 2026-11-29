@@ -17,7 +17,7 @@
 #
 # The other surfaces are shown the way they are reached: the dock exposes what a
 # click does over its own REPL socket (the launchpad, and the auto-hide the
-# recording needs off), whelk's launcher opens, and heks-toon opens its
+# recording needs off), hittir's launcher opens, and heks-toon opens its
 # palette and wall views.  Nothing here needs a keyboard, a pointer or an X
 # server, so the tour is reproducible: the same palettes, the same scenes, in
 # the same order with the same holds.
@@ -87,7 +87,7 @@ Usage: record-demo.sh [options]
   --workspace N    record on workspace N instead of the empty one it picks
   --no-workspace   record on the workspace in use
   --no-terminal    leave the typed terminal scene out
-  --no-launcher    leave whelk's launcher out
+  --no-launcher    leave hittir's launcher out
   --no-toon        leave heks-toon's palette view out
   --no-launchpad   leave the dock's launchpad out
   --no-picker      leave the swatch picker out
@@ -101,7 +101,7 @@ Usage: record-demo.sh [options]
   -h, --help       this text
 
 The tour: an empty workspace, a terminal that types its own command, the
-palette arriving on that terminal and on heks-toon's cards, whelk's launcher,
+palette arriving on that terminal and on heks-toon's cards, hittir's launcher,
 and the dock's launchpad.  The dock's auto-hide is turned off for the recording
 and back on afterwards, the session's palette and workspace are recorded first
 and put back at the end, so a run leaves the desktop as it found it.
@@ -382,15 +382,15 @@ HEKS_TERMINAL
 
 scene_picker() {
     say "picker: open"
-    whelk --menu "$picker" >/dev/null 2>&1 \
-        || { say "picker: whelk did not open the palette picker, skipping"; return 0; }
+    hittir --menu "$picker" >/dev/null 2>&1 \
+        || { say "picker: hittir did not open the palette picker, skipping"; return 0; }
     sleep "$picker_hold"
 }
 
 scene_launcher() {
     say "launcher: open"
-    whelk --launcher >/dev/null 2>&1 \
-        || { say "launcher: whelk did not open, skipping"; return 0; }
+    hittir --launcher >/dev/null 2>&1 \
+        || { say "launcher: hittir did not open, skipping"; return 0; }
     sleep "$overlay_hold"
 }
 
@@ -645,7 +645,7 @@ run_tour() {
     dock_keep_shown
     # The desktop gets the last word before the overlays that cannot be closed.
     sleep "$hold"
-    # Whelk's launcher is a shell surface, not a process: the picker and the
+    # hittir's card is a layer surface, not a process: the picker and the
     # launcher open last and stay open, because closing them would take an
     # injected Escape key, and a recording that types into the session is not
     # this script.

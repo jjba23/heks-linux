@@ -9,8 +9,14 @@
 |-----------------------------+-----------------------------------------------------------+------------------------------|
 | ~niri.scm~                   | Niri compositor: inputs, layouts, binds, rules, its own window watcher. | ~maak install-niri~          |
 | ~session.scm~                | Programs and variables every session starts, shared by the compositors. | - |
-| ~whelk.scm~                  | Desktop shell: the bar, the launcher, notifications, the network and clipboard panels and the lock screen. | ~maak install-whelk~         |
-| ~waybar.scm~                 | The bar a machine without whelk draws with: JSONC config, stylesheet and the menus behind its items. | ~maak reconfigure~           |
+| ~balkr.scm~                  | The bar: readings, the overflow shelf and the session menu's clicks. | ~maak install-balkr~         |
+| ~gagn.scm~                   | The desktop cards: clock, calendar, weather, notes, stocks and the rest. | ~maak install-gagn~          |
+| ~gna.scm~                    | Notifications and the notification centre.                 | ~maak install-gna~           |
+| ~hittir.scm~                 | The launcher, the window switcher, the clipboard and the session menu. | ~maak install-hittir~        |
+| ~kveld.scm~                  | The night light's schedule and colour temperature.          | ~maak install-kveld~         |
+| ~loka.scm~                   | The lock screen's colours, clock and prompt.                | ~maak install-loka~          |
+| ~skyla.scm~                  | The wallpaper engine's collection, interval and transitions. | ~maak install-skyla~         |
+| ~waybar.scm~                 | The bar a machine without Bálkr draws with: JSONC config, stylesheet and the menus behind its items. | ~maak reconfigure~           |
 | ~rofi.scm~                   | The launcher it opens: config, theme, the power menu and the palette picker. | ~maak reconfigure~           |
 | ~kitty.scm~                  | Kitty config, palette, and the Emacs key layer.            | ~maak install-kitty~         |
 | ~zen.scm~                    | Zen user.js: vertical tabs, privacy, DevTools, uBO.        | ~maak install-zen~           |
@@ -37,18 +43,30 @@ If you only want a couple of config files, read the modules in
 ~src/heks-linux/~: each one renders one configuration file and documents the
 settings it accepts.
 
-** The shell, and the bar it falls back to
+** The desktop's programs, and the bar it falls back to
 
-whelk is this tree's own shell - the bar, the launcher, notifications, the
-clipboard history and the lock screen in one program - and it is a package this
-repository builds.  A machine that never built it, or one running Debian, has no
-shell at all without a fallback: so ~session.scm~ starts whelk when it is
-installed and *Waybar* when it is not, and the launcher key opens whelk's launcher
-or *Rofi*.  Both of the fallbacks are in the two distributions' repositories, and
-~waybar.scm~ and ~rofi.scm~ render their configuration from the same palette as
-everything else, so the fallback is this desktop in another shell rather than
-somebody else's defaults.  Nothing is started twice: the choice is one
-~sh -c~ chain that ~exec~s the first shell it finds.
+The desktop is seven programs now, each with one job and its own settings file:
+
+| *Program* | *What it draws*                              | *Module*      | *Settings*                   |
+|-----------+----------------------------------------------+---------------+------------------------------|
+| Bálkr     | the bar                                      | ~balkr.scm~   | ~.config/balkr/settings.scm~  |
+| gagn      | the desktop cards                            | ~gagn.scm~    | ~.config/gagn/settings.scm~   |
+| Gná       | notifications and the notification centre    | ~gna.scm~     | ~.config/gna/settings.scm~    |
+| hittir    | the launcher, the window switcher, clipboard | ~hittir.scm~  | ~.config/hittir/settings.scm~ |
+| kveld     | the night light                              | ~kveld.scm~   | ~.config/kveld/settings.scm~  |
+| loka      | the lock screen                              | ~loka.scm~    | ~.config/loka/settings.scm~   |
+| Skýla     | the wallpaper engine                         | ~skyla.scm~   | ~.config/skyla/settings.scm~  |
+
+All seven are packages this repository builds, and none of them is a Nix
+package: a session draws itself from the machine's own package manager.  A
+machine that never built them, or one running Debian, has no bar at all without a
+fallback: so ~session.scm~ starts Bálkr when it is installed and *Waybar* when it
+is not, and the launcher key opens hittir or *Rofi*.  Both of the fallbacks are
+in the two distributions' repositories, and ~waybar.scm~ and ~rofi.scm~ render
+their configuration from the same palette as everything else, so the fallback is
+this desktop in another bar rather than somebody else's defaults.  Nothing is
+started twice: Bálkr is started once, and the Waybar fallback runs only when the
+PATH has no ~balkr~.
 
 The programs a session starts after that are a list a machine owns:
 
@@ -67,84 +85,94 @@ person's desktop written into everybody's.
 
 The right half carries what is read all day: what is playing and what is copied,
 the applications this desktop opens, the hardware, the network, the tray, the
-bell, and then search and the clock at the far right where a menu bar puts them.
-Behind the chevron at the end of that row sit the readings that are looked at
-once in a while: the load, the keyboard reference and the two browsers of the
-desktop's own collections (the wallpapers and the palettes), the characters a
-layout has no key for, the keyboard layout and the brightness.
+notification bell, and then search and the clock at the far right where a menu
+bar puts them.  Behind the chevron at the end of that row sit the readings that
+are looked at once in a while: the load, the disk, the temperature, the keyboard
+reference, the palettes, the wallpapers, the night light, the keyboard layout and
+the brightness.
 
 The modules behind the chevron are built with the bar, so they keep polling and
 their clicks keep working while the shelf is shut; the chevron only decides
 whether they are on screen.  It starts closed - an open shelf eats the width it
-was folded away to save - and ~#:overflow-expanded? #t~ in ~whelk.scm~ opens it
-with the session.
+was folded away to save.
 
-The split is whelk's own bar's, and it is two lists in ~src/heks-linux/whelk.scm~:
-~whelk-rows~ is the row and ~whelk-overflow-rows~ is the shelf.  Moving a reading
-across is cutting its form out of one list and pasting it into the other, and a
-machine that wants the shelf gone empties ~whelk-overflow-rows~ rather than
-hiding the chevron - whelk draws it when there is something behind it.
+The split is two lists in ~src/heks-linux/balkr.scm~: ~balkr-rows~ is the row and
+~balkr-overflow-rows~ is the shelf.  Moving a reading across is cutting its form
+out of one list and pasting it into the other, and a machine that wants the shelf
+gone empties ~balkr-overflow-rows~ rather than hiding the chevron.
+
+The readings that belong to another program are ~custom~ readings whose glyph
+runs that program's verb: the search glyph opens hittir, the clipboard glyph
+opens hittir's clipboard mode, the bell opens Gná, the picture glyph opens
+heks-toon's wall view, and the moon opens or closes kveld's filter.
 
 ** The desktop's cards
 
-whelk's Golden Gate widgets are on by default: the clock, the calendar, the
-weather, the batteries, the notes, the reminders, the world clock and the stocks
-sit down the left and the middle of the screen, on the bottom layer, under the
-windows rather than over them.  They are a starting layout, not a fixed one:
+gagn draws the cards: the clock, the calendar, the weather, the battery, the
+notes, the reminders, the world clock, the stocks, the player and the system
+reading sit down the left and the middle of the screen, on the layer shell, under
+the windows rather than over them.  They are a starting layout, not a fixed one:
 
-- the grip on a card drags it, snapped to an eight-pixel grid, and the position
-  is remembered per monitor in ~$XDG_STATE_HOME/whelk/widgets-settings.ini~, so
-  the laptop panel and the desk screen each keep their own arrangement,
-- every card's clicks and scroll directions are commands from ~whelk.scm~, so a
+- the grip on a card drags it, and the position is remembered per monitor under
+  ~$XDG_STATE_HOME/gagn/~, so the laptop panel and the desk screen each keep their
+  own arrangement,
+- every card's clicks and scroll directions are commands from ~gagn.scm~, so a
   Notes card can open the note in an editor and a Weather card can run a script,
-- ~whelk-widgets~ in ~src/heks-linux/whelk.scm~ is the whole list, one
-  ~(desktop-widget ...)~ form per card, and the rendered ~settings.scm~ carries
-  the same eight forms: change a card's ~#:x~, ~#:y~, ~#:width~, ~#:height~ or its
-  options there, delete its form to leave the card off the desktop, and delete
-  the ~#:widgets~ keyword to have none at all, and
-- the cards land where whelk's own desktop puts them, but the weather is
-  Amsterdam and the stocks are the Euronext Amsterdam names this machine follows
-  (~whelk-weather-location~, ~whelk-weather-latitude~, ~whelk-weather-longitude~
-  and ~whelk-stocks-symbols~ in ~src/heks-linux/whelk.scm~), and the clock,
-  calendar and battery open GNOME's own utilities - each of those is one string
-  in that form.  The coordinates and the tickers are written as text because
-  whelk reads those options as text and ignores a number or a list.
+- ~gagn-cards~ in ~src/heks-linux/gagn.scm~ is the whole list, one ~(card ...)~
+  form per card: change a card's ~#:x~, ~#:y~, ~#:width~, ~#:height~ or its
+  options there, or delete its form to leave the card off the desktop, and
+- the weather is Amsterdam and the stocks are the Euronext Amsterdam names this
+  machine follows (~gagn-weather-location~, ~gagn-weather-latitude~,
+  ~gagn-weather-longitude~ and ~gagn-stocks-symbols~ in
+  ~src/heks-linux/gagn.scm~), and the clock, calendar and battery open GNOME's own
+  utilities.  The coordinates and the tickers are written as text because gagn
+  reads those options as text and ignores a number or a list.
 
-The shell's own states follow from the same file: five idle minutes lock the
-session through whelk's locker, and the clipboard keeps a bounded history that
-forgets unpinned copies when the session locks and expires them after an hour.
+** Notifications, the launcher, the lock and the night light
+
+- *Gná* owns ~org.freedesktop.Notifications~.  Its toasts land in the corner
+  ~gna-position~ names, stay ~gna-timeout~ milliseconds and stack
+  ~gna-max-toasts~ deep; the centre is the same program's other window.
+- *hittir* is one card with several modes: applications, windows, PATH commands,
+  files, the web, SSH, arithmetic, the clipboard and the session menu.  The
+  launcher key opens it in its default mode, ~Mod+Tab~ opens the window switcher,
+  and the session menu's rows run the same power verbs the bar's battery glyph
+  does.
+- *loka* covers the session and verifies the password through PAM.  It reads its
+  colours and its clock from ~loka.scm~, and a settings file that cannot be read
+  still leaves a working lock.
+- *kveld* warms the screen on a schedule: it is enabled at login, fades from
+  19:00 to 07:00 at 3400 K, and ~kveld --toggle~ flips a running daemon.
 
 ** The glass, and what the compositor blurs
 
 A Wayland surface cannot blur what is behind it - the layer-shell protocol has
-no backdrop filter - so the shell paints a thin translucent veil and the
+no backdrop filter - so each program paints a thin translucent veil and the
 compositor blurs the desktop under it.  The rules that do it are in
-~src/heks-linux/niri.scm~, and they name each surface by the namespace whelk
-gives it, which is what ~niri msg layers~ prints:
+~src/heks-linux/niri.scm~, and they name each surface by the namespace the
+program gives it, which is what ~niri msg layers~ prints:
 
-| *Namespace*                | *Surface*                         |
-|----------------------------+-----------------------------------|
-| ~whelk-rust~               | the bar                           |
-| ~whelk-rust-launcher~      | the launcher                      |
-| ~whelk-rust-notifications~ | the notification centre           |
-| ~whelk-rust-toasts~        | the notification toast stack      |
-| ~whelk-rust-network~       | the Wi-Fi and Bluetooth panel     |
-| ~whelk-rust-osd~           | the volume and brightness display |
-| ~whelk-widget~             | each desktop card                 |
+| *Namespace*               | *Surface*                         |
+|---------------------------+-----------------------------------|
+| ~balkr~                   | the bar                           |
+| ~hittir~                  | the launcher                      |
+| ~gna-notifications~       | the notification centre           |
+| ~gna-toasts~              | the notification toast stack      |
+| ~whelk-widget~            | each desktop card (gagn's own name) |
 
 The bar keeps Niri's automatic ~xray~ mode; the launcher and the panes turn it
 off, because they drop over a window and the window is what their glass should
-show.  The wallpaper surface (~whelk-rust-wallpaper~) is the one whelk layer
-left without a rule: blurring it would give the glass behind it nothing to show.
-Every surface here is translucent because its background carries the palette's
-opacity, and it wears the material ~whelk.scm~ gives the bar; an opaque palette
-or a ~whelk-extra-css~ rule that paints a solid background turns the blur
+show.  The wallpaper surface (~skyla-wallpaper~) is the one layer left without a
+rule: blurring it would give the glass behind it nothing to show.  Every surface
+here is translucent because its background carries the palette's opacity; an
+opaque palette or an extra CSS rule that paints a solid background turns the blur
 invisible without turning it off.
 
-The corner radius is one number in two programs: whelk rounds the surface with
-~whelk-bar-radius~ (the launcher with ~whelk-window-radius~), and the rule
-rounds the blur and the shadow with the same value, so a machine that changes
-one gets the other.  A rule at a different radius leaves a square patch of blur
+The corner radius is one number in two programs: Bálkr rounds the bar with
+~balkr-bar-radius~ (hittir the launcher with ~hittir-window-radius~, Gná the
+panes with ~gna-radius~, gagn the cards with ~gagn-card-radius~), and the rule
+rounds the blur and the shadow with the same value, so a machine that changes one
+gets the other.  A rule at a different radius leaves a square patch of blur
 showing past a rounded corner.  ~heks-linux-blur? #f~ turns every one of these
 effects off and says so in the generated config, rather than dropping the rules.
 
@@ -178,8 +206,9 @@ What the picker does, in order:
    file is rewritten, and a rebuild that started before dconf knew the new icon
    theme would draw yesterday's icons and keep them,
 3. leaves the reloading to the surfaces themselves: Niri re-reads its config the
-   moment the file changes, whelk rebuilds its bar a quarter of a second after
-   ~settings.scm= is written, and the dock watches its own directory the same
+   moment the file changes, each of the collection's programs watches its own
+   ~settings.scm~ and rebuilds a quarter of a second after it is written, and the
+   dock watches its own directory the same
    way - so nothing is signalled, nothing flickers, and nothing keeps a file in
    memory that the renderer has replaced,
 4. pushes the new colours, the icon theme and the Heks Linux dconf keys,
@@ -217,29 +246,30 @@ rather than one per file. The GTK files sit in ~theme-gtk-surfaces~, a subset
 rendered and applied first - see the note on icons above.
 
 Waybar, Rofi and Mako are on that list too, because a machine that draws without
-whelk must not keep yesterday's palette.  Niri, whelk and the dock watch their
-own file and reload themselves; Waybar and Mako do not, so ~maak install-theme~
+the collection must not keep yesterday's palette.  Niri, Bálkr, hittir, Gná,
+gagn, kveld, loka, Skýla and the dock watch their own file and reload
+themselves; Waybar and Mako do not, so ~maak install-theme~
 signals them after the render - ~SIGUSR2~ for the bar and ~makoctl reload~ for
 the notifications.
 
 ** The wallpaper
-Whelk draws the background.  It owns one layer surface per monitor, the
-crossfade, the rotation interval and a picker that browses the collection with
-large previews; none of that is a second program's job any more.  Two programs
-setting one background is one program losing, and the one that should win is the
-one that also owns the bar over it.
+Skýla draws the background.  It owns one layer surface per monitor, the
+crossfade, the rotation interval and the collection; none of that is a second
+program's job any more.  Two programs setting one background is one program
+losing, and the one that should win is the engine whose only job is the
+background.
 
-What is left in ~src/heks-linux/wallpaper.scm~ is the half whelk cannot know:
+What is left in ~src/heks-linux/wallpaper.scm~ is the half Skýla cannot know:
 which pictures go with which palette.  Every palette curates a handful
-of images, and that mapping is this project's taste rather than the shell's.  The
-module hands the palette's set to whelk's ~wallpaper-settings~ form, and
-~src/heks-linux/whelk.scm~ splices it into ~~/.config/whelk/settings.scm~ with
-every other whelk setting.
+of images, and that mapping is this project's taste rather than the engine's.  The
+module hands the palette's set to ~src/heks-linux/skyla.scm~, which writes them
+into ~~/.config/skyla/settings.scm~ as the @code{#:paths} list.
 
 ~heks-wallpaper~ is the front end a keybinding and heks-toon both call.  It is a
-thin program: it writes the picture you chose into whelk's own preference file
-and asks the shell to reload, so a picture chosen from a key and one chosen from
-the picker are remembered the same way.
+thin program: it writes the picture you chose into the state file the Skýla
+renderer reads, then re-renders Skýla's settings so the running engine sees the
+new @code{#:current} on its own watch.  A picture chosen from a key and one
+chosen from heks-toon are therefore remembered the same way.
 
 #+begin_src shell
 heks-wallpaper            # a random picture from the palette set (the default)
@@ -253,9 +283,9 @@ heks-wallpaper restore    # re-read the preference, after a compositor restart
 
 Three things are worth knowing:
 
-- *Rotation is whelk's.* The interval is ~wallpaper-rotation-interval~ (~"1h30m"~
-  by default), converted to the seconds whelk counts and handed over with the
-  set.  Nothing schedules it from outside: the shell that draws the background
+- *Rotation is Skýla's.* The interval is ~wallpaper-rotation-interval~ (~"1h30m"~
+  by default), converted to the seconds Skýla counts and handed over with the
+  set.  Nothing schedules it from outside: the engine that draws the background
   is already running, so it is the one that can count.
 - *The set is the palette's.* Switching palette changes the set, because the
   pictures are part of the palette's definition rather than a separate gallery.
@@ -295,9 +325,9 @@ session, blur included.
 
 Three things are worth knowing:
 
-- *Rotation is whelk's.* The interval is ~wallpaper-rotation-interval~ (~"1h30m"~
-  by default), converted to the seconds whelk counts and handed over with the
-  set; the shell that draws the background is the one that counts.  There is no
+- *Rotation is Skýla's.* The interval is ~wallpaper-rotation-interval~ (~"1h30m"~
+  by default), converted to the seconds Skýla counts and handed over with the
+  set; the engine that draws the background is the one that counts.  There is no
   ~heks-wallpaper.timer~ any more, and ~maak install-wallpapers~ removes the
   units of a machine that still has one from the old engine.
 - *The set is the palette's.* Switching palette changes the set, because the
@@ -326,7 +356,7 @@ is the distribution's.)  Both are rendered from this tree - the settings live in
 | ~~/.config/labwc/themerc-override~  | The decorations in the palette's colours |
 | ~~/.config/labwc/menu.xml~          | The right-click menu, from the same launchers the dock uses |
 | ~~/.config/labwc/environment~       | The session's variables, toolkit and cursor included |
-| ~~/.config/labwc/autostart~         | whelk, the editor daemon and the agent, started once |
+| ~~/.config/labwc/autostart~         | the desktop's programs, the editor daemon and the agent, started once |
 
 ~maak install-labwc~ writes them, and a palette switch rewrites them with the
 rest of the theme: LabWC's decorations are palette colours like any other
@@ -338,25 +368,21 @@ was a ~<windowSwitcher>~ in ~<core>~, where LabWC does not look for it, and a
 ~CloseMenu~ action no LabWC release has ever had.  A session on a screen is the
 one test this page cannot do for you.
 
-*The bar is a Windows XP taskbar here, and it is the only shell.*  whelk ships
-presets, and this session asks for the ~xp~ one: a Luna-blue bar along the bottom
-with *Start* at the left, the notification area and a 24-hour clock at the right,
-and the settings window still behind it.  The ask travels in
-=~/.config/labwc/environment~ as ~WHELK_PRESET=xp~, which whelk reads at start -
-one session's bar, not a second settings file.  ~labwc-whelk-preset~ changes it,
-and the empty string is a LabWC session with the same bar as Niri.
+*The bar is Bálkr here, and it is the only bar.*  The floating session wears the
+same top bar as Niri: the readings and the window list come from
+~src/heks-linux/balkr.scm~, so a change made there reaches both sessions.  There
+is no session-specific preset variable any more; the bar is configured by its own
+settings file, and ~labwc.scm~ does not second-guess it.
 
-The dock is not started here.  The bar is the whole shell, so a dock beside it
+The dock is not started here.  The bar keeps the window list, so a dock beside it
 would be a second place to click the same thing - ~maak install-labwc~ and the
-session's autostart start whelk and nothing else.
+session's autostart start the desktop's programs and no dock.
 
-One gap stays open, and it is whelk's: the XP bar's task buttons come from its
-~tasks~ module, which reads niri, sway, Hyprland or X11 IPC, and LabWC publishes
-none of those.  Until whelk reads ~wlr-foreign-toplevel-management~ - which LabWC
-does speak - the task area of this bar is empty.  A stacking session keeps its
-windows where they are put, so they are reached by clicking them; ~W-Tab~ opens
-the shell's switcher, which asks the same missing question and stays empty for
-the same reason.
+Bálkr's ~tasks~ reading comes from ~wlr-foreign-toplevel-management~, which LabWC
+publishes through wlroots; a compositor that does not publish it leaves the task
+area empty rather than breaking the bar.  ~W-Tab~ opens hittir's window switcher,
+which asks niri for the list and is therefore the fallback when the bar's own
+reading is unavailable.
 
 The keybindings are LabWC's own ~<keybind>~ vocabulary with ~W~ for Super, and
 they deliberately mirror Niri's where the action has a counterpart: ~W-t~ for a

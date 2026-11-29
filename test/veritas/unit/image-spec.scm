@@ -448,8 +448,20 @@ names it rather than on an exception that says nothing about the image."
             #:name "And the programs a session starts with")
           (assert-true (file-exists? (format #f "~a/.config/kitty/kitty.conf" home))
             #:name "The terminal's own settings are there, so the first window is not somebody else's")
-          (assert-true (file-exists? (format #f "~a/.config/whelk/settings.scm" home))
+          (assert-true (file-exists? (format #f "~a/.config/balkr/settings.scm" home))
             #:name "And the bar's, for the account that will start it")
+          (assert-true (file-exists? (format #f "~a/.config/gagn/settings.scm" home))
+            #:name "The desktop cards' settings travel too")
+          (assert-true (file-exists? (format #f "~a/.config/gna/settings.scm" home))
+            #:name "So do the notification daemon's")
+          (assert-true (file-exists? (format #f "~a/.config/hittir/settings.scm" home))
+            #:name "And the launcher's")
+          (assert-true (file-exists? (format #f "~a/.config/kveld/settings.scm" home))
+            #:name "And the night light's")
+          (assert-true (file-exists? (format #f "~a/.config/loka/settings.scm" home))
+            #:name "And the lock screen's")
+          (assert-true (file-exists? (format #f "~a/.config/skyla/settings.scm" home))
+            #:name "And the wallpaper engine's")
           ;; The rest of the session's surfaces travel with the same promise: a
           ;; first login that opens a second session, shows a notification, or
           ;; draws a toolkit window is one where those files are already there.
@@ -711,8 +723,8 @@ after the first reboot is one that worked once, on the day it was installed."
          (nix-conf (format #f "~a/root/etc/nix/nix.conf" directory)))
     (list
      ;; Void's `nix' package writes a nix.conf with the build users group in it
-     ;; and nothing else, so `nix profile add .#whelk' - the command every task
-     ;; that installs the shell runs - stops with a message about an
+     ;; and nothing else, so `nix profile add .#balkr' - the command every task
+     ;; that installs the bar runs - stops with a message about an
      ;; experimental feature.  The file is the image's, so a fresh install has
      ;; it before anything asks the store for a package.
      (assert-true (file-exists? nix-conf)
@@ -1195,8 +1207,9 @@ word somebody will build on."
 (define (musl-cases)
   "Return the cases for the libc seam.
 
-Musl is a parameter away, not a rewrite - but it is refused now, because whelk
-and lambdock come from a glibc Nix flake and Flatpak is glibc-only.  The refusal
+Musl is a parameter away, not a rewrite - but it is refused now, because the
+collection's programs and lambdock come from a glibc Nix flake and Flatpak is
+glibc-only.  The refusal
 has to happen before anything is written, not at a login prompt."
   (list (assert-true (eq? 'glibc (target-libc))
           #:name "The image is glibc")
@@ -1404,20 +1417,22 @@ wizard asked for has a locale to be."
 (define (packaging-cases)
   "Return the cases for the Void packages this repository builds.
 
-whelk, Lambdock, heks-toon and Maak are programs of their own, and
+The collection's programs and Maak are programs of their own, and
 `packaging/void/' holds the templates this repository builds with `maak
 xbps-build'.  A copy is only worth keeping if it is complete: an empty checksum
 is xbps-src stopping at the first package it is asked to build, and a pkgname
 that is not the directory's name is a build whose output lands under a name
 nobody looks for.  The archival URL is the template's own - GitHub's for the
-three that live there, Codeberg's for heks-toon - so what is asked of it is an
+programs that live there, Codeberg's for heks-toon - so what is asked of it is an
 https archive that names the version, not one particular forge's path."
-  (list (assert-equal #:expect '("heks-toon" "lambdock" "maak" "whelk")
+  (list (assert-equal #:expect
+          '("balkr" "gagn" "gna" "heks-toon" "hittir" "kveld" "lambdock"
+            "loka" "maak" "skyla")
           #:got (sort (scandir "packaging/void"
                                (lambda (name)
                                  (not (member name '("." "..")))))
                       string<?)
-          #:name "The shell, the dock, the keyboard window and the runner are here")
+          #:name "The desktop's seven, the dock, the keyboard window and the runner are here")
         (assert-true (every (lambda (package)
                               (and (string=? package
                                              (or (template-field package "pkgname") ""))
@@ -1427,7 +1442,8 @@ https archive that names the version, not one particular forge's path."
                                 (= 64 (string-length
                                        (or (template-field package "checksum") "")))
                                 #t))
-                            '("whelk" "lambdock" "heks-toon" "maak"))
+                            '("balkr" "gagn" "gna" "hittir" "kveld" "loka"
+                              "skyla" "lambdock" "heks-toon" "maak"))
           #:name "Each names its package, its archive and a filled-in checksum")
         ;; xbps-install takes a package name and looks it up in a repository;
         ;; handed the path of a .xbps file it answers `Package ... not found in
@@ -1471,14 +1487,15 @@ https archive that names the version, not one particular forge's path."
         ;; the distribution upgrades.
         (assert-true (every (lambda (name)
                               (if (member name image-rendered-commands) #t #f))
-                            '("whelk" "lambdock" "heks-toon"))
-          #:name "The setup check asks for the three on the account's PATH")
+                            '("balkr" "gagn" "gna" "hittir" "kveld" "loka"
+                              "skyla" "lambdock" "heks-toon"))
+          #:name "The setup check asks for the desktop's programs on the account's PATH")
         (assert-true (not (contains? (image-config-script) "nix-settings.scm"))
           #:name "Nothing in the render needs a Nix override for the session")
         (assert-true (not (contains? (image-setup-script) "heks-linux-desktop-nix"))
           #:name "And the setup script does not name a Nix category either")
         (assert-true (contains? (image-setup-script) "profile remove")
-          #:name "A profile that still holds the three has them taken out")))
+          #:name "A profile that still holds them has them taken out")))
 
 (define (identity-cases)
   "Return the cases for the two files that say what a machine is.

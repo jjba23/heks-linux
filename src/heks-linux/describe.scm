@@ -114,7 +114,7 @@ purpose."
                 (keyboard-layout . ,(heks-linux-keyboard-layout))))
     (desktop . ((compositor . "niri")
                 (sessions . ("niri" "labwc"))
-                (shell . "whelk")
+                (shell . "balkr")
                 (terminal . "kitty")
                 (editor . "emacs")
                 (dock . "lambdock")

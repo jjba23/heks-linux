@@ -574,7 +574,7 @@ namespace where the module's parameters and internal definitions are bound,
 preventing unbound variable errors.
 
 @example
-(load-local-overrides '(heks-linux whelk) 'whelk-settings)
+(load-local-overrides '(heks-linux balkr) 'balkr-settings)
 @end example"
   (if (not (local-overrides?))
     (log-info s

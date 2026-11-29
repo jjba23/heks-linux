@@ -558,9 +558,9 @@ fi")
   "Return every project the desktop is made of, as @code{(NAME . URL)} pairs.
 
 The three heks projects come from the checkout base the image was built from;
-the shell and the dock have their own pages.  One list, so the install-time
-cloner and the build-time cloner cannot disagree about where the desktop comes
-from."
+the collection's programs and the dock have their own pages.  One list, so the
+install-time cloner and the build-time cloner cannot disagree about where the
+desktop comes from."
   (append (map (lambda (checkout)
                  (cons (car checkout)
                        (format #f "~a/~a.git" (image-upstream) (car checkout))))
@@ -569,7 +569,8 @@ from."
                  (cons project
                        (format #f "~a/~a.git" (installer-projects-base)
                                project)))
-               '("lambdock" "whelk"))))
+               '("balkr" "gagn" "gna" "hittir" "kveld" "loka" "skyla"
+                 "lambdock"))))
 
 (define (installer-extras)
   "Return what the wizard offers after the disk is written, as data.
@@ -588,7 +589,7 @@ a wizard that starts those unless told otherwise is not a friendly wizard.  They
 are one keystroke away, which is what \"out of the box\" means here."
   (list (list (cons 'key 'checkouts)
               (cons 'default? #t)
-              (cons 'label "Clone lambdock and whelk into ~/Hacking")
+              (cons 'label "Clone the desktop programs into ~/Hacking")
               (cons 'command "clone_or_update_all"))
         (list (cons 'key 'packages)
               (cons 'default? #t)

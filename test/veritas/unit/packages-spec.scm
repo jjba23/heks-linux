@@ -360,15 +360,16 @@
   (suite "The Nix List"
     (test "The Desktop's Programs Are Not On It"
       ;; The invariant this release introduced: if the desktop draws with it, it
-      ;; is a package of the machine's own manager - whelk, Lambdock and
-      ;; heks-toon come from `maak install-collection', and a Nix profile is what
+      ;; is a package of the machine's own manager - the collection's programs
+      ;; come from `maak install-collection', and a Nix profile is what
       ;; a developer adds, not what a session needs.  A regression here is a
       ;; desktop that does not draw on a machine without a store.
       (let ((names (backend-names nix-backend)))
         (for-each (lambda (name)
                     (assert-true (not (contains? names name))
                       #:name (string-append name " is not a Nix package")))
-                  '("whelk" "lambdock" "heks-toon"))))
+                  '("balkr" "gagn" "gna" "hittir" "kveld" "loka" "skyla"
+                    "lambdock" "heks-toon"))))
     (test "What Is Left Is Development Tooling"
       ;; Not an empty list - the language servers and the .dmg readers are what
       ;; Nix is for here - but nothing a session starts.

@@ -8,17 +8,18 @@
 ;; The check a generated file passes before it reaches its target.
 ;;
 ;; A desktop whose failure mode is a black screen is a desktop where the file
-;; writing is the cheap half.  Niri already knows how to read its own KDL, whelk
-;; already knows how to read its own settings, and both are on the machine that
-;; is about to be written to: asking them is a subprocess, and not asking them
-;; is a session that does not come back after the next login.
+;; writing is the cheap half.  Niri already knows how to read its own KDL, and
+;; each of the collection's programs already knows how to read its own settings,
+;; and both are on the machine that is about to be written to: asking them is a
+;; subprocess, and not asking them is a session that does not come back after the
+;; next login.
 ;;
 ;; So this is a table, not a parser.  Each entry says which file it claims, which
 ;; program validates it, and how that program is called with a candidate path.
 ;; A file with no entry is written as before - the check is insurance, not a
 ;; gate that every new surface has to satisfy before it can exist - and a
 ;; validator that is not installed is skipped rather than treated as a failure,
-;; because a machine without whelk can still render a Kitty file.
+;; because a machine without Bálkr can still render a Kitty file.
 ;;
 ;; The one check that is not a subprocess is Scheme: every generated `.scm' is
 ;; read with `read', which catches the mistake that actually happens - a render
@@ -121,23 +122,40 @@ settings and bridges - and it is the one check that needs nothing installed."
          (lambda (key . args)
            (format #f "not readable as JSON (~a)" key))))
 
-(define (whelk-settings? name directory)
-  "Return @code{#t} when @var{name} in @var{directory} is whelk's settings file."
-  (and (string=? name "settings.scm")
-    (string? directory)
-    (string-suffix? "/whelk" directory)))
+;; The collection's programs all read `settings.scm` from their own directory,
+;; and each one can print the settings it resolved without opening a surface.
+;; The print flag is what makes the check safe: the bare `--config' would start
+;; the program, and a validator that starts a bar is a validator that hangs.
+(define modular-settings-programs
+  '(("balkr" "balkr" "--print-config" "--config")
+    ("gagn" "gagn" "--print-cards" "--config")
+    ("gna" "gna" "--print-config" "--config")
+    ("hittir" "hittir" "--print-style" "--config")
+    ("kveld" "kveld" "--print-config" "--config")
+    ("loka" "loka" "--print-settings" "--config")
+    ("skyla" "skyla" "--print-config" "--config")))
+
+(define (modular-settings-program directory)
+  "Return the validator arguments for @var{directory}'s @file{settings.scm}.
+
+The directory is part of the question: every one of these programs calls its
+file @file{settings.scm}, and only the one inside @file{balkr/} is Bálkr's to
+read.  The answer is a list beginning with the program, or @code{#f}."
+  (and (string? directory)
+    (find (lambda (entry)
+            (string-suffix? (format #f "/~a" (car entry)) directory))
+          modular-settings-programs)))
 
 (define (validator-for name directory)
   "Return the validator @var{name} in @var{directory} is checked with, or #f.
 
 A validator is @code{(KIND PROGRAM . ARGS)}: @code{scheme} and @code{json} are
 in-process, and every other kind names a program that is handed the candidate
-file.  The directory is part of the question because whelk's file is called
-@file{settings.scm} like a dozen others, and only the one inside @file{whelk/}
-is whelk's to read."
+file."
   (cond
-    [(whelk-settings? name directory)
-     (list 'program "whelk" "--config")]
+    [(and (string=? name "settings.scm")
+       (modular-settings-program directory))
+     => (lambda (entry) (cons 'program (cdr entry)))]
     [(string-suffix? ".kdl" name)
      (list 'program "niri" "validate" "--config")]
     [(string-suffix? ".scm" name)
@@ -153,8 +171,8 @@ is whelk's to read."
 (define (validate-config-contents name directory contents)
   "Return @code{#f} when @var{contents} may be written as @var{name}, else a reason.
 
-@var{directory} is where the file is going, and is only consulted to tell whelk's
-@file{settings.scm} from every other one.  A validator that is not installed
+@var{directory} is where the file is going, and is only consulted to tell one
+program's @file{settings.scm} from another's.  A validator that is not installed
 answers @code{#f}: the check is skipped, not failed, so a machine with only part
 of the stack still renders the rest."
   (let ((validator (validator-for name directory)))

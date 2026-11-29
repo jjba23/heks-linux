@@ -7,26 +7,23 @@
 ;;
 ;; The front end a keybinding runs to choose one picture from the palette's set.
 ;;
-;; Whelk owns the background: it draws it, rotates it, and remembers the picture
-;; a person picked as a GUI preference - an alist under
-;; @env{XDG_STATE_HOME}/whelk, written by its own picker.  What it does not
-;; have is a command-line verb for "set this one", and both a compositor binding
-;; and heks-toon's wall view want exactly that.  So this is that verb, and it is
-;; deliberately the smallest thing that could be one: it writes the same
-;; preference whelk's picker writes and asks the shell to re-read its settings.
+;; Skýla owns the background: it draws it, rotates it, and re-reads its settings
+;; file whenever it is saved.  What it does not have is a command-line verb for
+;; "set this one", and both a compositor binding and heks-toon's wall view want
+;; exactly that.  So this is that verb: it records the choice in the state file
+;; the Skýla renderer reads, and re-renders the settings file so the engine
+;; picks the new picture up on its own watch.
 ;;
 ;; It is a module rather than a generated script because it is logic - which
 ;; candidate is next, which one is not the one on screen - and logic in a string
-;; is logic nobody tests.  The launcher `wallpaper.scm' installs gives it three
+;; is logic nobody tests.  The launcher `wallpaper.scm' installs gives it two
 ;; paths through the environment; everything below is testable in a temporary
 ;; directory with no session and no compositor.
 ;;
-;; The state file is written beside whelk's preference because heks-toon reads
-;; it to mark the current picture in its grid.  Two records of one choice is one
-;; too many, and the alternative was teaching another repository to read whelk's
-;; alist; the file is one line, and it is written after the preference, so the
-;; shell is always the thing that is right.
-;;
+;; The state file is one absolute path.  It is the single record of the choice:
+;; heks-toon reads it to mark the current picture in its grid, and the Skýla
+;; renderer reads it back as @code{#:current}.
+
 ;;; Code:
 
 (define-module (heks-linux wallpaper-shim)
@@ -35,6 +32,7 @@
   #:use-module (ice-9 rdelim)
   #:use-module (ice-9 textual-ports)
   #:use-module (srfi srfi-1)
+  #:use-module (heks-linux skyla)
   #:export (shim-main
             shim-candidates
             shim-current
@@ -45,9 +43,6 @@
 
 (define (shim-list-file)
   (getenv "HEKS_WALLPAPER_LIST"))
-
-(define (shim-preferences-file)
-  (getenv "HEKS_WALLPAPER_PREFERENCES"))
 
 (define (shim-state-file)
   (getenv "HEKS_WALLPAPER_STATE"))
@@ -71,23 +66,20 @@ would be worse than one that said there is nothing to choose."
                                             (reverse lines)
                                             (loop (cons line lines)))))))))))
 
-(define (read-preferences)
-  "Return whelk's preference alist for this settings file, or the empty list."
-  (let ((file (shim-preferences-file)))
+(define (shim-current)
+  "Return the picture Skýla is showing, or @code{#f}."
+  (let ((file (shim-state-file)))
     (if (or (not file) (not (file-exists? file)))
-      '()
+      #f
       (catch #t
              (lambda ()
                (call-with-input-file file
                                      (lambda (port)
-                                       (let ((value (read port)))
-                                         (if (list? value) value '())))))
-             (lambda _ '())))))
-
-(define (shim-current)
-  "Return the picture whelk is showing, or @code{#f}."
-  (let ((pair (assq 'wallpaper-selected (read-preferences))))
-    (and pair (cdr pair))))
+                                       (let ((line (read-line port)))
+                                         (and (not (eof-object? line))
+                                           (not (string=? line ""))
+                                           line)))))
+             (lambda _ #f)))))
 
 (define (ensure-directory! directory)
   (unless (file-exists? directory)
@@ -110,28 +102,33 @@ would be worse than one that said there is nothing to choose."
       (chmod temporary #o600)
       (rename-file temporary file))))
 
-(define (shim-remember! path)
-  "Record @var{path} as the picture whelk should show.
+(define (reload-engine!)
+  "Re-render Skýla's settings so the running engine reads the new picture.
 
-The preference is replaced rather than appended, because two entries for one key
-make the file's meaning depend on which one a reader happens to find first.  The
-write is atomic for the same reason every other write in this tree is: the shell
-watches that directory and may read the file the instant it changes."
-  (let* ((file (shim-preferences-file))
-         (old (read-preferences))
-         (without (filter (lambda (pair)
-                            (not (eq? (car pair) 'wallpaper-selected)))
-                          old))
-         (updated (cons (cons 'wallpaper-selected path) without)))
-    (write-atomically! file
-                       (with-output-to-string
-                        (lambda ()
-                          (write updated)
-                          (newline)))))
+Skýla watches its own settings file; a render is what a save is.  A failure is
+reported and swallowed: the state file is already written, and the next `maak
+install-skyla' renders the same choice."
+  (catch #t
+         (lambda ()
+           (install-skyla-config)
+           #t)
+         (lambda (key . args)
+           (format (current-error-port)
+                   "heks-wallpaper: could not re-render Skýla's settings: ~a~%"
+                   key)
+           #f)))
+
+(define (shim-remember! path)
+  "Record @var{path} as the picture Skýla should show.
+
+The state file is replaced rather than appended, and the write is atomic for the
+same reason every other write in this tree is: the engine may re-read the file
+the instant it changes."
   (let ((state (shim-state-file)))
     (when state
-      (write-atomically! state (string-append path "\n"))))
-  path)
+      (write-atomically! state (string-append path "\n")))
+    (reload-engine!)
+    path))
 
 (define (shim-step step)
   "Return the candidate @var{step} places after the current one, wrapping.
@@ -176,23 +173,13 @@ shuffle that repeats the current picture is a key that looks broken."
             (list-ref candidates (modulo (1+ seed) count))
             first-pick))])))
 
-(define (reload-shell!)
-  "Ask whelk to re-read its settings, when a session exists to ask."
-  (when (getenv "WAYLAND_DISPLAY")
-    (catch #t
-           (lambda ()
-             (system* "whelk" "--reload"))
-           (lambda (key . args)
-             (format (current-error-port)
-                     "heks-wallpaper: could not ask whelk to reload: ~a~%"
-                     key)))))
-
 (define (shim-main args)
   "Run one wallpaper command; return an exit status.
 
 The vocabulary is the previous engine's - @code{random}, @code{next},
 @code{prev}, @code{restore}, @code{set PATH}, @code{current}, @code{list} - so
-a keybinding or a program that called it keeps working after the port."
+a keybinding or a program that called it keeps working after the port.
+@code{restore} re-renders the settings without changing the choice."
   (let ((command (if (null? args) "random" (car args))))
     (cond
       [(member command '("-h" "--help" "help"))
@@ -208,7 +195,7 @@ a keybinding or a program that called it keeps working after the port."
                  (shim-candidates))
        0]
       [(string=? command "restore")
-       (reload-shell!)
+       (reload-engine!)
        0]
       [(string=? command "set")
        (cond
@@ -222,7 +209,6 @@ a keybinding or a program that called it keeps working after the port."
          [else
            (shim-remember! (cadr args))
            (format #t "wallpaper: ~a~%" (cadr args))
-           (reload-shell!)
            0])]
       [else
         (let ((choice (cond
@@ -238,7 +224,6 @@ a keybinding or a program that called it keeps working after the port."
             [else
               (shim-remember! choice)
               (format #t "wallpaper: ~a~%" choice)
-              (reload-shell!)
               0]))])))
 
 (define (main args)

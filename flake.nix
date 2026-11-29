@@ -20,8 +20,14 @@
 
       packages = eachSystem (system: {
         heks-toon = nix-jointhefreeworld.packages.${system}.heks-toon;
-        whelk = nix-jointhefreeworld.packages.${system}.whelk;
         lambdock = nix-jointhefreeworld.packages.${system}.lambdock;
+        balkr = nix-jointhefreeworld.packages.${system}.balkr;
+        gagn = nix-jointhefreeworld.packages.${system}.gagn;
+        gna = nix-jointhefreeworld.packages.${system}.gna;
+        hittir = nix-jointhefreeworld.packages.${system}.hittir;
+        kveld = nix-jointhefreeworld.packages.${system}.kveld;
+        loka = nix-jointhefreeworld.packages.${system}.loka;
+        skyla = nix-jointhefreeworld.packages.${system}.skyla;
       });
     };
 }

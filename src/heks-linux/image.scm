@@ -59,7 +59,14 @@
   #:use-module (heks-linux session)
   #:use-module (heks-linux user-settings)
   #:use-module (heks-linux waybar)
-  #:use-module (heks-linux whelk)
+  #:use-module (heks-linux balkr)
+  #:use-module (heks-linux gagn)
+  #:use-module (heks-linux gna)
+  #:use-module (heks-linux hittir)
+  #:use-module (heks-linux kveld)
+  #:use-module (heks-linux loka)
+  #:use-module (heks-linux skyla)
+  #:use-module (heks-linux wallpaper)
   #:use-module (ice-9 format)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-13)
@@ -430,10 +437,28 @@ the dock this desktop's shelf rather than lambdock's fallback."
      (parameterize ((niri-config-dir (format #f "~a/.config/niri" dir))
                     (niri-script-dir (format #f "~a/.local/bin" dir))
                     (kitty-config-dir (format #f "~a/.config/kitty" dir))
-                    (whelk-config-dir (format #f "~a/.config/whelk" dir))
-                    (whelk-script-dir (format #f "~a/.local/bin" dir))
-                    ;; The bar and the launcher a machine without whelk draws
-                    ;; with, and the two session files both shells read.
+                    (balkr-config-dir (format #f "~a/.config/balkr" dir))
+                    (gagn-config-dir (format #f "~a/.config/gagn" dir))
+                    (gna-config-dir (format #f "~a/.config/gna" dir))
+                    (hittir-config-dir (format #f "~a/.config/hittir" dir))
+                    (kveld-config-dir (format #f "~a/.config/kveld" dir))
+                    (loka-config-dir (format #f "~a/.config/loka" dir))
+                    (skyla-config-dir (format #f "~a/.config/skyla" dir))
+                    (wallpaper-script-dir (format #f "~a/.local/bin" dir))
+                    ;; The wallpaper set and the current picture are paths the
+                    ;; installed account will use, not paths on the build
+                    ;; machine: the catalogue is the target home's, and the
+                    ;; state file does not exist yet, so the image starts at the
+                    ;; first picture instead of the builder's last choice.
+                    (wallpaper-catalog-dir
+                     (format #f "~a/.config/digital-art-dreams"
+                             (image-user-home)))
+                    (wallpaper-state-dir
+                     (format #f "~a/.local/state/heks-linux"
+                             (image-user-home)))
+                    ;; The bar and the launcher a machine without the
+                    ;; collection draws with, and the two session files both
+                    ;; shells read.
                     (waybar-config-dir (format #f "~a/.config/waybar" dir))
                     (waybar-system-menu-dir (format #f "~a/.local/bin" dir))
                     (waybar-media-menu-dir (format #f "~a/.local/bin" dir))
@@ -458,7 +483,14 @@ the dock this desktop's shelf rather than lambdock's fallback."
                     (session-path-dir (format #f "~a/.config/environment.d" dir)))
        (install-niri-config)
        (install-kitty-config)
-       (install-whelk-config)
+       (install-balkr-config)
+       (install-gagn-config)
+       (install-gna-config)
+       (install-hittir-config)
+       (install-kveld-config)
+       (install-loka-config)
+       (install-skyla-config)
+       (install-wallpaper-config)
        (install-waybar-config)
        (install-rofi-config)
        (install-labwc-config)
@@ -505,8 +537,20 @@ the dock this desktop's shelf rather than lambdock's fallback."
                "the compositor's configuration, before a store can render it")
          (cons (image-home-path ".config/kitty/kitty.conf")
                "the terminal's settings, for the first window")
-         (cons (image-home-path ".config/whelk/settings.scm")
-               "the shell's settings, for the account that starts it")
+         (cons (image-home-path ".config/balkr/settings.scm")
+               "the bar's settings, for the account that starts it")
+         (cons (image-home-path ".config/gagn/settings.scm")
+               "the desktop cards' settings")
+         (cons (image-home-path ".config/gna/settings.scm")
+               "the notification daemon's settings")
+         (cons (image-home-path ".config/hittir/settings.scm")
+               "the launcher's settings")
+         (cons (image-home-path ".config/kveld/settings.scm")
+               "the night light's settings")
+         (cons (image-home-path ".config/loka/settings.scm")
+               "the lock screen's settings")
+         (cons (image-home-path ".config/skyla/settings.scm")
+               "the wallpaper engine's settings")
          ;; The rest of the session's surfaces, rendered by the modules that
          ;; render every other file of the desktop: the second session the
          ;; prompt offers, the notifications, the toolkit and the dock.  Each
@@ -536,13 +580,13 @@ the dock this desktop's shelf rather than lambdock's fallback."
          (cons (image-home-path
                 (format #f ".config/lambdock/~a" (lambdock-settings-filename)))
                "the dock's definition")
-         ;; The bar and the launcher a machine without whelk draws with: the
-         ;; session starts Waybar when whelk is not installed, and Rofi is what
-         ;; its launcher key opens.
+         ;; The bar and the launcher a machine without the collection draws
+         ;; with: the session starts Waybar when Bálkr is not installed, and Rofi
+         ;; is what its launcher key opens.
          (cons (image-home-path ".config/waybar/config.jsonc")
-               "the bar, for a machine without the shell")
+               "the bar, for a machine without the collection")
          (cons (image-home-path ".config/rofi/config.rasi")
-               "the launcher, for a machine without the shell")
+               "the launcher, for a machine without the collection")
          ;; The two session files: the portal's back ends - GNOME's segfaults
          ;; under Niri on Debian - and the PATH that reaches ~/.local/bin.
          (cons (image-home-path ".config/xdg-desktop-portal/niri-portals.conf")
@@ -586,7 +630,13 @@ the dock this desktop's shelf rather than lambdock's fallback."
 ;; before this is a desktop that boots to a bar-less session.
 (define image-rendered-paths
   '((".config/niri/config.kdl" . "the compositor's configuration")
-    (".config/whelk/settings.scm" . "the shell's configuration")
+    (".config/balkr/settings.scm" . "the bar's configuration")
+    (".config/gagn/settings.scm" . "the desktop cards' configuration")
+    (".config/gna/settings.scm" . "the notification daemon's configuration")
+    (".config/hittir/settings.scm" . "the launcher's configuration")
+    (".config/kveld/settings.scm" . "the night light's configuration")
+    (".config/loka/settings.scm" . "the lock screen's configuration")
+    (".config/skyla/settings.scm" . "the wallpaper engine's configuration")
     ;; The surfaces the prompt's sessions and their programs start with: a
     ;; render that wrote the tiling session and stopped there leaves the second
     ;; one with no keybindings, the notifications at mako's defaults and the
@@ -600,12 +650,14 @@ the dock this desktop's shelf rather than lambdock's fallback."
     (".local/share/icons/Tela" . "the icon themes")
     (".local/bin/heks-wallpaper" . "the wallpaper engine")))
 
-;; What a finished setup must have on the account's PATH.  The three heks
+;; What a finished setup must have on the account's PATH.  The collection's
 ;; programs are here because they arrive from the same flake and are what the
-;; session is used with: a render that installed the shell and not the dock
+;; session is used with: a render that installed the bar and not the dock
 ;; leaves a desktop one edge emptier than the one this tree describes.
 (define image-rendered-commands
-  '("guix" "maak" "whelk" "lambdock" "heks-toon"))
+  '("guix" "maak"
+    "balkr" "gagn" "gna" "hittir" "kveld" "loka" "skyla"
+    "lambdock" "heks-toon"))
 
 ;; ===========================================
 ;; The packages
@@ -679,17 +731,18 @@ the dock this desktop's shelf rather than lambdock's fallback."
 
 ;; The packages this project builds for Void, rather than fetches.
 ;;
-;; whelk, lambdock and maak are Void packages in their own trees, and this
-;; repository keeps the copies it builds in `packaging/void/' - see
+;; The collection's programs and maak are Void packages in their own trees, and
+;; this repository keeps the copies it builds in `packaging/void/' - see
 ;; `maak xbps-build', which leaves the built .xbps files in `dist/xbps'.  The
 ;; build installs whatever it finds there, so an image made after that task
-;; carries the shell, the dock and the task runner on the medium, and in the
-;; system the medium installs, instead of fetching them from the two stores after
-;; the disk is written.
+;; carries the bar, the cards, the notification daemon, the launcher, the night
+;; light, the lock screen, the wallpaper engine, the dock and the task runner on
+;; the medium, and in the system the medium installs, instead of fetching them
+;; from the two stores after the disk is written.
 ;;
 ;; Nothing here is required.  A build that did not run `maak xbps-build` has no
 ;; directory to read, and is exactly the image it was before: the render fills the
-;; shell and the dock from the Nix list, which is what every other machine does.
+;; desktop from the Nix list, which is what every other machine does.
 (define image-xbps-dir
   (make-parameter "dist/xbps"))
 
@@ -1122,12 +1175,13 @@ install -d -o ~a -g users ~a/Hacking
 ~a
 chown -R ~a:users ~a/Hacking
 
-# The session's own programs are not here.  whelk, Lambdock and heks-toon are
-# packages this repository builds - `packaging/void/', installed by the medium
-# when it was built after `maak xbps-build' - and none of them is on the Nix
-# list, so there is nothing to override: the machine has them from its own
-# package manager, which is what upgrades them, and a store plays no part in a
-# session starting.
+# The session's own programs are not here.  The bar, the cards, the notification
+# daemon, the launcher, the night light, the lock screen, the wallpaper engine,
+# Lambdock and heks-toon are packages this repository builds -
+# `packaging/void/', installed by the medium when it was built after
+# `maak xbps-build' - and none of them is on the Nix list, so there is nothing to
+# override: the machine has them from its own package manager, which is what
+# upgrades them, and a store plays no part in a session starting.
 "
              (heks-linux-hostname)
              (heks-linux-language)
@@ -1392,14 +1446,14 @@ if ! chroot \"$work\" xbps-install -Suy --yes $packages; then
 fi
 
 echo \"==> the packages this collection builds\"
-# whelk, lambdock and maak are Void packages, and `maak xbps-build' leaves the
-# .xbps files beside the build rather than in a repository anywhere: they are
-# installed here, into the target, so the medium carries the shell and the dock
-# and the system it installs keeps them with the distribution's own package
-# manager.  A build that did not run that task has nothing to install, and this
-# says so rather than packing a machine whose bar, dock and runner are absent:
-# `maak: command not found' is what a person met on a system installed from a
-# medium built that way.
+# The collection's programs and maak are Void packages, and `maak xbps-build'
+# leaves the .xbps files beside the build rather than in a repository anywhere:
+# they are installed here, into the target, so the medium carries the desktop's
+# programs and the system it installs keeps them with the distribution's own
+# package manager.  A build that did not run that task has nothing to install,
+# and this says so rather than packing a machine whose bar, dock and runner are
+# absent: `maak: command not found' is what a person met on a system installed
+# from a medium built that way.
 if [ -d \"$checkout/~a\" ] && [ -n \"$(ls \"$checkout/~a\"/*.xbps 2>/dev/null || true)\" ]; then
     install -d \"$work/tmp/heks-xbps\"
     cp \"$checkout/~a\"/*.xbps \"$work/tmp/heks-xbps/\"
@@ -1419,7 +1473,7 @@ if [ -d \"$checkout/~a\" ] && [ -n \"$(ls \"$checkout/~a\"/*.xbps 2>/dev/null ||
         done'
     rm -rf \"$work/tmp/heks-xbps\"
 else
-    echo \"==> no collection packages: $checkout/~a is empty, so this image carries no maak, whelk, lambdock or heks-toon\" >&2
+    echo \"==> no collection packages: $checkout/~a is empty, so this image carries no maak or desktop programs (balkr, gagn, gna, hittir, kveld, loka, skyla, lambdock, heks-toon)\" >&2
     echo \"    build them first with: maak xbps-build\" >&2
 fi
 
@@ -2407,7 +2461,7 @@ fi
 # distribution's is the one the session starts: an older one, upgraded by a store
 # instead of by the machine's own package manager.  So the profile copies go, and
 # nothing else in the profile is touched.
-for program in whelk lambdock heks-toon; do
+for program in balkr gagn gna hittir kveld loka skyla lambdock heks-toon; do
     if \"$nix_bin\" --extra-experimental-features 'nix-command flakes' \\
            profile list 2>/dev/null | grep -Eq \"^Name: +$program$\"; then
         log \"removing the Nix copy of $program: its package is the one that upgrades\"

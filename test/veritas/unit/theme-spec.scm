@@ -25,7 +25,7 @@
   #:use-module (heks-linux palette)
   #:use-module (heks-linux user-settings)
   #:use-module (heks-linux niri)
-  #:use-module (heks-linux whelk)
+  #:use-module (heks-linux balkr)
   #:use-module (heks-linux waybar)
   #:use-module (heks-linux rofi)
   #:use-module (heks-linux mako)
@@ -47,7 +47,7 @@
 ;; The surfaces whose colours are the palette's, as the (module function) pair
 ;; `maak install-theme' renders them.  A surface belongs here when its output
 ;; contains a colour or a theme chosen from `(heks-linux-palette)'; the surfaces
-;; that read a palette-derived file instead - the compositor, the shell, the
+;; that read a palette-derived file instead - the compositor, the bar, the
 ;; dock - watch it themselves and are not in this list.
 (define palette-surfaces
   '((mako mako)
@@ -81,7 +81,7 @@ the palette's.
                 (lambda ()
                   (string-join (serialize-kdl (niri-config #:palette palette))
                                "\n")))
-          (cons 'whelk (lambda () (whelk-config #:palette palette)))
+          (cons 'balkr (lambda () (balkr-config #:palette palette)))
           (cons 'waybar (bound (lambda () (waybar-style))))
           (cons 'rofi (bound (lambda () (rofi-theme))))
           (cons 'mako (lambda () (mako-config #:palette palette
@@ -124,7 +124,7 @@ the palette's.
                   palette-surfaces)))
 
     (test "A Palette Switch Reloads The Bars That Do Not Watch Their File"
-      ;; Niri, whelk and the dock see the file they read change.  Waybar and
+      ;; Niri, Bálkr and the dock see the file they read change.  Waybar and
       ;; mako do not: they are told, and a switch that writes their file and
       ;; does not tell them is a palette that landed everywhere but the bar.
       (let ((commands ((@@ (maak) palette-reload-commands))))

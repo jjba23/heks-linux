@@ -35,7 +35,7 @@ void is the ground she draws it on.
 | Who is it for?    | Power users, developers, researchers, engineers, Emacs people, and tinkerers who want a system they can read, shape, and reproduce. |
 | Official path     | Void Linux (runit, xbps) with Niri, Labwc and greetd, validated daily.     |
 | Second target     | Debian 13 or newer (systemd, apt): the same desktop, the distribution's own package names. |
-| Core stack        | GNU Guix, Guile Scheme, Maak, Niri, Labwc, whelk, Kitty, Lambdock, heks-toon. |
+| Core stack        | GNU Guix, Guile Scheme, Maak, Niri, Labwc, Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, Kitty, Lambdock, heks-toon. |
 | License           | MIT for code, documentation, and every font configuration in the tree.     |
 
 #+begin_quote
@@ -89,8 +89,8 @@ both are built from their own repositories, and Guix's installer stops at
 Neither is a step on Void.  [[file:docs/install-debian.org][The Debian page]]
 has the commands.
 
-Nix appears nowhere in those lines, and that is the point: whelk, Lambdock and
-heks-toon are packages this repository builds from the recipes under
+Nix appears nowhere in those lines, and that is the point: the desktop's
+programs are packages this repository builds from the recipes under
 ~packaging/~, so a session that draws with them needs no store running.  Nix is
 what the development tooling comes from, when you want it.
 
@@ -167,9 +167,10 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
 
 *** Desktop and session
 
-- Wayland-first environment: Niri scrollable tiling compositor, whelk — the
-  shell: bar, launcher, notifications, network and clipboard panels and the
-  lock screen — Lambdock, Emacs PGTK, Kitty, and friends.
+- Wayland-first environment: Niri scrollable tiling compositor, Bálkr (the bar),
+  gagn (the desktop cards), Gná (notifications), hittir (the launcher and
+  clipboard), kveld (the night light), loka (the lock screen), Skýla (the
+  wallpaper), Lambdock, Emacs PGTK, Kitty, and friends.
 - Rounded windows, soft shadows, spring-driven animations, and optional blur.
 - Clipboard history with a searchable picker: ~Mod+V~, or the clipboard glyph
   on the bar.
@@ -227,21 +228,21 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
 
 *** The launcher, the notifications and the dock
 
-- The shell is whelk, and its launcher is one overlay with one fuzzy matcher:
+- hittir is the launcher: one overlay with one fuzzy matcher:
   applications, windows, commands with completion, arithmetic, files, the web,
-  SSH hosts and menus. Every mode has a prefix or a key — ~Mod+Space~ or
-  ~Mod+/~ for applications, ~Mod+Tab~ for the window switcher — and the
-  applications mode is the desktop's search, one click away three times over:
-  the magnifier next to the clock, the search row of the shell menu, and
+  SSH hosts, the clipboard and menus. Every mode has a prefix or a key —
+  ~Mod+Space~ or ~Mod+/~ for applications, ~Mod+Tab~ for the window switcher —
+  and the applications mode is the desktop's search, one click away three times
+  over: the magnifier next to the clock, the search row of the session menu, and
   ~Mod+Space~.
-- The shell is also the notification daemon. Toasts arrive at the top right in
+- Gná is the notification daemon. Toasts arrive at the top right in
   the palette's own ink, a grouped centre keeps what they said, actions are
   buttons, and do-not-disturb is a switch rather than a mode in another
-  program's config file. A critical notification waits to be dismissed. The
-  shell draws its own material for every one of those surfaces, so the
+  program's config file. A critical notification waits to be dismissed. Gná
+  draws its own material for every one of those surfaces, so the
   compositor adds no shadow or blur behind them.
-- A keyboard reference, one page per application (Niri, Kitty, Emacs, whelk,
-  the bar), opens from the ~?~ button on the bar: one GTK4 window with the
+- A keyboard reference, one page per application (Niri, Kitty, Emacs, Bálkr,
+  hittir, Gná), opens from the ~?~ button on the bar: one GTK4 window with the
   walls and the palettes beside it, not a page in a browser.
 - Lambdock is the Wayland-native GTK4 dock: auto-hide, window tracking,
   indicators, popovers, and a palette-derived theme. Its Kitty entry uses
@@ -251,7 +252,8 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
 
 - A curated collection of gorgeous, modern, and accessible colour palettes —
   [[file:docs/palettes.org][every one of them listed here]].
-- One palette symbol drives GTK, dconf, the shell, Kitty, Lambdock, btop, and
+- One palette symbol drives GTK, dconf, the bar, the cards, the notifications,
+  Kitty, Lambdock, btop, and
   the matching wallpaper set. Emacs receives the matching theme through the
   Emacs bridge.
 - Change the palette from heks-toon with ~Mod+Shift+C~, from the bar's palette
@@ -265,7 +267,7 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
 - A wallpaper chooser that follows the palette: ~Mod+Shift+W~, or the picture
   glyph on the bar, opens the whole collection as one window with a large
   preview of whatever is selected, while ~Mod+Shift+B~ shuffles and ~Mod+L~
-  locks over whatever is currently on screen. Rotation is whelk's — ninety
+  locks over whatever is currently on screen. Rotation is Skýla's — ninety
   minutes by default — so the desktop turns over while you are working instead
   of overnight.
 
@@ -289,7 +291,7 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
 - Kotlin Language Server installation task for JetBrains users.
 - Generated API documentation from module docstrings.
 
-*** The whelk bar
+*** The Bálkr bar
 
 - A bar shaped like a classic menu bar, not a floating capsule: flush with the
   top edge, the full width of the screen, 32 pixels tall, with the machine's own
@@ -298,8 +300,9 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
 - The material under it is the wallpaper the compositor blurred, a veil tinted
   between the palette and a neutral grey, a lit top edge and a hairline at its
   foot - and there is no shadow, because a menu bar is the top of the screen.
-- Everything read once in a while - the load, the keyboard reference, the
-  wallpapers, the palettes, the characters, the keyboard layout, the brightness -
+- Everything read once in a while - the load, the disk, the temperature, the
+  keyboard reference, the wallpapers, the palettes, the night light, the
+  keyboard layout, the brightness -
   waits behind a chevron, so the clock stays where a menu bar puts it.
 - [[file:docs/bar.org][The bar, measured and argued through]].
 
@@ -318,7 +321,8 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
 
 - Package lists for both targets, curated rather than a pattern: the packages a
   session needs, in lists you can read and edit - xbps on Void, apt on Debian.
-- The desktop's own programs - whelk, Lambdock, heks-toon - as **native
+- The desktop's own programs - Bálkr, gagn, Gná, hittir, kveld, loka, Skýla,
+  Lambdock, heks-toon - as **native
   packages**, built from the recipes under ~packaging/~: ~maak xbps-build~ or
   ~maak deb-build~, then ~maak install-collection~.  No store is needed for a
   session to start, and the machine's own manager upgrades them.
@@ -481,7 +485,7 @@ maak validate                       # format, compile, test
 shape. To iterate on one spec:
 
 #+begin_src shell
-guile -L ./src -L ./test -c '((@ (veritas unit whelk-spec) spec))'
+guile -L ./src -L ./test -c '((@ (veritas unit desktop-spec) spec))'
 #+end_src
 
 CI runs ~maak ci~ and then ~maak deploy~ on every push to ~trunk~ through
@@ -534,7 +538,7 @@ docs, or sending a patch.
 ** Acknowledgements
 
 Heks stands on the shoulders of giants. Thank you to GNU, GNU Guix, Guile,
-Niri, whelk, Kitty, Lambdock, Maak, Veritas, Scriba, Documenta,
+Niri, Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, Kitty, Lambdock, Maak, Veritas, Scriba, Documenta,
 Emacs, MPD, RMPC, Cava, Tela icons, Adwaita, and the wider free software
 community.
 

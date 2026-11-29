@@ -109,10 +109,10 @@ the build finishes, beside the path of the artefact it belongs to.
   and =plymouth-quit= (which =config.sh= enables) is the other half of it:
   =plymouthd= starts in the initramfs and keeps the console until something quits
   it, or the login prompt is drawn underneath the logo.
-- *The shell*: whelk comes from Nix with the rest of the collection, since no
-  Void repository carries it.  The image carries =nix=, and the build fills the
-  store.
-- *The three projects*, cloned into =~/Hacking= at the branches the image was
+- *The desktop's programs*: Bálkr, gagn, Gná, hittir, kveld, loka, Skýla,
+  Lambdock and heks-toon are packages this repository builds, and the image
+  installs them; no Void repository carries them and no store is involved.
+- *The projects*, cloned into =~/Hacking= at the branches the image was
   built from.
 - *Nothing left to guess*: the last phase of the build asks whether every path
   and every command the desktop needs is there, and fails the build with the
@@ -135,7 +135,7 @@ the installer asks for root's and writes that instead.
 =(heks-linux platform)= makes the target a value.  =(target-libc 'musl)= picks
 the =x86_64-musl= architecture string and Void's musl repository, so the build
 is a parameter away - but it is refused today, before anything is written,
-because whelk and lambdock come from a glibc Nix flake and Flatpak is glibc-only.
+because the collection's programs and lambdock come from a glibc Nix flake and Flatpak is glibc-only.
 The refusal is a sentence at render time, not a login prompt that cannot start.
 
 * Building it
@@ -424,18 +424,24 @@ and the medium carries them when it was built after =maak xbps-build=.
 :CUSTOM_ID: void-packages
 :END:
 
-The shell, the dock, the keyboard window and the task runner are packages this
-repository builds.  whelk, Lambdock and Maak ship a template in their own trees -
-=packaging/void/template=, =packaging/voidlinux/template= and
-=packaging/voidlinux/template= respectively - heks-toon ships none, so its
-template is written here, and Void's own repositories carry none of the four
-(lambdock is there at 0.13.2, which is not the release this desktop is written
-against, and the rest are not there at all).  So this repository keeps the copies
-it builds, and Debian's too:
+The desktop's programs, the keyboard window and the task runner are packages this
+repository builds.  Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, Lambdock and Maak ship a template in their own trees -
+=packaging/voidlinux/template= for the ones that live there - heks-toon ships
+none, so its
+template is written here, and Void's own repositories carry none of the programs
+(lambdock is there at an older release, which is not the one this desktop is
+written against, and the rest are not there at all).  So this repository keeps the
+copies it builds, and Debian's too:
 
 | Package     | Void template                            | Debian packaging                        | What it is                                                    |
 |-------------+------------------------------------------+-----------------------------------------+---------------------------------------------------------------|
-| =whelk=     | =packaging/void/whelk/template=           | =packaging/debian/whelk/debian/=          | the bar, the launcher, the notification daemon and the lock screen |
+| =balkr=     | =packaging/void/balkr/template=           | =packaging/debian/balkr/debian/=          | the bar                                                       |
+| =gagn=      | =packaging/void/gagn/template=            | =packaging/debian/gagn/debian/=           | the desktop cards                                             |
+| =gna=       | =packaging/void/gna/template=             | =packaging/debian/gna/debian/=            | the notification daemon and centre                            |
+| =hittir=    | =packaging/void/hittir/template=          | =packaging/debian/hittir/debian/=         | the launcher, window switcher and clipboard                   |
+| =kveld=     | =packaging/void/kveld/template=           | =packaging/debian/kveld/debian/=          | the night light                                               |
+| =loka=      | =packaging/void/loka/template=            | =packaging/debian/loka/debian/=           | the lock screen                                               |
+| =skyla=     | =packaging/void/skyla/template=           | =packaging/debian/skyla/debian/=          | the wallpaper engine                                          |
 | =lambdock=  | =packaging/void/lambdock/template=        | =packaging/debian/lambdock/debian/=       | the dock                                                      |
 | =heks-toon= | =packaging/void/heks-toon/template=       | =packaging/debian/heks-toon/debian/=      | the keyboard reference, the wall chooser and the palette chooser |
 | =maak=      | =packaging/void/maak/template=            | =packaging/debian/maak/debian/=           | the task runner every other task is run with                  |

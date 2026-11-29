@@ -237,14 +237,15 @@ They come before the subcommand, which is where @command{nix} reads them.
 
 ;;; What is deliberately not here any more: the desktop's own programs.
 ;;;
-;;; whelk, Lambdock and heks-toon were on this list, which made a session depend
-;;; on a Nix store: a machine whose store was out of date, half-installed or
-;;; never installed had a bar-shaped hole in it.  They are packages this
-;;; repository builds for the machine's own manager instead - `packaging/void/'
-;;; and `packaging/debian/', with `maak xbps-build' or `maak deb-build' to build
-;;; them and `maak install-collection' to install them - so they upgrade with the
-;;; rest of the system and Nix is what it should have been all along: the place
-;;; the development tooling comes from.
+;;; The desktop's own programs were on this list once, which made a session
+;;; depend on a Nix store: a machine whose store was out of date, half-installed
+;;; or never installed had a bar-shaped hole in it.  The seven programs that
+;;; make the desktop now - balkr, gagn, gna, hittir, kveld, loka and skyla - are
+;;; packages this repository builds for the machine's own manager instead -
+;;; `packaging/void/' and `packaging/debian/', with `maak xbps-build' or `maak
+;;; deb-build' to build them and `maak install-collection' to install them - so
+;;; they upgrade with the rest of the system and Nix is what it should have been
+;;; all along: the place the development tooling comes from.
 ;;;
 ;;; The rule this list now follows is one sentence: if the desktop draws with it,
 ;;; it is a distribution (or this repository's) package; if the developer runs it,

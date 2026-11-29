@@ -65,7 +65,7 @@ maak validate
 shape. To iterate on one spec:
 
 #+begin_src shell
-guile -L ./src -L ./test -c '((@ (veritas unit whelk-spec) spec))'
+guile -L ./src -L ./test -c '((@ (veritas unit desktop-spec) spec))'
 #+end_src
 
 The runner understands a few environment variables:

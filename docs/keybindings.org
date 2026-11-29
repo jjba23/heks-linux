@@ -93,8 +93,7 @@ a stacking compositor has verbs a tiling one does not:
 | ~W-Shift+/~                    | Open the keyboard reference in heks-toon     |
 | ~W-Shift+b~                    | Shuffle the wallpaper                        |
 
-The bar along the bottom is the shell's Windows XP preset: ~WHELK_PRESET=xp~ in
-=~/.config/labwc/environment=, written by ~labwc-whelk-preset~.  It is the only
-shell this session starts - no dock - and its task buttons are blank for now:
-whelk reads niri, sway, Hyprland and X11 window lists, and labwc's is not one it
-reads yet.
+The bar along the top is Bálkr, the same bar the Niri session wears: ~labwc.scm~
+starts the same programs and exports no session-specific preset variable.  It is
+the only bar this session starts - no dock - and its task reading comes from
+~wlr-foreign-toplevel-management~, which LabWC publishes through wlroots.

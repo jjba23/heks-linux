@@ -7,21 +7,19 @@
 ;;
 ;; The palette's wallpaper set, and the front end that chooses from it.
 ;;
-;; The background is whelk's now.  The shell draws one layer surface per
-;; monitor, transitions between pictures, rotates through the collection on its
-;; own interval, remembers the picture a person picked as a GUI preference and
-;; opens `whelk --wallpaper-picker' for browsing.  That is a renderer, a
-;; scheduler and a picker in the program that already owns the layer surface the
-;; bar sits on, and having a second program set the same background was the one
-;; part of this desktop with two owners.
+;; The background is Skýla's now.  The engine draws one layer surface per
+;; monitor, transitions between pictures and rotates through the collection on
+;; its own interval.  That is a renderer and a scheduler in a program whose only
+;; job is the background, and having the bar draw it was the one part of this
+;; desktop with two owners.
 ;;
-;; What is left here is the half whelk cannot know: which pictures go with which
+;; What is left here is the half Skýla cannot know: which pictures go with which
 ;; palette.  Every palette curates a handful of images, and that
-;; mapping is this project's taste, not the shell's.  So the module owns the
+;; mapping is this project's taste, not the engine's.  So the module owns the
 ;; set, the interval as it is written down, and the one command a keybinding
-;; runs - and `heks-wallpaper' is a thin front end over whelk's preference file
-;; rather than an engine of its own.  A machine that never presses the shuffle
-;; key never starts it.
+;; runs - and `heks-wallpaper' records the picture a person picked where the
+;; Skýla renderer reads it back.  A machine that never presses the shuffle key
+;; never starts it.
 ;;
 ;;; Code:
 
@@ -48,8 +46,6 @@
                        wallpaper-fit
                        wallpaper-script-command
                        wallpaper-picker-command
-                       wallpaper-preferences-file
-                       wallpaper-whelk-form
                        wallpaper-candidates
                        wallpaper-candidates-file
                        wallpaper-candidates-filename
@@ -76,24 +72,24 @@
 (define wallpaper-script-dir
   (make-parameter (string-append %home-dir "/.local/bin")))
 
-;; The front end: the program a keybinding runs to say which picture the shell
-;; should be showing.  It is not the renderer - whelk is - and it exists because
+;; The front end: the program a keybinding runs to say which picture the engine
+;; should be showing.  It is not the renderer - Skýla is - and it exists because
 ;; a keybinding and heks-toon both want to name a picture without knowing how
-;; the shell keeps its preferences.
+;; the engine keeps its choice.
 (define wallpaper-script-filename
   (make-parameter "heks-wallpaper"))
 
 ;; How the image meets the screen: @code{fill} crops, @code{fit} letterboxes and
 ;; @code{stretch} distorts.  The words are the previous engine's, because a
 ;; machine's override should not have to learn a new vocabulary to mean the same
-;; thing; @code{wallpaper-fit} translates them into whelk's own policy.
+;; thing; @code{wallpaper-fit} translates them into Skýla's own policy.
 (define wallpaper-scaling
   (make-parameter "fill"))
 
 ;; Where the front end records the picture it chose, so heks-toon can show the
 ;; same one as current.  XDG_STATE_HOME is honoured, with the documented
-;; ~/.local/state fallback.  Whelk keeps its own copy in its preference file;
-;; this one is for the programs that read heks's state and not whelk's.
+;; ~/.local/state fallback.  It is the one record of the choice: the Skýla
+;; renderer reads it back as @code{#:current}.
 (define wallpaper-state-dir
   (make-parameter (let ((xdg (getenv "XDG_STATE_HOME")))
                     (string-append (if (and xdg
@@ -104,9 +100,9 @@
 
 ;; How often the wallpaper changes: ninety minutes, counted by the shell.
 ;;
-;; It is written the way a person says it and converted to the seconds whelk
+;; It is written the way a person says it and converted to the seconds Skýla
 ;; takes by @code{wallpaper-interval-seconds}.  The interval is the same one the
-;; systemd timer used to carry; what changed is who counts it - a shell that is
+;; systemd timer used to carry; what changed is who counts it - an engine that is
 ;; already running, rather than a unit that had to be taught the number.
 (define wallpaper-rotation-interval
   (make-parameter "1h30m"))
@@ -243,13 +239,13 @@
            (format #f "unknown palette selected: ~a, so there is no wallpaper set"
                    palette)))])))
 
-;; --- The engine whelk owns ---
+;; --- The engine Skýla owns ---
 ;;
-;; The background is drawn by whelk now: one layer surface per monitor, the
-;; transition, the rotation and the picker are its own, and `heks-wallpaper'
-;; is a front end over the shell's preference rather than a second renderer.
+;; The background is drawn by Skýla now: one layer surface per monitor, the
+;; transition and the rotation are its own, and `heks-wallpaper'
+;; is a front end over the chosen picture rather than a second renderer.
 ;; Two programs drawing one background is one program losing, and the one that
-;; should win is the one that also owns the bar over it.
+;; should win is the engine whose only job is the background.
 
 (define (wallpaper-script-command)
   "Return the absolute command a keybinding or a session startup runs.
@@ -259,9 +255,9 @@ this module's: the path a render measured is the path the key presses."
   (format #f "~a/~a" (wallpaper-script-dir) (wallpaper-script-filename)))
 
 (define (wallpaper-interval-seconds)
-  "Return @code{wallpaper-rotation-interval} in seconds, as whelk counts time.
+  "Return @code{wallpaper-rotation-interval} in seconds, as Skýla counts time.
 
-The parameter is written the way a person says it - @code{\"1h30m\"} - and whelk
+The parameter is written the way a person says it - @code{\"1h30m\"} - and Skýla
 takes an integer.  A bare number is read as seconds, so a machine that always
 wanted the simple thing can write one."
   (let* ((text (format #f "~a" (wallpaper-rotation-interval)))
@@ -284,7 +280,7 @@ wanted the simple thing can write one."
             (if (zero? total) 5400 total)))))))
 
 (define (wallpaper-fit)
-  "Return whelk's fit policy matching @code{wallpaper-scaling}.
+  "Return Skýla's fit policy matching @code{wallpaper-scaling}.
 
 The parameter keeps the words the previous engine used, because a machine's
 override should not have to learn a new vocabulary to mean the same thing:
@@ -295,11 +291,11 @@ override should not have to learn a new vocabulary to mean the same thing:
     [else 'cover]))
 
 (define (wallpaper-picker-command)
-  "Return the command that opens whelk's own wallpaper picker.
+  "Return the command that opens the wallpaper picker.
 
-heks-toon's wall view is a second way into the same collection; this is the one
-the compositor binds and the bar's picture glyph opens in a click."
-  "whelk --wallpaper-picker")
+heks-toon's wall view is the picker now: Skýla has no picker of its own, and the
+grid of the palette's own pictures is a card this desktop already draws."
+  "heks-toon walls")
 
 (define (wallpaper-shim-dir)
   "Return the directory the front end and its candidate list live in."
@@ -310,50 +306,12 @@ the compositor binds and the bar's picture glyph opens in a click."
 (define wallpaper-candidates-filename
   (make-parameter "heks-wallpaper.list"))
 
-(define (wallpaper-preferences-file)
-  "Return the GUI preference file whelk keeps for its settings.
-
-Whelk writes one override file per settings file, under
-@env{XDG_STATE_HOME}/whelk, and the wallpaper a person picked is one of those
-overrides.  The front end writes the same file the picker does, so a picture
-chosen from a keybinding and one chosen from the picker are remembered the same
-way."
-  (let ((xdg (getenv "XDG_STATE_HOME")))
-    (format #f "~a/whelk/preferences-settings.scm"
-            (if (and xdg (not (string=? xdg "")))
-              xdg
-              (format #f "~a/.local/state" %home-dir)))))
-
-(define (wallpaper-whelk-form)
-  "Return the @code{(wallpaper-settings ...)} form for whelk's settings file.
-
-The form is returned as data, not text, so it is spliced into the generated
-settings program the way every other whelk setting is - one printer, one
-escape.  The collection is the palette's own: the same handful of pictures the
-previous engine rotated through, now rotated by the shell that draws them."
-  (let ((paths (wallpapers)))
-    `(wallpaper-settings #:enabled? #t
-                         #:paths (list ,@(map (lambda (path)
-                                                path)
-                                              paths))
-                         #:interval ,(wallpaper-interval-seconds)
-                         #:shuffle? #t
-                         #:animation 'crossfade
-                         #:animation-duration 1200
-                         #:fit ',(wallpaper-fit)
-                         #:ken-burns? #f
-                         #:video? #t
-                         #:mute-video? #t
-                         #:picker-width 1100
-                         #:picker-height 720
-                         #:picker-columns 4)))
-
 (define (wallpaper-candidates)
   "Return every picture the palette set names, absolute and sorted.
 
 The list file is what the front end reads, so it is written from the same
-function the whelk settings are: a keybinding cannot walk a collection the shell
-is not rotating."
+function the Skýla settings are: a keybinding cannot walk a collection the
+engine is not rotating."
   (sort (wallpapers) string<?))
 
 (define (wallpaper-candidates-file)
@@ -383,16 +341,14 @@ session's environment, not with this module's."
          ";;"
          ";; auto-generated by heks-linux, DO NOT EDIT!"
          ";;"
-         ";; whelk draws the background, rotates it and owns the picker; this"
-         ";; program only says which picture the shell should be showing."
+         ";; Skýla draws the background and rotates it; this program only says"
+         ";; which picture the engine should be showing."
          (format #f "(set! %load-path (cons ~s %load-path))"
                  (format #f "~a/src" (clone-dir-absolute)))
          "(use-modules (heks-linux wallpaper-shim))"
          (format #f "(setenv \"HEKS_WALLPAPER_LIST\" ~s)"
                  (format #f "~a/~a" (wallpaper-shim-dir)
                          (wallpaper-candidates-filename)))
-         (format #f "(setenv \"HEKS_WALLPAPER_PREFERENCES\" ~s)"
-                 (wallpaper-preferences-file))
          (format #f "(setenv \"HEKS_WALLPAPER_STATE\" ~s)"
                  (format #f "~a/wallpaper" (wallpaper-state-dir)))
          "(main (command-line))")
@@ -405,7 +361,7 @@ Local overrides are read from
 @code{$XDG_CONFIG_HOME/heks-linux/wallpaper-settings.scm} first, so a machine
 can pin the collection, the interval or the fit without touching the module.
 
-The old engine was a systemd timer around a script that started swaybg.  Whelk
+The old engine was a systemd timer around a script that started swaybg.  Skýla
 draws the background itself now, so all three are retired here: the units are
 disabled and removed rather than left to fire a script this configuration no
 longer writes, and the renderer is not started by anything any more.  A
@@ -430,7 +386,7 @@ remove the stale files."
       (when (file-exists? timer)
         ;; The timer was a systemd user unit.  Under runit there is no
         ;; systemctl to ask - calling one aborted the whole install - so only
-        ;; the stale file is removed, and whelk's own rotation is the answer
+        ;; the stale file is removed, and Skýla's own rotation is the answer
         ;; this tree renders instead.
         (when (eq? (user-service-manager) 'user-manager)
           (catch #t

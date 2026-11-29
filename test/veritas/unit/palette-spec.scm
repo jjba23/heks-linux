@@ -45,10 +45,10 @@ quotes are stripped here before the accent is handed to @code{tela-icon-theme}."
     (string->symbol (substring quoted 1 (1- (string-length quoted))))))
 
 ;; The palette getters that expose an app's own background opacity.  The bar is
-;; whelk's; the terminal is Kitty's.
+;; Bálkr's; the terminal is Kitty's.
 (define opacity-getters
   (list get-terminal-opacity
-        get-whelk-opacity
+        get-surface-opacity
         get-mako-opacity))
 
 (define (non-golden-gate-palettes)
@@ -192,8 +192,8 @@ quotes are stripped here before the accent is handed to @code{tela-icon-theme}."
         "Each palette must declare a 0-1 opacity for the terminal and the bar"))
 
     (test "Every Palette Carries The Shell's Four Alphas"
-      ;; One alpha per surface that draws over the wallpaper: whelk's bar, the
-      ;; Waybar bar a machine without whelk draws with, Rofi's launcher panel
+      ;; One alpha per surface that draws over the wallpaper: Bálkr's bar, the
+      ;; Waybar bar a machine without it draws with, Rofi's launcher panel
       ;; and mako's notification banner.  They are palette properties rather
       ;; than application defaults, so a theme that wants more of the picture
       ;; to show through lowers them together - and a palette that lost one

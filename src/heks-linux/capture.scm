@@ -792,7 +792,7 @@ high profiles ffmpeg would otherwise pick."
 (define (capture-edit-commands)
   (script-text
    ""
-   "# The modal questions, answered in a dialog.  Whelk's launcher is the"
+   "# The modal questions, answered in a dialog.  hittir's launcher is the"
    "# shell's menu and is asynchronous: it opens, runs a row's command and"
    "# returns, so it cannot hand a value back to this script.  Zenity is the"
    "# dialog toolkit the desktop's package list already carries."

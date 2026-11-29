@@ -194,9 +194,9 @@ Nothing in the package list is Niri itself: a machine that logs in before
 [[#debian-niri][building it]] gets the floating session and a greyed-out entry for the tiling
 one.
 
-** 6. Build and install the shell, the dock and the keyboard reference
+** 6. Build and install the desktop's programs, the dock and the keyboard reference
 
-whelk, Lambdock and heks-toon are not Debian packages, so this repository carries
+Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, Lambdock and heks-toon are not Debian packages, so this repository carries
 their Debian packaging and builds them on the machine that will run them:
 
 #+begin_src shell
@@ -354,7 +354,7 @@ fc-list | grep -Ei 'Font Awesome 6|Symbols Nerd'
 the boxes until it is restarted - =pkill waybar=, or log out and back in.
 [[file:configuration.org][Configuration and customization]] has the family list
 the bar asks for, which is what makes either face enough, and
-=(whelk-icon-font ...)= for the shell's own.
+=(balkr-icon-font ...)= for the shell's own.
 
 *** The portal's back end
 :PROPERTIES:

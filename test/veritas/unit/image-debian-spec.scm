@@ -183,7 +183,11 @@
               (format #f "~a/config/includes.chroot/usr/local/lib/heks-linux/~a/~a"
                       dir (image-home-dir) file))
              #:name (string-append file " travels on the medium")))
-         '(".config/niri/config.kdl" ".config/whelk/settings.scm"
+         '(".config/niri/config.kdl"
+           ".config/balkr/settings.scm" ".config/gagn/settings.scm"
+           ".config/gna/settings.scm" ".config/hittir/settings.scm"
+           ".config/kveld/settings.scm" ".config/loka/settings.scm"
+           ".config/skyla/settings.scm"
            ".config/waybar/config.jsonc" ".config/labwc/rc.xml"
            ".config/mako/config" ".config/gtk-3.0/settings.ini"
            ".config/lambdock/settings.scm")))
@@ -206,12 +210,12 @@
              (built (string-append dir "-built")))
         (system* "rm" "-rf" dir built)
         (mkdir built)
-        (call-with-output-file (format #f "~a/whelk-1.0_amd64.deb" built)
+        (call-with-output-file (format #f "~a/balkr-1.0_amd64.deb" built)
                                (lambda (port) (display "not really a package" port)))
         (parameterize ((debian-deb-source built))
           (install-debian-image-config #:dir dir))
         (assert-true (file-exists?
-                      (format #f "~a/config/includes.chroot~a/whelk-1.0_amd64.deb"
+                      (format #f "~a/config/includes.chroot~a/balkr-1.0_amd64.deb"
                               dir (debian-deb-dir)))
           #:name "The .deb is in the medium, in the directory the help names")))))
 

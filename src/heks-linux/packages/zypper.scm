@@ -121,9 +121,9 @@
   ;; what a live image has to carry to boot into the desktop rather than into a
   ;; prompt.
   ;;
-  ;; The bar is not here: the shell that draws it is whelk, which no openSUSE
-  ;; repository carries, so it comes from `packages/nix.scm' with the rest of
-  ;; the collection.
+  ;; The bar is not here: the bar is Bálkr, which no openSUSE repository
+  ;; carries, so it comes from this repository's own `packaging/' with the rest
+  ;; of the collection.
   (make-parameter '(NetworkManager
                     emacs
                     fontconfig
@@ -227,7 +227,8 @@
   ;; rustup is deliberately not here: openSUSE's cargo provides `rust+cargo',
   ;; which rustup conflicts with, so a machine installs one toolchain manager or
   ;; the other and zypper stops on the pair.  The projects that pin a channel
-  ;; (lambdock, whelk) get their toolchain from their own Guix manifests, and
+  ;; (lambdock, balkr, gagn, gna, hittir, kveld, loka and skyla) get their
+  ;; toolchain from their own Guix manifests, and
   ;; rust-analyzer, clippy and rustfmt come from packages/nix.scm.
   (make-parameter '(cargo
                     cargo-audit

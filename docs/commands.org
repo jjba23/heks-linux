@@ -28,10 +28,16 @@ are grouped below.
 | ~maak users-check~        | Render every declared home and report the difference, read-only. |
 | ~maak install-heks-tools~ | Install ~heks-audit~, ~heks-pins~, ~heks-update~, ~heks-describe~, ~heks-profile~ and ~heks-users~. |
 | ~maak install-labwc~      | Write the floating session's configuration. |
-| ~maak install-whelk~       | Render =~/.config/whelk/settings.scm= and the session menu script.      |
+| ~maak install-balkr~       | Render =~/.config/balkr/settings.scm= (the bar).                        |
+| ~maak install-gagn~        | Render =~/.config/gagn/settings.scm= (the desktop cards).               |
+| ~maak install-gna~         | Render =~/.config/gna/settings.scm= (the notifications).                |
+| ~maak install-hittir~      | Render =~/.config/hittir/settings.scm= (the launcher).                  |
+| ~maak install-kveld~       | Render =~/.config/kveld/settings.scm= (the night light).                |
+| ~maak install-loka~        | Render =~/.config/loka/settings.scm= (the lock screen).                 |
+| ~maak install-skyla~       | Render =~/.config/skyla/settings.scm= (the wallpaper).                  |
 | ~maak install-kitty~       | Render =~/.config/kitty/kitty.conf=.                                   |
 | ~maak install-eca~         | Install the ECA terminal client and the config it shares with Emacs.  |
-| ~maak install-lambdock~    | Install Lambdock from the pinned flake and render its settings and stylesheet. |
+| ~maak install-lambdock~    | Install Lambdock from the packages built here and render its settings and stylesheet. |
 | ~maak install-btop~        | Render the btop configuration.                                         |
 | ~maak install-fastfetch~   | Render the fastfetch configuration.                                    |
 | ~maak install-git~         | Render the Git config and includeIf identities.                        |
@@ -94,7 +100,7 @@ do if it is interrupted.
 | ~maak install-apt~     | Install the Debian system package set (Debian 13 and newer). |
 | ~maak update-apt~      | Refresh apt's indexes and upgrade, without removing a package. |
 | ~maak install-flatpak~ | Install the Flatpak application set.                       |
-| ~maak install-collection~ | Install whelk, Lambdock and heks-toon from the packages built here. |
+| ~maak install-collection~ | Install Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, Lambdock and heks-toon from the packages built here. |
 | ~maak xbps-build~      | Build the collection's Void packages into ~dist/xbps~.      |
 | ~maak deb-build~       | Build the collection's Debian packages into ~dist/deb~ (Debian). |
 | ~maak install-nix-packages~ | Install the development tooling the distribution does not carry. |

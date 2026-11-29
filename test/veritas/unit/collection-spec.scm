@@ -8,8 +8,8 @@
 ;; Unit tests for (heks-linux packages collection): the two packagings of the
 ;; collection's programs.
 ;;
-;; The thing under test is not a renderer, it is an agreement.  whelk, Lambdock,
-;; heks-toon and Maak are programs of their own, and each is packaged twice - once
+;; The thing under test is not a renderer, it is an agreement.  The collection's
+;; programs and Maak are programs of their own, and each is packaged twice - once
 ;; for Void, once for Debian - so the failure this suite is written against is the
 ;; two drifting apart: a version bumped in one and not the other, a checksum that
 ;; no longer names the archive, a package this tree builds for one distribution
@@ -124,9 +124,9 @@
       ;; The recipe is what a Void build and a Debian build share: a Rust program
       ;; is a cargo one, a C program with a Meson build is a meson one, and a
       ;; recipe that says otherwise fails at its first command.
-      (assert-true (contains? (contents "packaging/void/whelk/template")
-                              "cargo build --release")
-        #:name "whelk is built with cargo")
+      (assert-true (contains? (contents "packaging/void/balkr/template")
+                              "build_style=cargo")
+        #:name "Bálkr is built with cargo")
       (assert-true (contains? (contents "packaging/void/lambdock/template")
                               "cargo")
         #:name "Lambdock is built with cargo")
@@ -151,24 +151,26 @@
         #:name "A manager this tree does not package for is refused"))
     (test "The Runner Is Not Installed By The Runner"
       ;; `maak deb-build' builds Maak's package too, and a machine that already
-      ;; runs it does not need a second copy from apt - the other three are what
-      ;; a desktop is missing.
-      (assert-equal #:expect '("dist/deb/heks-toon_0.3.9-1_amd64.deb"
-                               "dist/deb/lambdock_2.3.3-1_amd64.deb"
-                               "dist/deb/whelk_0.53.1-1_amd64.deb")
-        #:got (collection-files-for-desktop
-               '("dist/deb/maak_1.6.1-1_amd64.deb"
-                 "dist/deb/heks-toon_0.3.9-1_amd64.deb"
-                 "dist/deb/lambdock_2.3.3-1_amd64.deb"
-                 "dist/deb/whelk_0.53.1-1_amd64.deb"))
-        #:name "The desktop's three are installed, the runner is left alone"))
+      ;; runs it does not need a second copy from apt - the desktop's programs are
+      ;; what a desktop is missing.
+      (let ((files (collection-files-for-desktop
+                    '("dist/deb/maak_1.6.1-1_amd64.deb"
+                      "dist/deb/balkr_0.8.4-1_amd64.deb"
+                      "dist/deb/lambdock_2.3.4-1_amd64.deb"
+                      "dist/deb/heks-toon_0.3.9-1_amd64.deb"))))
+        (assert-equal #:expect 3 #:got (length files)
+          #:name "The desktop's programs are installed, the runner is left alone")
+        (assert-true (not (eq? #f (member "dist/deb/balkr_0.8.4-1_amd64.deb" files)))
+          #:name "The bar is one of them")
+        (assert-true (eq? #f (member "dist/deb/maak_1.6.1-1_amd64.deb" files))
+          #:name "And the runner is not")))
     (test "A Directory That Is Not There Is No Packages"
       (assert-equal #:expect '()
         #:got (collection-built-files 'apt #:directory "/nonexistent/heks")
         #:name "An unbuilt tree is a task that says so, not an error here"))
     (test "Only The Files The Manager Installs Are Listed"
       (let* ((directory (format #f "/tmp/heks-collection-spec-~a" (getpid)))
-             (deb (format #f "~a/whelk_0.53.1-1_amd64.deb" directory)))
+             (deb (format #f "~a/balkr_0.8.4-1_amd64.deb" directory)))
         (catch 'system-error (lambda () (mkdir directory)) (lambda (key . args) #f))
         (call-with-output-file deb (lambda (port) (display "" port)))
         (call-with-output-file (format #f "~a/README" directory)

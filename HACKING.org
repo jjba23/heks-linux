@@ -25,7 +25,7 @@ The whole project is a library of small modules that:
 Everything else - the palettes, the keybindings, the notifications, the
 launcher - is a consequence of those three steps.
 
-The project targets a Wayland session (Niri + whelk + terminals) on Void Linux,
+The project targets a Wayland session (Niri + the collection's programs + terminals) on Void Linux,
 which is the distribution it is built and validated on: runit for the services,
 xbps for the packages the distribution carries, Nix for the rest.  It leans on
 GNU Guix for reproducibility and on [[https://codeberg.org/jjba23/maak][Maak]]
@@ -45,7 +45,7 @@ odd, it is almost always one of these four in disguise.
    without threading keyword arguments through twenty call frames. See
    [[*The parameter object system][the parameter object system]].
 3. *Every module is independently useful.* You can call
-   ~install-whelk-config~ without owning the rest of the project. There is no
+   ~install-balkr-config~ without owning the rest of the project. There is no
    central registry that must be updated, no global mutable state, no daemon.
    Modules are opt-in.
 4. *Prefer a data structure over a template string.* The Niri config is a tree of
@@ -59,7 +59,7 @@ odd, it is almost always one of these four in disguise.
         parameters            renderers                 files
   ┌────────────────────┐   ┌───────────────────┐   ┌──────────────────────────┐
   │ user-settings.scm  │──▶│  niri.scm         │──▶│ ~/.config/niri/config.kdl│
-  │ ~/.config/heks-    │   │  whelk.scm        │   │ ~/.config/whelk/…        │
+  │ ~/.config/heks-    │   │  balkr.scm        │   │ ~/.config/balkr/…        │
   │   linux/*.scm      │   │  palette-picker…  │   │ ~/.local/bin/…           │
   │ palette.scm        │   │  lambdock.scm …   │   │ ~/.config/lambdock/…     │
   └────────────────────┘   └───────────────────┘   └──────────────────────────┘
@@ -92,7 +92,7 @@ Two things follow, and both are load-bearing:
 
   #+begin_src scheme
   (parameterize ((heks-linux-palette 'catppuccin-mocha))
-    (whelk-config))
+    (balkr-config))
   #+end_src
 
 - You can *persistently* rebind it from a machine-specific file that is never
@@ -105,22 +105,22 @@ follow, because the convention /is/ the extension mechanism:
 
 | Thing                | Where it lives                                    | Example                                    |
 |----------------------+---------------------------------------------------+--------------------------------------------|
-| The module           | ~src/heks-linux/foo.scm~                            | ~src/heks-linux/whelk.scm~                   |
-| Its installer        | an exported ~install-foo-config~ procedure          | ~install-whelk-config~                       |
-| Its Maak task        | ~maak.scm~                                          | ~maak install-whelk~                         |
-| Its settings module  | a parameter below it                                | ~whelk-bar-height~                           |
-| Its local overrides  | ~$XDG_CONFIG_HOME/heks-linux/foo-settings.scm~      | ~whelk-settings.scm~                         |
+| The module           | ~src/heks-linux/foo.scm~                            | ~src/heks-linux/balkr.scm~                   |
+| Its installer        | an exported ~install-foo-config~ procedure          | ~install-balkr-config~                       |
+| Its Maak task        | ~maak.scm~                                          | ~maak install-balkr~                         |
+| Its settings module  | a parameter below it                                | ~balkr-bar-height~                           |
+| Its local overrides  | ~$XDG_CONFIG_HOME/heks-linux/foo-settings.scm~      | ~balkr-settings.scm~                         |
 
 The last row is the important one. When the loader runs
-~(load-local-overrides '(heks-linux whelk) 'whelk-settings)~, Heks reads
-~$XDG_CONFIG_HOME/heks-linux/whelk-settings.scm~ inside the
-~(heks-linux whelk)~ module namespace. So a user can do this without forking:
+~(load-local-overrides '(heks-linux balkr) 'balkr-settings)~, Heks reads
+~$XDG_CONFIG_HOME/heks-linux/balkr-settings.scm~ inside the
+~(heks-linux balkr)~ module namespace. So a user can do this without forking:
 
 #+begin_src scheme
-;;; ~/.config/heks-linux/whelk-settings.scm
-(whelk-bar-height 40)
-(whelk-bar-tint 0)
-(whelk-window-radius 20)
+;;; ~/.config/heks-linux/balkr-settings.scm
+(balkr-bar-height 40)
+(balkr-bar-tint 0)
+(hittir-window-radius 20)
 #+end_src
 
 That file is evaluated in the module's own scope, which is exactly why
@@ -176,13 +176,13 @@ package list.
   ~src/heks-linux/toon.scm~ only names the command lines, the application id and
   the window rule; it renders nothing.
 - *The buttons that open those views* → the ~custom-module~ rows in
-  ~whelk-rows~ in ~src/heks-linux/whelk.scm~ and the matching ~bnd~ entries in
+  ~balkr-rows~ in ~src/heks-linux/balkr.scm~ and the matching ~bnd~ entries in
   ~src/heks-linux/niri.scm~.  They call ~toon-keys-command~, ~toon-walls-command~
   and ~toon-palettes-command~, so the view names live in one place.
-- *A row of the shell menu* → the shell menu is the shell's own
-  (~default-shell-menu~ in whelk's own ~(whelk defaults)~): about this system,
-  the ways into it, recent items, force quit and the ways out of the session.
-  heks-toon's own views are bar rows rather than menu rows, so a second copy of
+- *A row of the session menu* → the menu is hittir's own
+  (~hittir --session-menu~): about this system, the ways into it, recent items,
+  force quit and the ways out of the session.  heks-toon's own views are bar
+  rows rather than menu rows, so a second copy of
   their commands does not have to be kept in step.
 - *A new colour palette* → ~src/heks-linux/palette.scm~, see [[*Adding a palette][Adding a palette]].
 - *A surface whose config embeds palette colours* → its own module, plus an
@@ -229,27 +229,27 @@ package list.
     read from ~${XDG_RUNTIME_DIR:-/tmp}/heks-theme-progress~, which the picker
     writes and heks-toon polls: two programs, one path, so the stage words have
     to agree.
-- *A new Launcher entry, bar row or panel* → a row in ~whelk-rows~ in
-  ~src/heks-linux/whelk.scm~, which is the list the bar's right half is made of,
-  or in ~whelk-overflow-rows~, the shelf behind the chevron at the end of it:
+- *A new Launcher entry, bar row or panel* → a row in ~balkr-rows~ in
+  ~src/heks-linux/balkr.scm~, which is the list the bar's right half is made of,
+  or in ~balkr-overflow-rows~, the shelf behind the chevron at the end of it:
   what is read all day belongs in the first, what is looked at once in a while in
   the second, and moving a reading across is cutting its form out of one list and
   pasting it into the other.
-  A row is a module value, so a reading is one of whelk's own
-  (~cpu-module~, ~wifi-module~, ~notifications-module~ ...) and anything else is
-  a ~custom-module~ over a command: the first line of that command's output is
+  A row is a module value, so a reading is one of Bálkr's own
+  (~cpu~, ~wifi~, ~mpris~ ...) and anything else is
+  a ~custom~ over a command: the first line of that command's output is
   the reading, so a glyph is ~printf '…'~ at interval 0 and a live value is a
   program that prints one.
   - Every module takes the same options, and a #f is *dropped* rather than
     passed on: it is how a configuration says "leave this one to the module",
     which is not the same as "set it to false".
-  - The bar's colours are the palette's by construction: ~whelk-bar-base~ mixes
+  - The bar's colours are the palette's by construction: ~balkr-bar-base~ mixes
     the palette's background toward the neutral grey a menu bar is made of
-    (~whelk-bar-tint~), and ~whelk-bar-ink~ measures its text against *that*
+    (~balkr-bar-tint~), and ~balkr-bar-ink~ measures its text against *that*
     colour rather than against the palette's.  A new row needs no colour of its
     own, and one that spells a colour out is a row that stops following the
     palette.
-  - Icons come from Font Awesome Free, named by ~whelk-icon-font~.  A codepoint
+  - Icons come from Font Awesome Free, named by ~balkr-icon-font~.  A codepoint
     is worth checking in the face before it is used: fallback picks a face per
     weight, and the same codepoint can come out as a different glyph than the
     one that was meant.
@@ -361,14 +361,14 @@ maak test                      # everything + coverage report
 While iterating you will want something faster and single-purpose:
 
 #+begin_src shell
-maak test-spec whelk-spec   # one file, in the pinned environment
+maak test-spec desktop-spec   # one file, in the pinned environment
 #+end_src
 
 ~maak test-spec~ runs one ~test/veritas/unit/*-spec.scm~ through the same
 ~guix time-machine~ shell ~maak ci~ uses, with a private cache and
 compiled-module directory.  That is not ceremony: ~veritas~ is pinned in
 ~channels.scm~, and a bare
-~guile -L ./src -L ./test -c '((@ (veritas unit whelk-spec) spec))'~ runs
+~guile -L ./src -L ./test -c '((@ (veritas unit desktop-spec) spec))'~ runs
 whichever ~veritas~ the shell on ~PATH~ has.  An older one rejects the keywords
 the specs already use (~#:source~, ~log-assert~) and refuses to load the file at
 all; a newer one loads a ~.go~ that another version compiled and tests code
@@ -647,7 +647,7 @@ plain association list of *semantic* keys - never a raw "colour 1..16":
     (terminal-opacity . 0.88)
     (waybar-opacity . 0.68)
     (rofi-opacity . 0.80)
-    (whelk-opacity . 0.8)
+    (surface-opacity . 0.8)
     (mako-opacity . 0.86)
     ;; The accent is a bare symbol - dconf quoting is added by
     ;; `get-gtk-accent-color' - and it also picks the palette's icon theme.
@@ -806,14 +806,14 @@ summary line, a blank line, then prose with Texinfo markup, and ends with a
 runnable example:
 
 #+begin_src scheme
-(define* (whelk-bar-base #:key (palette (heks-linux-palette)))
+(define* (balkr-bar-base #:key (palette (heks-linux-palette)))
   "Return the bar's own background colour for @var{palette}, without alpha.
 
-The palette's @code{background} moved @code{whelk-bar-tint} of the way toward
+The palette's @code{background} moved @code{balkr-bar-tint} of the way toward
 the neutral grey of its kind.
 
 @example
-(whelk-bar-base #:palette 'nord)
+(balkr-bar-base #:palette 'nord)
 @end example"
   …)
 #+end_src
@@ -907,17 +907,17 @@ guile -L ./src
 #+end_src
 
 #+begin_src scheme
-(use-modules (heks-linux whelk) (heks-linux palette))
+(use-modules (heks-linux balkr) (heks-linux palette))
 
 ;; inspect instead of guessing
-(whelk-bar-height)
+(balkr-bar-height)
 
 ;; render and eyeball the output - it is a program, so read it back
-(read (open-input-string (whelk-config)))
+(read (open-input-string (balkr-config)))
 
 ;; render into a scratch directory instead of ~/.config
-(parameterize ((whelk-config-dir "/tmp/heks-scratch"))
-  (install-whelk-config))
+(parameterize ((balkr-config-dir "/tmp/heks-scratch"))
+  (install-balkr-config))
 #+end_src
 
 That ~parameterize~ trick is the single most useful debugging tool in the
@@ -937,7 +937,7 @@ rather than by eye:
 
 #+begin_src shell
 niri validate -c /tmp/heks-scratch/config.kdl      # compositor config
-guile --no-auto-compile -c '(read (open-input-string (call-with-input-file "/tmp/heks-scratch/whelk/settings.scm" read)))'
+guile --no-auto-compile -c '(read (open-input-string (call-with-input-file "/tmp/heks-scratch/balkr/settings.scm" read)))'
 bash -n /tmp/heks-scratch/heks-session-menu        # every generated shell script
 guile --no-auto-compile -c '(call-with-input-file "/tmp/heks-scratch/heks-wallpaper" (lambda (p) (let loop ((form (read p))) (unless (eof-object? form) (loop (read p))))))'   # the wallpaper front end (Guile)
 git config --file /tmp/heks-scratch/.gitconfig -l   # git config syntax
@@ -954,7 +954,7 @@ Know what each of those actually proves:
 
 - ~niri validate~ validates the whole file.
 - The shell's ~settings.scm~ is a program, so @code{read} is the check that
-  matters: it either parses back to the form whelk will evaluate or it does not.
+  matters: it either parses back to the form the program will evaluate or it does not.
   The spec does exactly that.
 - The ~kitty +runpy~ line runs every generated line through Kitty's own option
   parser, so it catches an unknown setting and a misspelled ~map~ option (Kitty
@@ -965,7 +965,7 @@ Know what each of those actually proves:
 - ~btop~ reads its file at startup and needs a running session, so eyeball that
   one.
 - Reading the wallpaper front end form by form proves it is Scheme that parses,
-  not that it rotates: what rotates is whelk, against a live compositor.  The
+  not that it rotates: what rotates is Skýla, against a live compositor.  The
   front end's one failure mode is worth reproducing by hand once - with no
   session it should wait, then say it could not reach a Wayland compositor.
 

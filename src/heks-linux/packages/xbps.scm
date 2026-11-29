@@ -153,20 +153,21 @@
                     ;; there, and neither is in a Void base.
                     pciutils
                     usbutils
-                    ;; The bar and the launcher a machine without whelk draws
-                    ;; with.  whelk is a package this repository builds, so a
-                    ;; machine that never built it - or a Debian one - has no
-                    ;; shell at all; Waybar and Rofi are in both distributions'
-                    ;; repositories, this tree renders their configuration from
-                    ;; the same palette, and the session starts Waybar when
-                    ;; whelk is not there.  A bar is what a session opens its
-                    ;; windows from, so its fallback is a bar.  The capital is
-                    ;; the repository's: xbps matches a package name exactly, so
-                    ;; `waybar' is a name it answers "not found" to.
+                    ;; The bar and the launcher a machine without the
+                    ;; collection draws with.  The collection's programs are
+                    ;; packages this repository builds, so a machine that never
+                    ;; built them - or a Debian one - has no bar at all; Waybar
+                    ;; and Rofi are in both distributions' repositories, this
+                    ;; tree renders their configuration from the same palette,
+                    ;; and the session starts Waybar when Bálkr is not there.  A
+                    ;; bar is what a session opens its windows from, so its
+                    ;; fallback is a bar.  The capital is the repository's: xbps
+                    ;; matches a package name exactly, so `waybar' is a name it
+                    ;; answers "not found" to.
                     Waybar
                     rofi
-                    ;; The two things whelk does that Waybar does not: keep the
-                    ;; session's notifications, and lock the screen.
+                    ;; The two things Bálkr does not do: keep the session's
+                    ;; notifications, and lock the screen.
                     mako
                     swaylock
                     ;; The two faces the bar's glyphs come from: Font Awesome 6

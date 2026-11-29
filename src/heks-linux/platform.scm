@@ -11,12 +11,12 @@
 ;; musl, and they are told apart by the XBPS architecture string -
 ;; @code{x86_64} and @code{x86_64-musl} - and by the repository path.
 ;;
-;; This tree targets glibc only, for a reason that is not taste: whelk and
-;; lambdock are installed from a Nix flake built against glibc, and Flatpak is
-;; glibc-only, so a musl artefact would boot to a desktop whose shell and dock
-;; cannot be installed.  The libc is a parameter rather than a constant so that
-;; an artefact can be built for musl on the day those two problems are solved,
-;; and @code{ensure-supported-libc!} is the one place that says when: the
+;; This tree targets glibc only, for a reason that is not taste: the collection's
+;; programs and lambdock are installed from a Nix flake built against glibc, and
+;; Flatpak is glibc-only, so a musl artefact would boot to a desktop whose bar and
+;; dock cannot be installed.  The libc is a parameter rather than a constant so
+;; that an artefact can be built for musl on the day those two problems are
+;; solved, and @code{ensure-supported-libc!} is the one place that says when: the
 ;; answer is "not yet", with the reason, instead of a build that fails halfway.
 ;;
 ;; What is *not* here: the packages.  A libc is not a package list, and a musl
@@ -77,9 +77,9 @@ somebody debugs at a login prompt."
     [(glibc) #t]
     [(musl)
      (error (string-append
-             "musl is not a supported target yet: whelk and lambdock come "
-             "from a glibc Nix flake and Flatpak is glibc-only, so the "
-             "desktop would boot to a session it cannot install. Build with "
-             "(target-libc 'glibc), or extend this module and the image's "
-             "package list together."))]
+             "musl is not a supported target yet: the collection's programs "
+             "and lambdock come from a glibc Nix flake and Flatpak is "
+             "glibc-only, so the desktop would boot to a session it cannot "
+             "install. Build with (target-libc 'glibc), or extend this module "
+             "and the image's package list together."))]
     [else (error "ensure-supported-libc!: unknown libc:" (target-libc))]))

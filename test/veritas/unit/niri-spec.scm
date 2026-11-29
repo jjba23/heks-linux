@@ -18,7 +18,10 @@
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux services)
   #:use-module (heks-linux ssh)
-  #:use-module (heks-linux whelk)
+  #:use-module (heks-linux balkr)
+  #:use-module (heks-linux gagn)
+  #:use-module (heks-linux gna)
+  #:use-module (heks-linux hittir)
   #:use-module (heks-linux user-settings)
   #:use-module (srfi srfi-13)
   #:export (spec))
@@ -209,7 +212,7 @@ be the thing that depends on it."
       (assert-true (niri-conf-occurs? "heks-toon palettes")
         #:name
         "The palette chooser should be reachable from a binding, on its own view")
-      (assert-true (niri-conf-occurs? "whelk --dnd")
+      (assert-true (niri-conf-occurs? "gna --toggle")
         #:name "Do-not-disturb should be reachable from a binding"))
 
     (test "The Reference Window Opens Focused And Blurred"
@@ -305,23 +308,23 @@ be the thing that depends on it."
       (assert-true (not (niri-conf-occurs? "wezterm"))
         #:name "WezTerm must no longer be referenced"))
 
-    (test "The Lock Screen Is The Shell's, Or The Session's Fallback"
-      ;; The shell owns the lock: on a compositor with ext-session-lock-v1 the
-      ;; compositor holds it, and whelk asks PAM for the password.  A machine
-      ;; that has no shell - a Debian install that never built this tree's
-      ;; packages - has swaylock instead, and the key asks for the shell first:
+    (test "The Lock Screen Is loka's, Or The Session's Fallback"
+      ;; loka owns the lock: on a compositor with ext-session-lock-v1 the
+      ;; compositor holds it, and loka asks PAM for the password.  A machine
+      ;; that has no loka - a Debian install that never built this tree's
+      ;; packages - has swaylock instead, and the key asks for loka first:
       ;; one binding, one lock, whichever program the machine has.
-      (assert-true (niri-conf-occurs? "exec whelk --lock")
-        #:name "The lock binding should ask the shell to lock")
+      (assert-true (niri-conf-occurs? "exec loka --lock")
+        #:name "The lock binding should ask loka to lock")
       (assert-true (niri-conf-occurs? "exec swaylock -f")
         #:name "And fall back to swaylock on a machine without it"))
 
-    (test "The Clipboard Is The Shell's Own"
-      ;; The history is whelk's: the shell runs wl-paste --watch itself, holds
-      ;; the list, and puts an entry back from its own picker.  A clipman daemon
-      ;; in the startup list would be a second history nobody reads.
-      (assert-true (niri-conf-occurs? "exec whelk; fi; exec waybar")
-        #:name "The shell should be started with the session, or the bar behind it")
+    (test "The Clipboard Is hittir's Own"
+      ;; The history is hittir's: its clipboard mode reads cliphist and
+      ;; wl-clipboard, so a clipman daemon in the startup list would be a second
+      ;; history nobody reads.
+      (assert-true (niri-conf-occurs? "exec balkr")
+        #:name "The bar should be started with the session, or Waybar behind it")
       (assert-true (not (niri-conf-occurs? "clipman"))
         #:name "no clipman daemon and no clipman picker should be left"))
 
@@ -356,13 +359,13 @@ be the thing that depends on it."
       ;; illusion - on a light palette it darkened the first fourteen pixels of
       ;; every window by up to 23%.  What the compositor does draw for the bar is
       ;; the vibrancy: the backdrop is saturated under the bar's thin veil.
-      (assert-true (niri-conf-occurs? "match namespace=\"^whelk-rust$\"")
+      (assert-true (niri-conf-occurs? "match namespace=\"^balkr$\"")
         #:name "The bar should be matched by its layer namespace")
-      (assert-true (niri-rule-occurs? "whelk-rust" "geometry-corner-radius 10")
+      (assert-true (niri-rule-occurs? "balkr" "geometry-corner-radius 10")
         #:name
         "The blur behind the bar should stop at the bar's own corners")
-      (assert-true (parameterize ((whelk-bar-radius 8))
-                     (niri-rule-occurs? "whelk-rust" "geometry-corner-radius 8"))
+      (assert-true (parameterize ((balkr-bar-radius 8))
+                     (niri-rule-occurs? "balkr" "geometry-corner-radius 8"))
         #:name "The corner the compositor rounds should be a setting")
       (assert-true (not (niri-conf-occurs? "softness 10"))
         #:name "The bar should cast no shadow by default")
@@ -376,10 +379,10 @@ be the thing that depends on it."
       ;; and float the same way - with a longer shadow, and corners
       ;; that match the launcher's own so the shadow does not poke out
       ;; behind a rounded panel.
-      (assert-true (niri-conf-occurs? "match namespace=\"^whelk-rust-launcher$\"")
-        #:name "The menus should be matched by their layer namespace")
+      (assert-true (niri-conf-occurs? "match namespace=\"^hittir$\"")
+        #:name "The launcher should be matched by its layer namespace")
       (assert-true (niri-conf-occurs? "geometry-corner-radius 16")
-        #:name "The menus' shadow should follow the panel's own corners")
+        #:name "The launcher's shadow should follow the panel's own corners")
       (assert-true (niri-conf-occurs? "xray false")
         #:name "A menu's glass should show the window it drops over")
       ;; The shadow is not a blur effect: a machine that turns blur off
@@ -429,44 +432,45 @@ be the thing that depends on it."
                                    (render-niri-config))
                                  "saturation 1.2")))
         #:name "The vibrancy should be a setting")
-      ;; One radius, two programs: the launcher rounds its corners with
+      ;; One radius, two programs: hittir rounds its corners with
       ;; it, so the compositor rounds the shadow with the same number.
       (assert-true (not (eq? #f (string-contains
-                                 (parameterize ((whelk-window-radius 10))
+                                 (parameterize ((hittir-window-radius 10))
                                    (render-niri-config))
                                  "geometry-corner-radius 10")))
         #:name
-        "The menus' shadow should follow the panel's own radius setting"))
+        "The launcher's shadow should follow the panel's own radius setting"))
 
-    (test "The Shell's Panes Frost What They Cover"
+    (test "The Desktop's Panes Frost What They Cover"
       ;; A Wayland client cannot blur what is behind its own surface, so the
-      ;; glass the shell paints on its toasts, its notification centre, its
-      ;; network panel, its on-screen display and the desktop's cards needs the
-      ;; compositor's blur behind it - asked for by the namespace whelk gives
-      ;; each surface, one at a time.  They all drop over a window, so they are
-      ;; matched the way the menus are: `xray' off, because the window under
-      ;; them is what their glass should show.
-      (let ((panes "(whelk-rust-(notifications|toasts|network|osd)|whelk-widget)"))
+      ;; glass Gná paints on its toasts and its notification centre, and the
+      ;; cards gagn draws, need the compositor's blur behind them - asked for by
+      ;; the namespace each program gives its surface.  They all drop over a
+      ;; window, so they are matched the way the launcher is: `xray' off,
+      ;; because the window under them is what their glass should show.
+      (let ((notifications "gna-(notifications|toasts)"))
         (assert-true (niri-conf-occurs?
-                      (format #f "match namespace=\"^~a$\"" panes))
-          #:name "Every floating panel and card should be matched by its namespace")
-        (assert-true (niri-rule-occurs? panes "blur true")
+                      (format #f "match namespace=\"^~a$\"" notifications))
+          #:name "The notification centre and its toasts should be matched")
+        (assert-true (niri-rule-occurs? notifications "blur true")
           #:name "The compositor should blur the desktop behind each pane")
-        (assert-true (niri-rule-occurs? panes "xray false")
+        (assert-true (niri-rule-occurs? notifications "xray false")
           #:name "A pane's glass should show the window it drops over")
-        (assert-true (niri-rule-occurs? panes "shadow {")
-          #:name
-          "A layer surface is clipped to its rectangle, so the compositor draws the shadow")
-        (assert-true (niri-rule-occurs? panes "geometry-corner-radius 10")
-          #:name "and rounds the blur behind the corners the pane paints")
+        (assert-true (niri-rule-occurs? notifications "geometry-corner-radius 14")
+          #:name "and rounds the blur behind the corners Gná paints")
         (assert-true (parameterize ((heks-linux-blur? #f))
-                       (niri-rule-occurs? panes "blur false"))
+                       (niri-rule-occurs? notifications "blur false"))
           #:name
           "Turning blur off should tell the compositor, not just omit the rule"))
-      ;; The wallpaper surface is a whelk layer too, and it is the one that must
+      ;; The cards carry gagn's own namespace, and its own radius.
+      (assert-true (niri-conf-occurs? "match namespace=\"^whelk-widget$\"")
+        #:name "The desktop cards should be matched by their namespace")
+      (assert-true (niri-rule-occurs? "whelk-widget" "geometry-corner-radius 12")
+        #:name "and round their blur at the card's own radius")
+      ;; The wallpaper surface is Skýla's, and it is the one that must
       ;; never be blurred: the glass would have nothing left to show.
       (assert-equal #:expect #f
-        #:got (niri-conf-occurs? "whelk-rust-wallpaper")
+        #:got (niri-conf-occurs? "skyla-wallpaper")
         #:name "No layer rule should match the wallpaper surface"))
 
     (test "The Dock's Launchpad Frosts What It Covers"
@@ -550,17 +554,18 @@ be the thing that depends on it."
       (assert-true (not (invalid-kdl-escape? (render-niri-config)))
         #:name "No command should reach the file with an escape KDL rejects"))
 
-    (test "The Shell And The Editor Daemon Restart From A Binding"
-      ;; Both programs are what a reconfigure changes, and both are started by
+    (test "The Desktop And The Editor Daemon Restart From A Binding"
+      ;; Both the desktop's programs and the editor daemon are what a
+      ;; reconfigure changes, and both are started by
       ;; the session, so the bindings name what the session starts.  The Emacs
       ;; one used to point at ~/.local/bin/user-script-restart-emacs.bash, a
       ;; file no task in this tree writes any more: the key did nothing at all.
       (assert-true (niri-conf-occurs? "Mod+Ctrl+W")
-        #:name "Restarting the shell should have a binding of its own")
-      (assert-true (niri-conf-occurs? "whelk --quit")
-        #:name "It should ask the running shell to stop, not kill it")
-      (assert-true (niri-conf-occurs? "pgrep -x whelk")
-        #:name "It should wait for that process to go before starting another")
+        #:name "Restarting the desktop should have a binding of its own")
+      (assert-true (niri-conf-occurs? "pkill -x")
+        #:name "It should stop the running bar, not start a second one")
+      (assert-true (niri-conf-occurs? "for p in balkr gna skyla gagn kveld")
+        #:name "and start the collection's programs again")
       (assert-true (niri-conf-occurs? "Mod+Ctrl+E")
         #:name "Restarting the editor daemon should keep its binding")
       (assert-true (niri-conf-occurs? "kill-emacs")

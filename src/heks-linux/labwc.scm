@@ -20,8 +20,8 @@
 ;; and the whole thing is a function of parameters.  What a prompt lists is not
 ;; one of them: that entry is a system file read by an account that cannot see
 ;; this home, so (heks-linux greeter) owns the list and the command it runs.
-;; It is the same desktop around the compositor - whelk for the bar and the
-;; launcher, Lambdock for the dock, Kitty and Emacs on the same keys - so
+;; It is the same desktop around the compositor - Bálkr for the bar, hittir for
+;; the launcher, Lambdock for the dock, Kitty and Emacs on the same keys - so
 ;; switching sessions changes how windows are managed and nothing else.
 ;;
 ;; It is honest about its testing: the spec asserts the text a LabWC release
@@ -59,7 +59,6 @@
             labwc-gap
             labwc-corner-radius
             labwc-desktops
-            labwc-whelk-preset
             labwc-bindings
             labwc-rc-xml
             labwc-themerc
@@ -123,20 +122,6 @@
 (define labwc-desktops
   (make-parameter '("one" "two" "three" "four")))
 
-;; The bar this session wears.  whelk ships presets - the `xp' one is a
-;; Luna-blue bottom taskbar with Start at the left, the notification area and a
-;; 24-hour clock at the right - and WHELK_PRESET is how one session asks for a
-;; bar without writing a second settings file: LabWC reads the environment file
-;; below and exports it before the first client starts.  The empty string is the
-;; answer for a machine that would rather have the same bar as Niri.
-;;
-;; shortcut: whelk's `tasks' module reads niri, sway, Hyprland or X11 IPC and has
-;; no labwc backend yet, so the XP preset's task buttons are blank in this
-;; session and the dock is the window list; drop this note when whelk reads the
-;; wlr-foreign-toplevel protocol.
-(define labwc-whelk-preset
-  (make-parameter "xp"))
-
 ;; LabWC's binding vocabulary, written once as data.  The XML is a printer over
 ;; this list, so the reference and the configuration cannot disagree about what a
 ;; key does.  Keys are LabWC's spelling: `W' is Super, `S' is Shift, `C' is
@@ -167,23 +152,22 @@ terminal, lock the screen or take a screenshot."
                (cons 'cmd "kitty rmpc")
                (cons 'desc "Launch RMPC"))
          (list (cons 'key "W-space")
-               (cons 'cmd "whelk --launcher")
+               (cons 'cmd "hittir --launcher")
                (cons 'desc "Open the launcher"))
          (list (cons 'key "W-Tab")
-               (cons 'cmd "whelk --launcher --launcher-mode=window")
+               (cons 'cmd "hittir --mode window")
                (cons 'desc "Switch between open windows"))
          (list (cons 'key "W-p")
-               (cons 'cmd (format #f "whelk --menu ~a/.local/bin/heks-session-menu"
-                                  %home))
+               (cons 'cmd "hittir --session-menu")
                (cons 'desc "Open the session menu"))
          (list (cons 'key "W-v")
-               (cons 'cmd "whelk --clipboard")
+               (cons 'cmd "hittir --mode clipboard")
                (cons 'desc "Browse clipboard history"))
          (list (cons 'key "W-S-n")
-               (cons 'cmd "whelk --dnd")
+               (cons 'cmd "gna --toggle")
                (cons 'desc "Toggle do-not-disturb notifications"))
          (list (cons 'key "W-l")
-               (cons 'cmd "whelk --lock")
+               (cons 'cmd "loka --lock")
                (cons 'desc "Lock the session"))
          (list (cons 'key "W-S-c")
                (cons 'cmd (toon-spawn-command (toon-palettes-command)))
@@ -257,10 +241,10 @@ terminal, lock the screen or take a screenshot."
                (cons 'desc "Quit the session"))
          ;; The two restarts: each one is a program a reconfigure changes and a
          ;; running copy has already loaded.  No dock chord: this session starts
-         ;; whelk alone, so there is no dock to restart.
+         ;; the desktop's programs alone, so there is no dock to restart.
          (list (cons 'key "W-C-w")
-               (cons 'cmd (whelk-restart-command))
-               (cons 'desc "Restart the desktop shell"))
+               (cons 'cmd (desktop-restart-command))
+               (cons 'desc "Restart the desktop"))
          (list (cons 'key "W-C-e")
                (cons 'cmd (emacs-daemon-restart-command))
                (cons 'desc "Restart the Emacs daemon"))
@@ -434,7 +418,7 @@ command are escaped by the serializer."
 
 The keys are LabWC's `themerc-override' vocabulary: the active title bar takes the
 palette's own ink, the inactive one its dimmed sibling, and the border is the
-accent - the same three roles the Niri rules and whelk's bar are given, so a
+accent - the same three roles the Niri rules and Bálkr's bar are given, so a
 window on a light palette is not the one piece of the desktop still dressed for a
 dark one."
   (let ((background (get-color palette 'background))
@@ -476,12 +460,13 @@ dark one."
 (define (labwc-autostart)
   "Return the @file{autostart} script: the desktop around the compositor.
 
-The list is @code{(heks-linux session)}'s, so LabWC starts the same shell,
-editor daemon, container service, password manager and agent as Niri - and not
-the dock: whelk's XP preset is the taskbar here, and one bar with the windows on
-it is the whole point of the arrangement.  Everything runs in the background
-because LabWC runs the script again on a reconfigure, and the script waits so the
-session has one autostart process for as long as it lives."
+The list is @code{(heks-linux session)}'s, so LabWC starts the same bar,
+notification daemon, wallpaper, cards, night light, editor daemon, container
+service, password manager and agent as Niri - and not the dock: the bar keeps the
+window list here, and one bar with the windows on it is the whole point of the
+arrangement.  Everything runs in the background because LabWC runs the script
+again on a reconfigure, and the script waits so the session has one autostart
+process for as long as it lives."
   (string-join
    (append (list "#!/usr/bin/env bash"
                  "# ====== Heks-Linux LabWC session autostart ======"
@@ -500,9 +485,7 @@ session has one autostart process for as long as it lives."
 LabWC reads one @code{KEY=value} per line and exports it before the first client
 starts.  The desktop is named here so a program that asks - a browser's
 @code{user.js}, a GTK app, an installer - gets an answer rather than an empty
-string, and @code{WHELK_PRESET} is the one variable that decides which bar this
-session wears: whelk reads it at start, so the floating session gets the XP
-taskbar without a second settings file."
+string."
   (string-join
    (append
     (list "# Heks-Linux LabWC session environment -- generated, do not edit."
@@ -512,9 +495,6 @@ taskbar without a second settings file."
           (format #f "XCURSOR_SIZE=~a" (get-cursor-size (labwc-palette)))
           "QT_QPA_PLATFORM=wayland"
           "MOZ_ENABLE_WAYLAND=1")
-    (if (string-null? (labwc-whelk-preset))
-      '()
-      (list (format #f "WHELK_PRESET=~a" (labwc-whelk-preset))))
     (map (lambda (variable)
            (format #f "~a=~a" (car variable) (cdr variable)))
          (session-environment)))
@@ -545,7 +525,7 @@ escaped where it is written, not by every caller."
                   (action (@ (name "Execute")) (command "nautilus -w")))
             (separator)
             (item (@ (label "Launcher"))
-                  (action (@ (name "Execute")) (command "whelk --launcher")))
+                  (action (@ (name "Execute")) (command "hittir --launcher")))
             (item (@ (label "Keyboard reference"))
                   (action (@ (name "Execute")) (command "heks-toon")))
             (separator)

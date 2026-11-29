@@ -106,10 +106,16 @@
 (define theme-other-surfaces
   '((dconf dconf)
     (niri niri)
-    ;; The bar, the launcher, the notification daemon and the lock screen are
-    ;; one file now: whelk renders the shell this configuration used to spell
-    ;; out as four files.
-    (whelk whelk)
+    ;; The bar, the cards, the notification daemon, the launcher, the night
+    ;; light, the lock screen and the wallpaper engine are seven programs now,
+    ;; each with its own settings file.
+    (balkr balkr)
+    (gagn gagn)
+    (gna gna)
+    (hittir hittir)
+    (kveld kveld)
+    (loka loka)
+    (skyla skyla)
     ;; The palette picker is a program, not a configuration, but its swatch
     ;; table and its cache signature are palette colours: a switch has to
     ;; rewrite it or the first card in the list would be painted in the palette
@@ -123,10 +129,10 @@
     ;; switch that leaves LabWC on yesterday's accent is a half switch.
     (labwc labwc)
     (wallpaper wallpaper)
-    ;; The bar, the launcher and the notifications a machine without whelk
-    ;; draws with.  They are palette colours like every surface above, and a
-    ;; switch that rewrote them only on the next full reconfigure left a
-    ;; desktop in two palettes at once.
+    ;; The bar, the launcher and the notifications a machine without the
+    ;; collection draws with.  They are palette colours like every surface
+    ;; above, and a switch that rewrote them only on the next full reconfigure
+    ;; left a desktop in two palettes at once.
     (waybar waybar)
     (rofi rofi)
     (mako mako)
@@ -221,9 +227,9 @@ it was is exactly what that looked like from the outside."
 
 ;;; A render is followed by a signal to the two surfaces that do not read their
 ;;; file back.  It is not `reload-surfaces' back: Niri reloads its KDL when it is
-;;; written, whelk rebuilds its bar a quarter of a second after settings.scm
-;;; changes, and lambdock rebuilds its launchers the same way - a signal to those
-;;; would be a second, worse answer to a question they already answer.  Waybar
+;;; written, and each of the collection's programs watches its own settings file
+;;; and applies a save without a signal - a signal to those would be a second,
+;;; worse answer to a question they already answer.  Waybar
 ;;; and mako keep the configuration they started with, so a palette switch that
 ;;; wrote their files and told nobody left the bar in the palette being left.
 
@@ -397,7 +403,7 @@ groups and compiled side by side, and the task fails if any worker did."
 (define (deb-build)
   "Build the collection's Debian packages into `dist/deb'.
 
-whelk, Lambdock, heks-toon and Maak are programs of their own, and this
+The collection's programs and Maak are programs of their own, and this
 repository carries their Debian packaging under `packaging/debian/'.  This task
 fetches the release each one's Void template names - the same version, the same
 archive, the same SHA-256 - drops that packaging into the unpacked tree and runs
@@ -405,15 +411,18 @@ archive, the same SHA-256 - drops that packaging into the unpacked tree and runs
 `maak install-collection' installs and `maak image-debian' puts on the medium.
 
 It runs on Debian, because that is what builds a .deb: the toolchain and the
-build dependencies each package names have to be there.  On Void the same three
+build dependencies each package names have to be there.  On Void the same
+programs
 programs come from `maak xbps-build'."
   (run-heks-expression
    "'((@ (heks-linux packages collection) build-debs))'"))
 
 (define (install-collection)
-  "Install whelk, Lambdock and heks-toon from the packages built here.
+  "Install the collection's desktop programs from the packages built here.
 
-These three are what a session needs and what no distribution repository
+The bar, the cards, the notification daemon, the launcher, the night light, the
+lock screen, the wallpaper engine, Lambdock and heks-toon are what a session
+needs and what no distribution repository
 carries, so they are this repository's packages rather than a store's: build
 them with `maak xbps-build' on Void or `maak deb-build' on Debian, and this task
 installs what was built with the machine's own manager - xbps or apt - which is
@@ -458,7 +467,7 @@ what to install instead of failing the first time a key is pressed."
   "Record the demo GIF from the running session into `dist/heks-demo.gif'.
 
 The script is the tour: palettes landing on the launcher, heks-toon, the swatch
-picker and the dock's launchpad, with whelk's launcher left open at the end.  It
+picker and the dock's launchpad, with hittir's launcher left open at the end.  It
 needs a running session, so this
 task is a convenience rather than part of a build; run `scripts/record-demo.sh'
 itself for its flags - `--rehearse' walks the tour without recording and
@@ -496,10 +505,40 @@ the ambient next to the label."
   (mkdir-p (~ "~a/.config/niri" home))
   (run-heks-install-config-script 'niri))
 
-(define (install-whelk)
-  "Install the desktop shell's configuration."
-  (mkdir-p (~ "~a/.config/whelk" home))
-  (run-heks-install-config-script 'whelk))
+(define (install-balkr)
+  "Install the bar's configuration."
+  (mkdir-p (~ "~a/.config/balkr" home))
+  (run-heks-install-config-script 'balkr))
+
+(define (install-gagn)
+  "Install the desktop cards' configuration."
+  (mkdir-p (~ "~a/.config/gagn" home))
+  (run-heks-install-config-script 'gagn))
+
+(define (install-gna)
+  "Install the notification daemon's configuration."
+  (mkdir-p (~ "~a/.config/gna" home))
+  (run-heks-install-config-script 'gna))
+
+(define (install-hittir)
+  "Install the launcher's configuration."
+  (mkdir-p (~ "~a/.config/hittir" home))
+  (run-heks-install-config-script 'hittir))
+
+(define (install-kveld)
+  "Install the night light's configuration."
+  (mkdir-p (~ "~a/.config/kveld" home))
+  (run-heks-install-config-script 'kveld))
+
+(define (install-loka)
+  "Install the lock screen's configuration."
+  (mkdir-p (~ "~a/.config/loka" home))
+  (run-heks-install-config-script 'loka))
+
+(define (install-skyla)
+  "Install the wallpaper engine's configuration."
+  (mkdir-p (~ "~a/.config/skyla" home))
+  (run-heks-install-config-script 'skyla))
 
 (define (install-rmpc)
   "Install RMPC config files."
@@ -1004,7 +1043,7 @@ from a medium carry the same files."
 
 ;;; ====== The collection's Void packages ======
 ;;;
-;;; whelk, lambdock and maak are Void packages in their own trees, and
+;;; The collection's programs and maak are Void packages in their own trees, and
 ;;; `packaging/void/' holds the copies this repository builds - one checkout
 ;;; rather than three repositories at whatever commit they happen to be on.  A
 ;;; template is a file, and the only thing a copy needs is its checksum, which
@@ -1160,7 +1199,8 @@ from the one the image is meant to carry."
 (define (xbps-build)
   "Build the collection's Void packages into `dist/xbps'.
 
-The templates in `packaging/void/' - whelk, lambdock, heks-toon and maak - are
+The templates in `packaging/void/' - balkr, gagn, gna, hittir, kveld, loka,
+skyla, lambdock, heks-toon and maak - are
 copied into the void-packages checkout at `dist/void-packages', a masterdir is
 bootstrapped the first time, and `xbps-src pkg' builds them.  What comes out is
 copied to `dist/xbps', which is what `maak install-collection' installs and where
@@ -1316,7 +1356,8 @@ Deleting them would delete what they point at, so run this first: maak image-cle
 These are development tools, not the desktop: the language servers, the Rust
 components a toolchain only grows on request, the database shells and the rest of
 the list in `src/heks-linux/packages/nix.scm`.  Nothing a session draws with is
-here - whelk, Lambdock and heks-toon are packages this repository builds for the
+here - the collection's programs and Lambdock are packages this repository
+builds for the
 machine's own manager (`maak install-collection') - so a machine without Nix
 still has a desktop, and Nix is the addition a developer wants rather than a
 requirement.
@@ -1567,8 +1608,9 @@ by its exact name and has no notion of the obvious abbreviation."
 This is the entry point behind the palette picker: after the palette is written
 to ~/.config/heks-linux/local-settings.scm, this task regenerates the dotfiles
 that embed colours.  Most surfaces watch their file and read it back on their
-own - niri reloads its KDL, whelk and lambdock rebuild when the file they watch
-changes - and the two that do not, Waybar and mako, are signalled by
+own - niri reloads its KDL, and each of the collection's programs watches its
+own settings file and rebuilds when it changes - and the two that do not,
+Waybar and mako, are signalled by
 `reload-palette-surfaces', so a palette change lands in about a second and
 nothing is restarted.
 
@@ -1580,8 +1622,8 @@ which Emacs theme the palette maps to."
   (setenv "SCRIBA_LOGGER" "color-console")
   (render-configs theme-surfaces
                   #:verbose? #t)
-  ;; Waybar and mako keep what they started with; Niri, whelk and the dock watch
-  ;; their own file.  See `palette-reload-commands'.
+  ;; Waybar and mako keep what they started with; Niri, the collection's
+  ;; programs and the dock watch their own file.  See `palette-reload-commands'.
   (reload-palette-surfaces)
   (run (list "fyi" "-i" "emblem-success" "Applied the new Heks Linux theme")
        #:allow-failure? #t))

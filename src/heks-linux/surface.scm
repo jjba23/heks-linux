@@ -129,11 +129,42 @@ binding is a fact about the compositor's table rather than about the file."
                  #:installer 'install-niri-config
                  #:readers '(("niri" . "niri"))
                  #:reach '("niri msg"))
-        (surface 'whelk
-                 #:module 'whelk
-                 #:installer 'install-whelk-config
-                 #:readers '(("whelk" . "whelk"))
-                 #:reach '("whelk --launcher" "whelk --lock" "whelk --clipboard"))
+        (surface 'balkr
+                 #:module 'balkr
+                 #:installer 'install-balkr-config
+                 #:readers '(("balkr" . "balkr"))
+                 #:reach '("exec balkr"))
+        (surface 'gagn
+                 #:module 'gagn
+                 #:installer 'install-gagn-config
+                 #:readers '(("gagn" . "gagn"))
+                 #:reach '("gagn --toggle"))
+        (surface 'gna
+                 #:module 'gna
+                 #:installer 'install-gna-config
+                 #:readers '(("gna" . "gna"))
+                 #:reach '("gna --toggle" "gna --show"))
+        (surface 'hittir
+                 #:module 'hittir
+                 #:installer 'install-hittir-config
+                 #:readers '(("hittir" . "hittir"))
+                 #:reach '("hittir --launcher" "hittir --lock"
+                           "hittir --mode clipboard" "hittir --session-menu"))
+        (surface 'kveld
+                 #:module 'kveld
+                 #:installer 'install-kveld-config
+                 #:readers '(("kveld" . "kveld"))
+                 #:reach '("kveld --toggle"))
+        (surface 'loka
+                 #:module 'loka
+                 #:installer 'install-loka-config
+                 #:readers '(("loka" . "loka"))
+                 #:reach '("loka --lock"))
+        (surface 'skyla
+                 #:module 'skyla
+                 #:installer 'install-skyla-config
+                 #:readers '(("skyla" . "skyla"))
+                 #:reach '("exec skyla"))
         (surface 'palette-picker
                  #:module 'palette-picker
                  #:installer 'install-palette-picker-config
@@ -160,7 +191,7 @@ binding is a fact about the compositor's table rather than about the file."
         (surface 'wallpaper
                  #:module 'wallpaper
                  #:installer 'install-wallpaper-config
-                 #:readers '(("whelk" . "whelk"))
+                 #:readers '(("skyla" . "skyla"))
                  #:reach '("heks-wallpaper" "heks-toon walls"))
         (surface 'bridges-emacs
                  #:module 'bridges

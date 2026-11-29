@@ -119,17 +119,17 @@
         #:name "The menu is an XML document with a root menu")
       (assert-true (holds? (labwc-menu-xml) "<item label=")
         #:name "The menu offers entries"))
-    (test "Autostart Starts The Shell Once"
-      (assert-true (holds? (labwc-autostart) "whelk")
+    (test "Autostart Starts The Bar Once"
+      (assert-true (holds? (labwc-autostart) "exec balkr")
         #:name "The bar is started")
       (assert-equal #:expect 1
         #:got (length (filter (lambda (line)
                                 (and (not (string-prefix? "#" line))
-                                  (holds? line "whelk")))
+                                  (holds? line "exec balkr")))
                               (string-split (labwc-autostart) #\newline)))
-        #:name "A shell started twice is two bars")
-      ;; This session needs one program for the desktop, not two: whelk's XP
-      ;; preset is a taskbar with the windows on it, so a dock beside it is a
+        #:name "A bar started twice is two bars")
+      ;; This session needs one bar for the desktop, not two: Bálkr keeps the
+      ;; window list here, so a dock beside it is a
       ;; second place to click the same window.
       (assert-equal #:expect 0
         #:got (length (filter (lambda (line)
@@ -152,19 +152,13 @@
                                   (holds? line "heks-window-notify")))
                               (string-split (labwc-autostart) #\newline)))
         #:name "Niri's event watcher stays with Niri"))
-    (test "The Environment Names The Session"
+    (test "The Environment Names The Bar's Desktop"
+      ;; The floating session wears the same bar as the tiling one; no
+      ;; session-specific preset variable is exported any more.
       (assert-true (holds? (labwc-environment) "XDG_CURRENT_DESKTOP")
-        #:name "The session says which desktop it is"))
-    (test "The Shell Wears The XP Taskbar"
-      ;; whelk ships an `xp' preset - a Luna-blue bottom taskbar with Start at
-      ;; the left, the notification area and a 24-hour clock at the right - and
-      ;; WHELK_PRESET is how a session asks for it without a second settings
-      ;; file: the environment file is exported before the first client starts.
-      (assert-true (holds? (labwc-environment) "WHELK_PRESET=xp")
-        #:name "The floating session asks the shell for the XP bar")
-      (assert-true (parameterize ((labwc-whelk-preset ""))
-                     (not (holds? (labwc-environment) "WHELK_PRESET")))
-        #:name "And a machine that would rather not sets it to nothing"))
+        #:name "The session says which desktop it is")
+      (assert-true (not (holds? (labwc-environment) "WHELK_PRESET"))
+        #:name "The bar is configured by its own settings file, not by a preset"))
     (test "The Environment Carries The Session's Variables"
       (assert-true (holds? (labwc-environment)
                            (format #f "SSH_AUTH_SOCK=~a"

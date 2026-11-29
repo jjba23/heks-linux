@@ -8,7 +8,7 @@
 ;; Unit tests for (heks-linux palette-picker).
 ;;
 ;; The picker is a generated Bash script two programs run: heks-toon with
-;; @code{WHELK_RETV=1} and the palette's name, whelk with @code{WHELK_RETV=0} to
+;; @code{WHELK_RETV=1} and the palette's name, hittir with @code{WHELK_RETV=0} to
 ;; draw the list.  So the tests read the script the way those two callers reach
 ;; it: the entry point, the palette table, and the refusal that keeps a name
 ;; nobody recognises out of the settings file.
@@ -35,12 +35,12 @@
       (assert-true (script-mentions? "#!/usr/bin/env bash")
         #:name "The picker be a Bash script, so it can be executable")
       (assert-equal #:expect
-        (format #f "whelk --menu ~a/~a"
+        (format #f "hittir --menu ~a/~a"
                 (theme-picker-dir)
                 (theme-picker-filename))
         #:got (palette-picker-command)
         #:name
-        "The bar should open the picker through the shell's own menu protocol"))
+        "The bar should open the picker through hittir's menu protocol"))
 
     (test "It is reached the way heks-toon reaches it"
       ;; heks-toon names this file in its own settings and runs it with

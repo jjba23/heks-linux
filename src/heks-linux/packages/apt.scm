@@ -118,14 +118,14 @@
                     pciutils
                     usbutils
                     bluez
-                    ;; The bar and the launcher for a machine without whelk,
-                    ;; which is every Debian machine that did not build this
-                    ;; tree's packages - in Debian's names.  Font Awesome is the
-                    ;; 4.7 release here: the bar asks for Font Awesome 6 first
-                    ;; and falls back to this family, and a machine that wants
-                    ;; the drawing the icons were made for installs the 6 Free
-                    ;; face itself, as the Debian page says.  There is no
-                    ;; symbols font package in trixie either.
+                    ;; The bar and the launcher for a machine without the
+                    ;; collection, which is every Debian machine that did not
+                    ;; build this tree's packages - in Debian's names.  Font
+                    ;; Awesome is the 4.7 release here: the bar asks for Font
+                    ;; Awesome 6 first and falls back to this family, and a
+                    ;; machine that wants the drawing the icons were made for
+                    ;; installs the 6 Free face itself, as the Debian page says.
+                    ;; There is no symbols font package in trixie either.
                     waybar
                     rofi
                     mako-notifier

@@ -1,17 +1,17 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Upstream-Name: whelk
+Upstream-Name: skyla
 Upstream-Contact: Josep Bigorra <jjbigorra@gmail.com>
-Source: https://github.com/jjba23/whelk
+Source: https://github.com/jjba23/skyla
 
 Files: *
 Copyright: 2026 Josep Bigorra <jjbigorra@gmail.com>
-License: MIT
+License: Expat
 
 Files: debian/*
 Copyright: 2026 Josep Bigorra <jjbigorra@gmail.com>
-License: MIT
+License: Expat
 
-License: MIT
+License: Expat
  Permission is hereby granted, free of charge, to any person obtaining a copy
  of this software and associated documentation files (the "Software"), to deal
  in the Software without restriction, including without limitation the rights

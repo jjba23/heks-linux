@@ -37,7 +37,7 @@
 ;; ((palette . nord)
 ;;  (sans-font . \"Work Sans\")
 ;;  (blur? . #f)
-;;  (modules . (niri whelk kitty)))
+;;  (modules . (niri balkr kitty)))
 ;; @end example
 ;;
 ;;; Code:

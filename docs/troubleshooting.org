@@ -166,7 +166,7 @@ password]] has the commands, and the layout they assume.
 The parameter is set, the install task ran, the file on disk is the old one.
 
 - *Did the render refuse to write it?* Every write is checked against the target
-  program's own reader first — ~niri validate --config~, ~whelk --config~,
+  program's own reader first — ~niri validate --config~, ~balkr --print-config --config~,
   ~bash -n~ — and a file that fails is refused rather than written. The task
   prints ~refusing to write PATH: REASON~, and the reason is the validator's own
   message, which names the line. The old file is still there, which is why the
@@ -179,7 +179,7 @@ The parameter is set, the install task ran, the file on disk is the old one.
 
 #+begin_src shell
 SCRIBA_LOG_LEVEL=error guix time-machine --channels=channels.scm -- shell -m manifest.scm -- \
-  guile -L ./src -c '(begin (use-modules (heks-linux whelk)) (display (whelk-config)))'
+  guile -L ./src -c '(begin (use-modules (heks-linux balkr)) (display (balkr-config)))'
 #+end_src
 
 - *Is Guile caching old bytecode?* After aggressive changes to parameters or
@@ -190,7 +190,7 @@ rm -rf ~/.cache/guile
 maak home-reconfigure
 #+end_src
 
-- *Is the surface watching its file?* Niri, whelk and the dock rebuild
+- *Is the surface watching its file?* Niri, the collection's programs and the dock rebuild
   themselves when their own file changes, which is why a reconfigure signals
   nothing. A program that does not — a terminal, a browser, a running Emacs —
   reads its config at start, and needs to be restarted or told to reload.
@@ -218,13 +218,13 @@ order, is on [[file:desktop.org][the desktop page]].
 
 ** The bar, the shell or the dock is missing
 
-whelk, Lambdock and heks-toon are not in any distribution's repositories: they
+Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, Lambdock and heks-toon are not in any distribution's repositories: they
 are packages this repository builds, and a machine can be perfectly installed
 with none of them.
 
 #+begin_src shell
-maak install-collection     # the shell, the dock and the reference
-maak install-whelk          # and their configuration files
+maak install-collection     # the desktop's programs, the dock and the reference
+maak install-balkr          # and their configuration files (one task each)
 maak install-lambdock       # the dock's settings and stylesheet
 maak doctor                 # what is still absent, and which package it is
 #+end_src

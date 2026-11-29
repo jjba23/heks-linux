@@ -7,8 +7,8 @@ flowchart TD
 
   gtk --> dconf["2. the dconf keys<br/>icon theme, cursors"]
 
-  dconf --> rest["3. everything that reloads itself<br/>niri, whelk, kitty, zen, btop,<br/>lambdock, labwc, wallpaper, the emacs bridge"]
+  dconf --> rest["3. everything that reloads itself<br/>niri, bálkr & co, kitty, zen, btop,<br/>lambdock, labwc, wallpaper, the emacs bridge"]
 
-  rest --> reload["4. each surface reloads on its own file<br/>whelk within a quarter of a second,<br/>the dock's launchers about 150ms after"]
+  rest --> reload["4. each surface reloads on its own file<br/>bálkr within a quarter of a second,<br/>the dock's launchers about 150ms after"]
 
   reload --> desktop["the desktop repainted<br/>the icons included, because GTK went first"]

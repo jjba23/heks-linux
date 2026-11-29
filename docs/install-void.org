@@ -16,7 +16,7 @@ the map with the requirements every target shares.
 #+begin_quote
 *The short version,* for a Void machine that already has Guix: clone, pin the
 channels, ~guix install maak guile~, ~maak install-xbps~, ~maak xbps-build~ and
-~maak install-collection~ for the shell, the dock and the keyboard window,
+~maak install-collection~ for the desktop's programs, the dock and the keyboard window,
 ~maak home-reconfigure~.  The six steps below are that, explained, with the two
 things that go wrong on a fresh machine and what they look like.
 #+end_quote
@@ -190,7 +190,7 @@ what enables Void's non-free tree on an existing machine: the microcode, the
 firmware a wireless card needs and the drivers main does not carry are
 available afterwards without a second step.
 
-whelk, Lambdock and heks-toon are not Void packages - no repository carries them
+Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, Lambdock and heks-toon are not Void packages - no repository carries them
 - so this repository builds them: ~maak xbps-build~ puts their xbps-src templates
 (under ~packaging/void/~) into a void-packages checkout and builds three .xbps
 files into ~dist/xbps~, and ~maak install-collection~ installs them with xbps.

@@ -934,19 +934,21 @@ ask_identity")))
         #:name "Building Emacs from master is off by default"))
 
     (test "The Checkouts Are The Projects The Desktop Is Made Of"
-      ;; The medium already carries the three heks projects; the two the shell
-      ;; and the dock come from are cloned here, from the page each lives on.
+      ;; The medium already carries the three heks projects; the collection's
+      ;; programs and the dock are cloned here, from the page each lives on.
       (let ((projects (map car (installer-project-sources)))
             (script (script)))
         (assert-true (not (eq? #f (member "lambdock" projects)))
           #:name "The dock's project is on the list")
-        (assert-true (not (eq? #f (member "whelk" projects)))
-          #:name "The shell's project is on the list")
+        (assert-true (not (eq? #f (member "balkr" projects)))
+          #:name "The bar's project is on the list")
+        (assert-true (not (eq? #f (member "skyla" projects)))
+          #:name "The wallpaper engine's project is on the list")
         (assert-true (contains? script
                                 "clone_or_update lambdock https://github.com/jjba23/lambdock.git")
           #:name "The dock is cloned from its own page")
-        (assert-true (contains? script "clone_or_update whelk")
-          #:name "The shell is cloned the same way")
+        (assert-true (contains? script "clone_or_update balkr")
+          #:name "The bar is cloned the same way")
         (assert-true (contains? script "Hacking/$1")
           #:name "Into the home the desktop expects")))
 

@@ -34,7 +34,8 @@
             session-password-startup
             session-dock-command
             session-installed-command
-            session-shell-command
+            session-desktop-commands
+            session-shell-fallback-command
             session-launcher-command
             session-lock-command
             session-portals-filename
@@ -44,7 +45,7 @@
             session-path-dir
             session-path-conf
             install-session-config
-            whelk-restart-command
+            desktop-restart-command
             emacs-daemon-restart-command))
 
 (define s
@@ -100,22 +101,24 @@ not let go of the lock yet at the moment its replacement is spawned."
            (G_ "Enter and explore, for the cosmos of computation is yours to command."))))
 
 ;; Both binaries a keybinding restarts are the session's, not a compositor's: the
-;; shell and the editor daemon are on this list, and a second session with the
-;; same chords needs the same two commands rather than a copy of them.
-(define (whelk-restart-command)
-  "Return the shell command that (re)starts the shell from a keybinding.
+;; desktop's programs and the editor daemon are on this list, and a second
+;; session with the same chords needs the same two commands rather than a copy
+;; of them.
+(define (desktop-restart-command)
+  "Return the shell command that restarts the desktop's own programs.
 
-The shell is a GApplication, so @code{--quit} is a message to the instance that
-is running and the answer to it is asynchronous: the name is still taken the
-moment the command returns, and a launch straight afterwards would be forwarded
-to the instance on its way out - leaving the desktop with no bar at all.  The
-wait is bounded, because a shell that will not quit should cost the keypress
-rather than the session, and the start that follows is unconditional: pressed
-with no shell running, @code{--quit} answers that nothing was running and this
-brings one back."
-  (string-append "whelk --quit || true; "
-                 "timeout 3 sh -c 'while pgrep -x whelk >/dev/null; do sleep 0.1; done'; "
-                 "whelk"))
+Each program is a separate process now - the bar, the notification daemon, the
+wallpaper engine, the cards and the night light - so a restart is one loop that
+stops each and one that starts the ones this machine has.  A program that is
+missing is skipped rather than reported: a machine without the night light
+should not read an error every time the shell is restarted."
+  (let ((programs (string-join (session-desktop-commands) " ")))
+    (format #f
+            (string-append
+             "sh -c 'for p in ~a; do pkill -x \"$p\" >/dev/null 2>&1 || true; done; "
+             "sleep 0.3; "
+             "for p in ~a; do command -v \"$p\" >/dev/null 2>&1 && \"$p\" >/dev/null 2>&1 & done'")
+            programs programs)))
 
 (define (emacs-daemon-restart-command)
   "Return the shell command that (re)starts the editor daemon.
@@ -157,35 +160,46 @@ second spelling to keep in step."
     (format #f "sh -c 'command -v ~a >/dev/null 2>&1 && exec ~a'"
             program quoted)))
 
-(define (session-shell-command)
-  "Return the command that starts the session's shell.
+(define (session-desktop-commands)
+  "Return the programs that make the desktop's own surfaces.
 
-whelk is this tree's own shell - the bar, the launcher, the notifications, the
-clipboard history and the lock screen in one program - and a machine that has it
-gets it.  A machine that does not has Waybar, which both distributions carry and
-whose configuration this tree renders from the same palette: a bar is what a
-session opens its windows from, so the fallback is a bar rather than nothing."
-  "sh -c 'if command -v whelk >/dev/null 2>&1; then exec whelk; fi; exec waybar'")
+The bar, the notification daemon, the wallpaper engine, the desktop cards and
+the night light are five programs now, each with its own settings file.  The
+session starts every one of them, and @code{session-installed-command} makes a
+machine without one start nothing and say nothing - which is what lets one list
+be right on a machine this tree assembled and on one somebody installed a
+distribution onto."
+  '("balkr" "gna" "skyla" "gagn" "kveld"))
+
+(define (session-shell-fallback-command)
+  "Return the bar a machine without the collection's own draws.
+
+Waybar carries both distributions and its configuration is rendered from the
+same palette: a bar is what a session opens its windows from, so the fallback is
+a bar rather than nothing.  It runs only when Bálkr is missing, so a machine
+with both does not draw two bars."
+  "sh -c 'command -v balkr >/dev/null 2>&1 || exec waybar'")
 
 (define (session-launcher-command)
   "Return the command the session's launcher key runs.
 
-The same choice as the shell: whelk's launcher is the one this palette was drawn
-for, and Rofi - which both distributions carry - is the launcher a machine
-without whelk opens.  Rofi speaks X11 up to 1.7 and Wayland from 2.0, so the
-session needs an X server for the Debian 13 package: Niri starts
-@command{xwayland-satellite} itself since 25.08, exports @env{DISPLAY} for the
-session and restarts the satellite when it dies, so a machine that installed one
-has the launcher and a machine that did not has a keybinding that says nothing.
-It is the compositor's to start, not this list's: a second copy started here
-would be the one that did not export @env{DISPLAY}."
-  "sh -c 'if command -v whelk >/dev/null 2>&1; then exec whelk --launcher; fi; exec rofi -show drun'")
+hittir is the launcher this palette was drawn for, and Rofi - which both
+distributions carry - is the launcher a machine without it opens.  Rofi speaks
+X11 up to 1.7 and Wayland from 2.0, so the session needs an X server for the
+Debian 13 package: Niri starts @command{xwayland-satellite} itself since 25.08,
+exports @env{DISPLAY} for the session and restarts the satellite when it dies,
+so a machine that installed one has the launcher and a machine that did not has
+a keybinding that says nothing.  It is the compositor's to start, not this
+list's: a second copy started here would be the one that did not export
+@env{DISPLAY}."
+  "sh -c 'if command -v hittir >/dev/null 2>&1; then exec hittir --launcher; fi; exec rofi -show drun'")
 
 (define (session-lock-command)
   "Return the command the session's lock key runs.
 
-whelk locks every output itself; a machine without it has @command{swaylock}."
-  "sh -c 'if command -v whelk >/dev/null 2>&1; then exec whelk --lock; fi; exec swaylock -f'")
+loka locks every output and verifies the password through PAM; a machine
+without it has @command{swaylock}."
+  "sh -c 'if command -v loka >/dev/null 2>&1; then exec loka --lock; fi; exec swaylock -f'")
 
 (define (session-portals-filename)
   "Return the name of the file the portal reads its back ends from."
@@ -264,11 +278,12 @@ bar item and a terminal alike."
 (define* (session-startup-programs #:key (dock? #t))
   "Return the commands every Heks session starts.
 
-The order is the desktop's: the shell that draws the bar and owns
-notifications, the dock, then the programs a machine configured - the editor
-daemon, the container service, a password manager - and the one-shot work: user
-directories, the dconf writers, the welcome message.  A compositor appends what
-it alone can start; it does not repeat these.
+The order is the desktop's: the programs that draw its own surfaces - the bar,
+the notifications, the wallpaper, the cards and the night light - the dock, then
+the programs a machine configured - the editor daemon, the container service, a
+password manager - and the one-shot work: user directories, the dconf writers,
+the welcome message.  A compositor appends what it alone can start; it does not
+repeat these.
 
 Everything optional is started only when its program is installed: see
 @code{session-installed-command}.  That is what makes one list right on a
@@ -280,7 +295,9 @@ and says nothing about any of them at login.
 session's bar is a taskbar with the desktop's windows on it, and a dock beside it
 is a second place to click the same window."
   (append
-   (list (session-shell-command))
+   (map session-installed-command (session-desktop-commands))
+   ;; A machine without Bálkr still gets a bar; one with it draws nothing here.
+   (list (session-shell-fallback-command))
    (if dock? (list (session-dock-command)) '())
    (map session-installed-command (heks-linux-session-startups))
    (list (session-installed-command (session-password-startup))
@@ -298,9 +315,20 @@ is a second place to click the same window."
 
 The agent's socket is the one variable the session has to name: a user manager
 expands the environment file on systemd, and a session that starts the agent
-itself (runit) has to tell its programs where it listens."
-  (if (eq? 'session (user-service-manager))
-    (list (cons "SSH_AUTH_SOCK" (ssh-agent-session-socket)))
-    '()))
+itself (runit) has to tell its programs where it listens.
+
+The other three are hittir's companion lookup: its session menu, its
+notification toggle and its night-light toggle resolve the program they need as
+@code{$HASP_BIN}, @code{$CHIME_BIN} and @code{$DUSK_BIN}.  Those variables still
+carry the collection's older program names, so the session points them at the
+programs that do the work now - loka, Gná and kveld.  They are exported on both
+init systems, because they are the desktop's contract rather than a manager's."
+  (append
+   (if (eq? 'session (user-service-manager))
+     (list (cons "SSH_AUTH_SOCK" (ssh-agent-session-socket)))
+     '())
+   (list (cons "HASP_BIN" "loka")
+         (cons "CHIME_BIN" "gna")
+         (cons "DUSK_BIN" "kveld"))))
 
 ;;; session.scm ends here
