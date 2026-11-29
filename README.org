@@ -4,7 +4,7 @@
 #+email: jjbigorra@gmail.com
 #+options: toc:1
 
-[[https://jointhefreeworld.org/ggg/dist/scheme-guile.svg]]  [[https://jointhefreeworld.org/ggg/dist/maak.svg]]  [[https://jointhefreeworld.org/ggg/dist/license-mit.svg]]  [[https://jointhefreeworld.org/ggg/dist/gnu-guix.svg]]
+[[./badges/scheme-guile.svg]] [[./badges/maak.svg]] [[./badges/license-mit.svg]] [[./badges/gnu-guix.svg]]
 
 [[https://github.com/jjba23/heks-linux][GitHub]] · [[https://codeberg.org/jjba23/heks-linux/issues][Issues]] · [[file:docs/index.org][The manual]] · [[https://jointhefreeworld.org/api-docs/heks-linux/index.html][API reference]] · [[https://bmc.link/jjbigorra][Buy me a coffee ☕]]
 
