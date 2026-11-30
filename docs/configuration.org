@@ -192,6 +192,8 @@ its settings.  A machine that wants a taller bar isolates those parameters in
 
 ;; The glyphs come from this face.  Bálkr's icon set is written against Font
 ;; Awesome, and a machine with nothing else still gets glyphs.
+;; only a row that names a *character* needs a face; the bundled marks
+;; do not use this font at all
 (balkr-icon-font "Font Awesome 6 Free Solid")
 
 ;; Anything the module has no parameter for still has a way in: the value is

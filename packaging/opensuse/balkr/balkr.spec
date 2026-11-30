@@ -16,7 +16,7 @@
 #
 
 Name:           balkr
-Version:        0.8.7
+Version:        0.9.1
 Release:        0
 Summary:        Status bar for Wayland, written in Rust, GTK4 and GNU Guile Scheme
 License:        MIT
@@ -94,6 +94,10 @@ scripts/install.sh --prefix /usr --destdir %{buildroot} --no-build
 %{_datadir}/guile/site/3.0/balkr
 
 %changelog
+* Mon Nov 30 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.9.1
+- Keep the bundled marks portable and the chrome legible: icon extraction falls back to the cache or a temporary directory, a missing mark no longer paints GTK's broken-image glyph, the start key and overflow controls take the bar's palette, the confirmation button keeps its contrast, five weak marks were redrawn, and the README now shows the bar and menu as they render.
+* Mon Nov 30 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.9.0
+- Bundled vector icons for every reading, a macOS-style start menu with search and session verbs, and the clicks open the family's own programs: hittir, loka, gna, kveld, gagn and skyla.
 * Mon Nov 30 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.8.7
 - The release logic is one ritual, the same in every project: `maak release' writes the copies, the notes, the commit, the tag, the push and the release on the forge.
 * Mon Nov 30 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.8.6

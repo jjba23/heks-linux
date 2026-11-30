@@ -100,20 +100,67 @@
           #:name "The bar should carry the clock")
         (assert-true (eq? #f (memq 'notifications kinds))
           #:name "Notifications are Gná's, not a bar reading")))
-    (test "The launcher, clipboard and session menu are hittir's verbs"
+    (test "The launcher and the session menu are hittir's verbs"
       (let ((text (balkr-config)))
         (assert-true (mentions? text "hittir --launcher")
-          #:name "A click on the search glyph should open hittir")
-        (assert-true (mentions? text "hittir --mode clipboard")
-          #:name "The clipboard glyph should open hittir's mode")
+          #:name "A click on the search mark should open hittir")
         (assert-true (mentions? text "hittir --session-menu")
-          #:name "The battery glyph should open the session menu")))
-    (test "The notification glyph opens Gná"
+          #:name "The battery should open the session menu")))
+    (test "The notification mark opens Gná"
       (let ((text (balkr-config)))
         (assert-true (mentions? text "gna --show")
           #:name "A click should open the centre")
         (assert-true (mentions? text "gna --toggle")
-          #:name "A right click should toggle do-not-disturb")))))
+          #:name "A right click should toggle do-not-disturb")))
+    (test "Every mark the bar draws is Bálkr's own artwork"
+      ;; Bálkr 0.9 ships the set as vectors compiled into the binary, and reads a
+      ;; value that starts `balkr-' (or ends `-symbolic') as one of those names.
+      ;; Anything else is a character drawn in `#:icon-font', which is a font the
+      ;; bar then cannot do without - and one row that names one puts that font
+      ;; back under every mark on the bar.
+      (let ((text (balkr-config)))
+        (assert-true (mentions? text "balkr-wallpaper-symbolic")
+          #:name "The wallpapers' mark is the bundled one")
+        (assert-true (mentions? text "balkr-settings-symbolic")
+          #:name "So is the palette's")
+        (assert-true (mentions? text "balkr-notifications-symbolic")
+          #:name "So is the notifications'")
+        (assert-true (not (find (lambda (character)
+                                  (<= #xe000 (char->integer character) #xf8ff))
+                                (string->list text)))
+          #:name "And nothing on the bar is a private-use character")))
+    (test "The readings leave their marks to Bálkr"
+      ;; A reading that names no icon draws the bundled one for its kind; one
+      ;; that names a character pins the whole bar to a font.
+      (for-each (lambda (row)
+                  (assert-true (eq? #f (keyword-value row #:icon))
+                    #:name (string-append (symbol->string (car row))
+                                          " names no icon of its own")))
+                (filter (lambda (row)
+                          (memq (car row)
+                                '(cpu memory disk temperature backlight audio
+                                      battery wifi bluetooth power-profile
+                                      keyboard)))
+                        (balkr-rows)))
+      (for-each (lambda (row)
+                  (assert-true (eq? #f (keyword-value row #:icon))
+                    #:name (string-append (symbol->string (car row))
+                                          " names no icon of its own")))
+                (filter (lambda (row)
+                          (memq (car row)
+                                '(cpu memory disk temperature backlight audio
+                                      battery wifi bluetooth power-profile
+                                      keyboard)))
+                        (balkr-overflow-rows))))
+    (test "The wallpapers open Skýla's picker"
+      ;; The picker is the engine's own verb since 0.6.0: a grid of thumbnails
+      ;; in a card that floats over the desktop, and the choice it records is the
+      ;; one the daemon already watches.
+      (let ((text (balkr-config)))
+        (assert-true (mentions? text "skyla pick")
+          #:name "A click on the wallpapers' mark opens the grid")
+        (assert-true (mentions? text "skyla random")
+          #:name "A right click shuffles")))))
 
 (define gagn-suite
   (suite "gagn"

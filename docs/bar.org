@@ -41,27 +41,30 @@ can only look at. The rows take no palette of their own: the bar carries one ink
 and one accent, and a row that picked its own colour would be a row that stopped
 following the theme.
 
-** What each glyph opens
+** What each mark opens
 
 The bar is one program now, so the readings that belong to another program are
-~custom~ readings whose glyph runs that program's verb:
+~custom~ readings whose mark runs that program's verb:
 
-| *Glyph*      | *Left click*             | *Right click*             |
+| *Mark*       | *Left click*             | *Right click*             |
 |--------------+--------------------------+---------------------------|
-| clipboard    | ~hittir --mode clipboard~ | -                         |
 | bell         | ~gna --show~             | ~gna --toggle~ (DND)      |
 | search       | ~hittir --launcher~      | ~hittir --mode window~    |
 | battery      | ~hittir --session-menu~  | -                         |
 | picture      | ~skyla pick~             | ~skyla random~            |
 | palette      | the palette menu         | the quick palette picker  |
 | moon         | ~kveld --toggle~         | -                         |
-| capture      | ~heks-capture choose~    | ~heks-capture studio~     |
 | password     | the password manager     | -                         |
+
+Every mark is Bálkr's own artwork - a name in the set it compiles in, drawn in
+the bar's ink at the output's scale - so the bar needs no icon font and no icon
+theme. The clipboard and the capture menu have no mark in that set, so they are
+keys (~Mod+V~ and ~Mod+A~) rather than rows.
 
 ** The right half, and its chevron
 
-The right half carries what is read all day: what is playing and what is copied,
-the applications this desktop opens, the hardware, the network, the tray, the
+The right half carries what is read all day: what is playing, the applications
+this desktop opens, the hardware, the network, the tray, the
 notification bell, and then search and the clock. Behind the chevron at the end
 of that row sit the readings that are looked at once in a while: the load, the
 disk, the temperature, the keyboard reference, the palettes, the wallpapers, the
@@ -95,10 +98,10 @@ a Wayland client cannot blur its own backdrop.
 | ~balkr-bar-base~         | The colour underneath, before the tint.                      |
 | ~balkr-bar-ink~          | The one ink every row is drawn in.                           |
 | ~balkr-bar-radius~       | The corner radius of the material.                           |
-| ~balkr-icon-font~        | The face the bar's glyphs are drawn from.                    |
+| ~balkr-icon-font~        | The face a *character* would be drawn in - nothing rendered here names one, and a row of your own that does is a row that puts the font back. |
 | ~balkr-extra-css~        | CSS of your own, applied instead of the theme's rule - ~""~ leaves the theme in charge. |
 
-A machine that wants a different reading order, another glyph or a click of its
+A machine that wants a different reading order, another mark or a click of its
 own edits one of the two lists above, or replaces the whole file from
 ~$XDG_CONFIG_HOME/heks-linux/balkr-settings.scm~. Bálkr re-reads the file when
 it is saved, so a render or an override lands in the running bar without a

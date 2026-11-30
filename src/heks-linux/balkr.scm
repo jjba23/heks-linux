@@ -67,8 +67,12 @@
 (define balkr-bar-neutral-dark
   (make-parameter "#1b1b1d"))
 
-;; The face the bar's glyphs are drawn from.  Font Awesome Free is in the
-;; distribution's font list, and the icon set below is written against it.
+;; The face the bar's glyphs *would* be drawn from.  Nothing below names a
+;; glyph any more: every mark is a name in Balkr's own bundled set, written into
+;; a private icon theme and drawn in the bar's ink at the output's scale - so a
+;; bar this module renders has no font dependency at all.  The parameter stays
+;; because a machine that adds a row of its own with a private-use character
+;; still has somewhere to say which face draws it.
 (define balkr-icon-font
   (make-parameter "Font Awesome 6 Free Solid"))
 
@@ -105,7 +109,11 @@ picked to sit on that bar."
 ;; --- The readings ---
 
 (define (balkr-icon icon)
-  "Return the command that prints @var{icon}, for a reading with nothing to poll."
+  "Return the command that prints @var{icon}, for a reading with nothing to poll.
+
+@var{icon} is a name in Balkr's bundled set - @code{balkr-wallpaper-symbolic}
+and the rest - not a character: the bar draws the artwork it ships, in its own
+ink, at whatever scale the output uses, so the mark needs no font."
   (format #f "printf '~a'" icon))
 
 (define (balkr-media-command)
@@ -117,11 +125,15 @@ picked to sit on that bar."
   "Return the right half of the bar: the readings that stay on screen.
 
 Every reading carries its clicks.  What belongs to another program is a
-@code{custom} reading whose glyph opens that program - the launcher, the
-notification centre, the clipboard, the night light - because one bar is not a
-second shell."
-  `((mpris #:icon "\uf025"
-           #:format "{icon} {title}"
+@code{custom} reading whose bundled mark opens that program - the launcher, the
+notification centre, the palette, the wallpapers, the night light - because one
+bar is not a second shell.
+
+Not every action has a mark in the bundled set: the clipboard and the capture
+menu do not, so they are keys (@code{Mod+V} and @code{Mod+A}) rather than bar
+rows.  A row of this module's own names a name in that set; a character here
+would put the font back on the whole bar."
+  `((mpris #:format "{icon} {title}"
            #:max-length 40
            #:interval 2
            #:tooltip "Now playing: {title} — {artist}
@@ -129,43 +141,27 @@ Click: open Orpheus · Right-click: play or pause · Middle: next track"
            #:on-click "emacsclient -c -a '' --eval \"(progn (require 'orpheus) (orpheus))\""
            #:on-click-right "playerctl play-pause"
            #:on-click-middle "playerctl next")
-    (custom #:exec ,(balkr-icon "\uf328")
-            #:interval 0
-            #:format "{icon}"
-            #:tooltip "Clipboard history
-Click: browse the history"
-            #:on-click "hittir --mode clipboard")
-    (custom #:exec ,(balkr-icon "\uf084")
+    (custom #:exec ,(balkr-icon "balkr-lock-symbolic")
             #:interval 0
             #:format "{icon}"
             #:tooltip "Passwords, passkeys and one-time codes
 Click: open the password manager"
             #:on-click ,(heks-linux-password-command))
-    (custom #:exec ,(balkr-icon "\uf0f3")
+    (custom #:exec ,(balkr-icon "balkr-notifications-symbolic")
             #:interval 0
             #:format "{icon}"
             #:tooltip "Notifications
 Click: the centre · Right-click: do not disturb"
             #:on-click "gna --show"
             #:on-click-right "gna --toggle")
-    (custom #:exec ,(balkr-icon "\uf030")
-            #:interval 0
-            #:format "{icon}"
-            #:tooltip "Capture — screenshot, GIF or video
-Click: choose what to take · Right-click: edit the last capture"
-            #:on-click "heks-capture choose"
-            #:on-click-right "heks-capture studio")
-    (memory #:icon "\uf0c9"
-            #:format "{icon} {percentage}%"
+    (memory #:format "{icon} {percentage}%"
             #:interval 5
             #:tooltip "RAM: {used} GiB of {total} GiB ({percentage}%)
 Available: {avail} GiB
 Swap: {swap-used} GiB of {swap-total} GiB
 Click: btop"
             #:on-click "kitty btop")
-    (audio #:icon "\uf028"
-           #:muted-icon "\uf026"
-           #:format "{icon}"
+    (audio #:format "{icon}"
            #:muted-format "{icon}"
            #:interval 2
            #:tooltip "Volume: {volume}%
@@ -175,35 +171,30 @@ Click: mixer · Right-click: mute · Middle: mute the microphone · Scroll: volu
            #:on-click-middle "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"
            #:on-scroll-up "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+"
            #:on-scroll-down "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-")
-    (keyboard #:format "⇪"
+    (keyboard #:format "{icon}"
               #:interval 1
               #:tooltip "Caps Lock is on")
-    (battery #:icon "\uf240"
-             #:charging-icon "\uf0e7"
-             #:format "{icon} {capacity}%"
+    (battery #:format "{icon} {capacity}%"
              #:warning 30
              #:critical 15
              #:interval 30
              #:tooltip "Battery: {capacity}% — {state}
 Click: the session menu"
              #:on-click "hittir --session-menu")
-    (power-profile #:icon "\uf0e7"
-                   #:format "{icon}"
+    (power-profile #:format "{icon}"
                    #:interval 5
                    #:tooltip "Power profile: {profile}
 Click: next profile"
                    #:on-click "powerprofilesctl cycle")
-    (wifi #:icon "\uf1eb"
-          #:disabled-format "{icon} off"
+    (wifi #:disabled-format "{icon} off"
           #:interval 5)
-    (bluetooth #:icon "\uf293"
-               #:format "{icon}"
+    (bluetooth #:format "{icon}"
                #:disabled-format "{icon} off"
                #:interval 10
                #:tooltip "Bluetooth: {count} device(s)
 Click: devices")
     (tray #:spacing 6 #:max-items 6)
-    (custom #:exec ,(balkr-icon "\uf002")
+    (custom #:exec ,(balkr-icon "balkr-search-symbolic")
             #:interval 0
             #:format "{icon}"
             #:tooltip "Search applications
@@ -223,35 +214,32 @@ Click: calendar · Right-click: copy the time"
 Folding these away is what keeps the right half the width a menu bar has: a tile
 for every program is a bar where the clock, the one reading that has to be found
 without looking, ends up somewhere in the middle."
-  `((cpu #:icon "\uf2db"
-         #:format "{icon} {usage}%"
+  `((cpu #:format "{icon} {usage}%"
          #:interval 2
          #:tooltip "CPU: {usage}% of every core
 Click: btop"
          #:on-click "kitty btop")
-    (disk #:icon "\uf0a0"
-          #:format "{icon} {percentage}%"
+    (disk #:format "{icon} {percentage}%"
           #:path "/"
           #:interval 60
           #:tooltip "Disk: {used} of {total} ({percentage}%)")
-    (temperature #:icon "\uf2c9"
-                 #:format "{icon} {temperature}°C"
+    (temperature #:format "{icon} {temperature}°C"
                  #:interval 5
                  #:tooltip "{sensor}: {temperature}°C")
-    (custom #:exec ,(balkr-icon "\uf53f")
+    (custom #:exec ,(balkr-icon "balkr-settings-symbolic")
             #:interval 0
             #:format "{icon}"
             #:tooltip "Palette: pick one
 Click: the palette list"
             #:on-click ,(palette-picker-command))
-    (custom #:exec ,(balkr-icon "\uf03e")
+    (custom #:exec ,(balkr-icon "balkr-wallpaper-symbolic")
             #:interval 0
             #:format "{icon}"
             #:tooltip "Wallpaper: pick one
 Click: the grid · Right-click: shuffle"
             #:on-click "skyla pick"
             #:on-click-right "skyla random")
-    (custom #:exec ,(balkr-icon "\uf186")
+    (custom #:exec ,(balkr-icon "balkr-backlight-symbolic")
             #:interval 0
             #:format "{icon}"
             #:tooltip "Night light
@@ -264,8 +252,7 @@ Click: warm the screen · Right-click: leave it neutral"
 Click: next layout · Right-click: previous layout"
               #:on-click "niri msg action switch-layout next"
               #:on-click-right "niri msg action switch-layout prev")
-    (backlight #:icon "\uf185"
-               #:format "{icon}"
+    (backlight #:format "{icon}"
                #:interval 2
                #:tooltip "Brightness: {percent}%
 Click: brighter · Right-click: full · Scroll: adjust"
