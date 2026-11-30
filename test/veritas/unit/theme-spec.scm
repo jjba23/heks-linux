@@ -21,7 +21,10 @@
 (define-module (veritas unit theme-spec)
   #:use-module (veritas veritas)
   #:use-module (ice-9 format)
-  #:use-module (maak)
+  ;; `(maak)' is not imported: this file reads one of its procedures with
+  ;; `(@@ (maak) ...)', which resolves the module without importing it - and a
+  ;; wholesale import brings maak's zero-argument `test' task in beside the
+  ;; suite's `test', which is a spec that runs no tests at all.
   #:use-module (heks-linux palette)
   #:use-module (heks-linux user-settings)
   #:use-module (heks-linux niri)

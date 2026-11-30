@@ -407,14 +407,18 @@
                     "guile-3.0" "ninja-build" "rustc" "nix-bin"))))
     (test "The commands the session shares are installed by Debian"
       ;; What the same tree asks Void for by another name: the capture stack,
-      ;; the terminal, the editor, the clipboard and the portals.
+      ;; the terminal, the clipboard and the portals.  The editor is not among
+      ;; them: `emacs' is built from master by `maak install-emacs', on both
+      ;; targets, so neither package list names it.
       (let ((names (backend-names apt-backend)))
         (for-each (lambda (name)
                     (assert-true (contains? names name)
                       #:name (string-append name " is in the apt list")))
-                  '("grim" "slurp" "swappy" "wf-recorder" "ffmpeg" "emacs"
+                  '("grim" "slurp" "swappy" "wf-recorder" "ffmpeg"
                     "wl-clipboard" "xdg-desktop-portal-gtk" "pipewire"
-                    "wireplumber" "mpv" "cava"))))
+                    "wireplumber" "mpv" "cava"))
+        (assert-true (not (contains? names "emacs"))
+          #:name "And the editor is not, because this tree builds it")))
     (test "The list does not ask Debian for what it does not carry"
       ;; `rmpc', `wbg' and `socklog-void' are a Void package, a Void package and
       ;; a Void package: apt stops the whole install on one name it cannot

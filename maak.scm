@@ -41,8 +41,7 @@
                    time-machine-manifest-container-shell update update-apt
                    update-flatpak update-guix update-nix update-xbps update-zypper
                    users users-check validate xbps-build xbps-build-script
-                   xbps-package-built? xbps-template-packages version version-check
-                   sync-version release)
+                   xbps-package-built? xbps-template-packages)
   #:declarative? #t
   #:use-module (maak maak)
   ;; A release finds a version by a pattern rather than by a

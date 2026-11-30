@@ -42,7 +42,9 @@
 
 ;; Rows are (WHAT-IT-IS VOID-NAME DEBIAN-NAME).  A row means both lists must
 ;; carry their name: the desktop needs the thing on both targets, whatever each
-;; distribution calls the package that provides it.
+;; distribution calls the package that provides it.  The editor is deliberately
+;; not a row: GNU Emacs is built from master into /usr/local by `maak
+;; install-emacs', on both targets, so neither package list names it.
 (define shared-requirements
   '(("the message bus and its tools" dbus dbus)
     ("the policy kit" polkit polkitd)
@@ -67,7 +69,6 @@
     ("the prompt's window" tuigreet tuigreet)
     ("the music visualiser" cava cava)
     ("the music server" mpd mpd)
-    ("the editor" emacs emacs)
     ("the video tools" ffmpeg ffmpeg)
     ("the screenshot program" grim grim)
     ("the region picker" slurp slurp)
