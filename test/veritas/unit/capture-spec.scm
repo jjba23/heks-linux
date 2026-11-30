@@ -260,7 +260,7 @@ the tests never go near the user's own pictures."
                     "exit 1")))
     (when satty?
       (stub! root "satty" (satty-stub)))
-    (stub! root "swappy" (block "#!/usr/bin/env bash"
+    (stub! root "swappy" (block (stub-header)
                                 "echo \"swappy $*\" >> \"$LOG\""
                                 "out=\"\""
                                 "prev=\"\""
@@ -271,7 +271,7 @@ the tests never go near the user's own pictures."
                                 "[ -n \"$out\" ] && printf edited > \"$out\""
                                 "exit 0"))
     (stub! root "gimp" (logger "gimp"))
-    (stub! root "magick" (block "#!/usr/bin/env bash"
+    (stub! root "magick" (block (stub-header)
                                 "echo \"magick $*\" >> \"$LOG\""
                                 "last=\"\""
                                 "for a in \"$@\"; do last=\"$a\"; done"
