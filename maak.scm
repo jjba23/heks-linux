@@ -1468,12 +1468,20 @@ is already told to use, so this task installs no cursor set."
   (install-tela-icons))
 
 (define (install-wallpaper-files)
-  "Install wallpaper files and images."
+  "Install the wallpaper collection.
+
+The pictures are a checkout rather than a rendering, so the task is a fetch: a
+machine that already has it - the medium carries it, and so does a machine that
+ran this once - keeps it.  Re-cloning would spend half a gigabyte to arrive at
+the same files, and the run that matters is the first, which may have no network
+at all.  A machine that wants the collection again deletes
+@file{~/.config/digital-art-dreams} and runs this."
   (mkdir-p (~ "~a/.local/bin" home))
   (let ((dest (~ "~a/.config/digital-art-dreams" home)))
-    (delete-file-recursively dest)
-    (git-clone "https://github.com/jjba23/digital-art-dreams.git"
-               #:directory dest)))
+    (if (file-exists? (~ "~a/.git" dest))
+      (log-info (~ "the wallpaper collection is already at ~a" dest))
+      (git-clone "https://github.com/jjba23/digital-art-dreams.git"
+                 #:directory dest))))
 
 (define (install-wallpapers)
   "Install the wallpaper engine and the rotation timer, then re-apply the

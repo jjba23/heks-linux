@@ -531,10 +531,12 @@ release into =~/.local/share/fonts= and runs ~fc-cache -f=; until it does,
 ~sans-serif~ resolves through the fallback list below.  The MIT license above
 covers everything in this checkout.
 
-The wallpapers of that system are *not* shipped either, and there is no task that
-copies them.  A picture is chosen from the wallpaper collection
-~maak install-wallpaper-files~ clones - which is what the wall view browses -
-rather than from a dotfile repository.
+The wallpapers of that system are *not* shipped in this checkout either, and there
+is no task that copies them from it.  A picture is chosen from the wallpaper
+collection ~maak install-wallpaper-files~ clones - which is what the wall view
+browses, and what the live medium carries in its home so that the first login has
+a background before any network is asked for - rather than from a dotfile
+repository.
 
 A machine without Work Sans is not left without a sans: the fontconfig rules walk
 ~fontconfig-sans-fallbacks~ - Helvetica Neue, the face the reference desktop draws

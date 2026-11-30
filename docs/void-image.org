@@ -357,6 +357,11 @@ and a =trap= that names the line and the command that stopped it:
    installed from this medium used to look like.  =heks-render= writes all of
    them again for the machine it turns out to be, so they are a first set and not
    a second source of truth.
+   The wallpaper collection is copied beside them, into
+   =~/.config/digital-art-dreams=: the settings name pictures by absolute path,
+   so a collection fetched after the first login is a black background until it
+   arrives.  It is five hundred-odd megabytes, and the phase that clones it says
+   so in the build log.
 6. *the checkouts* - =git clone --depth 1= at the branches in
    =image-checkouts=, owned by the live user.
 7. *the tools that finish the job* - =heks-render=, =heks-setup=,

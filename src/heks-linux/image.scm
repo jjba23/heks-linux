@@ -1035,6 +1035,31 @@ rm -f /usr/share/dbus-1/system-services/org.freedesktop.login1.service
           (image-checkouts))
      "\n")))
 
+;; The pictures the wallpaper engine rotates through, as the repository they come
+;; from.  They are not a checkout: none of them is a program, `maak' never runs
+;; inside them, and they land where `wallpaper-catalog-dir' points for the
+;; installed account rather than under Hacking.
+(define image-wallpaper-collection
+  (make-parameter "digital-art-dreams"))
+
+(define (image-wallpaper-clone-lines)
+  "Return the shell that puts the wallpaper collection in the image's home.
+
+The Skýla settings this tree renders name pictures by absolute path, so a
+collection that arrives after the first login is a black background until it
+does - and the first login is the one that has no network to fetch it with.  So
+the medium carries the pictures the way it carries the compositor's config: a
+shallow clone beside the other checkouts, into the directory the rendered
+settings already read.
+
+It is around five hundred megabytes, which is why it has a phase of its own and
+a line that says so: a build that spends a minute there is not stuck."
+  (let ((home (image-user-home))
+        (name (image-wallpaper-collection)))
+    (format #f "install -d -o ~a -g users ~a/.config
+git -C ~a/.config clone --quiet --depth 1 ~a/~a.git ~a"
+            (image-user) home home (image-upstream) name name)))
+
 (define* (image-check-lines #:key paths commands user)
   "Return the shell that checks @var{paths} and @var{commands} and counts what is missing.
 
@@ -1175,6 +1200,16 @@ install -d -o ~a -g users ~a/Hacking
 ~a
 chown -R ~a:users ~a/Hacking
 
+phase \"the wallpaper collection\"
+# The settings this image carries name pictures by absolute path, and a first
+# login with no wallpaper is the one screen of this desktop that looks like
+# every other distribution's.  So the pictures travel with the medium - a
+# shallow clone into the directory the engine already reads - and a machine
+# that never reaches a network still has a background.
+~a
+chown -R ~a:users ~a/.config/digital-art-dreams
+log \"the collection is in the home: the first login has a wallpaper\"
+
 # The session's own programs are not here.  The bar, the cards, the notification
 # daemon, the launcher, the night light, the lock screen, the wallpaper engine,
 # Lambdock and heks-toon are packages this repository builds -
@@ -1191,7 +1226,8 @@ chown -R ~a:users ~a/Hacking
              (image-service-lines)
              user user user home home user home
              (image-home-dir) (image-home-dir) home user home
-             user home (image-checkout-lines) user home)
+             user home (image-checkout-lines) user home
+             (image-wallpaper-clone-lines) user home)
      "\n"
      (format #f "phase \"the tools that finish the job\"
 # Four commands, and they are the whole of what the medium promises: render the

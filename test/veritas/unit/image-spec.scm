@@ -462,6 +462,14 @@ names it rather than on an exception that says nothing about the image."
             #:name "And the lock screen's")
           (assert-true (file-exists? (format #f "~a/.config/skyla/settings.scm" home))
             #:name "And the wallpaper engine's")
+          ;; The engine's settings name pictures, and a picture that is not there
+          ;; is a black background on the first login.  The collection travels
+          ;; with the medium, so the desktop is dressed before the machine has
+          ;; asked a network for anything.
+          (assert-true (contains? (image-config-script)
+                                  (format #f "~a/.config/digital-art-dreams"
+                                          (image-user-home)))
+            #:name "The medium carries the collection the engine rotates")
           ;; The rest of the session's surfaces travel with the same promise: a
           ;; first login that opens a second session, shows a notification, or
           ;; draws a toolkit window is one where those files are already there.
