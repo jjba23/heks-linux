@@ -224,8 +224,8 @@ package list.
   - The views do the switching, not this configuration.  A card in the palette
     view runs the palette picker with ~WHELK_RETV=1~ - the same script the
     bar's palette button spawns - so there is one implementation of the most
-    delicate step.  A wallpaper choice goes to ~heks-wallpaper set PATH~, and the
-    window reads what is on the wall from the engine's state file.  Progress is
+    delicate step.  A wallpaper choice goes to ~skyla set PATH~, and the
+    window reads what is on the wall from the engine's own state file.  Progress is
     read from ~${XDG_RUNTIME_DIR:-/tmp}/heks-theme-progress~, which the picker
     writes and heks-toon polls: two programs, one path, so the stage words have
     to agree.
@@ -939,7 +939,7 @@ rather than by eye:
 niri validate -c /tmp/heks-scratch/config.kdl      # compositor config
 guile --no-auto-compile -c '(read (open-input-string (call-with-input-file "/tmp/heks-scratch/balkr/settings.scm" read)))'
 bash -n /tmp/heks-scratch/heks-session-menu        # every generated shell script
-guile --no-auto-compile -c '(call-with-input-file "/tmp/heks-scratch/heks-wallpaper" (lambda (p) (let loop ((form (read p))) (unless (eof-object? form) (loop (read p))))))'   # the wallpaper front end (Guile)
+skyla --print-config --config /tmp/heks-scratch/skyla/settings.scm   # the engine reads the rendered settings
 git config --file /tmp/heks-scratch/.gitconfig -l   # git config syntax
 kitty +runpy 'from kitty.options.parse import parse_conf_item, create_result_dict
 d = create_result_dict()
@@ -973,7 +973,7 @@ Know what each of those actually proves:
 
 Generated shell scripts deliberately log to ~/tmp~ (~~/tmp/heks-ffmpeg.log~,
 ~~/tmp/heks-theme.log~, ~~/tmp/heks-wf-recorder.log~,
-~~/tmp/heks-wallpaper.log~). When something silently does nothing, read those
+~~/tmp/heks-theme.log~). When something silently does nothing, read those
 first - the scripts are written to be quiet on success.
 
 ** Per-machine overrides as a debugging tool

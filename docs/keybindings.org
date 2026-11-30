@@ -33,6 +33,7 @@ useful to its author.
 | ~Mod+V~                      | Browse clipboard history                      |
 | ~Mod+Shift+N~                | Toggle do-not-disturb notifications           |
 | ~Mod+Shift+B~                | Shuffle the wallpaper                         |
+| ~Mod+Ctrl+B~                 | Show the next wallpaper picture              |
 | ~Mod+Shift+W~                | Browse the wallpapers in the wall chooser     |
 | ~Mod+Shift+?~                | Open the keyboard reference in its own window |
 | ~Mod+S~                      | Screenshot a region                           |

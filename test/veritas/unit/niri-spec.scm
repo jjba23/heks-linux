@@ -215,6 +215,22 @@ be the thing that depends on it."
       (assert-true (niri-conf-occurs? "gna --toggle")
         #:name "Do-not-disturb should be reachable from a binding"))
 
+    (test "The Wallpaper Changes From A Binding"
+      ;; Skýla owns the background, rotates it on its own clock and keeps the
+      ;; record of what is on screen, so a key that changes it runs the engine's
+      ;; own verb.  The keybinding does not sit between the two: `skyla next'
+      ;; writes the state file the running engine watches.
+      (assert-true (niri-conf-occurs? "skyla random")
+        #:name "Super+Shift+B shuffles the pictures")
+      (assert-true (niri-conf-occurs? "skyla next")
+        #:name "And a second key walks to the next one in the collection")
+      (assert-true (niri-conf-occurs?
+                    (format #f "Mod+Ctrl+B hotkey-overlay-title=\"~a\""
+                            "Show the next wallpaper picture"))
+        #:name "On Super+Ctrl+B, where no other key reaches")
+      (assert-true (not (niri-conf-occurs? "heks-wallpaper"))
+        #:name "And nothing names the front end Skýla's verbs replaced"))
+
     (test "The Reference Window Opens Focused And Blurred"
       ;; heks-toon maps its window without asking for activation, so
       ;; without this rule it opens behind whatever is focused and a

@@ -192,7 +192,8 @@ binding is a fact about the compositor's table rather than about the file."
                  #:module 'wallpaper
                  #:installer 'install-wallpaper-config
                  #:readers '(("skyla" . "skyla"))
-                 #:reach '("heks-wallpaper" "heks-toon walls"))
+                 #:reach '("skyla next" "skyla random"
+                           "heks-toon walls"))
         (surface 'bridges-emacs
                  #:module 'bridges
                  #:installer 'install-heks-linux-to-emacs-bridge-config

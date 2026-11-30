@@ -5,21 +5,21 @@
 
 ;;; Commentary:
 ;;
-;; The palette's wallpaper set, and the front end that chooses from it.
+;; The palette's wallpaper set, and the interval Skýla rotates it on.
 ;;
-;; The background is Skýla's now.  The engine draws one layer surface per
-;; monitor, transitions between pictures and rotates through the collection on
-;; its own interval.  That is a renderer and a scheduler in a program whose only
-;; job is the background, and having the bar draw it was the one part of this
-;; desktop with two owners.
+;; The background is Skýla's: the engine draws one layer surface per monitor,
+;; transitions between pictures, rotates the collection on its own interval and
+;; - since its control verbs - is the one program that knows which picture is on
+;; screen.  That last part used to be this tree's: a front end called
+;; `heks-wallpaper' picked a picture, recorded it and re-rendered Skýla's settings
+;; for it, because the engine had no way to be told.
 ;;
 ;; What is left here is the half Skýla cannot know: which pictures go with which
-;; palette.  Every palette curates a handful of images, and that
-;; mapping is this project's taste, not the engine's.  So the module owns the
-;; set, the interval as it is written down, and the one command a keybinding
-;; runs - and `heks-wallpaper' records the picture a person picked where the
-;; Skýla renderer reads it back.  A machine that never presses the shuffle key
-;; never starts it.
+;; palette.  Every palette curates a handful of images, and that mapping is this
+;; project's taste, not the engine's.  So the module owns the set, the interval as
+;; it is written down, and the fit policy - and the commands a keybinding runs are
+;; Skýla's own (`skyla next', `skyla random', `skyla set PATH'), which record the
+;; choice in the engine's state file.
 ;;
 ;;; Code:
 
@@ -28,29 +28,18 @@
   #:use-module (ice-9 match)
   #:use-module (ice-9 exceptions)
   #:use-module (ice-9 regex)
-  #:use-module (ice-9 string-fun)
   #:use-module (srfi srfi-1)
-  #:use-module (srfi srfi-13)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux services)
   #:use-module (heks-linux user-settings)
   #:use-module (scriba scriba)
   #:use-module (scriba auto)
   #:export (wallpapers wallpaper-catalog-dir
-                       wallpaper-script-dir
-                       wallpaper-script-filename
                        wallpaper-scaling
-                       wallpaper-state-dir
                        wallpaper-rotation-interval
                        wallpaper-interval-seconds
                        wallpaper-fit
                        wallpaper-script-command
-                       wallpaper-picker-command
-                       wallpaper-candidates
-                       wallpaper-candidates-file
-                       wallpaper-candidates-filename
-                       wallpaper-shim-dir
-                       wallpaper-shim-script
                        install-wallpaper-config))
 
 (define s
@@ -66,18 +55,11 @@
 (define wallpaper-catalog-dir
   (make-parameter (string-append %home-dir "/.config/digital-art-dreams")))
 
-;; Where the generated scripts land.  It has to be on @env{PATH} for the
-;; keybindings and the systemd unit to find the engine, which ~/.local/bin is in
-;; every Heks session.
-(define wallpaper-script-dir
-  (make-parameter (string-append %home-dir "/.local/bin")))
-
-;; The front end: the program a keybinding runs to say which picture the engine
-;; should be showing.  It is not the renderer - Skýla is - and it exists because
-;; a keybinding and heks-toon both want to name a picture without knowing how
-;; the engine keeps its choice.
-(define wallpaper-script-filename
-  (make-parameter "heks-wallpaper"))
+;; Where the front end this tree used to install lived: ~/.local/bin is on the
+;; session's PATH, so that is where the install looks for what an upgrade left.
+(define (wallpaper-retired-front-end-dir)
+  "Return the directory the retired front end was installed into."
+  (string-append %home-dir "/.local/bin"))
 
 ;; How the image meets the screen: @code{fill} crops, @code{fit} letterboxes and
 ;; @code{stretch} distorts.  The words are the previous engine's, because a
@@ -85,18 +67,6 @@
 ;; thing; @code{wallpaper-fit} translates them into Skýla's own policy.
 (define wallpaper-scaling
   (make-parameter "fill"))
-
-;; Where the front end records the picture it chose, so heks-toon can show the
-;; same one as current.  XDG_STATE_HOME is honoured, with the documented
-;; ~/.local/state fallback.  It is the one record of the choice: the Skýla
-;; renderer reads it back as @code{#:current}.
-(define wallpaper-state-dir
-  (make-parameter (let ((xdg (getenv "XDG_STATE_HOME")))
-                    (string-append (if (and xdg
-                                         (not (string=? xdg ""))) xdg
-                                     (string-append %home-dir
-                                                    "/.local/state"))
-                                   "/heks-linux"))))
 
 ;; How often the wallpaper changes: ninety minutes, counted by the shell.
 ;;
@@ -241,18 +211,19 @@
 
 ;; --- The engine Skýla owns ---
 ;;
-;; The background is drawn by Skýla now: one layer surface per monitor, the
-;; transition and the rotation are its own, and `heks-wallpaper'
-;; is a front end over the chosen picture rather than a second renderer.
-;; Two programs drawing one background is one program losing, and the one that
-;; should win is the engine whose only job is the background.
+;; The background is drawn and chosen by Skýla: one layer surface per monitor,
+;; the transition and the rotation are its own, and its control verbs write the
+;; one record of what is on screen.  This module names the program those keys
+;; run and nothing else - a keybinding, a bar button and the picker all ask the
+;; engine, so one program owns the answer.
 
 (define (wallpaper-script-command)
-  "Return the absolute command a keybinding or a session startup runs.
+  "Return the command a keybinding, a bar button or a session startup runs.
 
-Absolute, because a binding runs with the session's environment rather than with
-this module's: the path a render measured is the path the key presses."
-  (format #f "~a/~a" (wallpaper-script-dir) (wallpaper-script-filename)))
+It is Skýla's own name, not a path: the engine is a package like every other
+program on the desktop, so the session's @env{PATH} finds it, and there is no
+longer a script of this tree's for a render to measure."
+  "skyla")
 
 (define (wallpaper-interval-seconds)
   "Return @code{wallpaper-rotation-interval} in seconds, as Skýla counts time.
@@ -290,104 +261,52 @@ override should not have to learn a new vocabulary to mean the same thing:
     [(string=? (format #f "~a" (wallpaper-scaling)) "stretch") 'fill]
     [else 'cover]))
 
-(define (wallpaper-picker-command)
-  "Return the command that opens the wallpaper picker.
+;; What an earlier version of this module installed, and what an install now
+;; removes: the front end's launcher, the candidate list it read, and the units
+;; of the engine that came before Skýla.  None of them is written any more - a
+;; second program deciding what the background is would be the two owners this
+;; change removed.
+(define wallpaper-retired-front-end
+  "heks-wallpaper")
 
-heks-toon's wall view is the picker now: Skýla has no picker of its own, and the
-grid of the palette's own pictures is a card this desktop already draws."
-  "heks-toon walls")
-
-(define (wallpaper-shim-dir)
-  "Return the directory the front end and its candidate list live in."
-  (wallpaper-script-dir))
-
-;; The list the front end reads, beside the front end itself: the two are
-;; installed together and a stale half is worse than either.
-(define wallpaper-candidates-filename
-  (make-parameter "heks-wallpaper.list"))
-
-(define (wallpaper-candidates)
-  "Return every picture the palette set names, absolute and sorted.
-
-The list file is what the front end reads, so it is written from the same
-function the Skýla settings are: a keybinding cannot walk a collection the
-engine is not rotating."
-  (sort (wallpapers) string<?))
-
-(define (wallpaper-candidates-file)
-  "Return the candidate list as text, one absolute path per line."
-  (string-join (wallpaper-candidates) "\n"))
-
-(define (clone-dir-absolute)
-  "Expand a leading @file{~/} in the configured clone dir.
-
-A shebang line and a Guile string literal do not expand a tilde, so the path
-that reaches the launcher has to be absolute already."
-  (string-replace-substring (heks-linux-clone-dir)
-                            "~/"
-                            (format #f "~a/" (or (getenv "HOME") "/tmp"))))
-
-(define (wallpaper-shim-script)
-  "Return the @command{heks-wallpaper} front end, as a Guile script.
-
-The work is in @code{(heks-linux wallpaper-shim)}, because it is Scheme and
-testable; this is the launcher that gives it the paths it needs and the tree it
-is loaded from.  The paths are written absolute: a keybinding runs with the
-session's environment, not with this module's."
-  (string-join
-   (list "#!/usr/bin/env -S guile --no-auto-compile -s"
-         "!#"
-         ";; ====== Heks-Linux wallpaper front end ======"
-         ";;"
-         ";; auto-generated by heks-linux, DO NOT EDIT!"
-         ";;"
-         ";; Skýla draws the background and rotates it; this program only says"
-         ";; which picture the engine should be showing."
-         (format #f "(set! %load-path (cons ~s %load-path))"
-                 (format #f "~a/src" (clone-dir-absolute)))
-         "(use-modules (heks-linux wallpaper-shim))"
-         (format #f "(setenv \"HEKS_WALLPAPER_LIST\" ~s)"
-                 (format #f "~a/~a" (wallpaper-shim-dir)
-                         (wallpaper-candidates-filename)))
-         (format #f "(setenv \"HEKS_WALLPAPER_STATE\" ~s)"
-                 (format #f "~a/wallpaper" (wallpaper-state-dir)))
-         "(main (command-line))")
-   "\n"))
+;; Where those units lived: the state directory of the engine they belonged to.
+(define (wallpaper-retired-state-dir)
+  "Return the directory the retired engine kept its units in."
+  (format #f "~a/heks-linux"
+          (let ((xdg (getenv "XDG_STATE_HOME")))
+            (if (and xdg (not (string=? xdg "")))
+              xdg
+              (format #f "~a/.local/state" %home-dir)))))
 
 (define (install-wallpaper-config)
-  "Write the wallpaper front end, and retire the engine it replaces.
+  "Retire the programs this tree used to install for the background.
 
-Local overrides are read from
-@code{$XDG_CONFIG_HOME/heks-linux/wallpaper-settings.scm} first, so a machine
-can pin the collection, the interval or the fit without touching the module.
+Nothing is written any more: the collection belongs to the palette, the choice
+belongs to Skýla and its control verbs, and there is no script of this tree's for
+a render to measure.  A machine that upgraded from a version which installed one
+keeps it otherwise, and a stale @command{heks-wallpaper} would be a second
+program deciding what the background is - the two owners this change removed.
 
-The old engine was a systemd timer around a script that started swaybg.  Skýla
-draws the background itself now, so all three are retired here: the units are
-disabled and removed rather than left to fire a script this configuration no
-longer writes, and the renderer is not started by anything any more.  A
-machine that still has the timer would otherwise change its wallpaper twice,
-which is one owner too many.
+Two generations are retired:
+
+@itemize
+@item the engine before Skýla - a systemd timer around a script that started
+  @command{swaybg}.  Its units are disabled and removed rather than left to fire
+  a script this configuration no longer writes: a machine that still had the
+  timer would change its wallpaper twice.
+@item this tree's own front end, @file{heks-wallpaper}, and the candidate list
+  beside it.  Skýla answers @code{next}, @code{random} and @code{set PATH}
+  itself now.
+@end itemize
 
 Disabling is the systemd half, and only systemd has it: under runit the units
 never existed, and asking systemctl there aborted the install.  What both do is
-remove the stale files."
-  (log-info s "Installing the wallpaper front end")
-  (load-local-overrides '(heks-linux wallpaper)
-                        'wallpaper-settings)
-  (install-config-file! #:name (wallpaper-candidates-filename)
-                        #:dir (wallpaper-shim-dir)
-                        #:contents (wallpaper-candidates-file))
-  (install-config-file! #:name (wallpaper-script-filename)
-                        #:dir (wallpaper-shim-dir)
-                        #:contents (wallpaper-shim-script)
-                        #:perms 493)
+remove the files."
+  (log-info s "Retiring the wallpaper programs this tree used to install")
   (unless (dry-run?)
-    (let ((timer (format #f "~a/heks-wallpaper.timer" (wallpaper-state-dir))))
+    (let ((timer (format #f "~a/heks-wallpaper.timer"
+                         (wallpaper-retired-state-dir))))
       (when (file-exists? timer)
-        ;; The timer was a systemd user unit.  Under runit there is no
-        ;; systemctl to ask - calling one aborted the whole install - so only
-        ;; the stale file is removed, and Skýla's own rotation is the answer
-        ;; this tree renders instead.
         (when (eq? (user-service-manager) 'user-manager)
           (catch #t
                  (lambda ()
@@ -399,11 +318,15 @@ remove the stale files."
     (for-each (lambda (stale)
                 (when (file-exists? stale)
                   (delete-file stale)
-                  (log-info s "Removed the retired wallpaper unit: ~a" stale)))
+                  (log-info s "Removed the retired wallpaper file: ~a" stale)))
               (list (format #f "~a/heks-wallpaper.service"
-                            (wallpaper-state-dir))
+                            (wallpaper-retired-state-dir))
                     (format #f "~a/heks-wallpaper.timer"
-                            (wallpaper-state-dir)))))
-  (log-success s "Installed the wallpaper front end"))
+                            (wallpaper-retired-state-dir))
+                    (format #f "~a/~a.list" (wallpaper-retired-front-end-dir)
+                            wallpaper-retired-front-end)
+                    (format #f "~a/~a" (wallpaper-retired-front-end-dir)
+                            wallpaper-retired-front-end))))
+  (log-success s "The wallpaper is Skýla's: no front end of this tree's is left"))
 
 ;;; wallpaper.scm ends here

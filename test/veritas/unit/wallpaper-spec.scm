@@ -7,12 +7,13 @@
 ;;
 ;; Unit tests for (heks-linux wallpaper) after the port to Skýla.
 ;;
-;; The module no longer draws anything: Skýla owns the layer surface, the
-;; transition and the rotation.  What is left here is the half Skýla
-;; cannot know - which pictures go with which palette - and the one command a
-;; keybinding runs, so the tests are about that half: the curated sets, the
-;; interval written the way a person says it, the fit words kept from the old
-;; engine, and the state file the front end writes where the renderer reads it.
+;; The module no longer draws anything and no longer chooses: Skýla owns the
+;; layer surface, the transition, the rotation and - since its control verbs -
+;; the record of which picture is on screen.  What is left here is the half Skýla
+;; cannot know - which pictures go with which palette - and the name of the
+;; command a keybinding runs, so the tests are about that half: the curated sets,
+;; the interval written the way a person says it, the fit words kept from the old
+;; engine, and a settings form that names the collection rather than the picture.
 
 ;;; Code:
 
@@ -119,39 +120,22 @@
         #:name "The form is settings, not a unit"))))
 
 (define (front-end-suite)
-  (suite "Front end"
-    (test "The Command Names The Installed Launcher"
-      (parameterize ((wallpaper-script-dir "/tmp/heks-bin")
-                     (wallpaper-script-filename "heks-wallpaper"))
-        (assert-equal #:expect "/tmp/heks-bin/heks-wallpaper"
-          #:got (wallpaper-script-command)
-          #:name "The command is absolute")))
-    (test "The Candidate List Is One Absolute Path Per Line"
-      (let ((lines (string-split (wallpaper-candidates-file) #\newline))
-            (pictures (wallpaper-candidates)))
-        (assert-equal #:expect (length pictures)
-          #:got (length lines)
-          #:name "One line per picture")
-        (assert-true (every (lambda (line) (string-prefix? "/" line)) lines)
-          #:name "Every line is absolute")
-        (assert-equal #:expect pictures
-          #:got (sort lines string<?)
-          #:name "The list is the sorted set")))
-    (test "The Launcher Gives The Shim Its Paths"
-      (let ((script (wallpaper-shim-script)))
-        (assert-true (string-contains script "DO NOT EDIT")
-          #:name "The launcher says it is generated")
-        (assert-true (string-contains script "(setenv \"HEKS_WALLPAPER_LIST\"")
-          #:name "The candidate list is exported")
-        (assert-true (string-contains script "(setenv \"HEKS_WALLPAPER_STATE\"")
-          #:name "The state file is exported")
-        (assert-true (string-contains script "(heks-linux wallpaper-shim)")
-          #:name "The Scheme half is what runs"))))
-  (test "The Renderer Reads The Choice Back"
-    ;; A missing state file is no choice yet; when one exists, the form carries
-    ;; it as @code{#:current}.
-    (assert-true (not (eq? #f (memv #:current (skyla-settings))))
-      #:name "The settings file always names a current picture")))
+  (suite "The engine's own verbs"
+    (test "The Command Names The Engine"
+      ;; Skýla is a package like the bar and the dock: its name on the session's
+      ;; PATH is the command, and there is no script of this tree's left for a
+      ;; render to measure.
+      (assert-equal #:expect "skyla"
+        #:got (wallpaper-script-command)
+        #:name "The command is the engine's own name"))
+    (test "The Settings Form Names No Current Picture"
+      ;; The choice is Skýla's state file, written by its control verbs.  A
+      ;; render that wrote `#:current' would be a second answer to which picture
+      ;; is on screen - the two owners this change removed.
+      (assert-true (eq? #f (memv #:current (skyla-settings)))
+        #:name "A render names the collection, not the picture")
+      (assert-true (not (eq? #f (memv #:paths (skyla-settings))))
+        #:name "And it does name the collection the engine rotates"))))
 
 (define (catalogue-suite)
   (suite "Palette catalogue"

@@ -259,7 +259,7 @@ Click: browse · Right-click: the quick picker"
             #:tooltip "Wallpaper: pick one
 Click: the wallpapers · Right-click: shuffle"
             #:on-click ,(toon-spawn-command (toon-walls-command))
-            #:on-click-right "heks-wallpaper random")
+            #:on-click-right "skyla random")
     (custom #:exec ,(balkr-icon "\uf186")
             #:interval 0
             #:format "{icon}"

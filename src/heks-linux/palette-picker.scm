@@ -33,7 +33,6 @@
   #:use-module (heks-linux palette)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux user-settings)
-  #:use-module (heks-linux wallpaper)
   #:use-module (ice-9 string-fun)
   #:use-module (scriba scriba)
   #:use-module (scriba auto)
@@ -71,10 +70,12 @@ not expand a tilde, so they have to be absolute before they get there."
           (emacs-bridge-filename)))
 
 (define (wallpaper-engine-absolute)
-  "Return the absolute path of the wallpaper engine the picker calls."
-  (format #f "~a/~a"
-          (absolute-home-path (wallpaper-script-dir))
-          (wallpaper-script-filename)))
+  "Return the command the picker calls to change the wallpaper.
+
+Skýla is a program on @env{PATH} like every other package of the desktop: there
+is no script of this tree's left for a render to measure, and the engine answers
+@code{set PATH} itself."
+  "skyla")
 
 (define (palette-emacs-theme-name palette)
   "Return @var{palette}'s Emacs theme as a bare symbol name.

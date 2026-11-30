@@ -710,7 +710,7 @@ the point of packaging them.
 heks-toon is installed, not configured: it reads the palette from
 ~/.config/heks-linux/local-settings.scm, the wallpapers from the collection
 `maak install-wallpaper-files' clones, and asks the palette picker and
-`heks-wallpaper' - both of which this configuration already installs - to do the
+Skýla's own control verbs - which the engine installs - to do the
 switching."
   (install-collection))
 
@@ -1537,14 +1537,15 @@ at all.  A machine that wants the collection again deletes
                  #:directory dest))))
 
 (define (install-wallpapers)
-  "Install the wallpaper engine and the rotation timer, then re-apply the
-wallpaper that is on record."
+  "Retire the wallpaper programs this tree used to install.
+
+The background is Skýla's now: it draws it, rotates it, and answers
+@command{next}, @command{random} and @command{set PATH} itself.  What a machine
+that upgraded keeps is what has to go - the engine before it (a
+@command{random-wallpaper} timer around a script that started swaybg), this
+tree's own front end @command{heks-wallpaper}, and the candidate list beside it.
+Each one is a second program that would decide what the background is."
   (mkdir-p (~ "~a/.config/systemd/user/" home))
-  ;; The engine used to ship as random-wallpaper.{service,timer} around a
-  ;; user-script-set-random-wallpaper script, and that service never exited, so
-  ;; the timer could never fire twice.  Retire all three, or a machine that has
-  ;; been running them keeps an inert timer pointing at a script this module no
-  ;; longer writes.
   (run (list "systemctl" "--user" "disable" "--now" "random-wallpaper.timer")
        #:allow-failure? #t)
   (run (list "rm" "-f"

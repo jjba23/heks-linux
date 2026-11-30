@@ -579,6 +579,15 @@ escaped for the KDL string here, so a caller escapes nothing itself."
              #:desc "Shuffle system decorative background canvas"
              #:cmd (spawn-sh (format #f "~a random"
                                      (wallpaper-script-command))))
+        ;; Skýla rotates the background on its own clock; this is a person's
+        ;; hand on the same wheel.  The command is the engine's own verb: it
+        ;; records the picture in the state file the running engine watches, so
+        ;; a key, the picker and the shuffle all take one path.
+        (bnd #:mod "s-C"
+             #:bind "B"
+             #:desc "Show the next wallpaper picture"
+             #:cmd (spawn-sh (format #f "~a next"
+                                     (wallpaper-script-command))))
         (bnd #:mod "s-S"
              #:bind "W"
              #:desc "Browse the wallpapers with a large preview"

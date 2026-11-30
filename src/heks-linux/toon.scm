@@ -15,7 +15,7 @@
 ;; (`maak install-heks-toon'), and it already knows this desktop: the palette
 ;; comes from ~/.config/heks-linux/local-settings.scm, the pictures from the
 ;; collection `maak install-wallpaper-files' clones, and the switching from
-;; `heks-wallpaper' and the palette picker, both of which this configuration
+;; Skýla's control verbs and the palette picker, both of which this configuration
 ;; installs.  So the half that belongs here is small - the command lines the bar
 ;; and the compositor build, the application id the compositor matches on, and
 ;; the retirement of the three HTML pages this configuration used to render.

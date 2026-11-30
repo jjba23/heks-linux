@@ -489,17 +489,13 @@ the dock this desktop's shelf rather than lambdock's fallback."
                     (kveld-config-dir (format #f "~a/.config/kveld" dir))
                     (loka-config-dir (format #f "~a/.config/loka" dir))
                     (skyla-config-dir (format #f "~a/.config/skyla" dir))
-                    (wallpaper-script-dir (format #f "~a/.local/bin" dir))
-                    ;; The wallpaper set and the current picture are paths the
-                    ;; installed account will use, not paths on the build
-                    ;; machine: the catalogue is the target home's, and the
-                    ;; state file does not exist yet, so the image starts at the
-                    ;; first picture instead of the builder's last choice.
+                    ;; The wallpaper set is a path the installed account will
+                    ;; use, not a path on the build machine: the catalogue is
+                    ;; the target home's.  The current picture is not rendered
+                    ;; at all - it is Skýla's own state file, written by its
+                    ;; control verbs on the machine that runs them.
                     (wallpaper-catalog-dir
                      (format #f "~a/.config/digital-art-dreams"
-                             (image-user-home)))
-                    (wallpaper-state-dir
-                     (format #f "~a/.local/state/heks-linux"
                              (image-user-home)))
                     ;; The bar and the launcher a machine without the
                     ;; collection draws with, and the two session files both
@@ -692,8 +688,7 @@ the dock this desktop's shelf rather than lambdock's fallback."
     (".config/lambdock/settings.scm" . "the dock's definition")
     (".bashrc" . "the shell")
     (".emacs.d/init.el" . "the editor")
-    (".local/share/icons/Tela" . "the icon themes")
-    (".local/bin/heks-wallpaper" . "the wallpaper engine")))
+    (".local/share/icons/Tela" . "the icon themes")))
 
 ;; What a finished setup must have on the account's PATH.  The collection's
 ;; programs are here because they arrive from the same flake and are what the

@@ -176,8 +176,9 @@ terminal, lock the screen or take a screenshot."
                (cons 'cmd (toon-spawn-command (toon-walls-command)))
                (cons 'desc "Browse the wallpapers"))
          (list (cons 'key "W-S-b")
-               ;; The absolute path, as Niri's binding uses: a keybinding's PATH
-               ;; is not the renderer's, and the bare name found nothing.
+               ;; The engine's own verb: Skýla records the picture and draws
+               ;; it, so nothing of this tree's sits between the key and the
+               ;; background.
                (cons 'cmd (format #f "~a random" (wallpaper-script-command)))
                (cons 'desc "Shuffle the wallpaper"))
          (list (cons 'key "W-S-/")

@@ -52,7 +52,7 @@ The bar is one program now, so the readings that belong to another program are
 | bell         | ~gna --show~             | ~gna --toggle~ (DND)      |
 | search       | ~hittir --launcher~      | ~hittir --mode window~    |
 | battery      | ~hittir --session-menu~  | -                         |
-| picture      | ~heks-toon walls~        | ~heks-wallpaper random~   |
+| picture      | ~heks-toon walls~        | ~skyla random~            |
 | palette      | ~heks-toon palettes~     | the quick palette picker  |
 | keyboard     | ~heks-toon keys~         | ~heks-toon docs~          |
 | moon         | ~kveld --toggle~         | -                         |

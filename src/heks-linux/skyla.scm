@@ -14,10 +14,12 @@
 ;; keeps the palette-to-pictures mapping, and this module writes it into the
 ;; file Skýla evaluates with libguile.
 ;;
-;; Skýla has no picker and no control socket.  The picture a person picks is
-;; written to @env{XDG_STATE_HOME}/heks-linux/wallpaper by @command{heks-wallpaper},
-;; and this renderer reads that file back as @code{#:current} on the next
-;; render; a save of the settings file is what the engine already watches.
+;; Skýla has no picker, and it no longer needs one of ours for the choosing:
+;; since 0.5.0 its own control verbs (@command{skyla next}, @command{random},
+;; @command{set PATH}) record the picture in @env{XDG_STATE_HOME}/skyla/current,
+;; which the running engine watches.  So this renderer writes the collection and
+;; the motion, and never the current picture: a render names where to start, and
+;; the engine's record says what a person chose after that render.
 ;;
 ;; The output is a program, not a data file: it is printed with
 ;; @code{pretty-print}, so the spec can read it back and assert on the tree.
@@ -27,8 +29,6 @@
 (define-module (heks-linux skyla)
   #:declarative? #t
   #:use-module (ice-9 pretty-print)
-  #:use-module (ice-9 rdelim)
-  #:use-module (ice-9 textual-ports)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux user-settings)
   #:use-module (heks-linux wallpaper)
@@ -36,24 +36,10 @@
   #:use-module (scriba auto)
   #:export (skyla-config install-skyla-config
                          skyla-config-dir skyla-config-filename
-                         skyla-current skyla-settings skyla-command))
+                         skyla-settings skyla-command))
 
 (define s
   (scriba-auto-logger))
-
-(define (skyla-current)
-  "Return the picture @command{heks-wallpaper} last chose, or @code{#f}.
-
-The state file is one absolute path and a newline, written atomically by the
-front end.  A missing file is no choice yet rather than an error: Skýla then
-starts at the first picture of the collection."
-  (let ((file (format #f "~a/wallpaper" (wallpaper-state-dir))))
-    (if (file-exists? file)
-      (let ((line (call-with-input-file file read-line)))
-        (and (not (eof-object? line))
-          (not (string=? line ""))
-          line))
-      #f)))
 
 (define* (skyla-settings #:key (palette (heks-linux-palette)))
   "Return the Skýla settings file as one S-expression.
@@ -78,7 +64,6 @@ to pay."
   `(skyla!
     #:enabled? #t
     #:paths (list ,@(wallpapers))
-    #:current ,(or (skyla-current) #f)
     #:interval ,(wallpaper-interval-seconds)
     #:shuffle? #t
     #:animation '(crossfade zoom defocus circle wipe-left)

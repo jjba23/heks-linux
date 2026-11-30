@@ -265,20 +265,21 @@ of images, and that mapping is this project's taste rather than the engine's.  T
 module hands the palette's set to ~src/heks-linux/skyla.scm~, which writes them
 into ~~/.config/skyla/settings.scm~ as the @code{#:paths} list.
 
-~heks-wallpaper~ is the front end a keybinding and heks-toon both call.  It is a
-thin program: it writes the picture you chose into the state file the Skýla
-renderer reads, then re-renders Skýla's settings so the running engine sees the
-new @code{#:current} on its own watch.  A picture chosen from a key and one
-chosen from heks-toon are therefore remembered the same way.
+The engine answers a key itself.  Skýla 0.5.0 added the control verbs, so the
+program this tree used to install for the choosing - a front end called
+~heks-wallpaper~ - is gone, and with it the second record of what is on screen.
+A verb writes the chosen picture to Skýla's own state file, which the running
+engine watches, and its rotation records what it chose as well: a key, the bar
+and the picker all walk the same collection from the same place.
 
 #+begin_src shell
-heks-wallpaper            # a random picture from the palette set (the default)
-heks-wallpaper next       # the next one in the set
-heks-wallpaper prev       # the previous one
-heks-wallpaper set PATH   # a specific image
-heks-wallpaper current    # what is on the wall right now
-heks-wallpaper list       # the palette's curated set
-heks-wallpaper restore    # re-read the preference, after a compositor restart
+skyla next      # the next picture in the palette's set
+skyla prev      # the previous one
+skyla random    # one that is not on the wall right now
+skyla set PATH  # a specific image
+skyla current   # what is on the wall right now
+skyla list      # the palette's curated set
+skyla restore   # apply the recorded choice again
 #+end_src
 
 Three things are worth knowing:
@@ -321,8 +322,8 @@ picture you select is shown large before you commit to it.
 | ~Esc~                 | Close the window                              |
 
 The window does not own the wallpaper: every choice it makes is handed to
-~heks-wallpaper~, the same engine the timer and the keybindings use, and it reads
-what is on the wall from the engine's own state file. Nothing is served and
+~skyla set~, the same engine the keybindings call, and what is on the wall is
+read from the engine's own state file. Nothing is served and
 nothing is cached by a server in the middle - the thumbnails it draws are
 generated in the window and cached under ~$XDG_CACHE_HOME/heks-toon~. It arrives
 focused, which takes a Niri window rule because the window maps without asking
@@ -337,7 +338,8 @@ Three things are worth knowing:
   by default), converted to the seconds Skýla counts and handed over with the
   set; the engine that draws the background is the one that counts.  There is no
   ~heks-wallpaper.timer~ any more, and ~maak install-wallpapers~ removes the
-  units of a machine that still has one from the old engine.
+  files of a machine that still has them from the old engine - and the front end
+  ~heks-wallpaper~ itself, which Skýla's verbs replaced.
 - *The set is the palette's.* Switching palette changes the set, because the
   pictures are part of the palette's definition rather than a separate gallery.
 - *Local overrides work like every other module.* Put
