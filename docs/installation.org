@@ -589,10 +589,12 @@ firmware cannot read LUKS, GRUB cannot derive an Argon2 key, and the initramfs i
 the first thing that can do either.
 
 The boot menu itself is the first screen a machine shows, and this system themes
-it: green ink on the rain, the system's name above it, five seconds of menu, and
-the keys written under the entries - because the one thing a boot menu never says
-is that @kbd{e} edits an entry and @kbd{c} is a command line.  Under the entries
-the install left behind:
+it: green ink on the rain, the system's name above it, the entry under the cursor
+in the palette's light ink - a bar behind it would be a pixmap, and a dark ink on
+a black screen is an entry nobody can read - five seconds of menu, and the keys
+written under the entries - because the one thing a boot menu never says is that
+@kbd{e} edits an entry and @kbd{c} is a command line.  Under the entries the
+install left behind:
 
 - *verbose* - the same kernel without =quiet= and with =loglevel=7=, for the boot
   that has to say what it is doing;

@@ -94,11 +94,21 @@ void-mklive's splash."
   "Return the theme, in GRUB's own theme format.
 
 Every key here is one @code{gfxmenu} reads: the desktop is black with the rain
-over it, the title is the system's name in phosphor green, the menu is the same
-ink with the selected entry inverted, and two labels under it name the keys -
-which is the part a boot menu never says.  A machine whose graphics GRUB cannot
-draw on falls back to the text menu, and that is why
+over it, the title is the system's name in phosphor green, the menu is the
+palette's green with the selected entry in its light ink, and two labels under it
+name the keys - which is the part a boot menu never says.  A machine whose
+graphics GRUB cannot draw on falls back to the text menu, and that is why
 @code{GRUB_COLOR_NORMAL} is set in @file{/etc/default/grub} as well.
+
+The selection is the brighter ink rather than an inverted bar, for two reasons.
+A bar is a pixmap: @code{gfxmenu} draws @code{selected_item_color} and nothing
+behind it unless the theme ships @code{selected_item_pixmap_style} and its nine
+slices, and this theme is one picture and one file of text.  And the near-black an
+inversion would use is, over a black screen, an entry nobody can read - which is
+what this menu drew before.  So the entries take the palette's green at 8:1 and
+the entry under the cursor its light ink at 17:1: legible on its own, and more
+than twice as bright as the rows it stands among, which is the only thing that
+says where @kbd{Enter} goes.
 
 Two rules of the parser are worth knowing, because breaking either is a boot that
 stops on the error screen with @samp{enclose literal values in quotes} and waits
@@ -125,8 +135,8 @@ title-color: \"#39ff88\"
     width = 56%
     height = 46%
     item_font = \"Unifont Regular 16\"
-    item_color = \"#39ff88\"
-    selected_item_color = \"#001b0b\"
+    item_color = \"#3fb83f\"
+    selected_item_color = \"#dfefe6\"
     item_height = 26
     item_spacing = 4
     item_padding = 4

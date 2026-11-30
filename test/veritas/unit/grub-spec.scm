@@ -28,6 +28,7 @@
   #:use-module (veritas veritas)
   #:use-module (heks-linux grub)
   #:use-module (heks-linux identity)
+  #:use-module (heks-linux palette)
   #:use-module (ice-9 format)
   #:use-module (ice-9 popen)
   #:use-module (ice-9 textual-ports)
@@ -50,6 +51,39 @@
   (let ((path (write-temp "script" contents)))
     (zero? (status:exit-val (system* "sh" "-n" path)))))
 
+(define (unquoted value)
+  "Return @var{value} without the quotes GRUB's parser wants around it."
+  (if (and (string? value)
+        (>= (string-length value) 2)
+        (char=? #\" (string-ref value 0)))
+    (substring value 1 (- (string-length value) 1))
+    value))
+
+(define (component-property theme component name)
+  "Return what @var{name} is set to inside @code{+ @var{component} { ... }}.
+
+A component's values are bare where the view's are quoted, so what comes back is
+the value itself: @code{#3fb83f} is the colour a menu entry is drawn in, and
+@code{\"#3fb83f\"} is a string that looks like one."
+  (let* ((open (format #f "+ ~a {" component))
+         (start (string-contains theme open)))
+    (and start
+      (let* ((body (substring theme start))
+             (end (string-contains body "\n}"))
+             (block (if end (substring body 0 end) body)))
+        (let loop ((lines (string-split block #\newline)))
+          (cond [(null? lines) #f]
+                [else
+                  (let* ((line (string-trim-both (car lines)))
+                         (at (string-index line #\=)))
+                    (if (and at
+                          (not (string-prefix? "#" line))
+                          (string=? (string-trim-both (substring line 0 at))
+                                    name))
+                      (unquoted
+                       (string-trim-both (substring line (+ at 1))))
+                      (loop (cdr lines))))]))))))
+
 (define (theme-cases)
   "Return the cases for the theme.
 
@@ -65,10 +99,30 @@ that name the keys a person does not know are there."
           (assert-true (contains? theme (format #f "title-text: \"~a\""
                                                 (string-upcase heks-name)))
             #:name "The title is the system's name")
-          (assert-true (contains? theme "item_color = \"#39ff88\"")
-            #:name "Phosphor green on black: the palette every other screen uses")
-          (assert-true (contains? theme "selected_item_color")
-            #:name "And the selected entry is inverted rather than a different ink")
+          (assert-true (contains? theme "item_color = \"#3fb83f\"")
+            #:name "The entries are the palette's green, on black")
+          ;; The menu has no pixmap, so GRUB draws the selected entry's ink and
+          ;; nothing behind it: a dark selected colour on a dark screen is an
+          ;; entry a person cannot read, and one that only says so when a machine
+          ;; is already in trouble.  AA's floor for body text is 4.5.
+          (assert-true (>= (contrast-ratio (component-property theme "boot_menu"
+                                                               "selected_item_color")
+                                           (unquoted
+                                            (assoc-ref (theme-top-level-properties theme)
+                                                       "desktop-color")))
+                           4.5)
+            #:name "And the selected entry reads against the screen it is drawn on")
+          ;; Reading is not enough: with no bar to mark it, the entry under the
+          ;; cursor has to be the brighter one by a margin the eye catches, or a
+          ;; menu of six equal rows says nothing about where a press of Enter
+          ;; goes.
+          (assert-true (>= (/ (relative-luminance
+                               (component-property theme "boot_menu"
+                                                   "selected_item_color"))
+                              (relative-luminance
+                               (component-property theme "boot_menu" "item_color")))
+                           2)
+            #:name "And is at least twice as bright as the entries it stands among")
           (assert-true (contains? theme "e edits an entry")
             #:name "The keys a boot menu never says are written under the menu")
           (assert-true (contains? theme "f firmware")
