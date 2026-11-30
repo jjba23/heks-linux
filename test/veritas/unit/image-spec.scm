@@ -458,7 +458,7 @@ command the build itself ran."
                                                      (emacs-build-script-filename)))
                              (emacs-source-url))
        #:name "Which fetches Emacs from the GNU project's own repository")
-     (assert-true (contains? config "phase \"the editor\"")
+     (assert-true (contains? config "phase \"the editor")
        #:name "The configuration phase builds it, not a package list")
      (assert-true (contains? config (emacs-build-script-filename))
        #:name "By running the recipe the payload carries")
@@ -478,6 +478,33 @@ command the build itself ran."
                                                      (emacs-build-script-filename)))
                              "texinfo pkg-config libgccjit-devel")
        #:name "And its clean keeps the git the phase after it clones with"))))
+
+(define (download-cases)
+  "Return the cases for what runs while the editor compiles.
+
+The editor is an hour of every core and the two clones the image also needs are
+minutes of network, and the two want opposite things from the machine.  So the
+clones start first, in subshells of their own, and are joined after the editor:
+the phase is one wall clock, not the sum of two.
+"
+  (let ((config (image-config-script)))
+    (list
+     ;; `&' binds to a single command, so a block of three clones backgrounded
+     ;; line by line runs two of them in the foreground and reports the third.
+     (assert-true (contains? config "checkouts=$!")
+       #:name "The checkouts are started in the background")
+     (assert-true (contains? config "collection=$!")
+       #:name "And so is the wallpaper collection")
+     (assert-true (contains? config "(\ngit -C")
+       #:name "In a subshell, so every clone in the block is backgrounded")
+     (assert-true (< (string-contains config "heks-emacs-build build")
+                     (string-contains config "wait \"$checkouts\""))
+       #:name "And they are joined after the editor, not before it")
+     (assert-true (< (string-contains config "heks-emacs-build build")
+                     (string-contains config "wait \"$collection\""))
+       #:name "Both of them")
+     (assert-true (contains? config "chown -R ")
+       #:name "What they cloned belongs to the account, not to root"))))
 
 (define (first-home-cases)
   "Return the cases for the home the image carries."
@@ -1176,6 +1203,10 @@ deletes or packs across a mountpoint."
             #:name "A mount a dead build left behind stops the next build")
           (assert-true (contains? rootfs "rm -rf --one-file-system")
             #:name "Nothing deletes across a mountpoint")
+          ;; `tar -J' runs xz with one thread: a gigabyte and a half of rootfs
+          ;; is a quarter of an hour there and a couple of minutes on the cores.
+          (assert-true (contains? rootfs "-I 'xz -T0")
+            #:name "The rootfs tarball is compressed by every core")
           (assert-true (contains? rootfs "tar -C \"$work\" --one-file-system")
             #:name "And the tarball cannot contain the host's /proc, /sys or /dev")
           ;; /tmp is a tmpfs on most machines, which is RAM: a gigabyte of base
@@ -1780,6 +1811,7 @@ image is for their own machine flips one parameter."
     (test "A systemd machine gets its own setup script" (systemd-setup-cases))
     (test "The Image Is Rendered For Its Own Init System" (host-init-cases))
     (test "The Account Can Administer The Machine" (admin-cases))
+    (test "The Downloads Run Beside The Editor" (download-cases))
     (test "The Editor Is Built From Master" (editor-cases))
     (test "The First Login Has A Home" (first-home-cases))
     (test "The Machine Has A Log To Write To" (logging-cases))

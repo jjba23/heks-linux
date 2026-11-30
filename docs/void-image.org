@@ -401,6 +401,26 @@ and a =trap= that names the line and the command that stopped it:
    the installer, so a medium that boots but cannot put itself on a disk does not
    get packed.
 
+* What runs at once
+
+The phases are in order, but three things inside them are not one after another:
+
+- *The editor phase also downloads what the medium needs.*  The three checkouts
+  and the wallpaper collection are cloned in subshells of their own and joined
+  after GNU Emacs has compiled: an hour of every core and two minutes of network
+  do not have to be an hour and two minutes, and a `git clone' wants the
+  opposite of what `make -j' wants.
+- *The rootfs tarball is compressed by every core* (`xz -T0`), rather than by the
+  single thread `tar -J` hands it.  The artefact is a gigabyte and a half, and
+  that is the difference between a quarter of an hour and a couple of minutes.
+- *The medium's squashfs* is `mksquashfs` at its default, which is already every
+  processor, and the base rootfs `mkrootfs.sh` compresses with `xz -T0`.
+
+The other medium can be built beside this one, because the two share nothing but
+the machine - different tools, different directories, a mount namespace each:
+`maak images` starts them both in one root shell, so the hour each spends
+compiling Emacs is one hour rather than two.
+
 The two stores are *not* built here: that is =heks-setup=, on the installed
 machine, and it is where the desktop is rendered.  Nix comes from its Void
 package and its own service; Guix comes from its upstream installer, which does

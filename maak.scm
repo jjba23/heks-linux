@@ -16,6 +16,7 @@
                    describe diagrams docs docs-surfaces doctor fetch-skill
                    first-existing-file fmt gc-flatpak gc-guix gc-nix gc-snapshots
                    guix-pull home-reconfigure image image-build-space-adequate?
+                   images
                    image-build-tooling-installed? image-build-tooling-required!
                    image-check image-clean image-debian image-debian-check
                    image-debian-render image-leftover-mounts? image-render
@@ -845,8 +846,12 @@ dependency with it.  A machine that wants the second one runs it itself."
             " git clone https://github.com/void-linux/void-mklive "
             image-mklive-dir))))
 
-(define (image-build-space-adequate? directory)
+(define* (image-build-space-adequate? directory
+                                      #:key (gigabytes image-minimum-free-gigabytes))
   "Return @code{#t} when @var{directory}'s filesystem has room for a build.
+
+@var{gigabytes} is what is asked for; the default is one build's worth.  Two
+builds at once ask for twice.
 
 An unreadable answer counts as adequate: `df' failing is not a reason to refuse
 to build, and the build itself will say so if it runs out."
@@ -854,7 +859,7 @@ to build, and the build itself will say so if it runs out."
                   (~
                    "avail=$(df -BG --output=avail '~a' 2>/dev/null | tail -1 | tr -dc '0-9')
                [ -z \"$avail\" ] || [ \"$avail\" -ge ~a ]"
-                   directory image-minimum-free-gigabytes))))
+                   directory gigabytes))))
 
 ;;; The work directories, as opposed to the artefacts: what an interrupted build
 ;;; leaves and `maak image-clean' removes.
@@ -1041,6 +1046,68 @@ release's runner - is a machine whose own runner is the wrong one."
     (error (string-append "live-build is not installed: run "
                           "`sudo apt-get install live-build', then this task again")))
   (run (list "bash" (format #f "~a/build-iso.sh" debian-image-description-dir))
+       #:sudo? #t
+       #:verbose? #t))
+
+(define (images)
+  "Build both mediums at once: Void's rootfs and ISO, and Debian's ISO.
+
+The two share nothing but the machine: `void-mklive` and `live-build` are
+different tools, they write into `dist/image` and `dist/image-debian`, and each
+takes a mount namespace of its own.  So the hour each spends compiling GNU Emacs
+is one hour here rather than two - the cores are split between them and the wall
+clock is the longer of the two builds.
+
+The preparation is *not* overlapped: every check either build refuses to start
+without - the collection's packages current, void-mklive present, `lb` present,
+no mounts a dead build left behind, and room for two builds rather than one - is
+asked first, for both.  A build that stops after an hour because the other one's
+tool was missing is the failure this task exists not to have.
+
+Both builds want root, and one root shell runs both, so a machine whose `sudo`
+stops for a password stops once rather than twice.  It is still the honest place
+to say it: `sudo -v` first if this machine prompts, or the hour starts at a
+password nobody is typing.
+
+What it cannot do is make the two artefacts agree about the tree they came from:
+they are built from the same checkout, so they do, and each names its own
+`<version>` from `git describe` the way `maak image` and `maak image-debian` do."
+  ;; The checks, sequential and for both media.
+  (unless (and (collection-packages-built?) (collection-packages-current?))
+    (xbps-build))
+  (image-render)
+  (image-build-tooling-required!)
+  (when (image-leftover-mounts? image-description-dir)
+    (error (~
+            "~a still has filesystems mounted under it, left by a build that did not finish.
+Deleting them would delete what they point at, so run this first: maak image-clean"
+            image-description-dir)))
+  (unless (and (collection-debs-built?) (collection-debs-current?))
+    (deb-build))
+  (image-debian-check)
+  (unless (zero? (system* "sh" "-c" "command -v lb >/dev/null 2>&1"))
+    (error (string-append "live-build is not installed: run "
+                          "`sudo apt-get install live-build', then this task again")))
+  (unless (image-build-space-adequate? "."
+                                       #:gigabytes (* 2 image-minimum-free-gigabytes))
+    (error (~ "two image builds at once need about ~a GB free beside the checkout"
+              (* 2 image-minimum-free-gigabytes))))
+  ;; One root shell, two builds, and the exit status of both.
+  (run (list "sh" "-c"
+             (format #f "void=\"bash ~a/~a && bash ~a/~a\"; debian=\"bash ~a/~a\"
+sh -c \"$void\" & v=$!
+sh -c \"$debian\" & d=$!
+fail=0
+wait \"$v\" || fail=1
+wait \"$d\" || fail=1
+[ \"$fail\" -eq 0 ] || {
+    echo 'a medium did not build: the log beside it says which' >&2
+    exit 1
+}
+echo 'both media: the artefacts are in dist/image and dist/image-debian'"
+                     image-description-dir "build-rootfs.sh"
+                     image-description-dir "build-iso.sh"
+                     debian-image-description-dir "build-iso.sh"))
        #:sudo? #t
        #:verbose? #t))
 

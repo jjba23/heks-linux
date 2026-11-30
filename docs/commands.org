@@ -73,6 +73,7 @@ are grouped below.
 | ~maak image-debian-render~ | Write the live-build description into ~dist/image-debian~. No root, no network. |
 | ~maak image-debian-check~ | Render, then parse the configuration and the build script, without building them. |
 | ~maak image-debian~   | Build the Debian live medium into ~dist/image-debian~, with its checksum. Debian's live-build; root. |
+| ~maak images~         | Build both media at once, in one root shell: two builds share the cores, so the hour is one hour. |
 | ~maak image-clean~    | Unmount and delete what an interrupted build left, and keep the artefacts. |
 
 Two artefacts come out of one package list and one payload:

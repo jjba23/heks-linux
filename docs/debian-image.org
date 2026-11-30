@@ -66,6 +66,20 @@ dist/image-debian/heks-linux-<version>-debian-amd64.iso.sha256
 read, so a file's name says which release it is.  The checksum is written beside
 it and ~sha256sum -c~ reads it.
 
+Both media can be built at once, and that is how a release is made:
+
+#+begin_src shell
+sudo -v                   # once: the two builds share one root shell
+maak images
+#+end_src
+
+~live-build~ and ~void-mklive~ share nothing but the machine - different tools,
+different directories, a mount namespace each - so the hour each spends compiling
+GNU Emacs is one hour rather than two.  ~maak images~ asks every check either
+build refuses to start without, for both, before either starts: the collection's
+packages current, ~live-build~ and ~void-mklive~ present, no mounts a dead build
+left behind, and room for two builds rather than one.
+
 The two halves are worth knowing separately, because the middle one is the part
 that surprises people:
 

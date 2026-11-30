@@ -1268,26 +1268,38 @@ else
     log 'the payload carries no home: the first login starts with niri defaults'
 fi
 
-phase \"the editor\"
+phase \"the editor, and the downloads beside it\"
 # GNU Emacs from master, not the release Void packages: native compilation ahead
 # of time, tree-sitter, and the pure GTK build that talks to the compositor
 # without Xwayland.  The payload carries the recipe - the same script the
 # installed system keeps - and this is the cold path of it: dependencies, clone,
 # compile, install, and then the clean phase that takes the compiler away again.
-~a
-
-phase \"the checkouts\"
+#
+# The two downloads this build also needs are fetched while it compiles, and are
+# joined after it.  The editor is an hour of every core and the clones are two
+# minutes of network - an hour and two minutes of wall clock bought nothing, and
+# a git clone wants the opposite of what `make -j' wants.
 install -d -o ~a -g users ~a/Hacking
+# In a subshell, not one command at a time: `&' binds to a single command, and a
+# block of three clones backgrounded that way runs the first two in the
+# foreground and reports only the third.
+(
 ~a
-chown -R ~a:users ~a/Hacking
+) &
+checkouts=$!
+# The pictures the settings name by absolute path, and the reason a first login
+# with no network still has a wallpaper: a shallow clone into the directory the
+# engine already reads, beside the checkouts rather than after them.
+(
+~a
+) &
+collection=$!
+~a
 
-phase \"the wallpaper collection\"
-# The settings this image carries name pictures by absolute path, and a first
-# login with no wallpaper is the one screen of this desktop that looks like
-# every other distribution's.  So the pictures travel with the medium - a
-# shallow clone into the directory the engine already reads - and a machine
-# that never reaches a network still has a background.
-~a
+phase \"the downloads that ran beside the editor\"
+wait \"$checkouts\"
+chown -R ~a:users ~a/Hacking
+wait \"$collection\"
 chown -R ~a:users ~a/.config/digital-art-dreams
 log \"the collection is in the home: the first login has a wallpaper\"
 
@@ -1307,9 +1319,9 @@ log \"the collection is in the home: the first login has a wallpaper\"
              (image-service-lines)
              user user user home home user home
              (image-home-dir) (image-home-dir) home user home
+             user home (image-checkout-lines) (image-wallpaper-clone-lines)
              (image-emacs-lines)
-             user home (image-checkout-lines) user home
-             (image-wallpaper-clone-lines) user home)
+             user home user home)
      "\n"
      (format #f "phase \"the tools that finish the job\"
 # Four commands, and they are the whole of what the medium promises: render the
@@ -1631,7 +1643,11 @@ echo \"==> packing $out\"
 # One filesystem, so that nothing mounted inside the target can be packed into
 # the tarball: a rootfs that carries the build machine's /proc is a rootfs that
 # boots into a copy of somebody else's running system.
-tar -C \"$work\" --one-file-system --xattrs -cJpf \"$out\" .
+# Compressed by every core, not one: the rootfs is a gigabyte and a half, and a
+# single xz thread on it is the difference between a few minutes and a quarter of
+# an hour.  `-6' is the ratio this artefact has always had - the medium carries
+# this file, so its size is the ISO's size.
+tar -C \"$work\" --one-file-system --xattrs -I 'xz -T0 -6' -cpf \"$out\" .
 rm -rf --one-file-system \"$work\" \"$rootfs\" \"$tmp\"
 checksum \"$out\"
 echo \"Heks GNU/Linux: $out\"
