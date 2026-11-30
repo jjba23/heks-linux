@@ -414,7 +414,20 @@ The phases are in order, but three things inside them are not one after another:
   single thread `tar -J` hands it.  The artefact is a gigabyte and a half, and
   that is the difference between a quarter of an hour and a couple of minutes.
 - *The medium's squashfs* is `mksquashfs` at its default, which is already every
-  processor, and the base rootfs `mkrootfs.sh` compresses with `xz -T0`.
+  processor.
+- *The two installs share one cache.*  The rootfs build and the medium build
+  install the same package list, and mklive caches beside the script it runs
+  from unless it is told otherwise: the medium is now handed
+  `-c dist/image/xbps-cache/<arch>`, the directory the rootfs build filled.  On
+  the build this was measured on, mklive had downloaded 352 packages and 878 MB
+  that were already on disk - 274 of them byte-identical.
+- *The base rootfs crosses the build uncompressed.*  `mkrootfs.sh` compresses it
+  with `xz -9` by default and this build unpacks it seconds later, so it is
+  written as a plain tar (`-z none`) and the only compressed artefact is the one
+  the build keeps.
+- *The rootfs artefact reaches the ISO payload by a link*, not a copy: two names
+  for one file on one filesystem, rather than a couple of gigabytes written
+  twice.
 
 The other medium can be built beside this one, because the two share nothing but
 the machine - different tools, different directories, a mount namespace each:

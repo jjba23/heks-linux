@@ -1474,7 +1474,11 @@ runs config.sh in the chroot and packs the result."
 arch=\"~a\"
 out=\"$here/~a-~a-rootfs.$arch.tar.xz\"
 work=\"$here/work-rootfs\"
-rootfs=\"$here/work-base.tar.xz\"
+# Uncompressed on the way through: this file is unpacked seconds after it is
+# written, so the xz pass mkrootfs.sh runs by default is work deleted before the
+# build reads it - and `-9' on a couple of gigabytes is minutes of every core.
+# The artefact this build *keeps* is compressed at the other end, once.
+rootfs=\"$here/work-base.tar\"
 
 # The three filesystems the configuration phase cannot run without, mounted into
 # the target and unmounted on the way out.  Recursive and slave, the way a
@@ -1518,7 +1522,7 @@ export XBPS_CACHEDIR=\"--cachedir=$here/xbps-cache/$arch\"
 install -d \"$here/xbps-cache/$arch\"
 
 # Low priority: this build runs for an hour beside a desktop somebody is using.
-nice -n 19 ./mkrootfs.sh -b base-system -r \"~a\" -o \"$rootfs\" \"$arch\"
+nice -n 19 ./mkrootfs.sh -b base-system -z none -r \"~a\" -o \"$rootfs\" \"$arch\"
 
 echo \"==> unpacking it\"
 # A mount from a build that died here is not deleted: rm would descend into it
@@ -1703,18 +1707,20 @@ cp -a \"$here/root/.\" \"$payload/\"
 # quickstart.  build-rootfs.sh copies `root/' and never this, so nothing here
 # reaches an installed disk.
 cp -a \"$here/~a/.\" \"$payload/\"
-install -D -m 644 \"$rootfs\" \"$payload/usr/local/lib/heks-linux/$(basename \"$rootfs\")\"\n
+# Linked, not copied: the payload and the artefact are two names for one file on
+# one filesystem, and a copy here is a couple of gigabytes written twice - once
+# into the payload, and again by mklive into the medium's own tree.
+install -d \"$payload/usr/local/lib/heks-linux\"
+ln \"$rootfs\" \"$payload/usr/local/lib/heks-linux/$(basename \"$rootfs\")\"\n
 
 # mklive.sh writes a hybrid medium: GRUB's BIOS stage in the ISO's own boot
 # sector, and an EFI System Partition image beside it, which is what the
 # firmware of a modern machine boots.  Nothing here chooses between the two.
 # `. ./lib.sh', as above: mklive.sh runs from its own directory.
 cd \"$mklive\"
-# void-mklive caches the packages it downloads under the current directory - by
-# default that is its own checkout, where a retry after a failure would fetch a
-# gigabyte again into a directory a re-clone would throw away.  Keep the cache
-# beside the build instead.
-export XBPS_CACHEDIR=\"--cachedir=$here/xbps-cache/$arch\"
+# The cache this build and the rootfs build share, and that `-c' below points
+# mklive at: one directory of packages, so the second install of the same
+# packages is a copy out of it rather than a second download.
 install -d \"$here/xbps-cache/$arch\"
 
 # Low priority: the squashfs takes minutes of every core, and the machine this
@@ -1729,8 +1735,13 @@ export SPLASH_IMAGE=\"$here/grub-splash.png\"
 # the module is in the initramfs, whatever the theme, and the command line is
 # the switch - `getargbool 1 plymouth.enable'.  A medium is usually booted in a
 # virtual machine, which is the machine a splash cannot draw on.
+# `-c': the cache this build already filled.  Left to itself mklive caches beside
+# the script it runs from - a directory of its own, inside its own checkout - and
+# downloads the same packages a second time: on a build here that was 352
+# packages and 878 MB, of which 274 were already on disk.
 nice -n 19 ./mklive.sh \\
     -a \"$arch\" \\
+    -c \"$here/xbps-cache/$arch\" \\
     -r \"~a\" \\
     -b base-system \\
     -p \"$(tr '\\n' ' ' < \"$here/~a\")\" \\

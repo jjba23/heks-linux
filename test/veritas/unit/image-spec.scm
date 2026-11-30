@@ -479,6 +479,34 @@ command the build itself ran."
                              "texinfo pkg-config libgccjit-devel")
        #:name "And its clean keeps the git the phase after it clones with"))))
 
+(define (cache-cases)
+  "Return the cases for what the build does not do twice.
+
+The rootfs build and the medium build both install the same package list, and
+each one cached what it downloaded under a different directory - mklive's beside
+its own checkout.  On a build here that was 352 packages and 878 MB downloaded a
+second time, 274 of them already on disk.  The base rootfs crosses the build the
+same way: mkrootfs compresses it with `xz -9' and this build unpacks it seconds
+later.
+"
+  (let ((rootfs (image-rootfs-script))
+        (iso (image-iso-script)))
+    (list
+     (assert-true (contains? iso "-c \"$here/xbps-cache/$arch\"")
+       #:name "The medium's install reads the cache the rootfs build filled")
+     (assert-true (not (contains? iso "xbps-cachedir"))
+       #:name "And nothing points mklive at a cache of its own")
+     (assert-true (contains? rootfs "work-base.tar\"")
+       #:name "The base rootfs is written uncompressed")
+     (assert-true (contains? rootfs "mkrootfs.sh -b base-system -z none")
+       #:name "Because the next thing the build does is unpack it")
+     (assert-true (not (contains? rootfs "work-base.tar.xz"))
+       #:name "And no name in the script expects a compressed one")
+     (assert-true (contains? iso "ln \"$rootfs\"")
+       #:name "The artefact reaches the payload by a link, not a copy")
+     (assert-true (not (contains? iso "install -D -m 644 \"$rootfs\""))
+       #:name "So a couple of gigabytes are not written twice"))))
+
 (define (download-cases)
   "Return the cases for what runs while the editor compiles.
 
@@ -1811,6 +1839,7 @@ image is for their own machine flips one parameter."
     (test "A systemd machine gets its own setup script" (systemd-setup-cases))
     (test "The Image Is Rendered For Its Own Init System" (host-init-cases))
     (test "The Account Can Administer The Machine" (admin-cases))
+    (test "The Two Installs Share One Cache" (cache-cases))
     (test "The Downloads Run Beside The Editor" (download-cases))
     (test "The Editor Is Built From Master" (editor-cases))
     (test "The First Login Has A Home" (first-home-cases))
