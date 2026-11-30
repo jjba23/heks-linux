@@ -4,8 +4,50 @@
 ;;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
 
 (define-module (maak)
+  #:export (agents api-docs-directory apply-dconf-settings audit
+                   backup-codeberg check-formatting check-updates ci
+                   codeberg-api-url codeberg-copy-argv codeberg-copy-repositories
+                   codeberg-credentials! codeberg-json->scm codeberg-repository-page
+                   codeberg-repository-row codeberg-repository-rows codeberg-token
+                   collection-debs-built? collection-debs-current?
+                   collection-packages-built? collection-packages-current? compile
+                   compile-script compile-source-files coverage-report deb-build
+                   deb-changelog-version deb-template-packages default deploy
+                   describe diagrams docs docs-surfaces doctor fetch-skill
+                   first-existing-file fmt gc-flatpak gc-guix gc-nix gc-snapshots
+                   guix-pull home-reconfigure image image-build-space-adequate?
+                   image-build-tooling-installed? image-build-tooling-required!
+                   image-check image-clean image-debian image-debian-check
+                   image-debian-render image-leftover-mounts? image-render
+                   install-apt install-balkr install-bash-bridge install-btop
+                   install-capture install-collection install-containers-config
+                   install-dconf install-distrobox install-eca install-emacs-bridge
+                   install-fastfetch install-flatpak install-fontconfig install-gagn
+                   install-git install-gna install-gtk install-heks-tools
+                   install-heks-toon install-hittir install-home-config
+                   install-icon-files install-image-tools install-kitty
+                   install-kotlin-lsp install-kveld install-labwc install-lambdock
+                   install-locale install-loka install-niri install-nix-packages
+                   install-rmpc install-skyla install-ssh install-tela-icons
+                   install-theme install-toon install-wallpaper-files
+                   install-wallpapers install-xbps install-zen install-zypper lint
+                   nix-argv palette-reload-commands pins pins-check pins-update
+                   profile pulled-guix reconfigure record-demo
+                   reload-palette-surfaces render-configs repl rpm-build
+                   run-heks-command run-heks-expression
+                   run-heks-install-config-script run-heks-install-config-scripts
+                   slurp spec-name? spec-names split-into-groups surfaces
+                   template-field test test-spec thermal
+                   time-machine-manifest-container-shell update update-apt
+                   update-flatpak update-guix update-nix update-xbps update-zypper
+                   users users-check validate xbps-build xbps-build-script
+                   xbps-package-built? xbps-template-packages version version-check
+                   sync-version release)
   #:declarative? #t
   #:use-module (maak maak)
+  ;; A release finds a version by a pattern rather than by a
+  ;; line number.
+  #:use-module (ice-9 regex)
   #:use-module ((ice-9 rdelim) #:select (read-line))
   #:use-module (ice-9 ftw)
   #:use-module (ice-9 threads)
@@ -1506,6 +1548,60 @@ wallpaper that is on record."
   (mkdir-p (~ "~a/.emacs.d" home))
   (run-heks-install-config-script 'heks-linux-to-emacs-bridge
                                   #:mod 'bridges))
+
+(define (ask-emacs action)
+  "Run @var{action} against the Emacs built from master.
+
+The build, the rebuild and the reinstall are one script, rendered by
+`(heks-linux emacs)' and installed at `~/.local/bin/heks-emacs-build': this asks
+it for the action and is done.  A build is twenty minutes of compiler and one
+password, so nothing here is silent about it."
+  (run-heks-expression
+   (format #f "'((@ (heks-linux emacs) emacs-action) \"~a\")'" action)))
+
+(define (install-emacs)
+  "Build GNU Emacs from its master branch and install it into /usr/local.
+
+  The recipe is the desktop's: native compilation ahead of time, tree-sitter,
+  the pure GTK build that talks to the compositor without Xwayland, and the
+  libraries a modern session already has.  Dependencies, clone, autogen,
+  configure, make, make install - the whole of it in
+  `~/.local/bin/heks-emacs-build', which stays on the machine so `maak
+  rebuild-emacs' is a fetch and a compile rather than this again."
+  (ask-emacs "build"))
+
+(define (rebuild-emacs)
+  "Fetch master, recompile it and install it over the Emacs that is there.
+
+  What a person runs a week later.  The tree the last build left behind is
+  fetched from savannah and reset to master, cleaned, compiled and installed;
+  the machine has no Emacs master missing when the build starts and the new one
+  when it ends."
+  (ask-emacs "rebuild"))
+
+(define (reinstall-emacs)
+  "Install the Emacs master that was already built, without compiling it.
+
+  For the editor whose files were painted over - a distribution upgrade that
+  wrote /usr/local, a home restored from a backup - where the build tree is
+  still there and only the install half is missing."
+  (ask-emacs "reinstall"))
+
+(define (uninstall-emacs)
+  "Remove the built Emacs, leaving the distribution's editor untouched.
+
+  `make uninstall' from the tree it was installed from: /usr/local goes back to
+  what it was, and `emacs' on PATH is whatever the machine had before, which is
+  the rollback the build exists to keep possible."
+  (ask-emacs "uninstall"))
+
+(define (emacs-status)
+  "Say which Emacs is on PATH, which version it calls itself, and from where.
+
+  The three facts that answer \"is this the editor I built\": the program the
+  shell finds, the version string it prints - master says 31.0.50 where a release
+  says 30.2 - and the directory the build went into."
+  (ask-emacs "status"))
 
 (define (install-bash-bridge)
   "Install bridge to Bash configuration files."

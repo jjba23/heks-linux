@@ -37,6 +37,11 @@ are grouped below.
 | ~maak install-skyla~       | Render =~/.config/skyla/settings.scm= (the wallpaper).                  |
 | ~maak install-kitty~       | Render =~/.config/kitty/kitty.conf=.                                   |
 | ~maak install-eca~         | Install the ECA terminal client and the config it shares with Emacs.  |
+| ~maak install-emacs~       | Build GNU Emacs from master and install it into =/usr/local=.            |
+| ~maak rebuild-emacs~       | Fetch master again, recompile it and install it over the build there is. |
+| ~maak reinstall-emacs~     | ~make install~ the Emacs master that was already built, without compiling. |
+| ~maak uninstall-emacs~     | ~make uninstall~ the built Emacs, leaving the distribution's untouched.  |
+| ~maak emacs-status~        | Which Emacs is on =PATH=, which version it says, and the build directory. |
 | ~maak install-lambdock~    | Install Lambdock from the packages built here and render its settings and stylesheet. |
 | ~maak install-btop~        | Render the btop configuration.                                         |
 | ~maak install-fastfetch~   | Render the fastfetch configuration.                                    |

@@ -23,22 +23,44 @@ the one this project writes:
 The bridge is how Emacs learns the palette and the three fonts, so a palette
 switch reaches it like every other surface.
 
-Void packages three builds: ~emacs~ (terminal), ~emacs-gtk3~ and ~emacs-pgtk~.
-This desktop is Wayland, so ~emacs-pgtk~ is the one to install:
+Void packages three builds: ~emacs~ (terminal), ~emacs-gtk3~ and ~emacs-pgtk~, and
+they are the fallback - what a machine without a compiler has.  The editor this
+tree runs is built from master, because native compilation ahead of time,
+tree-sitter and the pure GTK build reach master before they reach a release, and
+an editor is a thing a person rebuilds on purpose.  One task does the whole of
+it:
 
 #+begin_src shell
-  sudo xbps-install -S emacs-pgtk
+  maak install-emacs      # dependencies, clone, configure, compile, install
+  maak rebuild-emacs      # fetch master again, recompile, reinstall
+  maak reinstall-emacs    # make install from the tree that is already there
+  maak uninstall-emacs    # make uninstall: back to the distribution's editor
+  maak emacs-status       # which emacs, which version, which directory
 #+end_src
 
-For the latest Emacs from master, build it yourself - the walkthrough is
-[[https://jointhefreeworld.org/blog/articles/emacs/build-emacs-from-source/index.html][this
-one]].  The toolchain is ~base-devel~ plus the libraries the graphical build
-reads:
+It installs into =/usr/local=, which is how the built editor wins over
+=/usr/bin/emacs= without either being touched: nothing in =/usr= is removed,
+=make uninstall= puts the machine back, and =which emacs= answers the build.  The
+checkout stays at =~/Hacking/emacs-master= - that tree is what ~rebuild-emacs~
+fetches into and what ~uninstall-emacs= needs - and the task that starts it
+leaves =~/.local/bin/heks-emacs-build= behind, so the same recipe is a shell line
+when a task runner is not what you want:
 
 #+begin_src shell
-  sudo xbps-install -S base-devel gtk+3-devel librsvg-devel sqlite-devel \
-      libgccjit-devel gnutls-devel tree-sitter-devel libmagick-devel
+  ~/.local/bin/heks-emacs-build build      # the cold path
+  ~/.local/bin/heks-emacs-build status     # where it is, what it says
 #+end_src
+
+The flags are written down in ~src/heks-linux/emacs.scm~ rather than remembered:
+~--with-native-compilation=aot~, ~--with-tree-sitter~, ~--with-pgtk~,
+~--with-dbus~, ~--with-imagemagick~, and the libraries a modern session already
+has.  ~--with-mailutils~ is asked for only where Mailutils' ~movemail~ exists,
+because Void packages none and =configure= stops rather than skipping a feature it
+was asked for.
+
+Both mediums build it: the Void image in its configuration phase and the Debian
+medium in a live-build hook, by the same script - so a machine installed from
+either one has master Emacs on the first boot and the recipe to rebuild it.
 
 * Flatpak and Flathub
 
