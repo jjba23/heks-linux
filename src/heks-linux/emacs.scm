@@ -343,19 +343,35 @@ esac
 
 The build-only names, and no autoremove: a -devel package is headers and links
 around a library that lives in a package of its own, so removing the first leaves
-the second - which is what native compilation needs after the compiler is gone."
+the second - which is what native compilation needs after the compiler is gone.
+
+One name at a time, because a package manager answers a transaction as a whole.
+`gnutls-devel' is what `cups-devel' depends on and `dbus-devel' is what
+`libglib-devel' depends on, so one call with the whole list was refused -
+
+  ERROR: Transaction aborted due to unresolved dependencies.
+
+- and the medium kept every header the clean was meant to take.  Asked one at a
+time, a refusal is that package staying and the rest going."
   (let ((void (string-join (emacs-void-build-packages) " "))
         (debian (string-join (emacs-debian-build-packages) " ")))
     (cond
-      [(eq? target 'void) (format #f "        $sudo xbps-remove -y ~a || true" void)]
+      [(eq? target 'void)
+       (format #f "        for package in ~a; do
+            $sudo xbps-remove -y \"$package\" >/dev/null 2>&1 || true
+        done" void)]
       [(eq? target 'debian)
-       (format #f "        $sudo apt-get remove -y ~a || true" debian)]
+       (format #f "        for package in ~a; do
+            $sudo apt-get remove -y \"$package\" >/dev/null 2>&1 || true
+        done" debian)]
       [else
-        (format #f "        if command -v xbps-remove >/dev/null 2>&1; then
-            $sudo xbps-remove -y ~a || true
-        elif command -v apt-get >/dev/null 2>&1; then
-            $sudo apt-get remove -y ~a || true
-        fi" void debian)])))
+        (format #f "        for package in ~a; do
+            if command -v xbps-remove >/dev/null 2>&1; then
+                $sudo xbps-remove -y \"$package\" >/dev/null 2>&1 || true
+            elif command -v apt-get >/dev/null 2>&1; then
+                $sudo apt-get remove -y \"$package\" >/dev/null 2>&1 || true
+            fi
+        done" void)])))
 
 (define (emacs-build-script-path)
   "Return the path the script is installed at, on a person's machine."

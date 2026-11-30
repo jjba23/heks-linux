@@ -376,13 +376,23 @@ and a =trap= that names the line and the command that stopped it:
    so a collection fetched after the first login is a black background until it
    arrives.  It is five hundred-odd megabytes, and the phase that clones it says
    so in the build log.
-6. *the checkouts* - =git clone --depth 1= at the branches in
+6. *the editor* - GNU Emacs, built from master by the recipe the payload carries
+   (see [[file:guides.org][the guide]]): the phase installs the build dependencies,
+   clones, configures, compiles and installs into =/usr/local=, and then runs the
+   recipe's own =clean=, which takes the headers back off the image one name at a
+   time - a package manager answers a transaction as a whole, and =gnutls-devel=
+   is what =cups-devel= depends on, so one call with the whole list was refused
+   and left every header behind.  What stays is what something else depends on.
+   The phase ends by running the binary it installed, =/usr/local/bin/emacs
+   --version=: the chroot's =PATH= is the calling shell's, so an editor found by
+   name is an editor found on whichever machine ran the build.
+7. *the checkouts* - =git clone --depth 1= at the branches in
    =image-checkouts=, owned by the live user.
-7. *the tools that finish the job* - =heks-render=, =heks-setup=,
+8. *the tools that finish the job* - =heks-render=, =heks-setup=,
    =heks-snapshot= and =heks-install= are installed into =/usr/local/bin=, so
    the medium and the installed system both carry the four commands that render
    a desktop, build the stores, snapshot the system and put it on a disk.
-8. *is it ready?* - every path and command the image promises, counted, and the
+9. *is it ready?* - every path and command the image promises, counted, and the
    build fails if the count is not zero.  The count includes the disk tools and
    the installer, so a medium that boots but cannot put itself on a disk does not
    get packed.

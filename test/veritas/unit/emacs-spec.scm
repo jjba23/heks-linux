@@ -98,9 +98,16 @@ checked with the shell its shebang names."
      ;; The clean branch removes the names the build installed and nothing else:
      ;; a -devel package is headers around a library of its own, so the runtime
      ;; side of libgccjit survives a medium that has no compiler.
-     (assert-true (contains? script "xbps-remove -y base-devel")
-       #:name "The clean verb takes the compiler back off a medium")
-     (assert-true (contains? script "apt-get remove -y build-essential")
+     ;;
+     ;; One name at a time, because a package manager answers a transaction as a
+     ;; whole: gnutls-devel is what cups-devel depends on and dbus-devel is what
+     ;; libglib-devel depends on, so one refusal in a single call aborted the
+     ;; transaction and the medium kept every header the clean was meant to take.
+     (assert-true (contains? script "for package in base-devel gcc")
+       #:name "The clean verb asks for one package at a time")
+     (assert-true (contains? script "xbps-remove -y \"$package\"")
+       #:name "So one refusal is one package staying, not the whole clean")
+     (assert-true (contains? script "apt-get remove -y \"$package\"")
        #:name "Which is Debian's word for the same thing")
      (assert-true (contains? script "--with-mailutils")
        #:name "Mailutils is asked for only where movemail exists")

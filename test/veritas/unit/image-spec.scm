@@ -462,8 +462,13 @@ command the build itself ran."
        #:name "The configuration phase builds it, not a package list")
      (assert-true (contains? config (emacs-build-script-filename))
        #:name "By running the recipe the payload carries")
-     (assert-true (contains? config "emacs --version")
-       #:name "And the phase is not over until the editor answers"))))
+     (assert-true (contains? config (format #f "~a/bin/emacs" (emacs-prefix)))
+       #:name "And the phase is not over until the editor answers")
+     ;; The chroot's PATH is the caller's, so `command -v emacs' tested whether
+     ;; /usr/local/bin happened to be on the build host's PATH: it answered no on
+     ;; a medium whose editor was installed and could run.
+     (assert-true (not (contains? config "command -v emacs"))
+       #:name "Asked of the binary the recipe installed, not of a PATH"))))
 
 (define (first-home-cases)
   "Return the cases for the home the image carries."

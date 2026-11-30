@@ -1154,15 +1154,18 @@ and leaves the editor.
 The check at the end is not decoration.  `make install' into a chroot can succeed
 while the binary it wrote cannot run - a library it linked against was removed
 with the compiler - and a medium whose editor does not answer is a medium that
-boots into a desktop with no editor on it."
+boots into a desktop with no editor on it.  It asks the binary the recipe
+installed, by its path: the chroot's @env{PATH} is the calling shell's, so
+`command -v emacs' answered whether @file{/usr/local/bin} happened to be on the
+build host's PATH, and on the machine this was written for it was not."
   (let ((script (format #f "/usr/local/lib/heks-linux/~a"
-                        (emacs-build-script-filename))))
+                        (emacs-build-script-filename)))
+        (editor (format #f "~a/bin/emacs" (emacs-prefix))))
     (format #f "~a build
 ~a clean
-command -v emacs >/dev/null 2>&1 || die 'the editor did not install'
-\"$(command -v emacs)\" --version | head -n 1
-log \"the editor came from master: $(emacs --version | head -n 1)\""
-            script script)))
+~a --version >/dev/null 2>&1 || die 'the editor did not install'
+log \"the editor came from master: $(~a --version | head -n 1)\""
+            script script editor editor)))
 
 (define (image-rendered-verify-lines)
   "Return the checks that decide whether `heks-setup' finished.
