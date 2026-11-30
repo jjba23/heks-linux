@@ -27,8 +27,11 @@ Void packages three builds: ~emacs~ (terminal), ~emacs-gtk3~ and ~emacs-pgtk~, a
 they are the fallback - what a machine without a compiler has.  The editor this
 tree runs is built from master, because native compilation ahead of time,
 tree-sitter and the pure GTK build reach master before they reach a release, and
-an editor is a thing a person rebuilds on purpose.  One task does the whole of
-it:
+an editor is a thing a person rebuilds on purpose.  The source is
+[[https://github.com/emacs-mirror/emacs][the mirror on GitHub]] rather than
+savannah: the same master, pushed on every commit, cloned in seconds, and the
+one =heks-install= already fetches when it builds the editor after installing the
+desktop.  One task does the whole of it:
 
 #+begin_src shell
   maak install-emacs      # dependencies, clone, configure, compile, install

@@ -108,7 +108,7 @@
                                        (emacs-build-script-filename))))
             (hook (described "config/hooks/normal/0500-heks-emacs.hook.chroot")))
         (assert-true (contains? script (emacs-source-url))
-          #:name "The recipe on the medium fetches Emacs from savannah")
+          #:name "The recipe on the medium fetches Emacs from the mirror on GitHub")
         (assert-true (contains? hook (emacs-build-script-filename))
           #:name "The hook runs that recipe rather than a copy of it")
         (assert-true (contains? hook " build")

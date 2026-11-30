@@ -12,9 +12,9 @@
 ;; pure GTK build that talks to the compositor without Xwayland are features
 ;; that arrive in master first, and an Emacs is a thing a person rebuilds on
 ;; purpose rather than a package that appears behind them.  So the tree carries
-;; the recipe instead of a pin: the source is Emacs' own savannah repository, the
-;; configure line is written down here, and everything else - the dependencies,
-;; the build directory, the prefix - is a parameter.
+;; the recipe instead of a pin: the source is the GitHub mirror of Emacs' master,
+;; the configure line is written down here, and everything else - the
+;; dependencies, the build directory, the prefix - is a parameter.
 ;;
 ;; It installs to @file{/usr/local}, which is how the built editor wins over a
 ;; distribution's @command{/usr/bin/emacs} without touching either: nothing in
@@ -48,11 +48,14 @@
             emacs-action
             emacs-command))
 
-;; Emacs' own forge, not a mirror: the branch this tree builds is the one the
-;; maintainers push to, and a mirror is a second place a commit can be missing
-;; from.
+;; The mirror on GitHub, not savannah: it is the same master - savannah pushes to
+;; it, and the branch a build fetches is the one the maintainers write - served by
+;; a forge that answers a shallow clone in seconds and does not stop answering at
+;; all.  `heks-install' already clones this one for the machine that builds the
+;; editor after it has installed the desktop, so the two paths fetch one source
+;; rather than two.
 (define emacs-source-url
-  (make-parameter "https://git.savannah.gnu.org/git/emacs.git"))
+  (make-parameter "https://github.com/emacs-mirror/emacs.git"))
 
 ;; Where the build happens.  It is a checkout a person keeps: `make uninstall'
 ;; needs the tree it installed from, and a rebuild that has the tree already is
