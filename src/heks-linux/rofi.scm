@@ -304,7 +304,7 @@ theme.  The result is rendered with @code{mk-css-conf-lines}."
      `((action . "\"kb-cancel\"")
        (content . "\"●\"")
        (expand . "false")
-       (font . ,(format #f "\"~a 17\"" (heks-linux-sans-font)))
+       (font unquote (format #f "\"~a 17\"" (heks-linux-sans-font)))
        ;; The one red dot a window carries.  It is a shape rather than a word,
        ;; so 3:1 is the floor - and on a pale palette the fixed red sat at
        ;; 2.4:1 against its own field, which is a dot only if you know it is

@@ -1842,7 +1842,6 @@ the channel pins rather than whatever `sift' happens to be on PATH."
 ;;; table does not name has a budget of zero.
 (define lint-warning-budget
   '((line-length . 363)
-    (quasiquote-dotted-unquote . 58)
     (negated-if . 33)
     (naming-convention . 1)))
 

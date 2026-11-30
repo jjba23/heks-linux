@@ -572,14 +572,14 @@ printing rather than a failure."
   "Return the pin table as JSON."
   (to-json
    `((version . 1)
-     (pins . ,(map (lambda (pin)
-                     `((kind . ,(symbol->string (pin-kind pin)))
-                       (file . ,(pin-file pin))
-                       (name . ,(pin-name pin))
-                       (current . ,(pin-current pin))
-                       (latest . ,(or (pin-latest pin) #f))
-                       (status . ,(symbol->string (pin-status pin)))))
-                   pins)))))
+     (pins unquote (map (lambda (pin)
+                          `((kind unquote (symbol->string (pin-kind pin)))
+                            (file unquote (pin-file pin))
+                            (name unquote (pin-name pin))
+                            (current unquote (pin-current pin))
+                            (latest unquote (or (pin-latest pin) #f))
+                            (status unquote (symbol->string (pin-status pin)))))
+                        pins)))))
 
 (define (usage port)
   (format port "heks-pins - the versions a project pins, in one table
