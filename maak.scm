@@ -1066,7 +1066,8 @@ release's runner - is a machine whose own runner is the wrong one."
     (deb-build))
   (image-debian-check)
   (unless (zero? (system* "sh" "-c" "command -v lb >/dev/null 2>&1"))
-    (error "live-build is not installed: run `sudo apt-get install live-build', then this task again"))
+    (error (string-append "live-build is not installed: run "
+                          "`sudo apt-get install live-build', then this task again")))
   (run (list "bash" (format #f "~a/build-iso.sh" debian-image-description-dir))
        #:sudo? #t
        #:verbose? #t))
@@ -1841,7 +1842,7 @@ the channel pins rather than whatever `sift' happens to be on PATH."
 ;;; in another, and the sum is the total the tree may carry, so a rule this
 ;;; table does not name has a budget of zero.
 (define lint-warning-budget
-  '((line-length . 363)
+  '((line-length . 359)
     (negated-if . 33)
     (naming-convention . 1)))
 

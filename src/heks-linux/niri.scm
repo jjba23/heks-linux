@@ -905,7 +905,8 @@ reload finds the lock taken and starts nothing, while a watcher that died -
 whose compositor went away, ending the event stream it was reading - leaves the
 lock free and is started again.  The lock lives in @code{$XDG_RUNTIME_DIR}, so it
 is the session and not the machine that gets one watcher."
-  (format #f "flock -n ${XDG_RUNTIME_DIR:-/tmp/heks-linux-$USER}/heks-window-notify.lock ~a/~a || true"
+  (format #f
+          "flock -n ${XDG_RUNTIME_DIR:-/tmp/heks-linux-$USER}/heks-window-notify.lock ~a/~a || true"
           (niri-script-dir)
           (niri-window-notify-filename)))
 

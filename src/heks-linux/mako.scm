@@ -182,7 +182,8 @@ is rendered as @code{<family> <size in points>}.  The returned list mixes
             ;; ones wear the palette's accent in their rim and stay until they are
             ;; dismissed - which is what the reference did with the alerts it wanted an
             ;; answer to.
-            (list (format #f "\n[urgency=critical]\nborder-color=~a~a\nborder-size=2\ndefault-timeout=0\n"
+            (list (format #f
+                          "\n[urgency=critical]\nborder-color=~a~a\nborder-size=2\ndefault-timeout=0\n"
                           (get-color palette 'primary)
                           mako-accent-alpha))
             ;; Do-not-disturb mode. Toggled from the session with

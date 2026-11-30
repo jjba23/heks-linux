@@ -85,7 +85,8 @@
 ;; application may need, not because anything in the catalog uses it.
 (define flatpak-remotes
   (make-parameter '(("flathub" . "https://dl.flathub.org/repo/flathub.flatpakrepo")
-                    ("flathub-beta" . "https://dl.flathub.org/beta-repo/flathub-beta.flatpakrepo"))))
+                    ("flathub-beta"
+                     . "https://dl.flathub.org/beta-repo/flathub-beta.flatpakrepo"))))
 
 (define-record-type <flatpak-app>
   (%make-flatpak-app id remote) flatpak-app?

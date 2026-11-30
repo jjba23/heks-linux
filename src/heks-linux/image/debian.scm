@@ -335,7 +335,8 @@ built=$(ls \"$here\"/live-image-*.hybrid.iso 2>/dev/null | head -1)
 
 artefact=\"$here/~a\"
 mv \"$built\" \"$artefact\"
-( cd \"$here\" && sha256sum \"$(basename \"$artefact\")\" > \"$(basename \"$artefact\").sha256\" )
+( cd \"$here\" && sha256sum \"$(basename \"$artefact\")\" \\
+    > \"$(basename \"$artefact\").sha256\" )
 echo \"the medium is $artefact\"
 echo \"its checksum is beside it: sha256sum -c $(basename \"$artefact\").sha256\"
 "
