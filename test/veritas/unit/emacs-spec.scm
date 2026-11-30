@@ -27,6 +27,17 @@
   "Return @code{#t} when @var{needle} occurs in the string @var{haystack}."
   (not (eq? #f (string-contains haystack needle))))
 
+(define (clean-line script)
+  "Return the line of @var{script} that names what the clean verb removes.
+
+The package list appears twice - the dependency step installs it and the clean
+step takes it back - so `git', in both, says nothing about which one a caller
+filtered."
+  (let ((start (string-contains script "for package in")))
+    (and start
+      (let ((end (string-contains script "\n" start)))
+        (substring script start (or end (string-length script)))))))
+
 (define (script-parses? contents)
   "Return @code{#t} when @var{contents} parses as the shell that will run it.
 
@@ -109,6 +120,17 @@ checked with the shell its shebang names."
        #:name "So one refusal is one package staying, not the whole clean")
      (assert-true (contains? script "apt-get remove -y \"$package\"")
        #:name "Which is Debian's word for the same thing")
+     ;; An image declares tools of its own, and the recipe runs on that image: the
+     ;; phase after the editor clones the checkouts with `git', so a clean that
+     ;; took git left `git: command not found' in the middle of the build.
+     (assert-true (not (contains? (clean-line (emacs-build-script #:keep '("git")))
+                                  " git"))
+       #:name "A package the caller keeps is left out of the clean")
+     (assert-true (contains? (clean-line (emacs-build-script #:keep '("git")))
+                             "pkg-config libgccjit-devel")
+       #:name "And every other name in the list is still there")
+     (assert-true (contains? (clean-line script) " git")
+       #:name "A caller that keeps nothing gets the whole list")
      (assert-true (contains? script "--with-mailutils")
        #:name "Mailutils is asked for only where movemail exists")
      (assert-true (contains? script "command -v movemail")

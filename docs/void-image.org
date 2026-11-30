@@ -382,7 +382,11 @@ and a =trap= that names the line and the command that stopped it:
    recipe's own =clean=, which takes the headers back off the image one name at a
    time - a package manager answers a transaction as a whole, and =gnutls-devel=
    is what =cups-devel= depends on, so one call with the whole list was refused
-   and left every header behind.  What stays is what something else depends on.
+   and left every header behind.  What stays is what something else depends on,
+   and what this image declares itself: the recipe is rendered with the image's
+   own package list as names it may not take, because =git= is a build dependency
+   *and* the tool the next two phases clone with, and a clean that took it stopped
+   the build with =git: command not found=.
    The phase ends by running the binary it installed, =/usr/local/bin/emacs
    --version=: the chroot's =PATH= is the calling shell's, so an editor found by
    name is an editor found on whichever machine ran the build.

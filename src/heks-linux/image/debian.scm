@@ -430,14 +430,18 @@ set -eu
 
 /usr/local/lib/heks-linux/~a build
 /usr/local/lib/heks-linux/~a clean
-command -v emacs >/dev/null 2>&1 || {
+# The binary the recipe installed, by path: the chroot's PATH is live-build's,
+# and an editor found by name is an editor found on whichever machine ran it.
+~a/bin/emacs --version >/dev/null 2>&1 || {
     echo 'the editor did not install' >&2
     exit 1
 }
-emacs --version | head -n 1
+~a/bin/emacs --version | head -n 1
 "
           (emacs-build-script-filename)
-          (emacs-build-script-filename)))
+          (emacs-build-script-filename)
+          (emacs-prefix)
+          (emacs-prefix)))
 
 (define (debian-description)
   "Return the build as @code{(filename . contents)} pairs.
@@ -467,10 +471,14 @@ live root - and the script that builds it.
         (cons "config/includes.chroot/etc/issue" (debian-issue))
         ;; The editor's recipe, carried on the medium so that the system
         ;; installed from it rebuilds Emacs master with the command the build
-        ;; itself ran, and the hook that runs it at build time.
+        ;; itself ran, and the hook that runs it at build time.  The clean keeps
+        ;; the packages the medium itself declares: a live-build rootfs is the
+        ;; installed system, so a name this list carries must survive its own
+        ;; build.
         (cons (format #f "config/includes.chroot/usr/local/lib/heks-linux/~a"
                       (emacs-build-script-filename))
-              (emacs-build-script #:keep-source? #f #:target 'debian))
+              (emacs-build-script #:keep-source? #f #:target 'debian
+                                  #:keep (debian-medium-packages)))
         (cons "config/hooks/normal/0500-heks-emacs.hook.chroot"
               (debian-emacs-hook))
         (cons (debian-build-filename) (debian-build-script))))

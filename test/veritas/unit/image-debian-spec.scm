@@ -116,7 +116,14 @@
         (assert-true (contains? hook " clean")
           #:name "And the clean path, so the medium carries no compiler")
         (assert-true (contains? hook "emacs --version")
-          #:name "The build is not over until the editor answers")))
+          #:name "The build is not over until the editor answers")
+        ;; The same two corrections the Void medium got: the hook asks the binary
+        ;; by path, because a chroot's PATH is the calling shell's, and the recipe
+        ;; it carries cleans nothing the medium itself declares.
+        (assert-true (contains? hook (format #f "~a/bin/emacs" (emacs-prefix)))
+          #:name "Asked of the binary the recipe installed, not of a PATH")
+        (assert-true (not (contains? hook "command -v emacs"))
+          #:name "Which is what a chroot's PATH could not answer")))
     (test "The Setup Command Is On The Medium"
       ;; heks-setup is how a machine that came from this medium gets its desktop:
       ;; the stores are not in the image, and this script installs them.

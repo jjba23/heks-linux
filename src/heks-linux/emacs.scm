@@ -34,6 +34,8 @@
   #:declarative? #t
   #:use-module (ice-9 format)
   #:use-module (heks-linux prelude)
+  ;; The clean step is the build list minus what the caller keeps.
+  #:use-module (srfi srfi-1)
   #:export (emacs-source-url
             emacs-build-dir
             emacs-prefix
@@ -142,7 +144,7 @@ keybinding should spell when it wants no doubt."
   (format #f "~a/bin/emacs" (emacs-prefix)))
 
 (define* (emacs-build-script #:key (dir (emacs-build-dir)) (keep-source? #t)
-                             (target 'any))
+                             (target 'any) (keep '()))
   "Return the shell script that builds GNU Emacs, as text.
 
 @var{target} is the distribution the script is rendered for: @code{'void} renders
@@ -178,6 +180,13 @@ and the Debian medium's hook.  One argument says what to do with it:
 @var{keep-source?} is @code{#f} for the images, whose build directory is a
 throwaway under @file{/var/tmp}: a checkout of Emacs is bigger than the editor
 and nothing on a medium rebuilds from it.
+
+@var{keep} is the packages the *caller* carries for reasons of its own, and
+@code{clean} leaves them alone.  An image declares tools of its own -
+@code{git} clones the checkouts the phase after the editor names, @code{guile}
+renders the desktop - and the recipe runs on that image, so the clean is the
+build list without those names: a clean that took @code{git} stopped a medium's
+build with @code{git: command not found} one phase later.
 
 The dependency step detects the manager rather than being told: a machine has
 one, and the two commands are ten words apart.  Both are asked for the runtime
@@ -314,7 +323,7 @@ esac
             ;; manager this render is for.
             (emacs-dependency-shell target)
             (emacs-native-compilation)
-            (emacs-clean-shell target))))
+            (emacs-clean-shell target #:keep keep))))
 
 (define (emacs-dependency-shell target)
   "Return the body of the script's @code{deps} function for @var{target}."
@@ -338,12 +347,15 @@ esac
         log 'no package manager this script knows: install the build dependencies by hand'
     fi" void debian)])))
 
-(define (emacs-clean-shell target)
+(define* (emacs-clean-shell target #:key (keep '()))
   "Return the removal lines of the script's @code{clean} verb for @var{target}.
 
 The build-only names, and no autoremove: a -devel package is headers and links
 around a library that lives in a package of its own, so removing the first leaves
 the second - which is what native compilation needs after the compiler is gone.
+
+@var{keep} is named by the caller and left alone: see
+@code{emacs-build-script}'s own @var{keep}.
 
 One name at a time, because a package manager answers a transaction as a whole.
 `gnutls-devel' is what `cups-devel' depends on and `dbus-devel' is what
@@ -353,8 +365,12 @@ One name at a time, because a package manager answers a transaction as a whole.
 
 - and the medium kept every header the clean was meant to take.  Asked one at a
 time, a refusal is that package staying and the rest going."
-  (let ((void (string-join (emacs-void-build-packages) " "))
-        (debian (string-join (emacs-debian-build-packages) " ")))
+  (let ((void (string-join
+               (lset-difference string=? (emacs-void-build-packages) keep)
+               " "))
+        (debian (string-join
+                 (lset-difference string=? (emacs-debian-build-packages) keep)
+                 " ")))
     (cond
       [(eq? target 'void)
        (format #f "        for package in ~a; do

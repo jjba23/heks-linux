@@ -468,7 +468,16 @@ command the build itself ran."
      ;; /usr/local/bin happened to be on the build host's PATH: it answered no on
      ;; a medium whose editor was installed and could run.
      (assert-true (not (contains? config "command -v emacs"))
-       #:name "Asked of the binary the recipe installed, not of a PATH"))))
+       #:name "Asked of the binary the recipe installed, not of a PATH")
+     ;; The image's copy of the recipe cleans the build dependencies away, and
+     ;; git is one of them - but git also clones the checkouts the next phase
+     ;; names, so the recipe this medium carries must not take it.  The list
+     ;; appears twice (the deps step installs it, the clean takes it back), so
+     ;; the assertion is the one place they differ: git's neighbours, together.
+     (assert-true (contains? (slurp-or-empty (format #f "~a/~a" payload
+                                                     (emacs-build-script-filename)))
+                             "texinfo pkg-config libgccjit-devel")
+       #:name "And its clean keeps the git the phase after it clones with"))))
 
 (define (first-home-cases)
   "Return the cases for the home the image carries."

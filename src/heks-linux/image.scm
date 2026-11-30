@@ -2839,7 +2839,15 @@ build fails at the render and not an hour into mkrootfs.sh."
   (install-config-file! #:name (emacs-build-script-filename)
                         #:dir (format #f "~a/~a" dir (image-payload-dir))
                         #:contents (emacs-build-script #:keep-source? #f
-                                                       #:target 'void)
+                                                       #:target 'void
+                                                       ;; The editor is built
+                                                       ;; before the checkouts
+                                                       ;; are cloned, so the
+                                                       ;; clean may not take a
+                                                       ;; package this image
+                                                       ;; declares - git among
+                                                       ;; them.
+                                                       #:keep (image-packages))
                         #:perms 493)
   ;; The service that takes them once a day.  A service is a directory with a
   ;; `run' in it, and the configuration phase enables it like every other one -
