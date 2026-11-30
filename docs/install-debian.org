@@ -45,24 +45,24 @@ Guix is GNU's reproducible package manager, and the half of this tree that does
 not depend on the distribution: the environments the modules render in are Guix
 environments, pinned by ~channels.scm~.
 
-The script below is Guix's own installer, fetched from Codeberg's mirror of Guix
-- the copy that answers.  Savannah's cgit is the canonical one and the fallback,
-and it served nothing at all for minutes at a time when this page was written,
-which reads as a broken network rather than as a slow host.  ~bash -n~ is there
-because half a download is a file that runs half of an installer.
+The script below is Guix's own installer, fetched from Savannah, which publishes
+it; Codeberg keeps a mirror of Guix for when cgit serves nothing at all for
+minutes at a time, which reads as a broken network rather than as a slow host.
+~bash -n~ is there because half a download is a file that runs half of an
+installer.
 
 #+begin_src shell
 cd /tmp
 curl -fsSL --connect-timeout 10 \
-  https://codeberg.org/guix/guix/raw/branch/master/etc/guix-install.sh \
+  https://git.savannah.gnu.org/cgit/guix.git/plain/etc/guix-install.sh \
   -o guix-install.sh
 bash -n guix-install.sh
 chmod +x guix-install.sh
 sudo ./guix-install.sh
 #+end_src
 
-If Codeberg is the one that is down, the same file is at
-~https://git.savannah.gnu.org/cgit/guix.git/plain/etc/guix-install.sh~; the
+If Savannah is the one that is down, the same file is at
+~https://codeberg.org/guix/guix/raw/branch/master/etc/guix-install.sh~; the
 =heks-setup= script tries those two in that order and refuses a download that is
 not a whole script.
 
@@ -93,7 +93,7 @@ export GUIX_LOCPATH="$HOME/.guix-profile/lib/locale"
 :END:
 
 #+begin_src shell
-git clone https://codeberg.org/jjba23/heks-linux.git
+git clone https://github.com/jjba23/heks-linux.git
 cd heks-linux
 
 install -D -m 644 channels.scm ~/.config/guix/trusted-channels.scm

@@ -13,7 +13,7 @@ where Void needs a second command or a package it does not carry.
 If you want to learn Emacs, learn from scratch, with vanilla Emacs, and craft
 your own configuration - it is the one editor where the configuration *is* the
 editor, and somebody else's is a house you did not build.  When you would rather
-see a finished one, [[https://codeberg.org/jjba23/heks-emacs][heks-emacs]] is
+see a finished one, [[https://github.com/jjba23/heks-emacs][heks-emacs]] is
 the one this project writes:
 
 #+begin_src shell

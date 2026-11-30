@@ -6,7 +6,7 @@
 
 [[./badges/scheme-guile.svg]] [[./badges/maak.svg]] [[./badges/license-mit.svg]] [[./badges/gnu-guix.svg]]
 
-[[https://github.com/jjba23/heks-linux][GitHub]] · [[https://codeberg.org/jjba23/heks-linux/issues][Issues]] · [[file:docs/index.org][The manual]] · [[https://jointhefreeworld.org/api-docs/heks-linux/index.html][API reference]] · [[https://bmc.link/jjbigorra][Buy me a coffee ☕]]
+[[https://github.com/jjba23/heks-linux][GitHub]] · [[https://github.com/jjba23/heks-linux/issues][Issues]] · [[file:docs/index.org][The manual]] · [[https://jointhefreeworld.org/api-docs/heks-linux/index.html][API reference]] · [[https://bmc.link/jjbigorra][Buy me a coffee ☕]]
 
 #+attr_html: :width 160 :alt Heks GNU/Linux logo
 [[file:logo.svg]]
@@ -65,7 +65,7 @@ Heks provisions a session on a machine you already run. On Void with Guix
 installed, the whole path is seven lines:
 
 #+begin_src shell
-git clone https://codeberg.org/jjba23/heks-linux.git
+git clone https://github.com/jjba23/heks-linux.git
 cd heks-linux
 guix pull --channels=channels.scm          # the pin, not "latest"
 guix install maak guile
@@ -430,12 +430,12 @@ what a surface writes.
 Some more modules that are recommended if you like Heks GNU/Linux, adding
 important functionality:
 
-- [[https://codeberg.org/jjba23/heks-bash][heks-bash]] is my Bash shell
+- [[https://github.com/jjba23/heks-bash][heks-bash]] is my Bash shell
   configuration. It integrates nicely with Heks Linux.
-- [[https://codeberg.org/jjba23/heks-emacs][heks-emacs]] is my Emacs
+- [[https://github.com/jjba23/heks-emacs][heks-emacs]] is my Emacs
   configuration. It is a key member of Heks Linux too.
 - [[https://github.com/jjba23/lambdock][lambdock]] is the dock I use,
-  built by me ([[https://codeberg.org/jjba23][jjba23]]): hyper-hackable, smooth,
+  built by me ([[https://github.com/jjba23][jjba23]]): hyper-hackable, smooth,
   high-performance, hot-reloading, Wayland-native GTK4 (C + Guile Scheme).
 
 ** Philosophy, in four lines
@@ -476,7 +476,7 @@ count.
 - *Add a module* for a tool you use every day, or *add a palette* and make sure
   it looks good across GTK, the shell, Kitty, Lambdock, btop, and the wallpaper
   set.
-- *Report bugs* at [[https://codeberg.org/jjba23/heks-linux/issues][the Codeberg
+- *Report bugs* at [[https://github.com/jjba23/heks-linux/issues][the GitHub
   issue tracker]], and *send a patch or pull request* that keeps the diff
   focused on one module or one feature.
 

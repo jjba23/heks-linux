@@ -50,7 +50,7 @@
   "heks")
 
 (define heks-homepage
-  "https://codeberg.org/jjba23/heks-linux")
+  "https://github.com/jjba23/heks-linux")
 
 (define* (os-release #:optional version)
   "Return @file{/etc/os-release}, as text.

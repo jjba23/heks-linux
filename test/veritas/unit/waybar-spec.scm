@@ -499,7 +499,7 @@ test about one ink rather than about which palette happens to be in use."
       (assert-true (not (eq? #f (string-contains
                                  (assoc-ref (waybar-keybindings)
                                             'on-click-right)
-                                 "codeberg.org/jjba23/heks-linux")))
+                                 "github.com/jjba23/heks-linux")))
         #:name
         "A right click should still reach the project page"))
 

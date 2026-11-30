@@ -1472,7 +1472,7 @@ is already told to use, so this task installs no cursor set."
   (mkdir-p (~ "~a/.local/bin" home))
   (let ((dest (~ "~a/.config/digital-art-dreams" home)))
     (delete-file-recursively dest)
-    (git-clone "https://codeberg.org/jjba23/digital-art-dreams.git"
+    (git-clone "https://github.com/jjba23/digital-art-dreams.git"
                #:directory dest)))
 
 (define (install-wallpapers)

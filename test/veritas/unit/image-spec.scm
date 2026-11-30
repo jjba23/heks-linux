@@ -722,6 +722,15 @@ after the first reboot is one that worked once, on the day it was installed."
          (setup (image-setup-script))
          (nix-conf (format #f "~a/root/etc/nix/nix.conf" directory)))
     (list
+     ;; The setup clones the three checkouts when the machine has none, and the
+     ;; run that failed cloned one from a forge that answered 504: the upstream is
+     ;; the forge this tree lives on, and the names are the three this tree keeps.
+     (assert-equal #:expect "https://github.com/jjba23"
+       #:got (image-upstream)
+       #:name "The checkouts come from the forge this tree lives on")
+     (assert-true (contains? setup
+                             "git clone https://github.com/jjba23/heks-bash.git")
+       #:name "And the shell's checkout is cloned from it")
      ;; Void's `nix' package writes a nix.conf with the build users group in it
      ;; and nothing else, so `nix profile add .#balkr' - the command every task
      ;; that installs the bar runs - stops with a message about an
@@ -798,15 +807,14 @@ after the first reboot is one that worked once, on the day it was installed."
      ;; The installer is one shell script served by one host, and that host was
      ;; the whole failure: git.savannah.gnu.org answered nothing at all on a
      ;; machine with a working network, and the run died on it after a minute of
-     ;; waiting.  So the mirrors are tried in order, Codeberg's first - the host
-     ;; this tree already fetches its own checkouts from - and a dead one costs
-     ;; seconds rather than a timeout.
+     ;; waiting.  So both hosts are tried, Savannah's first because it publishes
+     ;; the script, and a dead one costs seconds rather than a timeout.
      (assert-true (contains? setup
-                             "https://codeberg.org/guix/guix/raw/branch/master/etc/guix-install.sh")
-       #:name "The Guix installer comes from Codeberg's mirror of Guix")
-     (assert-true (< (string-contains setup "https://codeberg.org/guix/guix/raw")
-                     (string-contains setup "https://git.savannah.gnu.org/cgit/guix.git/plain"))
-       #:name "Before Savannah, which is the fallback and not the first try")
+                             "https://git.savannah.gnu.org/cgit/guix.git/plain/etc/guix-install.sh")
+       #:name "The Guix installer comes from the script Savannah publishes")
+     (assert-true (< (string-contains setup "https://git.savannah.gnu.org/cgit/guix.git/plain")
+                     (string-contains setup "https://codeberg.org/guix/guix/raw"))
+       #:name "Before the Codeberg mirror, which is the fallback and not the first try")
      (assert-true (contains? setup "--connect-timeout 10")
        #:name "A host that does not answer is given ten seconds, not eighty")
      ;; A download that stopped halfway is a script that runs half of itself: the

@@ -7,7 +7,7 @@
 
 ** One assistant, two clients
 
-ECA (Editor Code Assistant) is the chat [[https://codeberg.org/jjba23/heks-emacs][heks-emacs]]
+ECA (Editor Code Assistant) is the chat [[https://github.com/jjba23/heks-emacs][heks-emacs]]
 runs with ~C-c x t~: it reads the project, edits it, and asks before it writes.
 ECA is a *server* with many clients, and every client speaks the same protocol
 and reads the same global configuration. The terminal client, ~eca-cli~, is

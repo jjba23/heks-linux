@@ -683,7 +683,7 @@ You do not have to install anything into your live session to see what Heks
 does. Clone the repository and render a configuration to standard output:
 
 #+begin_src shell
-git clone https://codeberg.org/jjba23/heks-linux.git
+git clone https://github.com/jjba23/heks-linux.git
 cd heks-linux
 
 SCRIBA_LOG_LEVEL=error guix time-machine --channels=channels.scm -- shell -m manifest.scm -- \
@@ -712,7 +712,7 @@ SCRIBA_LOG_LEVEL=error guix time-machine --channels=channels.scm -- shell -m man
 If you already have Guix installed, the short version is:
 
 #+begin_src shell
-git clone https://codeberg.org/jjba23/heks-linux.git
+git clone https://github.com/jjba23/heks-linux.git
 cd heks-linux
 
 guix pull --channels=channels.scm
@@ -805,7 +805,7 @@ and what they look like.
 What is identical on both, and is most of the work:
 
 #+begin_src shell
-git clone https://codeberg.org/jjba23/heks-linux.git
+git clone https://github.com/jjba23/heks-linux.git
 cd heks-linux
 guix pull --channels=channels.scm          # the pin, not "latest"
 guix install maak guile

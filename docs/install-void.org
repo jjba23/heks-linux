@@ -103,7 +103,7 @@ export GUIX_LOCPATH="$HOME/.guix-profile/lib/locale"
 :END:
 
 #+begin_src shell
-git clone https://codeberg.org/jjba23/heks-linux.git
+git clone https://github.com/jjba23/heks-linux.git
 cd heks-linux
 
 guix pull --channels=channels.scm

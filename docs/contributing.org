@@ -21,7 +21,7 @@ docstring all count.
 - *Add a module* for a tool you use every day.
 - *Add a palette* and make sure it looks good across GTK, the shell, Kitty,
   Lambdock, btop, and the wallpaper set.
-- *Report bugs* at [[https://codeberg.org/jjba23/heks-linux/issues][the Codeberg issue tracker]].
+- *Report bugs* at [[https://github.com/jjba23/heks-linux/issues][the GitHub issue tracker]].
 - *Send a patch or pull request* that keeps the diff focused on one module or
   one feature.
 
@@ -32,7 +32,7 @@ document is in ~manifest.scm~.
 
 #+begin_src shell
 # 1. clone
-git clone https://codeberg.org/jjba23/heks-linux.git
+git clone https://github.com/jjba23/heks-linux.git
 cd heks-linux
 
 # 2. load the pinned channel set (this is the lock file)

@@ -213,7 +213,7 @@ is a path *inside another filesystem*: the one the build is not running in."
   (format #f "/home/~a" (image-user)))
 
 (define image-upstream
-  (make-parameter "https://codeberg.org/jjba23"))
+  (make-parameter "https://github.com/jjba23"))
 
 (define image-checkouts
   (make-parameter
@@ -2329,14 +2329,13 @@ else
     # The installer is one shell script served by one host, and that host was the
     # whole failure: git.savannah.gnu.org answered nothing at all on a machine
     # whose network worked, and this run died on it after a minute of waiting.
-    # The mirrors are tried in order - Codeberg's, first, because it is the host
-    # this tree already fetches its own checkouts from - and each one is given ten
-    # seconds to connect rather than the kernel's eighty.
+    # Both hosts are tried, Savannah's first because it publishes the script, and
+    # each one is given ten seconds to connect rather than the kernel's eighty.
     guix_installer=/tmp/guix-install.sh
     rm -f \"$guix_installer\"
     for url in \\
-        \"https://codeberg.org/guix/guix/raw/branch/master/etc/guix-install.sh\" \\
-        \"https://git.savannah.gnu.org/cgit/guix.git/plain/etc/guix-install.sh\"
+        \"https://git.savannah.gnu.org/cgit/guix.git/plain/etc/guix-install.sh\" \\
+        \"https://codeberg.org/guix/guix/raw/branch/master/etc/guix-install.sh\"
     do
         log \"fetching the guix installer from $url\"
         # `bash -n' is what says the download is a whole program: the last line of

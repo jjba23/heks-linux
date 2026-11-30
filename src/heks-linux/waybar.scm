@@ -868,7 +868,7 @@ the one item in it that was not one."
                      (tooltip-format . "Every keyboard shortcut\nClick: the reference · Right-click: the Heks Linux project page")
                      (on-click unquote
                                (toon-spawn-command (toon-keys-command)))
-                     (on-click-right . "xdg-open 'https://codeberg.org/jjba23/heks-linux'")))
+                     (on-click-right . "xdg-open 'https://github.com/jjba23/heks-linux'")))
 
 (define (waybar-palette)
   "Return the palette button: one glyph, in the palette's own accent.

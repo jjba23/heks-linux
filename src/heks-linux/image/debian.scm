@@ -219,7 +219,7 @@ If this medium has no /var/lib/heks/debs, the three packages were not built
 before it was: build them on the Debian machine that will use them, which is
 where a .deb comes from anyway:
 
-  git clone https://codeberg.org/jjba23/heks-linux.git
+  git clone https://github.com/jjba23/heks-linux.git
   cd heks-linux
   sudo apt-get install --no-install-recommends git build-essential
   maak deb-build                 # needs maak, from the checkout's own docs
@@ -228,7 +228,7 @@ where a .deb comes from anyway:
 If you would rather do it by hand, or you are installing onto a Debian you
 already run, the steps are the same ones in the project's own pages:
 
-  https://codeberg.org/jjba23/heks-linux/src/branch/trunk/docs/install-debian.org
+  https://github.com/jjba23/heks-linux/blob/trunk/docs/install-debian.org
 
 Nix is not needed for any of this: it is where the development tooling comes
 from, and the desktop's programs are packages.

@@ -28,7 +28,7 @@ launcher - is a consequence of those three steps.
 The project targets a Wayland session (Niri + the collection's programs + terminals) on Void Linux,
 which is the distribution it is built and validated on: runit for the services,
 xbps for the packages the distribution carries, Nix for the rest.  It leans on
-GNU Guix for reproducibility and on [[https://codeberg.org/jjba23/maak][Maak]]
+GNU Guix for reproducibility and on [[https://github.com/jjba23/maak][Maak]]
 as the task runner.
 
 ** The four ideas worth internalising
@@ -300,7 +300,7 @@ is in ~manifest.scm~.
 guix install maak guile
 
 # 2. clone
-git clone https://codeberg.org/jjba23/heks-linux.git
+git clone https://github.com/jjba23/heks-linux.git
 cd heks-linux
 
 # 3. load the pinned channel set (this is the "lock file")
@@ -350,7 +350,7 @@ rm -rf ~/.cache/guile
 
 * How to test
 
-The suite is [[https://codeberg.org/jjba23/veritas][Veritas]], wired in through ~test/veritas/unit/*-spec.scm~. Files
+The suite is [[https://github.com/jjba23/veritas][Veritas]], wired in through ~test/veritas/unit/*-spec.scm~. Files
 are discovered automatically: drop a ~foo-spec.scm~ in that directory, export a
 ~spec~ procedure, and the runner picks it up.
 
@@ -1112,8 +1112,8 @@ want to change to get this behaviour?* That file is the home of your change.
 
 - [[file:README.org][README.org]] - the user-facing manual, installation guide, palette gallery.
 - [[file:docs/installation.org][docs/installation.org]] and [[file:docs/void-image.org][docs/void-image.org]] - the two ways onto a Void machine.
-- [[https://codeberg.org/jjba23/maak][Maak]] - the task runner used here.
-- [[https://codeberg.org/jjba23/veritas][Veritas]] - the test framework used here.
+- [[https://github.com/jjba23/maak][Maak]] - the task runner used here.
+- [[https://github.com/jjba23/veritas][Veritas]] - the test framework used here.
 - [[https://github.com/jjba23/lambdock][lambdock]] - the companion Wayland dock.
-- [[https://codeberg.org/jjba23/heks-emacs][heks-emacs]], [[https://codeberg.org/jjba23/heks-bash][heks-bash]] - the Emacs and Bash halves of the setup.
+- [[https://github.com/jjba23/heks-emacs][heks-emacs]], [[https://github.com/jjba23/heks-bash][heks-bash]] - the Emacs and Bash halves of the setup.
 - [[https://jointhefreeworld.org/api-docs/heks-linux/index.html][Published API reference]].
