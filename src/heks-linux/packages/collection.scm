@@ -488,7 +488,7 @@ does: a build that fails must not leave the next step in the wrong tree."
 The archive is the one the package's Void template names, and it is checked
 against that template's own checksum before anything is unpacked: one pin, two
 packagings.  The tree is unpacked with its top directory stripped - GitHub packs
-@file{balkr-0.8.4/} and Codeberg packs @file{heks-toon/} - the vendored
+@file{balkr-0.8.7/} and Codeberg packs @file{heks-toon/} - the vendored
 @file{debian/} directory is dropped in, and @command{dpkg-buildpackage} builds a
 binary package, which is what a machine installs.  It leaves the .deb beside the
 unpacked tree, which is @var{directory} itself."

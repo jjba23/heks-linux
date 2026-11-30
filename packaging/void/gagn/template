@@ -8,12 +8,12 @@
 # nothing else.  There is no daemon behind it and no session manager to talk to,
 # which is why it builds and runs unchanged on Void.
 #
-# Copied from gagn's own tree at v0.5.3 by this repository,
+# Copied from gagn's own tree at v0.6.0 by this repository,
 # so a build of the image and a build of its .deb read one checkout
 # instead of whatever upstream is at today.  The checksum is the one
-# `sha256sum` gives for the GitHub archive of v0.5.3.
+# `sha256sum` gives for the GitHub archive of v0.6.0.
 pkgname=gagn
-version=0.5.3
+version=0.6.0
 revision=1
 build_style=cargo
 hostmakedepends="pkg-config"
@@ -25,7 +25,7 @@ license="MIT"
 homepage="https://github.com/jjba23/gagn"
 changelog="https://raw.githubusercontent.com/jjba23/gagn/trunk/NEWS.org"
 distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
-checksum=139840ac5886747a99942943f1864889b63a8afe56d3dd62de9f822e24408c6f
+checksum=a6ef212675dfc21d1867488339fb3f1f5336d69de107ab633fc33b871fe04055
 
 do_install() {
 	# scripts/install.sh stages the binary, both Scheme modules -- (gagn

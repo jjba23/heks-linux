@@ -1,22 +1,22 @@
+skyla (0.4.3-1) unstable; urgency=medium
+
+  * The release logic is one ritual, the same in every project: `maak release' writes the copies, the notes, the commit, the tag, the push and the release on the forge.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 30 Nov 2026 14:55:49 +0100
+
+skyla (0.4.2-1) unstable; urgency=medium
+
+  * Continuous integration: every pull request now runs the suite on Byggsteg.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 30 Nov 2026 13:24:40 +0100
+
 skyla (0.4.1-1) unstable; urgency=medium
 
-  * New upstream release: fourteen transitions, five easings, Ken Burns in
-    three modes, animated overlays, captions and presets -- the settings
-    language 0.4.0 documents -- plus the crystal-glass badge row of 0.4.1.
-  * Void: the template's checksum is the one the published v0.4.1 archive
-    gives; upstream's own line at the tag still held v0.4.0's.
+  * New upstream release: the README's badge row wears ggg 2.4.0, whose main
+    set is crystal glass -- a plate lit from behind, rounded into a capsule and
+    rimmed with a bright hairline.
 
- -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 30 Nov 2026 13:30:00 +0100
-
-skyla (0.4.0-1) unstable; urgency=medium
-
-  * New upstream release: the wallpaper engine gains its 0.4.0 settings
-    language and the collection, preset and transition keys this release
-    documents.
-  * Void: the template is this release's; its checksum is the one the
-    published v0.4.0 archive gives.
-
- -- Josep Bigorra <jjbigorra@gmail.com>  Sun, 29 Nov 2026 18:45:00 +0100
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 30 Nov 2026 10:00:00 +0100
 
 skyla (0.3.3-1) unstable; urgency=medium
 
