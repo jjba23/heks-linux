@@ -242,7 +242,7 @@ reading the file back."
 
 (define (clip text width)
   "Return @var{text} cut to @var{width} characters, with an ellipsis."
-  (let ((text (string-trim-both (or text ""))))
+  (let* ((text (string-trim-both (or text ""))))
     (if (<= (string-length text) width)
       text
       (format #f "~a..." (substring text 0 (- width 3))))))

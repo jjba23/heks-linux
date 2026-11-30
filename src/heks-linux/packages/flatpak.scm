@@ -121,10 +121,10 @@ convenience of a REPL, but the catalog uses strings.
 (flatpak-app \"org.gnome.Boxes\")
 @result{} #<flatpak-app>
 @end example"
-  (let ((id (if (symbol? id)
-              (symbol->string id) id))
-        (remote (if (symbol? remote)
-                  (symbol->string remote) remote)))
+  (let* ((id (if (symbol? id)
+               (symbol->string id) id))
+         (remote (if (symbol? remote)
+                   (symbol->string remote) remote)))
     (unless (flatpak-app-id? id)
       (error "flatpak-app: not a Flatpak application id:" id))
     (%make-flatpak-app id remote)))

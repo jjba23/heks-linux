@@ -452,7 +452,7 @@ mounted, against where the ESP inside it was, against where GRUB ran."
       ;; dialog cannot draw a progress bar while a command has the console, so
       ;; the line before a command is what tells a person the install is not
       ;; hung - and it is the line that ends up in the log they read afterwards.
-      (let ((script (script)))
+      (let* ((script (script)))
         (assert-true (contains? script "steps=$((steps + 1))")
           #:name "The phases are numbered as they are entered")
         (assert-true (contains? script "step()")
@@ -495,7 +495,7 @@ mounted, against where the ESP inside it was, against where GRUB ran."
       ;; are checked against what the system actually has: a typo here is a clock
       ;; that is wrong and programs with no language, and neither says anything
       ;; until the machine is installed and booted.
-      (let ((script (script)))
+      (let* ((script (script)))
         (assert-true (contains? script "ask_timezone")
           #:name "There is a question for the timezone")
         (assert-true (contains? script "ask_locale")
@@ -523,7 +523,7 @@ ask_identity")))
     (test "The Defaults Are The Ones The Desktop Declares"
       ;; One place for the machine's own settings: a wizard that invented its own
       ;; default would disagree with the render that runs after it.
-      (let ((script (script)))
+      (let* ((script (script)))
         (assert-true (contains? script
                                 (format #f "timezone='~a'" (heks-linux-timezone)))
           #:name "The timezone default is heks-linux-timezone")
@@ -532,7 +532,7 @@ ask_identity")))
           #:name "The locale default is heks-linux-language")))
 
     (test "A Wrong Answer Is Asked For Again, With What Was Expected"
-      (let ((script (script)))
+      (let* ((script (script)))
         (assert-true (contains? script "is not a timezone")
           #:name "The timezone screen says what the list is")
         (assert-true (contains? script "is not a locale")
@@ -552,7 +552,7 @@ ask_identity")))
       ;; Void reads the console's layout from `KEYMAP' in /etc/rc.conf, and the
       ;; session's from this tree's own settings.  One answer, written where each
       ;; of them looks, so the console and the session cannot disagree.
-      (let ((script (script)))
+      (let* ((script (script)))
         (assert-true (contains? script "ask_keymap")
           #:name "There is a question for it")
         (assert-true (contains? script "/usr/share/kbd/keymaps")
@@ -660,7 +660,7 @@ ask_identity")))
       ;; back as the text of the menu it was chosen from, so a medium without
       ;; dialog answered with the menu it was shown.  The questions go to stderr
       ;; now, and stdout carries the answer alone.
-      (let ((script (script)))
+      (let* ((script (script)))
         (assert-true (contains? script "printf '\\n%s\\n%s\\n\\n' \"$title\" \"$prompt\" >&2")
           #:name "The menu is drawn on stderr")
         (assert-true (contains? script "printf '%s\\n' \"$choice\"")
@@ -695,7 +695,7 @@ ask_identity")))
       ;; `screen' that echoed its title there would increment a counter the next
       ;; screen never sees, so every question would say 1/9.  The title is set as
       ;; a variable first, and read as one.
-      (let ((script (script)))
+      (let* ((script (script)))
         (assert-true (contains? script "ui_input \"$screen_title\"")
           #:name "The title is read as a variable, outside the subshell")
         (assert-true (not (contains? script "$(screen"))
@@ -808,7 +808,7 @@ ask_identity")))
       ;; It is the one answer here that is a permission, so it is asked rather
       ;; than decided for somebody - and it arrives on, because the person who
       ;; installs a desktop is the one who configures it.
-      (let ((script (script)))
+      (let* ((script (script)))
         (assert-true (contains? script "ask_admin")
           #:name "The account's administration is a question, not a decision")
         (assert-true (contains?
@@ -824,7 +824,7 @@ ask_identity")))
       ;; reachable when that account cannot log in.  The rootfs arrives with
       ;; void-mklive's published `voidlinux', and an installed machine that kept
       ;; it has a root account whose password is in a manual.
-      (let ((script (script)))
+      (let* ((script (script)))
         (assert-true (contains? script "printf '%s:%s\\n' root \"$rootpass\"")
           #:name "chpasswd is handed root's answer")
         (assert-true (contains? script "rootpass=\"\"")
@@ -833,7 +833,7 @@ ask_identity")))
     (test "The Done Screen Offers To Power The Machine Off"
       ;; Handing the console back read as a failed install; the last screen is a
       ;; question, and yes powers the machine off.
-      (let ((script (script)))
+      (let* ((script (script)))
         (assert-true (contains? script "Power the machine off now?")
           #:name "The last screen is a question, not an acknowledgement")
         (assert-true (contains? script "poweroff || log")
@@ -854,7 +854,7 @@ ask_identity")))
       ;; disk, the new enclosure and the card reader left plugged in.  So the row
       ;; carries what the machine knows - the size, how the disk is attached,
       ;; what it calls itself, the table on it and the filesystems it holds.
-      (let ((script (script)))
+      (let* ((script (script)))
         (assert-true (contains? script "disk_details()")
           #:name "There is a helper that describes a disk")
         (assert-true (contains? script "lsblk -dno MODEL")
@@ -876,7 +876,7 @@ ask_identity")))
       ;; handed to dialog unquoted, which splits it at every space: the fields
       ;; became tags and labels of their own, and the screen asked a person to
       ;; choose between "loop0", "4" and "GiB" instead of between disks.
-      (let ((script (script)))
+      (let* ((script (script)))
         (assert-true (contains? script "items+=(\"$tag\" \"$(disk_details \"$line\")\")")
           #:name "The row is the disk's own name and its own details")
         (assert-true (contains? script "\"${items[@]}\")\" || die 'cancelled'")
@@ -891,7 +891,7 @@ ask_identity")))
       ;; and "This ERASES /dev/sda" is worth less than the same sentence with the
       ;; disk's size and contents in it: that is the moment to notice that the
       ;; 476 GiB Samsung is not the 32 GiB stick somebody meant to use.
-      (let ((script (script)))
+      (let* ((script (script)))
         (assert-true (contains? script "type_confirm \"$disk\"")
           #:name "The confirmation is given the disk, so it can describe it")
         (assert-true (contains? script "details=\"$(disk_details \"$disk\")\"")
@@ -936,8 +936,8 @@ ask_identity")))
     (test "The Checkouts Are The Projects The Desktop Is Made Of"
       ;; The medium already carries the three heks projects; the collection's
       ;; programs and the dock are cloned here, from the page each lives on.
-      (let ((projects (map car (installer-project-sources)))
-            (script (script)))
+      (let* ((projects (map car (installer-project-sources)))
+             (script (script)))
         (assert-true (not (eq? #f (member "lambdock" projects)))
           #:name "The dock's project is on the list")
         (assert-true (not (eq? #f (member "balkr" projects)))
@@ -989,7 +989,7 @@ ask_identity")))
       ;; The image carries Void and the tools, not guix and nix: the stores are a
       ;; few gigabytes, and a person downloading an installer should not fetch
       ;; them before they have a disk.
-      (let ((script (script)))
+      (let* ((script (script)))
         (assert-true (contains? script "heks-setup")
           #:name "The setup command is what the phase runs")
         (assert-true (contains? script "heks-setup \"$user_name\"")
@@ -1000,7 +1000,7 @@ ask_identity")))
     (test "The Extras Wait For The Stores They Run Through"
       ;; Every extra is a `maak' task, and maak arrives with the store the setup
       ;; installs: without it there is nothing to run them with.
-      (let ((script (script)))
+      (let* ((script (script)))
         (assert-true (contains? script "desktop_ready")
           #:name "The setup reports whether it finished")
         (assert-true (contains? script "the extras are skipped")
@@ -1223,7 +1223,7 @@ ask_identity")))
       ;; upgraded inside the target, before anybody is handed a login prompt;
       ;; without one it is said and left for heks-setup, because an install that
       ;; waits on a download that cannot happen reads as a broken installer.
-      (let ((script (script)))
+      (let* ((script (script)))
         (assert-true (contains? script "chroot \"$target\" xbps-install -Suy")
           #:name "The upgrade runs inside the installed system")
         (assert-true (contains? script "no network: the new system keeps the packages")
@@ -1284,7 +1284,7 @@ ask_identity")))
       ;; Both answers become paths, a command line and a file the render reads:
       ;; a quote or a slash in either is an install that stops, or worse.  The
       ;; shapes are the ones the system accepts, checked where they are typed.
-      (let ((script (script)))
+      (let* ((script (script)))
         (assert-true (contains? script "is not a hostname")
           #:name "The hostname has a shape and a screen that says so")
         (assert-true (contains? script "is not a user name")
@@ -1310,7 +1310,7 @@ ask_identity")))
       ;; NetworkManager's symlink into /run points nowhere - stopped the whole
       ;; install one line before GRUB.  Offline is a supported way to install,
       ;; so the file is written rather than required.
-      (let ((script (script)))
+      (let* ((script (script)))
         (assert-true (contains? script "[ -s /etc/resolv.conf ]")
           #:name "The medium's own resolver is copied only when there is one")
         (assert-true (contains? script "nameserver 1.1.1.1")
@@ -1323,7 +1323,7 @@ ask_identity")))
       ;; those fetches fails slowly, so the phase is asked about first: ten
       ;; minutes of failing downloads reads as a broken installer, and the
       ;; machine it leaves behind boots all the same.
-      (let ((script (script)))
+      (let* ((script (script)))
         (assert-true (contains? script "network_ready")
           #:name "The script asks whether the machine is on the network")
         (assert-true (contains? script "no network: the stores")
@@ -1349,7 +1349,7 @@ ask_identity")))
       ;; Two phases fetch - the stores and the extras - and a laptop whose card
       ;; is fine but unjoined finishes offline whether or not anybody wanted
       ;; that.  The medium carries NetworkManager, so the wizard drives it.
-      (let ((script (script)))
+      (let* ((script (script)))
         (assert-true (contains? script "ask_network")
           #:name "There is a question for it, and main asks it")
         (assert-true (contains? script "nmcli")
@@ -1360,14 +1360,14 @@ ask_identity")))
     (test "A Machine That Is Already Online Is Not Asked"
       ;; A wired machine gets its lease on its own, and a wizard that stops to
       ;; ask about a network that is already there is a wizard nobody trusts.
-      (let ((script (script)))
+      (let* ((script (script)))
         (assert-true (contains? script "network_ready; then")
           #:name "The first thing the question does is ask whether it is needed")
         (assert-true (contains? script "the machine is already on the network")
           #:name "And says so in the record")))
 
     (test "The Interfaces Offered Are The Ones The Machine Has"
-      (let ((script (script)))
+      (let* ((script (script)))
         (assert-true (contains? script "nmcli -t -f DEVICE,TYPE device status")
           #:name "NetworkManager is asked what it sees")
         (assert-true (and (contains? script "ethernet") (contains? script "wifi"))
@@ -1377,7 +1377,7 @@ ask_identity")))
       ;; Joining without a password is tried first: nothing in the wizard has to
       ;; parse what the network's security field says, and a secured network is
       ;; the one that then asks.
-      (let ((script (script)))
+      (let* ((script (script)))
         (assert-true (contains? script "device wifi connect \"$ssid\" ifname")
           #:name "The join without a password comes first")
         (assert-true (contains? script "Password for")

@@ -127,9 +127,9 @@
 (define* (run-heks-install-config-script func
                                          #:key (mod #f)
                                          (config-suffix? #t) verbose?)
-  (let ((mod (~ "'((@(heks-linux ~a) install-~a~a))'"
-                (if mod mod func) func
-                (if config-suffix? "-config" ""))))
+  (let* ((mod (~ "'((@(heks-linux ~a) install-~a~a))'"
+                 (if mod mod func) func
+                 (if config-suffix? "-config" ""))))
     (time-machine-manifest-shell (list "guile" "-L" "./src" "-c" mod)
                                  #:verbose? verbose?)))
 
@@ -1841,10 +1841,9 @@ the channel pins rather than whatever `sift' happens to be on PATH."
 ;;; in another, and the sum is the total the tree may carry, so a rule this
 ;;; table does not name has a budget of zero.
 (define lint-warning-budget
-  '((line-length . 367)
+  '((line-length . 363)
     (quasiquote-dotted-unquote . 58)
     (negated-if . 33)
-    (let-sibling . 28)
     (naming-convention . 1)))
 
 (define (lint)
