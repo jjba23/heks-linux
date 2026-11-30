@@ -29,6 +29,19 @@ the build finishes, beside the path of the artefact it belongs to.
   =xbps-arch= names.  The kernel is =image-kernel= (=linux-mainline= today):
   Void's metapackage for the newest mainline kernel, so the image follows the
   repositories instead of a version that has to be bumped here.
+- *A generic initramfs.*  dracut is what Void's kernel hook runs after every
+  install and upgrade, and it builds a host-only image whenever it can - one
+  carrying the modules and the firmware of the machine it runs on, which is
+  exactly the machine a medium is not built for.  So the image carries
+  =/etc/dracut.conf.d/99-heks.conf= saying =hostonly="no"=, and the initramfs it
+  boots is the one that works on hardware this build never saw.  The price is
+  size, and =binutils= is on the image to keep it down: dracut strips the image
+  only when =strip= is on =PATH= and says so when it is not, and an unstripped
+  generic image of every module and all of =linux-firmware= is several times the
+  one it could write.  The build mounts =/proc=, =/sys= and =/dev= into the
+  target *before* the first package installs, because the kernel's hook is a
+  program: without them dracut wrote an image for a machine with no devices, and
+  its module scripts failed on =/dev/fd= as they went.
 - *The session*: Niri, Kitty, the audio stack, the Wayland portals - the lists
   in =packages/xbps.scm=, not a copy of them.
 - *The login prompt*: =greetd= with =tuigreet=, in
@@ -686,10 +699,18 @@ Everything that describes the image is in =src/heks-linux/image.scm=:
   =linux-mainline=, the metapackage void-packages points at the newest mainline
   kernel, rather than a versioned package that stops installing the day the
   repository drops it.
+- =image-dracut-hostonly?= - =#f=, so the initramfs the medium carries is
+  generic and boots on any machine: the answer is written into
+  =/etc/dracut.conf.d/99-heks.conf=, which the kernel's hook reads during the
+  build and on every upgrade after it.  A person building this image for their
+  own disk sets it to =#t= and gets dracut's host-only image back - smaller, and
+  correct only on the machine that built it.
 - =image-base-packages= and =image-toolchain-packages= - the system, the
   initramfs and the tools the build finishes itself with.  The toolchain
   carries =wget= and =gnupg= because =heks-setup= runs Guix's own installer,
-  which downloads with =wget= and refuses to start without =gpg=; the base
+  which downloads with =wget= and refuses to start without =gpg=, and
+  =binutils= because dracut strips the initramfs only when =strip= is on its
+  =PATH=; the base
   carries =chrony=, because a clock that starts from the firmware's idea of the
   time fails every certificate check.
 - =image-repository-xbps=, in =packages/xbps.scm= - Void's *non-free* tree, on

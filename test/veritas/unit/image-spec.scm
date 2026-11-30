@@ -207,6 +207,12 @@ phase, with nobody watching."
           #:name "Void's own base is the base")
         (assert-true (packaged? "dracut")
           #:name "The initramfs generator is Void's")
+        ;; dracut strips the initramfs only when `strip' is on PATH, and the
+        ;; kernel's own post-install hook is what runs it.  Without binutils the
+        ;; build says `Could not find strip' and the medium carries an image of
+        ;; every module and all of the firmware that nothing has shrunk.
+        (assert-true (packaged? "binutils")
+          #:name "And the stripper its own hook looks for")
         (assert-true (packaged? (image-kernel))
           #:name "The kernel is the one the parameter names")
         ;; Void's kernel packages carry their version, so a pinned one ages out
@@ -1140,9 +1146,16 @@ deletes or packs across a mountpoint."
             #:name "The host's pseudo filesystems are bound in recursively")
           (assert-true (contains? rootfs "--make-rslave")
             #:name "As a slave, so the target cannot unmount the host's own")
-          (assert-true (< (string-contains rootfs "mount_pseudofs")
-                          (string-contains rootfs "chroot \"$work\" /bin/bash"))
-            #:name "The mounts are in place before the configuration phase")
+          ;; A package's post-install hook is a program, and the kernel's own
+          ;; runs dracut: without /proc it cannot see the machine and without
+          ;; /dev/fd its process substitutions fail.  So the mounts go up before
+          ;; the first package is installed, not around the configuration phase.
+          (assert-true (< (string-contains rootfs "mount_pseudofs\n")
+                          (string-contains rootfs "xbps-install -Suy --yes $packages"))
+            #:name "The mounts are in place before the first package installs")
+          (assert-true (< (string-contains rootfs "mount_pseudofs\n")
+                          (string-contains rootfs "/bin/bash /usr/local/lib/heks-linux/"))
+            #:name "And before the configuration phase")
           (assert-true (contains? rootfs "trap umount_pseudofs")
             #:name "And go away when the build does, however it ends")
           (assert-true (contains? rootfs "is still a mount")
@@ -1245,7 +1258,16 @@ word somebody will build on."
           (assert-true (contains? (format #f "~a" (image-live-gui-menu))
                                   (format #f "~a/~a" (image-share-dir)
                                           (image-dialog-theme-filename)))
-            #:name "The medium's window reads the same file"))))
+            #:name "The medium's window reads the same file")
+          ;; A kernel upgrade on an installed machine runs the same hook that
+          ;; ran during the build, so the settings that decide what the initramfs
+          ;; is have to travel with the system and not only with the build.
+          (let ((dracut (format #f "~a/root/etc/dracut.conf.d/~a" directory
+                                (image-dracut-conf-filename))))
+            (assert-true (and (file-exists? dracut)
+                           (contains? (call-with-input-file dracut get-string-all)
+                                      "hostonly=\"no\""))
+              #:name "And the initramfs's own settings, for every later kernel")))))
 
 (define (musl-cases)
   "Return the cases for the libc seam.
@@ -1705,6 +1727,34 @@ back."
                                          "systemctl"))
               #:name "Which has no systemd on it either")))))
 
+(define (initramfs-cases)
+  "Return the cases for the initramfs the image's own kernel hook builds.
+
+Void's kernel post-install hook runs dracut inside the target, and dracut builds
+a host-only image when nothing says otherwise: one carrying the modules of the
+machine that ran the build, which is exactly the machine a medium is not built
+for.  So the image carries a drop-in that says otherwise, and a person whose
+image is for their own machine flips one parameter."
+  (let ((conf (image-dracut-conf))
+        (rootfs (image-rootfs-script)))
+    (list (assert-true (contains? conf "hostonly=\"no\"")
+            #:name "The initramfs is generic, so the medium boots elsewhere")
+          (assert-true (contains? (parameterize ((image-dracut-hostonly? #t))
+                                    (image-dracut-conf))
+                                  "hostonly=\"yes\"")
+            #:name "And an image built for one machine can say which")
+          (assert-true (< (string-contains rootfs "dracut.conf.d")
+                          (string-contains rootfs "xbps-install -Suy --yes $packages"))
+            #:name "The drop-in is in the target before the kernel's hook reads it")
+          ;; The `~a's in that script are positional, so a file named in the
+          ;; wrong place is a build that stops at `install' rather than an image
+          ;; without the drop-in.  What it copies is the rendered payload's copy.
+          (assert-true (contains? rootfs
+                                  (string-append "install -D -m 644 \"$here/root"
+                                                 "/etc/dracut.conf.d/"
+                                                 (image-dracut-conf-filename)))
+            #:name "And it is the file the render wrote, not a neighbour"))))
+
 (define image-suite
   (suite "Void Image Suite"
     (test "The Package List Is A Session" (package-cases))
@@ -1729,6 +1779,7 @@ back."
     (test "One Service Owns The Console" (medium-console-cases))
     (test "It Builds From A Host That Is Not Void" (foreign-host-cases))
     (test "The Build Keeps Its Mounts To Itself" (isolation-cases))
+    (test "The Initramfs Is Built For Any Machine" (initramfs-cases))
     (test "Nothing From The Old Image Survives" (leftover-cases))
     (test "It Is Rendered Before It Ships" (render-cases))
     (test "The Installed System Snapshots Itself" (snapshot-cases))

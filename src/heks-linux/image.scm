@@ -80,6 +80,9 @@
             image-checkouts
             image-upstream
             image-kernel
+            image-dracut-hostonly?
+            image-dracut-conf-filename
+            image-dracut-conf
             image-description-dir
             image-packages-filename
             image-config-script-filename
@@ -230,6 +233,47 @@ is a path *inside another filesystem*: the one the build is not running in."
 ;; the image follows the repositories without this file changing.
 (define image-kernel
   (make-parameter "linux-mainline"))
+
+;; Is the initramfs built for one machine, or for any?
+;;
+;; Void's kernel post-install hook runs dracut after every install and upgrade,
+;; and dracut builds a *host-only* image when something tells it to: one carrying
+;; the modules and the firmware of the machine it runs on.  That is the right
+;; answer for a machine rebuilding its own kernel and the wrong one for a medium,
+;; whose machine is not this one - so the image carries a drop-in that says
+;; `hostonly="no"` and the initramfs it ships boots anywhere.  A medium built
+;; without that answer boots with whatever dracut guessed from a chroot that has
+;; no /sys, which is a decision nobody made.
+;;
+;; #t is for the image that is for one machine: the person building it for their
+;; own disk gets the smaller image dracut can make when it knows the hardware.
+(define image-dracut-hostonly?
+  (make-parameter #f))
+
+(define image-dracut-conf-filename
+  (make-parameter "99-heks.conf"))
+
+(define (image-dracut-conf)
+  "Return the dracut drop-in the image's @file{/etc/dracut.conf.d} carries.
+
+It is read by the kernel's post-install hook during the build and by every
+kernel upgrade on the installed machine, which is why it is a file in the image
+rather than a flag passed once."
+  (format #f
+          "# heks-linux: the initramfs this image builds
+#
+# Read by dracut, which the kernel's post-install hook runs after every install
+# and upgrade.  `hostonly=\"yes\"' builds an image carrying only the modules and
+# firmware of the machine dracut is running on: correct for a machine rebuilding
+# its own kernel, wrong for a medium that boots on somebody else's.  The answer
+# here is written down rather than left to what dracut can find out from a
+# build chroot, because a chroot with no /sys is not a machine.
+#
+# A person building this image for their own disk sets `image-dracut-hostonly?' to
+# #t in (heks-linux image) and gets the smaller one back.
+hostonly=\"~a\"
+"
+          (if (image-dracut-hostonly?) "yes" "no")))
 
 ;; ===========================================
 ;; Where the build is written
@@ -704,7 +748,14 @@ the dock this desktop's shelf rather than lambdock's fallback."
 ;; downloads the signing key and the tarball, and gpg verifies them.  Without
 ;; the pair the installer stops before it installs anything.
 (define image-toolchain-packages
-  '("curl" "git" "gnupg" "guile" "nix" "wget"))
+  '("curl" "git" "gnupg" "guile" "nix" "wget"
+    ;; dracut strips the initramfs when `strip' is on PATH and says so when it
+    ;; is not - `Could not find strip. Not stripping the initramfs.' - which is
+    ;; the difference between a generic image of every module and all of
+    ;; `linux-firmware' being a hundred-odd megabytes and it being three times
+    ;; that.  It is here for the installs after this one as well: the kernel's
+    ;; hook runs on every upgrade of the installed machine.
+    "binutils"))
 
 ;; What a machine needs to reach a network, and to be reachable from one.
 ;;
@@ -1475,6 +1526,20 @@ install -d \"$work\"
 tar -xpf \"$rootfs\" -C \"$work\"
 cp /etc/resolv.conf \"$work/etc/resolv.conf\"
 
+# The three pseudo filesystems, mounted here and kept until the packing.  They
+# are not a convenience of the configuration phase: a package's post-install hook
+# is a program, and the kernel's own runs dracut, which reads /proc to see what
+# the machine has and needs /dev/fd for the process substitutions in its module
+# scripts.  Without them the hook still writes an initramfs - a warning, and an
+# image built for a machine with no devices - and the medium carries it.
+mount_pseudofs
+
+# The initramfs's own settings, in the target before the kernel's hook reads
+# them.  The payload copy below lands after the packages are installed, which is
+# one kernel too late.
+install -D -m 644 \"$here/root/etc/dracut.conf.d/~a\" \\
+    \"$work/etc/dracut.conf.d/~a\"
+
 # mkrootfs.sh reconfigures the base itself and does not stop when a package
 # fails there, so the tarball it hands back can hold a package that was never
 # configured: the error scrolls past among a hundred lines of downloads, and the
@@ -1561,7 +1626,6 @@ cp -a \"$here/root/.\" \"$work/\"
 install -D -m 644 \"$here/~a\" \"$work/usr/local/lib/heks-linux/~a\"
 
 echo \"==> config.sh, inside the target\"
-mount_pseudofs
 chroot \"$work\" /bin/bash /usr/local/lib/heks-linux/config.sh
 umount_pseudofs
 
@@ -1578,6 +1642,7 @@ echo \"Heks GNU/Linux: $out\"
           (xbps-arch)
           image-name (image-version)
           (xbps-repository)
+          (image-dracut-conf-filename) (image-dracut-conf-filename)
           (image-packages-filename)
           (image-xbps-dir) (image-xbps-dir) (image-xbps-dir) (image-xbps-dir)
           (image-config-script-filename) (image-config-script-filename)))
@@ -2835,6 +2900,14 @@ build fails at the render and not an hour into mkrootfs.sh."
   (install-config-file! #:name (console-sysctl-filename)
                         #:dir (format #f "~a/root/etc/sysctl.d" dir)
                         #:contents (console-sysctl)
+                        #:perms 420)
+  ;; What the initramfs is, for the kernel this build installs and for every
+  ;; kernel upgrade after it: dracut reads this drop-in when the kernel's own
+  ;; post-install hook runs it, and without it the answer is whatever dracut can
+  ;; work out about the machine it happens to be running on.
+  (install-config-file! #:name (image-dracut-conf-filename)
+                        #:dir (format #f "~a/root/etc/dracut.conf.d" dir)
+                        #:contents (image-dracut-conf)
                         #:perms 420)
   ;; The machine's posture: kernel addresses and the kernel log are root's, no
   ;; routing advice from the wire, privacy addresses, and the two link guards.
