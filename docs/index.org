@@ -110,9 +110,10 @@ a test in ~test/veritas/unit/docs-spec.scm~, run by ~maak test~:
   manager that Void does not run. That one is not a style rule: Void is the
   distribution this tree is tested against, and a paragraph about Void that
   sends a reader to another machine's tooling is a paragraph that does not work.
-  The two Debian pages are the exception the rule needs, and they are named in
-  the test: Debian is a target, and its own words - ~apt~, ~systemd~,
-  ~systemctl~ - are the only ones that work there.
+  The pages that map the targets are the exception the rule needs, and they are
+  named in the test: an image or a command table speaks for every machine this
+  tree installs on, and ~apt~, ~systemd~ and ~zypper~ are the words that work
+  on theirs.
 
 The surface manifest is the exception to every rule about hand-written pages:
 [[file:surfaces.org][it is generated]] by ~maak surfaces~ from the modules

@@ -99,10 +99,13 @@ do if it is interrupted.
 | ~maak update-xbps~     | Sync and upgrade XBPS packages.                            |
 | ~maak install-apt~     | Install the Debian system package set (Debian 13 and newer). |
 | ~maak update-apt~      | Refresh apt's indexes and upgrade, without removing a package. |
+| ~maak install-zypper~  | Install the openSUSE system package set.                   |
+| ~maak update-zypper~   | Refresh zypper's repositories and upgrade.                   |
 | ~maak install-flatpak~ | Install the Flatpak application set.                       |
 | ~maak install-collection~ | Install Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, Lambdock and heks-toon from the packages built here. |
 | ~maak xbps-build~      | Build the collection's Void packages into ~dist/xbps~.      |
 | ~maak deb-build~       | Build the collection's Debian packages into ~dist/deb~ (Debian). |
+| ~maak rpm-build~       | Build the collection's RPM packages into ~dist/rpm~.        |
 | ~maak install-nix-packages~ | Install the development tooling the distribution does not carry. |
 | ~maak update-flatpak~  | Update Flatpak applications and garbage-collect.            |
 | ~maak update-guix~     | Pull the pinned channels and upgrade Guix packages.         |

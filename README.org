@@ -82,6 +82,13 @@ Void.  Debian spells a few names differently (~fd-find~ for ~fd~,
 [[file:docs/install-debian.org][the Debian page]] has the whole of it,
 including what Debian does not carry at all.
 
+On openSUSE they carry two words as well: ~maak install-zypper~ for the
+distribution's set and ~maak rpm-build~ for the collection, which the machine's
+own manager then installs.  The list in ~src/heks-linux/packages/zypper.scm~
+names each package the distribution spells differently, and it leaves out the
+ones no repository there carries rather than asking for a name that stops the
+whole install.
+
 Two of those things are the reason the Debian path has a page of its own:
 Debian 13 packages neither Niri nor the X11 satellite its launcher needs, so
 both are built from their own repositories, and Guix's installer stops at
@@ -319,12 +326,14 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
 
 *** Packages and system setup
 
-- Package lists for both targets, curated rather than a pattern: the packages a
-  session needs, in lists you can read and edit - xbps on Void, apt on Debian.
+- Package lists for each target, curated rather than a pattern: the packages a
+  session needs, in lists you can read and edit - xbps on Void, apt on Debian,
+  zypper on openSUSE.
 - The desktop's own programs - Bálkr, gagn, Gná, hittir, kveld, loka, Skýla,
   Lambdock, heks-toon - as **native
-  packages**, built from the recipes under ~packaging/~: ~maak xbps-build~ or
-  ~maak deb-build~, then ~maak install-collection~.  No store is needed for a
+  packages**, built from the recipes under ~packaging/~: ~maak xbps-build~,
+  ~maak deb-build~ or ~maak rpm-build~, then ~maak install-collection~.  No
+  store is needed for a
   session to start, and the machine's own manager upgrades them.
 - An encrypted disk layout in the official instructions: LUKS2 with Argon2id,
   BTRFS subvolumes, and GRUB — plus daily snapshots and the commands to roll

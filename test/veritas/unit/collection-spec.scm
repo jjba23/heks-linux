@@ -101,11 +101,11 @@
                 (collection-packages)))))
 
 (define (agreement-cases)
-  (suite "The Two Packagings Agree"
+  (suite "The Packagings Agree"
     (test "The Debian Packaging Names The Same Release As The Void One"
-      ;; This is the drift the module exists to prevent: `maak deb-build'
-      ;; refuses on a disagreement, and the refusal is a sentence rather than a
-      ;; package that installs 0.52 on Debian and 0.53 on Void.
+      ;; This is the drift the module exists to prevent: `maak deb-build' and
+      ;; `maak rpm-build' refuse on a disagreement, and the refusal is a sentence
+      ;; rather than a package that installs 0.52 on Debian and 0.53 on Void.
       (assert-equal #:expect '()
         #:got (collection-disagreements)
         #:name "No package disagrees about its version"))
@@ -119,6 +119,21 @@
                                                      (collection-debian-path name)))
                                             (format #f "Package: ~a" name))
                       #:name (string-append name "'s control file names it"))))
+                (collection-packages)))
+    (test "Every Package Has An RPM Spec"
+      ;; An RPM machine builds from the spec the way a Debian one builds from the
+      ;; control file, so a program packaged for one and not the other is a
+      ;; desktop that cannot be installed on half the machines this tree targets.
+      (for-each (lambda (package)
+                  (let ((name (collection-package-name package)))
+                    (assert-true (collection-opensuse-package? name)
+                      #:name (string-append name " is packaged for openSUSE"))
+                    (assert-true (contains? (contents
+                                             (format #f "~a/~a.spec"
+                                                     (collection-opensuse-path name)
+                                                     name))
+                                            (format #f "Name:           ~a" name))
+                      #:name (string-append name "'s spec names it"))))
                 (collection-packages)))
     (test "Every Package Builds The Way Its Language Is Built"
       ;; The recipe is what a Void build and a Debian build share: a Rust program
@@ -147,7 +162,11 @@
       (assert-equal #:expect '("sudo" "xbps-install" "--yes" "dist/xbps/a.xbps")
         #:got (collection-install-argv 'xbps '("dist/xbps/a.xbps"))
         #:name "And so does Void's")
-      (assert-error (lambda () (collection-install-argv 'zypper '("a.rpm")))
+      (assert-equal #:expect '("sudo" "zypper" "--no-gpg-checks" "install" "-y"
+                               "dist/rpm/a.rpm")
+        #:got (collection-install-argv 'zypper '("dist/rpm/a.rpm"))
+        #:name "openSUSE's takes them too, unsigned because they were built here")
+      (assert-error (lambda () (collection-install-argv 'dnf '("a.rpm")))
         #:name "A manager this tree does not package for is refused"))
     (test "The Runner Is Not Installed By The Runner"
       ;; `maak deb-build' builds Maak's package too, and a machine that already
@@ -170,14 +189,19 @@
         #:name "An unbuilt tree is a task that says so, not an error here"))
     (test "Only The Files The Manager Installs Are Listed"
       (let* ((directory (format #f "/tmp/heks-collection-spec-~a" (getpid)))
-             (deb (format #f "~a/balkr_0.8.4-1_amd64.deb" directory)))
+             (deb (format #f "~a/balkr_0.8.4-1_amd64.deb" directory))
+             (rpm (format #f "~a/balkr-0.8.4-0.x86_64.rpm" directory)))
         (catch 'system-error (lambda () (mkdir directory)) (lambda (key . args) #f))
         (call-with-output-file deb (lambda (port) (display "" port)))
+        (call-with-output-file rpm (lambda (port) (display "" port)))
         (call-with-output-file (format #f "~a/README" directory)
                                (lambda (port) (display "" port)))
         (assert-equal #:expect (list deb)
           #:got (collection-built-files 'apt #:directory directory)
-          #:name "A .deb is a package and a note beside it is not")))))
+          #:name "A .deb is a package and a note beside it is not")
+        (assert-equal #:expect (list rpm)
+          #:got (collection-built-files 'zypper #:directory directory)
+          #:name "A .rpm is a package to zypper and the .deb beside it is not")))))
 
 (define (spec)
   (veritas-run (package-cases) (agreement-cases) (install-cases)))

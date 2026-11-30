@@ -722,17 +722,20 @@ guix install maak guile
 # the distribution's set: Niri, Kitty, the fonts and the tools
 maak install-xbps        # on Void
 maak install-apt         # on Debian
+maak install-zypper      # on openSUSE
 
 # the shell, the dock and the keyboard window: packages this repository builds
 maak xbps-build && maak install-collection   # on Void
 maak deb-build && maak install-collection    # on Debian
+maak rpm-build && maak install-collection    # on openSUSE
 
 # render every configuration file and start the pieces that are not running
 maak home-reconfigure
 #+end_src
 
-One of the two package tasks, not both: ~maak install-xbps~ is the Void list and
-~maak install-apt~ is Debian's, and a machine has one of the two managers.  Each
+One of the package tasks, not several: ~maak install-xbps~ is the Void list,
+~maak install-apt~ is Debian's and ~maak install-zypper~ is openSUSE's, and a
+machine has one of the three managers.  Each
 is the whole of what the distribution contributes - the session, the login
 prompt, the capture stack, the command line, the toolchain and the fonts that
 distribution carries - and each list lives in one file under
@@ -745,8 +748,9 @@ carries none of the three.  [[file:install-debian.org][The Debian page]] is the
 same install in that order, and its first step is the apt line for ~uidmap~.
 
 Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, Lambdock and heks-toon arrive in one step too, and from this repository
-rather than from a store: ~maak xbps-build~ (Void) or ~maak deb-build~ (Debian)
-builds the three packages from ~packaging/~, ~maak install-collection~ installs
+rather than from a store: ~maak xbps-build~ (Void), ~maak deb-build~ (Debian) or
+~maak rpm-build~ (openSUSE) builds the three packages from ~packaging/~, ~maak
+install-collection~ installs
 them with the machine's own manager, and ~maak install-lambdock~ is the same
 install plus the dock's configuration.  Heks renders their configuration; it does
 not replace their binaries, and no store has to be running for a session to
@@ -756,8 +760,8 @@ A machine installed from the Void medium this project builds needs no separate
 step at all: the medium carries the three as packages and installs them, so the
 system it writes has them from the first boot and xbps upgrades them with the
 rest of the distribution.  Every other machine builds them once with
-~maak xbps-build~ or ~maak deb-build~ and installs them with ~maak
-install-collection~.
+~maak xbps-build~, ~maak deb-build~ or ~maak rpm-build~ and installs them with
+~maak install-collection~.
 
 Then log out and choose the Niri session from your display manager, and log
 back in. Your new session is waiting.  [[file:install-void.org][The Void
@@ -787,7 +791,7 @@ maak install-lambdock
 
 * Install the desktop, step by step
 
-The steps are the same on both targets and the commands are not: the
+The steps are the same on every target and the commands are not: the
 distribution is what installs the programs, and this tree is what installs the
 files.  Each of the two pages below is the whole install by hand - the six or
 seven steps, in the order a person checks them, with the failures each one meets
@@ -807,6 +811,7 @@ guix pull --channels=channels.scm          # the pin, not "latest"
 guix install maak guile
 maak install-xbps                          # on Void: what the distribution carries
 maak install-apt                           # on Debian: the same, in Debian's names
+maak install-zypper                        # on openSUSE: the same, in zypper's names
 maak xbps-build && maak install-collection # on Void: the collection's three programs
 maak home-reconfigure                      # every file, in one render
 #+end_src
@@ -817,12 +822,13 @@ The one line that changes is the package list, and the pages say why:
 |-----------+------------------------+-------------------------------------------------------------------|
 | Void      | ~maak install-xbps~    | Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, Lambdock and heks-toon - they are packages this repository builds (~maak xbps-build~), and ~rmpc~, ~wbg~ and the two faces, which no repository carries. |
 | Debian    | ~maak install-apt~     | The same three programs (~maak deb-build~), and ~rmpc~, ~wbg~, the two faces and the Void-only tools. |
+| openSUSE  | ~maak install-zypper~  | The same three programs (~maak rpm-build~), and the pieces openSUSE packages under another name or not at all, which ~src/heks-linux/packages/zypper.scm~ names one by one. |
 
 Nothing else about the install is per-distribution.  The renderer writes files
 into a home; which init system answers a question is read from the machine; and
 the session, the shell and the palette are the same objects either way.
 
-** What the two targets share, and what they do not
+** What the targets share, and what they do not
 
 - *Shared:* the modules, the parameters, the palettes, the per-machine overrides
   in ~$XDG_CONFIG_HOME/heks-linux/~, the renderer, the task deck, the test suite,

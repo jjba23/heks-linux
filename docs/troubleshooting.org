@@ -230,9 +230,10 @@ maak doctor                 # what is still absent, and which package it is
 #+end_src
 
 The build half is one task per target - ~maak xbps-build~ on Void,
-~maak deb-build~ on Debian - and it is the step to run first if ~dist/~ has no
-packages in it.  ~maak doctor~ says which program is missing either way, and
-[[file:installation.org][Installation]] has both paths.
+~maak deb-build~ on Debian, ~maak rpm-build~ where RPM is the manager - and it
+is the step to run first if ~dist/~ has no packages in it.  ~maak doctor~ says
+which program is missing either way, and
+[[file:installation.org][Installation]] has every path.
 
 ** A key does nothing, or capture cannot find a tool
 

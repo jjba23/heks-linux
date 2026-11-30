@@ -36,16 +36,17 @@
 ;; The words that describe a machine this tree does not run on: another init
 ;; system, another package manager, and the policy modules that go with them.
 ;; They are foreign in a page about Void, which is the path, and native in a page
-;; about Debian, which is the second target.  `debian-pages' is every page that
-;; may legitimately name them - the two Debian pages, and the three that map both
-;; targets - and the list is written out rather than derived, so adding a page is
-;; a decision somebody makes here.
+;; about another target.  `target-pages' is every page that may legitimately name
+;; them - the two Debian pages and the pages that map the targets - and the list
+;; is written out rather than derived, so adding a page is a decision somebody
+;; makes here.
 (define foreign-words
   '("systemd" "systemctl" "openSUSE" "zypper" "SELinux" "Fedora"))
 
-(define debian-pages
+(define target-pages
   '("README.org"
     "docs/index.org"
+    "docs/commands.org"
     "docs/installation.org"
     "docs/install-debian.org"
     "docs/debian-image.org"))
@@ -196,11 +197,11 @@ one is about a reader following an instruction rather than about a word:
 - the page that installs Heks on Void names neither apt nor systemctl, because
   either one is a command that stops at \"command not found\" on the machine that
   page is for;
-- and both targets are named where a reader chooses between them."
+- and every target is named where a reader chooses between them."
   (list (assert-equal #:expect '()
           #:got (filter-map (lambda (page)
                               (let ((text (slurp page)))
-                                (and (not (member page debian-pages))
+                                (and (not (member page target-pages))
                                   (any (lambda (word) (contains? text word))
                                        foreign-words)
                                   page)))
@@ -216,7 +217,9 @@ one is about a reader following an instruction rather than about a word:
         (assert-true (contains? (slurp "README.org") "Void")
           #:name "And the README says which distribution that is")
         (assert-true (contains? (slurp "README.org") "Debian")
-          #:name "And which one it runs on second")))
+          #:name "And which one it runs on second")
+        (assert-true (contains? (slurp "README.org") "openSUSE")
+          #:name "And the third packaging's own name")))
 
 (define (command-cases)
   "Return the cases for the commands the manual hands a reader.

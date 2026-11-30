@@ -412,10 +412,25 @@ archive, the same SHA-256 - drops that packaging into the unpacked tree and runs
 
 It runs on Debian, because that is what builds a .deb: the toolchain and the
 build dependencies each package names have to be there.  On Void the same
-programs
-programs come from `maak xbps-build'."
+programs come from `maak xbps-build', and on openSUSE from `maak rpm-build'."
   (run-heks-expression
    "'((@ (heks-linux packages collection) build-debs))'"))
+
+(define (rpm-build)
+  "Build the collection's RPM packages into `dist/rpm'.
+
+The RPM specs in `packaging/opensuse/' - balkr, gagn, gna, hittir, kveld, loka,
+skyla, lambdock, heks-toon and maak - are the machine's own packages the way the
+Void and Debian recipes are: this task fetches the release each one's Void
+template names, the same version, the same archive, the same SHA-256, and runs
+`rpmbuild' on it with the spec dropped in.  What comes out is one .rpm per
+program, which `maak install-collection' installs with zypper.
+
+It runs where RPM runs - openSUSE is what `maak install-zypper' provisions - and
+the Rust programs want crates.io, which an OBS build vendors and this one
+fetches."
+  (run-heks-expression
+   "'((@ (heks-linux packages collection) build-rpms))'"))
 
 (define (install-collection)
   "Install the collection's desktop programs from the packages built here.
@@ -424,14 +439,14 @@ The bar, the cards, the notification daemon, the launcher, the night light, the
 lock screen, the wallpaper engine, Lambdock and heks-toon are what a session
 needs and what no distribution repository
 carries, so they are this repository's packages rather than a store's: build
-them with `maak xbps-build' on Void or `maak deb-build' on Debian, and this task
-installs what was built with the machine's own manager - xbps or apt - which is
-what makes them upgraded, removed and audited like everything else on the
-machine.
+them with `maak xbps-build' on Void, `maak deb-build' on Debian or `maak
+rpm-build' on openSUSE, and this task installs what was built with the machine's
+own manager - xbps, apt or zypper - which is what makes them upgraded, removed
+and audited like everything else on the machine.
 
 Maak itself is packaged too and is not installed here: a machine that is running
-this task already has a runner, and a second copy from apt is a second version to
-keep in step."
+this task already has a runner, and a second copy from a package is a second
+version to keep in step."
   (run-heks-expression
    "'((@ (heks-linux packages collection) install-collection))'"))
 
@@ -440,9 +455,10 @@ keep in step."
 
 Lambdock is one of the collection's three programs, so it is installed the way
 the other two are: as a package this repository builds - `maak xbps-build' on
-Void, `maak deb-build' on Debian - and installed by `maak install-collection'.
-No store is involved, and `maak update-xbps' or `maak update-apt' is what moves
-it with the rest of the machine.
+Void, `maak deb-build' on Debian, `maak rpm-build' on openSUSE - and installed
+by `maak install-collection'.  No store is involved, and `maak update-xbps',
+`maak update-apt' or `maak update-zypper' is what moves it with the rest of the
+machine.
 
 Its configuration is what this renders - ~/.config/lambdock/settings.scm and
 styles.css, both read by the running dock."
@@ -643,8 +659,9 @@ read by every fontconfig client on the machine, not by one program."
   "Install heks-toon, the window behind the keyboard, wallpaper and palette views.
 
 It is one of the collection's three programs, so it is installed from the package
-this repository builds - `maak xbps-build' on Void, `maak deb-build' on Debian -
-rather than from a store: `maak install-collection' puts the shell, the dock and
+this repository builds - `maak xbps-build' on Void, `maak deb-build' on Debian,
+`maak rpm-build' on openSUSE - rather than from a store: `maak
+install-collection' puts the shell, the dock and
 this window on the machine in one step, and the machine's own manager keeps all
 three current from then on.  No store is needed for a session to work; that is
 the point of packaging them.

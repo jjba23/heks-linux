@@ -202,6 +202,10 @@
                           rpmdevtools
                           osc
                           rpmlint
+                          ;; xvfb-run is what loka's spec runs its suite under: a
+                          ;; lock test that never maps a window still needs a
+                          ;; display, and openSUSE has no package named `xvfb'.
+                          xvfb-run
                           patch
                           ;; openSUSE packages compose as docker-compose; podman
                           ;; drives it through its docker-compatible socket.

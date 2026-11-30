@@ -8,7 +8,8 @@ Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, Lambdock, heks-toon and
 programs of their own, and no distribution repository carries the first nine.
 A desktop that drew its bar from a Nix store would be a desktop that stops when
 the store does, so each one is packaged here for the machine's own manager -
-xbps on Void, apt on Debian - and a session needs neither Guix nor Nix to start.
+xbps on Void, apt on Debian, rpm on openSUSE - and a session needs neither Guix
+nor Nix to start.
 
 ** What is here
 
@@ -16,14 +17,16 @@ xbps on Void, apt on Debian - and a session needs neither Guix nor Nix to start.
 |-------------------------------+-------------------------------------------------------------------|
 | ~packaging/void/<name>/template~ | The xbps-src recipe.  Copied from the program's own tree where it ships one, written here where it does not (heks-toon). |
 | ~packaging/debian/<name>/debian/~ | The Debian packaging: ~control~, ~rules~, ~changelog~, ~copyright~, ~source/format~.  Same rule: upstream's where it exists. |
+| ~packaging/opensuse/<name>/<name>.spec~ | The RPM spec, with the ~_service~ its project publishes from and its rpmlintrc.  Same rule: upstream's where it exists, written here for heks-toon. |
 
-One declaration, two recipes.  The Void template is what says which release a
-machine gets - ~version~, ~homepage~, ~distfiles~, ~checksum~ - and both builds
-read it:
+One declaration, three recipes.  The Void template is what says which release a
+machine gets - ~version~, ~homepage~, ~distfiles~, ~checksum~ - and all three
+builds read it:
 
 #+begin_src shell
 maak xbps-build          # copies each template into dist/void-packages, builds, leaves dist/xbps
 maak deb-build           # fetches the same archive, checks the same digest, builds, leaves dist/deb
+maak rpm-build           # the same archive again, built with rpmbuild, leaves dist/rpm
 maak install-collection  # installs the desktop's programs and Lambdock with the manager this machine has
 #+end_src
 
@@ -42,21 +45,35 @@ checksum=<sha256sum of the archive of that version>
 #+end_src
 
 and the same version in ~packaging/debian/<name>/debian/changelog~, whose first
-line is ~balkr (0.8.4-1) unstable; urgency=medium~.  The two are checked against
-each other by ~test/veritas/unit/collection-spec.scm~, and ~maak deb-build~
-refuses to build when they disagree: two packagings of one program must not hand
-two machines different releases.
+line is ~balkr (0.8.4-1) unstable; urgency=medium~, and in the spec's own
+~Version:~ field.  The three are checked against each other by
+~test/veritas/unit/collection-spec.scm~, and ~maak deb-build~ and ~maak rpm-build~
+refuse to build when they disagree: three packagings of one program must not hand
+three machines different releases.
 
 The checksum is the one ~sha256sum~ gives for the archive the template's own
 ~distfiles~ names.  GitHub's generated archives can change without a tag moving,
 which is what ~Updating the template of a release~ means in practice: check it
 again when a build reports a mismatch, and write down what you found.
 
+The spec is the one its project publishes at the same tag, so it describes the
+release the template pins rather than whatever its tree is at today.  An RPM
+build here fetches that release and runs the spec's own ~%check~; it is the
+project's ~_service~ that vendors the crates an OBS build cannot reach, and the
+local build is allowed to reach crates.io instead.
+
+One copy here differs from its project in a single line: ~loka~'s spec asked for
+~BuildRequires: xvfb~, and no openSUSE package carries that name - the server is
+~xorg-x11-server-Xvfb~ and ~xvfb-run~ is the wrapper the spec's own check calls,
+so the copy here names ~xvfb-run~.  A spec that asks for a name nothing provides
+stops before its first command, which is what a build here turned up.
+
 ** What is *not* here
 
 The distribution's own programs.  The session, the terminal, the capture stack,
-the portals and the fonts come from xbps and apt - see
-~src/heks-linux/packages/xbps.scm~ and ~src/heks-linux/packages/apt.scm~ - and
-the Nix list (~src/heks-linux/packages/nix.scm~) is the development tooling:
-language servers, debuggers, the database shells.  If the desktop draws with it,
-it is a package; if the developer runs it, it may live in a store.
+the portals and the fonts come from xbps, apt and zypper - see
+~src/heks-linux/packages/xbps.scm~, ~src/heks-linux/packages/apt.scm~ and
+~src/heks-linux/packages/zypper.scm~ - and the Nix list
+(~src/heks-linux/packages/nix.scm~) is the development tooling: language
+servers, debuggers, the database shells.  If the desktop draws with it, it is a
+package; if the developer runs it, it may live in a store.
