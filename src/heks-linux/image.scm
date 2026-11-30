@@ -1532,11 +1532,19 @@ if [ -d \"$checkout/~a\" ] && [ -n \"$(ls \"$checkout/~a\"/*.xbps 2>/dev/null ||
     # which is what xbps-rindex is for - and installed from it by name, one at a
     # time: a failure names the package rather than the loop, and each one still
     # gets its dependencies from the repositories the target is configured with.
+    #
+    # One name is asked for once.  `dist/xbps' can hold two versions of the same
+    # package - an older build that was never cleared away beside the new one -
+    # and a second `xbps-install' for a name the target already has answers
+    # `already installed' and does nothing: xbps takes the newest version its
+    # index carries, so the name is what to ask for, not the file.
     chroot \"$work\" sh -c 'xbps-rindex -a /tmp/heks-xbps/*.xbps >/dev/null || exit 1
-        for package in /tmp/heks-xbps/*.xbps; do
+        names=$(for package in /tmp/heks-xbps/*.xbps; do
             # heks-toon-0.3.9_1.x86_64.xbps is the package heks-toon.
             name=\"${package##*/}\"
-            name=\"${name%-[0-9]*}\"
+            printf \"%s\\n\" \"${name%-[0-9]*}\"
+        done | sort -u)
+        for name in $names; do
             echo \"installing $name\"
             xbps-install -R /tmp/heks-xbps -y \"$name\" || exit 1
         done'
@@ -2687,6 +2695,14 @@ rendering it has.  Re-rendering replaces the link, so a rename does not leave tw
 It refuses a target this tree cannot build before it writes anything, so a musl
 build fails at the render and not an hour into mkrootfs.sh."
   (ensure-supported-libc!)
+  ;; The overlay is a tree this render owns whole, and the image build copies it
+  ;; onto the medium as it stands: a file that stopped being rendered - the
+  ;; settings of a program that has left the collection - would otherwise be
+  ;; carried by every medium built from here, because nothing on the way to the
+  ;; medium knows it is stale.  `root/' is the overlay and nothing else in
+  ;; `dist/image' is: the checkout beside it, the cache and the temporary trees
+  ;; belong to void-mklive and to the build.
+  (remove-directory-tree! (format #f "~a/root" dir))
   (ensure-directory-tree! dir)
   (for-each (lambda (entry)
               (install-config-file!

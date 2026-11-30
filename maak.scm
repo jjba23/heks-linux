@@ -1209,6 +1209,14 @@ for package in ~a; do
     ( cd \"$source\" && ./xbps-src pkg \"$package\" )
 done
 
+# `dist/xbps' is what an image installs, so it is replaced rather than added to.
+# Every build above has succeeded by the time this line runs, so a failed build
+# leaves the previous set where it was; a package that has left the collection -
+# or an older version of one that is still in it - is gone from here, and no
+# medium built afterwards can carry it.  A tree that was only added to kept such
+# a package for ever, and the medium installed it by name because nothing on the
+# way knew it was stale.
+rm -f \"$out\"/*.xbps
 install -d \"$out\"
 for package in ~a; do
     built=$(ls \"$source\"/hostdir/binpkgs/\"$package\"-*.xbps 2>/dev/null | tail -1 || true)
@@ -1266,6 +1274,9 @@ copied to `dist/xbps', which is what `maak install-collection' installs and wher
 `maak image' looks: an image built after this task carries the shell, the dock,
 the keyboard window and the task runner on the medium, and in the system the
 medium installs, instead of fetching them from a store once the disk is written.
+The directory is replaced rather than added to, so a package the collection no
+longer builds - whelk, when the desktop moved to the collection - is not one a
+medium built here carries, whatever an older build left behind.
 
 xbps-src is Void's build system and refuses to run as root, so this asks for no
 password: it bootstraps and builds as the user who ran it, inside the namespace

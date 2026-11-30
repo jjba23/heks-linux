@@ -166,6 +166,11 @@
   (make-parameter '(cava
                     ffmpeg
                     grim
+                    ;; What the palette picker draws its cards with: `convert'
+                    ;; from this package, and no cards rather than no picker
+                    ;; when it is absent.  Debian ships ImageMagick 6, whose
+                    ;; `convert' is the name the picker tries second.
+                    imagemagick
                     mpd
                     mpv
                     pavucontrol

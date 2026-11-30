@@ -39,6 +39,7 @@
                validate-configs?
                css-conf-pair
                ensure-directory-tree!
+               remove-directory-tree!
                create-temp-file
                install-config-file!
                nix-profile-install
@@ -414,6 +415,24 @@ does not exist yet.
                ;; Tolerate a concurrent creator; anything else is real.
                (unless (file-exists? dir)
                  (apply throw key args)))))))
+
+(define (remove-directory-tree! dir)
+  "Delete @var{dir} and everything in it, and mind a directory that is not there.
+
+The counterpart of @code{ensure-directory-tree!}, and the reason both exist: a
+renderer that owns a directory whole empties it before it writes.  A tree that
+is only added to keeps what it held the last time - the settings file of a
+program that has since left the collection, say - and a medium built from it
+carries that file, because nothing on the way to the medium knows it is stale.
+
+@example
+(remove-directory-tree! \"dist/image/root\")
+@end example"
+  (unless (dry-run?)
+    (when (file-exists? dir)
+      (log-info s "Removing directory: ~a" dir))
+    (unless (zero? (system* "rm" "-rf" dir))
+      (error (format #f "could not remove ~a" dir)))))
 
 (define (symlink? path)
   "Whether @var{path} is a symbolic link, dangling or not."

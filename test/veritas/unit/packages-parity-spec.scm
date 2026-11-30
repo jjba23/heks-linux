@@ -144,6 +144,12 @@
     ;; carries the 4.7 release.  The bar names both families in order, so either
     ;; one draws the glyphs it knows.
     ("the bar's icons" font-awesome6 fonts-font-awesome)
+    ;; The palette picker draws one 96x96 card per palette and caches it, and
+    ;; the name it runs is the one each distribution's release installs:
+    ;; `magick' on Void's ImageMagick 7, the `convert' symlink on Debian's
+    ;; ImageMagick 6.  The script tries both, and without either it writes no
+    ;; cards rather than no picker.
+    ("the palette cards" ImageMagick imagemagick)
     ("zip archives" zip zip)
     ("unzip archives" unzip unzip)))
 

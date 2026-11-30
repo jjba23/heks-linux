@@ -495,6 +495,14 @@ the same modules: this medium has no configuration phase of this tree's, so
 `heks-setup' copies it into the account before it reaches for the network.  A
 Debian installed from a medium without it is a compositor with no keybindings
 until Guix answers, which is the gap the Void medium closed at its own build."
+  ;; live-build copies `config/includes.chroot' onto the medium as it stands, so
+  ;; the description is emptied before it is written: a file that stopped being
+  ;; rendered - the settings of a program that has left the collection - is a
+  ;; file the next medium would otherwise carry.  The top-level scripts are files
+  ;; rather than a tree, and each is overwritten in place.
+  (for-each (lambda (subtree)
+              (remove-directory-tree! (format #f "~a/~a" dir subtree)))
+            '("config" "auto"))
   (ensure-directory-tree! dir)
   (for-each (lambda (entry)
               (let ((path (car entry)))

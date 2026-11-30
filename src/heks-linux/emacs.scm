@@ -103,11 +103,20 @@ built-in."
 ;; repodata and Debian's trixie archive.  libgccjit is the one worth naming
 ;; twice: the editor needs it at run time for the native compilation it was built
 ;; with, so the -devel package is a build dependency and the library is not.
+;;
+;; ImageMagick is the one name the two indexes spell differently in kind, not
+;; just in prefix: Void splits it three ways - `ImageMagick' is the command line,
+;; `libmagick' the libraries and `libmagick-devel' the headers and
+;; MagickWand-config that `--with-imagemagick' looks for - while Debian's
+;; `libmagickwand-dev' is the whole of it.  Asking Void for `ImageMagick-devel'
+;; is asking for a package it has never carried, and xbps stops the install
+;; rather than skipping the name, so the editor's build failed on it before
+;; anything was compiled.
 (define emacs-void-build-packages
   (make-parameter
    '("base-devel" "gcc" "make" "autoconf" "automake" "texinfo" "pkg-config"
      "git" "libgccjit-devel" "tree-sitter-devel" "gtk+3-devel" "librsvg-devel"
-     "sqlite-devel" "gnutls-devel" "dbus-devel" "ImageMagick-devel"
+     "sqlite-devel" "gnutls-devel" "dbus-devel" "libmagick-devel"
      "libxml2-devel" "jansson-devel" "harfbuzz-devel" "ncurses-devel")))
 
 (define emacs-debian-build-packages

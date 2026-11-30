@@ -210,6 +210,13 @@
                     mpd
                     ffmpeg
                     grim
+                    ;; The palette picker draws one 96x96 card per palette with
+                    ;; `magick' (or the `convert' symlink), and skips the cards
+                    ;; rather than the picker when neither is there: this is what
+                    ;; makes a palette a picture in the launcher's row instead of
+                    ;; a name.  Void splits ImageMagick three ways and this is the
+                    ;; command line one.
+                    ImageMagick
                     mpv
                     pavucontrol
                     playerctl
