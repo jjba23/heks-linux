@@ -78,13 +78,19 @@ that surprises people:
 
 - The Debian packages the apt backend declares, which is the session and what it
   needs to draw: the floating compositor, the Wayland portals, PipeWire,
-  NetworkManager, the Mesa drivers, the greetd prompt, the capture stack, Emacs,
+  NetworkManager, the Mesa drivers, the greetd prompt, the capture stack,
   the command line, the toolchain and the fonts Debian carries.  It is the same
   list ~maak install-apt~ installs, written into the build from one place - the
   medium and the Debian page cannot disagree about what a session is.  Niri is
   not in it because Debian 13 carries no Niri: the tiling session is built from
   its own repository on the installed machine, and
   [[file:install-debian.org::#debian-niri][the Debian page]] walks through it.
+- GNU Emacs from master, built in the chroot by a live-build hook that runs the
+  same script the Void medium runs - so neither medium carries the release Debian
+  packaged, and a machine installed from this one has native compilation,
+  tree-sitter and the pure GTK build on its first boot.  The recipe stays on the
+  medium as ~/usr/local/lib/heks-linux/heks-emacs-build=, which is what
+  ~maak rebuild-emacs~ runs.
 - ~heks-setup~, rendered for the init system this medium runs and reachable as
   ~/usr/local/bin/heks-setup~: it clones the pinned checkout if it is not there,
   installs Guix, pulls the pinned channels, renders the account's home, and says

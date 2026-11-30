@@ -37,6 +37,7 @@
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-13)
   #:use-module (heks-linux image)
+  #:use-module (heks-linux emacs)
   #:use-module (heks-linux packages)
   #:use-module (heks-linux packages apt)
   #:use-module (heks-linux platform)
@@ -405,6 +406,38 @@ exec /usr/local/lib/heks-linux/~a \"$@\"
 ;; The description
 ;; ===========================================
 
+(define (debian-emacs-hook)
+  "Return the live-build hook that builds the editor this medium carries.
+
+GNU Emacs from master, by the same script the Void medium runs and the same one
+an installed system keeps: the recipe is `(heks-linux emacs)', so the two mediums
+cannot disagree about which flags an editor is built with.  live-build runs a hook
+in @file{config/hooks/normal} inside the chroot, after the packages it names are
+installed, which is exactly the moment the build dependencies are there.
+
+The clean step is part of the hook and not a second one: a medium that carries a
+compiler it used once is a medium with a gigabyte it does not need, and the
+dependencies a build brought are the ones a build can take away - the editor is
+installed into @file{/usr/local} and the package manager in the chroot never knew
+it existed."
+  (format #f "#!/bin/sh
+# ====== Heks-Linux: the Debian medium's editor ======
+#
+# auto-generated file, DO NOT EDIT!  Edit (heks-linux image debian) instead.
+
+set -eu
+
+/usr/local/lib/heks-linux/~a build
+/usr/local/lib/heks-linux/~a clean
+command -v emacs >/dev/null 2>&1 || {
+    echo 'the editor did not install' >&2
+    exit 1
+}
+emacs --version | head -n 1
+"
+          (emacs-build-script-filename)
+          (emacs-build-script-filename)))
+
 (define (debian-description)
   "Return the build as @code{(filename . contents)} pairs.
 
@@ -431,6 +464,14 @@ live root - and the script that builds it.
                       (debian-share-dir))
               (debian-quickstart))
         (cons "config/includes.chroot/etc/issue" (debian-issue))
+        ;; The editor's recipe, carried on the medium so that the system
+        ;; installed from it rebuilds Emacs master with the command the build
+        ;; itself ran, and the hook that runs it at build time.
+        (cons (format #f "config/includes.chroot/usr/local/lib/heks-linux/~a"
+                      (emacs-build-script-filename))
+              (emacs-build-script #:keep-source? #f #:target 'debian))
+        (cons "config/hooks/normal/0500-heks-emacs.hook.chroot"
+              (debian-emacs-hook))
         (cons (debian-build-filename) (debian-build-script))))
 
 (define* (install-debian-image-config #:key (dir (debian-description-dir)))
@@ -462,7 +503,14 @@ until Guix answers, which is the gap the Void medium closed at its own build."
                  #:contents (cdr entry)
                  #:perms
                  (if (or (string=? path (debian-config-filename))
-                       (string=? path (debian-build-filename)))
+                       (string=? path (debian-build-filename))
+                       ;; live-build runs a hook by executing it, and skips one
+                       ;; it cannot: a hook that is 0644 is a step nobody
+                       ;; notices is missing until the medium has no editor.
+                       (string-suffix? ".hook.chroot" path)
+                       ;; The build script the hook calls, and the payload
+                       ;; wrapper scripts, are programs.
+                       (string-suffix? (emacs-build-script-filename) path))
                    493
                    420))))
             (debian-description))

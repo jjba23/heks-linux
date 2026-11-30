@@ -124,8 +124,11 @@
   ;; The bar is not here: the bar is Bálkr, which no openSUSE repository
   ;; carries, so it comes from this repository's own `packaging/' with the rest
   ;; of the collection.
+  ;;
+  ;; Emacs is not here either: the editor is built from master into /usr/local
+  ;; by `maak install-emacs', on every target this tree has, because the flags
+  ;; that matter are master's before they are a release's.
   (make-parameter '(NetworkManager
-                    emacs
                     fontconfig
                     gdm
                     guile

@@ -42,6 +42,7 @@
   #:use-module (heks-linux boot)
   #:use-module (heks-linux dconf)
   #:use-module (heks-linux grub)
+  #:use-module (heks-linux emacs)
   #:use-module (heks-linux gtk)
   #:use-module (heks-linux identity)
   #:use-module (heks-linux kitty)
@@ -1089,6 +1090,29 @@ this: they are rendered by `heks-setup', after the stores are built there."
                      #:commands image-required-commands
                      #:user (image-user)))
 
+(define (image-emacs-lines)
+  "Return the shell that builds the editor this medium carries.
+
+GNU Emacs from its own master branch, with the recipe of `(heks-linux emacs)' -
+the same script the installed system keeps in its payload, so a machine built
+from this medium rebuilds with the command the medium itself ran.  The build
+needs a compiler, and the compiler is not what a desktop is: the phase after it
+is the script's own `clean', which removes the build dependencies and the tree
+and leaves the editor.
+
+The check at the end is not decoration.  `make install' into a chroot can succeed
+while the binary it wrote cannot run - a library it linked against was removed
+with the compiler - and a medium whose editor does not answer is a medium that
+boots into a desktop with no editor on it."
+  (let ((script (format #f "/usr/local/lib/heks-linux/~a"
+                        (emacs-build-script-filename))))
+    (format #f "~a build
+~a clean
+command -v emacs >/dev/null 2>&1 || die 'the editor did not install'
+\"$(command -v emacs)\" --version | head -n 1
+log \"the editor came from master: $(emacs --version | head -n 1)\""
+            script script)))
+
 (define (image-rendered-verify-lines)
   "Return the checks that decide whether `heks-setup' finished.
 
@@ -1195,6 +1219,14 @@ else
     log 'the payload carries no home: the first login starts with niri defaults'
 fi
 
+phase \"the editor\"
+# GNU Emacs from master, not the release Void packages: native compilation ahead
+# of time, tree-sitter, and the pure GTK build that talks to the compositor
+# without Xwayland.  The payload carries the recipe - the same script the
+# installed system keeps - and this is the cold path of it: dependencies, clone,
+# compile, install, and then the clean phase that takes the compiler away again.
+~a
+
 phase \"the checkouts\"
 install -d -o ~a -g users ~a/Hacking
 ~a
@@ -1226,6 +1258,7 @@ log \"the collection is in the home: the first login has a wallpaper\"
              (image-service-lines)
              user user user home home user home
              (image-home-dir) (image-home-dir) home user home
+             (image-emacs-lines)
              user home (image-checkout-lines) user home
              (image-wallpaper-clone-lines) user home)
      "\n"
@@ -2714,6 +2747,15 @@ build fails at the render and not an hour into mkrootfs.sh."
   (install-config-file! #:name (image-snapshot-filename)
                         #:dir (format #f "~a/~a" dir (image-payload-dir))
                         #:contents (image-snapshot-script)
+                        #:perms 493)
+  ;; The editor's recipe, carried so that the medium and the system installed
+  ;; from it rebuild Emacs master with the command the build itself ran.  The
+  ;; source tree is throwaway here: a checkout of Emacs is bigger than the
+  ;; editor, and nothing on a medium rebuilds from it.
+  (install-config-file! #:name (emacs-build-script-filename)
+                        #:dir (format #f "~a/~a" dir (image-payload-dir))
+                        #:contents (emacs-build-script #:keep-source? #f
+                                                       #:target 'void)
                         #:perms 493)
   ;; The service that takes them once a day.  A service is a directory with a
   ;; `run' in it, and the configuration phase enables it like every other one -

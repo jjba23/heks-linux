@@ -28,6 +28,7 @@
 (define-module (veritas unit image-spec)
   #:use-module (veritas veritas)
   #:use-module (heks-linux image)
+  #:use-module (heks-linux emacs)
   #:use-module (heks-linux greeter)
   #:use-module (heks-linux grub)
   #:use-module (heks-linux logging)
@@ -432,6 +433,32 @@ names it rather than on an exception that says nothing about the image."
 ;;; before its first login.  They are not a second source of truth: they are the
 ;;; same renderer's output, and `heks-render' writes every one of them again for
 ;;; the machine it actually is.
+(define (editor-cases)
+  "Return the cases for the editor the medium carries.
+
+The desktop is built around GNU Emacs, and the release Void packages is not the
+one this tree runs: the medium builds master in its configuration phase and
+carries the recipe, so the system installed from it rebuilds the editor with the
+command the build itself ran."
+  (let* ((directory (install-image-config
+                     #:dir (format #f "/tmp/heks-image-editor-spec-~a" (getpid))))
+         (payload (format #f "~a/root/usr/local/lib/heks-linux" directory))
+         (config (image-config-script)))
+    (list
+     (assert-true (file-exists? (format #f "~a/~a" payload
+                                        (emacs-build-script-filename)))
+       #:name "The medium carries the recipe that builds the editor")
+     (assert-true (contains? (slurp-or-empty (format #f "~a/~a" payload
+                                                     (emacs-build-script-filename)))
+                             (emacs-source-url))
+       #:name "Which fetches Emacs from the GNU project's own repository")
+     (assert-true (contains? config "phase \"the editor\"")
+       #:name "The configuration phase builds it, not a package list")
+     (assert-true (contains? config (emacs-build-script-filename))
+       #:name "By running the recipe the payload carries")
+     (assert-true (contains? config "emacs --version")
+       #:name "And the phase is not over until the editor answers"))))
+
 (define (first-home-cases)
   "Return the cases for the home the image carries."
   (let* ((directory (install-image-config
@@ -1690,6 +1717,7 @@ back."
     (test "A systemd machine gets its own setup script" (systemd-setup-cases))
     (test "The Image Is Rendered For Its Own Init System" (host-init-cases))
     (test "The Account Can Administer The Machine" (admin-cases))
+    (test "The Editor Is Built From Master" (editor-cases))
     (test "The First Login Has A Home" (first-home-cases))
     (test "The Machine Has A Log To Write To" (logging-cases))
     (test "The Prompt Offers Every Session" (session-list-cases))

@@ -198,13 +198,16 @@
 ;; packaged, and the module already falls back when it is absent.
 ;;
 ;; Emacs is the editor this tree is built around: heks-emacs carries its
-;; configuration, and the editor itself is a program the session installs.
+;; configuration, and the editor itself is not this list's business any more -
+;; it is built from master by `maak install-emacs', because native compilation,
+;; tree-sitter and the pure GTK build are what an editor is for and a
+;; distribution's release is months behind them.  A machine that wants the
+;; distribution's copy back runs `maak uninstall-emacs' and installs it.
 (define heks-linux-desktop-xbps
   (make-parameter '(cava
                     ;; The server rmpc is a client for: a window with nothing in
                     ;; it is what a machine without it gets.
                     mpd
-                    emacs
                     ffmpeg
                     grim
                     mpv

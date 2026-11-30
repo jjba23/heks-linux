@@ -186,6 +186,7 @@ before anything is downloaded:
 | =root/etc/pam.d/chpasswd= | shadow's password stack, in place of Void's silent one |
 | =root/etc/sudoers.d/10-heks-wheel= | the rule that makes the account's =wheel= group mean administration |
 | =root/usr/local/lib/heks-linux/home/= | the first login's own files: the compositor's configuration, the shell's, the bar's, the second session's, the notifications', the toolkit's and the dock's |
+| =root/usr/local/lib/heks-linux/heks-emacs-build= | the recipe that builds GNU Emacs from master, which the configuration phase runs and the installed system keeps |
 | =root/etc/sv/heks-snapshot/log/run= | the snapshot's own log, so its news is not on the prompt |
 | =root/etc/runit/core-services/11-heks-elogind.sh= | leaves elogind one starter   |
 | =root/…/heks-render=    | renders the desktop's files again, on demand                   |

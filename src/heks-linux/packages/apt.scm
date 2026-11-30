@@ -157,9 +157,13 @@
 ;; package, so the capture module's `wf-recorder' fallback is what a Debian
 ;; machine records with.  mpd is here because a client with no server is a
 ;; window with nothing in it.
+;;
+;; Emacs is not: the editor this desktop runs is built from master into
+;; /usr/local by `maak install-emacs', on Debian as on Void, because the flags
+;; that matter - native compilation ahead of time, tree-sitter, pure GTK - are
+;; master's before they are a release's.
 (define heks-linux-desktop-apt
   (make-parameter '(cava
-                    emacs
                     ffmpeg
                     grim
                     mpd

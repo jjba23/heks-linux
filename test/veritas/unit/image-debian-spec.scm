@@ -21,6 +21,7 @@
 (define-module (veritas unit image-debian-spec)
   #:use-module (veritas veritas)
   #:use-module (heks-linux image)
+  #:use-module (heks-linux emacs)
   #:use-module (heks-linux image debian)
   #:use-module (heks-linux packages apt)
   #:use-module (ice-9 ftw)
@@ -98,6 +99,24 @@
 
 (define (payload-cases)
   (suite "The payload"
+    (test "The Editor Is Built By A Hook On The Medium"
+      ;; Emacs here is master, built in the chroot by the same recipe the Void
+      ;; medium and an installed system run: the script travels, the hook runs it
+      ;; and cleans up after it, and the two cannot drift apart because there is
+      ;; one renderer for both.
+      (let ((script (described (format #f "config/includes.chroot/usr/local/lib/heks-linux/~a"
+                                       (emacs-build-script-filename))))
+            (hook (described "config/hooks/normal/0500-heks-emacs.hook.chroot")))
+        (assert-true (contains? script (emacs-source-url))
+          #:name "The recipe on the medium fetches Emacs from savannah")
+        (assert-true (contains? hook (emacs-build-script-filename))
+          #:name "The hook runs that recipe rather than a copy of it")
+        (assert-true (contains? hook " build")
+          #:name "The cold path, which installs the dependencies")
+        (assert-true (contains? hook " clean")
+          #:name "And the clean path, so the medium carries no compiler")
+        (assert-true (contains? hook "emacs --version")
+          #:name "The build is not over until the editor answers")))
     (test "The Setup Command Is On The Medium"
       ;; heks-setup is how a machine that came from this medium gets its desktop:
       ;; the stores are not in the image, and this script installs them.

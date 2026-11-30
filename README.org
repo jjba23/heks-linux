@@ -100,6 +100,12 @@ the file it is on Void.  Debian spells a few names differently (~fd-find~ for
 [[file:docs/install-debian.org][the Debian page]] has the whole of it,
 including what Debian does not carry at all.
 
+The editor is not on that list, on either target: ~maak install-emacs~ builds GNU
+Emacs from its master branch into =/usr/local= - native compilation ahead of
+time, tree-sitter, the pure GTK build - and ~maak rebuild-emacs~ is the week
+after.  [[file:docs/guides.org][The Emacs guide]] has the flags and the
+rollback, and both mediums build it for you.
+
 On [[https://www.opensuse.org/][openSUSE]] they carry two words as well: ~maak
 install-zypper~ for the distribution's set and ~maak rpm-build~ for the
 collection, which the machine's own manager then installs.  The list in
