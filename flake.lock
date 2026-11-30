@@ -272,16 +272,16 @@
     "hittir": {
       "flake": false,
       "locked": {
-        "lastModified": 1795966248,
-        "narHash": "sha256-tNKbees6uTBiuAD8R+WUzcCyVCVHYUZzqbpTEN8bBUA=",
-        "ref": "refs/tags/v0.6.3",
-        "rev": "1fae820c152fcd2eef1ff2c5f16b5bf624f2f62d",
-        "revCount": 19,
+        "lastModified": 1796032469,
+        "narHash": "sha256-T6ukCwCczDY7waAUWtp6ZBIDxj5jPb79v5lObWnLfdo=",
+        "ref": "refs/tags/v0.8.1",
+        "rev": "0105c786a91cd9ffefe5e05622790cca88fe0ee5",
+        "revCount": 30,
         "type": "git",
         "url": "https://github.com/jjba23/hittir"
       },
       "original": {
-        "ref": "refs/tags/v0.6.3",
+        "ref": "refs/tags/v0.8.1",
         "type": "git",
         "url": "https://github.com/jjba23/hittir"
       }
@@ -507,11 +507,11 @@
         "veritas": "veritas"
       },
       "locked": {
-        "lastModified": 1795979179,
-        "narHash": "sha256-vHTlHQrGhGy4FJ5EIuxjMk/Yaoxqez6FNpee/4TIQso=",
+        "lastModified": 1796032906,
+        "narHash": "sha256-JLUTVrbKCzEsN5Q9LgHyFoyILLmOY/DC7rWaphSEQOg=",
         "owner": "jjba23",
         "repo": "nix-jointhefreeworld",
-        "rev": "aa9a7a7b6e4ec19318f07ce066a6253e50ca3d9e",
+        "rev": "734953f75e70e8bf06fae92bae0d2102bb729227",
         "type": "github"
       },
       "original": {

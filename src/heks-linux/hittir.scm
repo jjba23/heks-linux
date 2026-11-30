@@ -148,9 +148,12 @@ card rather than as a strip."
 (define (hittir-lock-command)
   "Return the command that locks every output.
 
-hittir's @code{--lock} resolves the lock program it knows - loka - and starts
-it, so a keybinding names the launcher's verb rather than a second spelling of
-the lock."
+hittir's @code{--lock} starts the lock program it knows, and since hittir 0.8
+that is @command{hasp}: the verb is the launcher's own, and the session menu's
+Lock row runs it.  This collection installs no @command{hasp}, so the row is
+what a machine with it on @env{PATH} gains; the session's lock key does not go
+through hittir at all - @code{session-lock-command} runs @command{loka} itself,
+which is the lock screen these machines carry."
   "hittir --lock")
 
 (define* (install-hittir-config)
