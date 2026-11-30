@@ -13,12 +13,12 @@
 ;; palette's wallpaper on the screen and asks the running Emacs to load the theme
 ;; the palette wears.  Doing that by hand is four commands and a shell session;
 ;; this script is the four commands, with the bookkeeping in between, so that the
-;; bar's palette glyph and heks-toon's palette view run the same switch.
+;; bar's palette glyph and the compositor's palette key run the same switch.
 ;;
-;; It is a *generated* Bash script for one reason: its two callers are programs,
-;; not people.  heks-toon runs it with @code{WHELK_RETV=1} and the palette's name
-;; when a card is chosen, and hittir reads @code{WHELK_RETV=0} from it to draw
-;; the swatch list, which is the launcher's menu script protocol.
+;; It is a *generated* Bash script for one reason: its caller is a program, not a
+;; person.  hittir reads @code{WHELK_RETV=0} from it to draw the swatch list -
+;; the launcher's menu script protocol - and runs the same file with
+;; @code{WHELK_RETV=1} and the palette's name when a swatch is chosen.
 ;;
 ;; What this module refuses to do: it does not know which surfaces depend on the
 ;; palette (that list is @code{theme-surfaces} in @code{maak.scm}), and it does
@@ -416,8 +416,7 @@ esac
           (palette-swatch-rows)
           (palette-emacs-theme-rows)))
 
-;; The name the bar's palette glyph opens and heks-toon runs when a palette card
-;; is chosen.
+;; The name the bar's palette glyph and the compositor's palette key open.
 (define theme-picker-filename
   (make-parameter "heks-theme-menu"))
 

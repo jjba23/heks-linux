@@ -7,7 +7,7 @@
 ;;
 ;; Unit tests for (heks-linux palette-picker).
 ;;
-;; The picker is a generated Bash script two programs run: heks-toon with
+;; The picker is a generated Bash script one program runs: hittir, with
 ;; @code{WHELK_RETV=1} and the palette's name, hittir with @code{WHELK_RETV=0} to
 ;; draw the list.  So the tests read the script the way those two callers reach
 ;; it: the entry point, the palette table, and the refusal that keeps a name
@@ -42,13 +42,13 @@
         #:name
         "The bar should open the picker through hittir's menu protocol"))
 
-    (test "It is reached the way heks-toon reaches it"
-      ;; heks-toon names this file in its own settings and runs it with
+    (test "It is reached the way the menu reaches it"
+      ;; The menu lists the file's swatch rows and runs it with
       ;; WHELK_RETV=1 and the chosen palette's name.
       (assert-equal #:expect "heks-theme-menu"
         #:got (theme-picker-filename)
         #:name
-        "The installed name is the one heks-toon runs")
+        "The installed name is the one the menu runs")
       (assert-true (script-mentions? "case \"${WHELK_RETV:-0}\" in")
         #:name "The script should branch on the caller's return code")
       (assert-true (script-mentions? "*) apply_theme \"$1\" ;;")

@@ -29,7 +29,6 @@
   #:use-module (heks-linux palette)
   #:use-module (heks-linux palette-picker)
   #:use-module (heks-linux prelude)
-  #:use-module (heks-linux toon)
   #:use-module (heks-linux user-settings)
   #:use-module (scriba scriba)
   #:use-module (scriba auto)
@@ -239,26 +238,18 @@ Click: btop"
                  #:format "{icon} {temperature}°C"
                  #:interval 5
                  #:tooltip "{sensor}: {temperature}°C")
-    (custom #:exec ,(balkr-icon "\uf518")
-            #:interval 0
-            #:format "{icon}"
-            #:tooltip "Every keyboard shortcut
-Click: the reference · Right-click: the documentation"
-            #:on-click ,(toon-spawn-command (toon-keys-command))
-            #:on-click-right ,(toon-spawn-command (toon-docs-command)))
     (custom #:exec ,(balkr-icon "\uf53f")
             #:interval 0
             #:format "{icon}"
-            #:tooltip "Palette: browse the palettes
-Click: browse · Right-click: the quick picker"
-            #:on-click ,(toon-spawn-command (toon-palettes-command))
-            #:on-click-right ,(palette-picker-command))
+            #:tooltip "Palette: pick one
+Click: the palette list"
+            #:on-click ,(palette-picker-command))
     (custom #:exec ,(balkr-icon "\uf03e")
             #:interval 0
             #:format "{icon}"
             #:tooltip "Wallpaper: pick one
-Click: the wallpapers · Right-click: shuffle"
-            #:on-click ,(toon-spawn-command (toon-walls-command))
+Click: the grid · Right-click: shuffle"
+            #:on-click "skyla pick"
             #:on-click-right "skyla random")
     (custom #:exec ,(balkr-icon "\uf186")
             #:interval 0

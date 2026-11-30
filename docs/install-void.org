@@ -190,7 +190,7 @@ what enables Void's non-free tree on an existing machine: the microcode, the
 firmware a wireless card needs and the drivers main does not carry are
 available afterwards without a second step.
 
-Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, Lambdock and heks-toon are not Void packages - no repository carries them
+Bálkr, gagn, Gná, hittir, kveld, loka, Skýla and Lambdock are not Void packages - no repository carries them
 - so this repository builds them: ~maak xbps-build~ puts their xbps-src templates
 (under ~packaging/void/~) into a void-packages checkout and builds three .xbps
 files into ~dist/xbps~, and ~maak install-collection~ installs them with xbps.

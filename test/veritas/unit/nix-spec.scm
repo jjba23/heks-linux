@@ -137,17 +137,17 @@
                  "Locked flake URL:   https://example.org/nixpkgs.tar.zst\n"
                  "Store paths:        /nix/store/abc-gifski-1.34.0\n"
                  "\n"
-                 "Name:               heks-toon\n"
-                 "Flake attribute:    packages.x86_64-linux.heks-toon\n"
+                 "Name:               lambdock\n"
+                 "Flake attribute:    packages.x86_64-linux.lambdock\n"
                  "Original flake URL: /nix/store/def-source\n"
-                 "Locked flake URL:   git+https://example.org/heks-toon?rev=123\n"
-                 "Store paths:        /nix/store/ghi-heks-toon-0.3.3\n"))
+                 "Locked flake URL:   git+https://example.org/lambdock?rev=123\n"
+                 "Store paths:        /nix/store/ghi-lambdock-0.3.3\n"))
 
 (define (profile-suite)
   (suite "The Profile"
     (test "Elements Are Read With Their Origin"
       (assert-equal #:expect '(("gifski" . "flake:nixpkgs")
-                               ("heks-toon" . "/nix/store/def-source"))
+                               ("lambdock" . "/nix/store/def-source"))
         #:got (nix-profile-elements profile-listing)
         #:name
         "A name and the flake it came from, in the order the listing prints them")
@@ -165,8 +165,8 @@
       (assert-equal #:expect "gifski"
         #:got (nix-profile-name "gifski")
         #:name "An unnumbered element is its own attribute")
-      (assert-equal #:expect "heks-toon"
-        #:got (nix-profile-name "heks-toon")
+      (assert-equal #:expect "lambdock"
+        #:got (nix-profile-name "lambdock")
         #:name
         "A hyphen in the name itself is not a number and is left alone")
       (assert-equal #:expect "python3.11-foo"
@@ -179,7 +179,7 @@
     (test "Copies Of One Package Are Found By Attribute"
       (let ((present '(("gifski" . "flake:nixpkgs")
                        ("gifski-1" . "/nix/store/abc-source")
-                       ("heks-toon" . "/nix/store/def-source"))))
+                       ("lambdock" . "/nix/store/def-source"))))
         (assert-equal #:expect
           '(("gifski" . "flake:nixpkgs")
             ("gifski-1" . "/nix/store/abc-source"))
@@ -303,7 +303,7 @@
         (assert-true (contains-attribute? names "bash-language-server")
           #:name "The Bash server is declared where it still exists")
         (assert-true (contains-attribute? names "mesonlsp")
-          #:name "Meson's server is declared for heks-toon")
+          #:name "Meson's server is declared for lambdock")
         (assert-true (contains-attribute? names "cmake-language-server")
           #:name "And CMake's")))
 

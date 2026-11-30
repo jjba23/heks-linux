@@ -14,7 +14,7 @@
 ;;; against, and `maak guix-pull' only has to fetch that one.  The channel
 ;;; carries the collection this configuration is built from - maak, veritas,
 ;;; scriba, kracht, hygguile, ggg, balkr, gagn, gna, hittir, kveld, loka,
-;;; skyla, lambdock, heks-toon, the Emacs packages and the rest - and it comes
+;;; skyla, lambdock, the Emacs packages and the rest - and it comes
 ;;; after guix in the list, so its packages take
 ;;; precedence over the copies Guix carries, which is the point: the system gets
 ;;; the newest release instead of whatever the last Guix import happened to pick

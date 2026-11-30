@@ -159,8 +159,8 @@
                           ;; clang and its tools: the clang package carries
                           ;; clangd (the C and C++ language server), clang-tidy
                           ;; and clang-format, and clang-tools the analysis
-                          ;; scripts around them.  heks-toon (meson) and Guix
-                          ;; (autotools) are the C in this tree.
+                          ;; scripts around them.  Guix (autotools) is the C
+                          ;; in this tree.
                           clang
                           clang-tools
                           ;; The autotools Guix is built with, for a checkout

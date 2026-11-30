@@ -697,7 +697,7 @@ the dock this desktop's shelf rather than lambdock's fallback."
 (define image-rendered-commands
   '("guix" "maak"
     "balkr" "gagn" "gna" "hittir" "kveld" "loka" "skyla"
-    "lambdock" "heks-toon"))
+    "lambdock"))
 
 ;; ===========================================
 ;; The packages
@@ -1293,7 +1293,7 @@ log \"the collection is in the home: the first login has a wallpaper\"
 
 # The session's own programs are not here.  The bar, the cards, the notification
 # daemon, the launcher, the night light, the lock screen, the wallpaper engine,
-# Lambdock and heks-toon are packages this repository builds -
+# Lambdock is a package this repository builds -
 # `packaging/void/', installed by the medium when it was built after
 # `maak xbps-build' - and none of them is on the Nix list, so there is nothing to
 # override: the machine has them from its own package manager, which is what
@@ -1603,7 +1603,7 @@ if [ -d \"$checkout/~a\" ] && [ -n \"$(ls \"$checkout/~a\"/*.xbps 2>/dev/null ||
     # index carries, so the name is what to ask for, not the file.
     chroot \"$work\" sh -c 'xbps-rindex -a /tmp/heks-xbps/*.xbps >/dev/null || exit 1
         names=$(for package in /tmp/heks-xbps/*.xbps; do
-            # heks-toon-0.3.9_1.x86_64.xbps is the package heks-toon.
+            # lambdock-2.3.8_1.x86_64.xbps is the package lambdock.
             name=\"${package##*/}\"
             printf \"%s\\n\" \"${name%-[0-9]*}\"
         done | sort -u)
@@ -1613,7 +1613,7 @@ if [ -d \"$checkout/~a\" ] && [ -n \"$(ls \"$checkout/~a\"/*.xbps 2>/dev/null ||
         done'
     rm -rf \"$work/tmp/heks-xbps\"
 else
-    echo \"==> no collection packages: $checkout/~a is empty, so this image carries no maak or desktop programs (balkr, gagn, gna, hittir, kveld, loka, skyla, lambdock, heks-toon)\" >&2
+    echo \"==> no collection packages: $checkout/~a is empty, so this image carries no maak or desktop programs (balkr, gagn, gna, hittir, kveld, loka, skyla, lambdock)\" >&2
     echo \"    build them first with: maak xbps-build\" >&2
 fi
 
@@ -2600,7 +2600,7 @@ fi
 # distribution's is the one the session starts: an older one, upgraded by a store
 # instead of by the machine's own package manager.  So the profile copies go, and
 # nothing else in the profile is touched.
-for program in balkr gagn gna hittir kveld loka skyla lambdock heks-toon; do
+for program in balkr gagn gna hittir kveld loka skyla lambdock; do
     if \"$nix_bin\" --extra-experimental-features 'nix-command flakes' \\
            profile list 2>/dev/null | grep -Eq \"^Name: +$program$\"; then
         log \"removing the Nix copy of $program: its package is the one that upgrades\"

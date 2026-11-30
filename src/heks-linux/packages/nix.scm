@@ -318,8 +318,8 @@ They come before the subcommand, which is where @command{nix} reads them.
 ;;; The language servers no openSUSE repository packages.  eglot starts one per
 ;;; buffer, and a server that is not on PATH is a buffer with no completion,
 ;;; hover or rename: TypeScript's server needs the compiler beside it, Pyright
-;;; is the Python one, and the C in this tree - heks-toon through Meson, a Guix
-;;; checkout through CMake - is read through Meson's and CMake's.  Clangd is
+;;; is the Python one, and the C in this tree - a Guix checkout through CMake -
+;;; is read through CMake's.  Clangd is
 ;;; not here: openSUSE's clang package carries it, and clang-tidy and
 ;;; clang-format beside it.
 (define heks-linux-lsp-nix

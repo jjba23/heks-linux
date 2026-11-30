@@ -5,10 +5,10 @@
 
 (define-module (heks-linux waybar)
   #:declarative? #t
-  #:use-module (heks-linux toon)
   #:use-module (heks-linux rofi)
   #:use-module (heks-linux wallpaper)
   #:use-module (heks-linux palette)
+  #:use-module (heks-linux palette-picker)
   #:use-module (heks-linux user-settings)
   #:use-module (heks-linux prelude)
   #:use-module (json)
@@ -40,7 +40,6 @@
                                   waybar-hover-opacity
                                   waybar-hover-radius
                                   waybar-extra-css
-                                  waybar-keybindings
                                   waybar-media
                                   waybar-clipboard
                                   waybar-clipboard-command
@@ -51,7 +50,6 @@
                                   waybar-password-label
                                   waybar-wallpaper
                                   waybar-palette
-                                  waybar-docs
                                   waybar-capture
                                   waybar-audio-icon
                                   waybar-power-profiles
@@ -233,8 +231,7 @@ menus to whichever height was compiled in, which is the bug the spec pins."
   (make-parameter
    #(custom/media custom/heks-clipboard custom/heks-password custom/mako-dnd
      custom/heks-language custom/heks-palette
-     custom/heks-wallpaper custom/heks-docs custom/heks-capture
-     custom/heks-keys cpu
+     custom/heks-wallpaper custom/heks-capture cpu
      memory backlight pulseaudio keyboard-state battery
      power-profiles-daemon tray custom/heks-search clock)))
 
@@ -414,12 +411,22 @@ menus to whichever height was compiled in, which is the bug the spec pins."
   (make-parameter (format #f "~a/.local/bin"
                           (or (getenv "HOME") "/tmp"))))
 
-;; The history browser behind the bar's clipboard glyph.  It is a parameter, like
-;; the program names in @code{(heks-linux toon)}, so a machine that keeps its
-;; clipboard with something else can point the glyph at it without forking.  The
-;; default is the same command the compositor binds to Mod+V.
+;; The history browser behind the bar's clipboard glyph.  It is a parameter, so a
+;; machine that keeps its clipboard with something else can point the glyph at it
+;; without forking.  The default is the same command the compositor binds to
+;; Mod+V.
 (define waybar-clipboard-command
   (make-parameter "clipman pick --tool=rofi"))
+
+(define (waybar-spawn-command command)
+  "Return @var{command} the way a click on the bar runs it.
+
+The bar is a plain client, and a window that is already open cannot be raised by
+a client with nothing to prove the user asked: under Wayland that takes an
+activation token, and a program started by another program has none.  Niri's own
+IPC spawn hands one over, so the bar asks the compositor to spawn it, and falls
+back to running it directly on a machine where niri is not the compositor."
+  (format #f "niri msg action spawn -- ~a 2>/dev/null || ~a" command command))
 
 ;; The program behind the bar's key glyph, or @code{#f} for the machine's own
 ;; password manager (@code{heks-linux-password-command} in
@@ -529,13 +536,9 @@ logo and the power menu on a right click cannot drift apart."
                       (waybar-system-menu-relaunch
                        (rofi-relaunch-command (waybar-search-command))))
                 (list "Desktop Appearance" "preferences-desktop-theme"
-                      (toon-spawn-command (toon-palettes-command)))
+                      (palette-picker-command))
                 (list "Wallpaper" "preferences-desktop-wallpaper"
-                      (toon-spawn-command (toon-walls-command)))
-                (list "Keyboard Shortcuts" "preferences-desktop-keyboard"
-                      (toon-spawn-command (toon-keys-command)))
-                (list "Documentation" "help-browser"
-                      (toon-spawn-command (toon-docs-command)))
+                      "skyla pick")
                 waybar-system-menu-rule)
           (rofi-power-menu-entries)))
 
@@ -857,82 +860,36 @@ could plausibly open a camera app and this one does not."
                         (on-click . "heks-capture choose")
                         (on-click-right . "heks-capture studio")))
 
-(define (waybar-keybindings)
-  "Return the question-mark button that opens the keyboard reference.
-The reference is one view of heks-toon, which the bar only has to launch.  A
-right click keeps the project page reachable now that this is the bar's only
-question mark.  The glyph is Font Awesome's circled question mark rather than a
-typed \"?\" - the bar is a row of glyphs, and a character from the text font was
-the one item in it that was not one."
-  `(custom/heks-keys (format unquote (waybar-icon "\uf059"))
-                     (tooltip-format . "Every keyboard shortcut\nClick: the reference · Right-click: the Heks Linux project page")
-                     (on-click unquote
-                               (toon-spawn-command (toon-keys-command)))
-                     (on-click-right . "xdg-open 'https://github.com/jjba23/heks-linux'")))
-
 (define (waybar-palette)
   "Return the palette button: one glyph, in the palette's own accent.
 
-Clicking it opens the palette chooser view of heks-toon, where every palette is
-a card painted in its own colours; choosing one runs the same Rofi picker the
-swatches come from, so a switch reads the same whichever way it was started.
-The name of the palette moved into the tooltip when the bar learned to look like
-a menu bar - a menu bar carries glyphs, not sentences - and the glyph is Font
-Awesome's palette rather than a text label.
-
-A right click is the short way round: the Rofi swatch picker on its own, for the
-switch that does not need the window."
+Clicking it opens the palette list this tree renders - `heks-theme-menu' through
+hittir's menu protocol, the same one the bar's right click and the system menu
+open.  The name of the palette is in the tooltip rather than on the bar: a menu
+bar carries glyphs, not sentences."
   `(custom/heks-palette (format unquote (waybar-icon "\uf53f"))
                         (tooltip-format unquote
                                         (format #f
-                                                "Palette: ~a\nClick: browse the palettes · Right-click: the quick picker"
+                                                "Palette: ~a\nClick: the palette list"
                                                 (heks-linux-palette)))
-                        ;; Through a shell, like the reference and the wall
-                        ;; chooser: Waybar spawns the command line as written,
-                        ;; and `toon-spawn-command' is what asks the compositor
-                        ;; for the activation a bar click cannot prove.
-                        (on-click unquote
-                                  (toon-spawn-command (toon-palettes-command)))
-                        (on-click-right unquote
-                                        (rofi-relaunch-command
-                                         (rofi-theme-menu-filename)))))
+                        (on-click unquote (palette-picker-command))))
 
 (define (waybar-wallpaper)
   "Return the wallpaper button: one picture glyph, next to the palette.
 
-Clicking it opens the wall chooser view of heks-toon, the collection with a
-large preview of whatever is selected - the same window ~Mod+Shift+W~ opens.  It
-sits beside the palette glyph because the two are the same kind of thing - the
-two halves of how the desktop looks - so a menu bar answers the question of how
-it looks from one place.
+Clicking it opens Skyla's picker - `skyla pick', the collection as a grid of
+thumbnails with the picture on screen marked out - which is the same thing
+`Mod+Shift+W' opens.  It sits beside the palette glyph because the two are the
+same kind of thing: the two halves of how the desktop looks.
 
-A right click shuffles instead, which is what ~Mod+Shift+B~ does: the wall is
-the one thing on this desktop that can be changed without being chosen."
+A right click shuffles instead, which is what `Mod+Shift+B' does: the wall is the
+one thing on this desktop that can be changed without being chosen."
   `(custom/heks-wallpaper (format unquote (waybar-icon "\uf03e"))
-                          (tooltip-format . "Wallpaper: browse the collection\nClick: browse · Right-click: shuffle")
-                          (on-click unquote
-                                    (toon-spawn-command (toon-walls-command)))
+                          (tooltip-format . "Wallpaper: the collection as a grid\nClick: the picker · Right-click: shuffle")
+                          (on-click unquote "skyla pick")
                           (on-click-right unquote
                                           (format #f "~a random"
                                                   (wallpaper-script-command)))))
-
-(define (waybar-docs)
-  "Return the documentation button: one book glyph, beside the wall chooser.
-
-Clicking it opens the documentation view of heks-toon, which reads this
-machine's own READMEs rather than a second copy written for the window, so the
-page cannot say something the checkouts do not.  It sits with the palette and
-wall glyphs because all three are the same question - what is this desktop - and
-the book is how the bar answers it without a browser tab.
-
-A right click is for the reader who wants the reference rather than the prose:
-the published API documentation, which is generated from these modules' own
-docstrings."
-  `(custom/heks-docs (format unquote (waybar-icon "\uf518"))
-                     (tooltip-format . "Heks documentation: the desktop, the editor, the shell\nClick: read · Right-click: the API reference")
-                     (on-click unquote
-                               (toon-spawn-command (toon-docs-command)))
-                     (on-click-right . "xdg-open 'https://jointhefreeworld.org/api-docs/heks-linux/index.html'")))
 
 (define (waybar-mako-dnd)
   "Do-not-disturb indicator.  Shows a slashed bell while mako's
@@ -1025,7 +982,7 @@ launcher would otherwise swallow the click."
                                                  (waybar-password-label)))
                          (on-click unquote
                                    (rofi-relaunch-command
-                                    (toon-spawn-command
+                                    (waybar-spawn-command
                                      (waybar-password-program))))))
 
 (define* (waybar-media-menu)
@@ -1395,9 +1352,7 @@ needs to be discovered by trying it is a puzzle, not a control."
     ,(waybar-search)
     ,(waybar-palette)
     ,(waybar-wallpaper)
-    ,(waybar-docs)
     ,(waybar-capture)
-    ,(waybar-keybindings)
     ;; What is in front of you, the way a menu bar names the frontmost
     ;; application.  The tooltip is the whole title, with the application's id
     ;; above it, which is what the truncation on the bar is for; waybar's niri
@@ -1759,7 +1714,7 @@ each, and they follow the palette's light or dark choice on their own."
     ;; 1. Actions: the search, the reference, the docs, the palette, the wall
     ;;    chooser, the media popover, the clipboard history, the passwords, the
     ;;    layout menu, do-not-disturb.
-    ("#custom-heks-search, #custom-heks-keys, #custom-heks-palette, #custom-heks-wallpaper, #custom-heks-docs, #custom-media, #custom-heks-clipboard, #custom-heks-password, #custom-heks-language, #custom-mako-dnd"
+    ("#custom-heks-search, #custom-heks-palette, #custom-heks-wallpaper, #custom-media, #custom-heks-clipboard, #custom-heks-password, #custom-heks-language, #custom-mako-dnd"
      unquote
      `((color unquote
               (get-color (heks-linux-palette)
@@ -1769,7 +1724,7 @@ each, and they follow the palette's light or dark choice on their own."
        (font-size . "12pt")
        (font-style . "normal")))
 
-    ("#custom-heks-search:hover, #custom-heks-keys:hover, #custom-heks-palette:hover, #custom-heks-wallpaper:hover, #custom-heks-docs:hover, #custom-media:hover, #custom-heks-clipboard:hover, #custom-heks-password:hover, #custom-heks-language:hover, #custom-mako-dnd:hover"
+    ("#custom-heks-search:hover, #custom-heks-palette:hover, #custom-heks-wallpaper:hover, #custom-media:hover, #custom-heks-clipboard:hover, #custom-heks-password:hover, #custom-heks-language:hover, #custom-mako-dnd:hover"
      unquote
      (waybar-hover-veil))
 

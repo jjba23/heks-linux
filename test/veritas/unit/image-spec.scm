@@ -1501,17 +1501,16 @@ The collection's programs and Maak are programs of their own, and
 xbps-build'.  A copy is only worth keeping if it is complete: an empty checksum
 is xbps-src stopping at the first package it is asked to build, and a pkgname
 that is not the directory's name is a build whose output lands under a name
-nobody looks for.  The archival URL is the template's own - GitHub's for the
-programs that live there, Codeberg's for heks-toon - so what is asked of it is an
-https archive that names the version, not one particular forge's path."
+nobody looks for.  The archival URL is the template's own, so what is asked of
+it is an https archive that names the version, not one particular forge's path."
   (list (assert-equal #:expect
-          '("balkr" "gagn" "gna" "heks-toon" "hittir" "kveld" "lambdock"
+          '("balkr" "gagn" "gna" "hittir" "kveld" "lambdock"
             "loka" "maak" "skyla")
           #:got (sort (scandir "packaging/void"
                                (lambda (name)
                                  (not (member name '("." "..")))))
                       string<?)
-          #:name "The desktop's seven, the dock, the keyboard window and the runner are here")
+          #:name "The desktop's seven, the dock and the runner are here")
         (assert-true (every (lambda (package)
                               (and (string=? package
                                              (or (template-field package "pkgname") ""))
@@ -1522,7 +1521,7 @@ https archive that names the version, not one particular forge's path."
                                        (or (template-field package "checksum") "")))
                                 #t))
                             '("balkr" "gagn" "gna" "hittir" "kveld" "loka"
-                              "skyla" "lambdock" "heks-toon" "maak"))
+                              "skyla" "lambdock" "maak"))
           #:name "Each names its package, its archive and a filled-in checksum")
         ;; xbps-install takes a package name and looks it up in a repository;
         ;; handed the path of a .xbps file it answers `Package ... not found in
@@ -1567,7 +1566,7 @@ https archive that names the version, not one particular forge's path."
         (assert-true (every (lambda (name)
                               (if (member name image-rendered-commands) #t #f))
                             '("balkr" "gagn" "gna" "hittir" "kveld" "loka"
-                              "skyla" "lambdock" "heks-toon"))
+                              "skyla" "lambdock"))
           #:name "The setup check asks for the desktop's programs on the account's PATH")
         (assert-true (not (contains? (image-config-script) "nix-settings.scm"))
           #:name "Nothing in the render needs a Nix override for the session")

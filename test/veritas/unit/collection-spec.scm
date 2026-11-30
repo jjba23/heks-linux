@@ -145,9 +145,6 @@
       (assert-true (contains? (contents "packaging/void/lambdock/template")
                               "cargo")
         #:name "Lambdock is built with cargo")
-      (assert-true (contains? (contents "packaging/void/heks-toon/template")
-                              "build_style=meson")
-        #:name "heks-toon is built with meson")
       (assert-true (contains? (contents "packaging/void/maak/template")
                               "guild compile")
         #:name "Maak's modules are byte-compiled at build time"))))
@@ -176,7 +173,7 @@
                     '("dist/deb/maak_1.6.1-1_amd64.deb"
                       "dist/deb/balkr_0.8.4-1_amd64.deb"
                       "dist/deb/lambdock_2.3.4-1_amd64.deb"
-                      "dist/deb/heks-toon_0.3.9-1_amd64.deb"))))
+                      "dist/deb/kveld_0.3.6-1_amd64.deb"))))
         (assert-equal #:expect 3 #:got (length files)
           #:name "The desktop's programs are installed, the runner is left alone")
         (assert-true (not (eq? #f (member "dist/deb/balkr_0.8.4-1_amd64.deb" files)))

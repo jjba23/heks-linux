@@ -134,11 +134,10 @@ other modules.
 | ~maak.scm~                    | All tasks: compile, install-*, test, docs, deploy, update       |
 | ~manifest.scm~                | The development manifest (Guix): guile, veritas, scriba, dokgen, sift |
 | ~channels.scm~                | Pinned Guix channels - treat it as a lock file                  |
-| ~flake.nix~, ~flake.lock~     | Pinned Nix inputs: the nixpkgs the package list installs from, and heks-toon |
+| ~flake.nix~, ~flake.lock~     | Pinned Nix inputs: the nixpkgs the package list installs from |
 | ~src/heks-linux/*.scm~        | One module per configuration surface                            |
 | ~src/heks-linux/packages.scm~ | The package backend protocol: name, packages, check, installer  |
 | ~src/heks-linux/packages/*.scm~ | One backend per package manager: XBPS, Flatpak and Nix |
-| ~src/heks-linux/toon.scm~     | heks-toon's command lines, its window rule, and the pages it retired |
 | ~src/heks-linux/palette.scm~  | The palette registry and every colour/theme getter               |
 | ~src/heks-linux/prelude.scm~  | Shared helpers: conf rendering, file installation, overrides      |
 | ~po/*.po~                     | Translations of the project's own prose; ~heks-linux.pot~ is the template |
@@ -165,25 +164,18 @@ package list.
   ~src/heks-linux/zen.scm~ (or ~zen-extra-prefs~ in the local override), then
   ~maak install-zen~.
 - *A new keybinding* → the ~niri-bindings~ list in ~src/heks-linux/niri.scm~, then
-  find the matching ~(#:mod … #:bind …)~ pattern and add a ~bnd~ entry.  A chord
-  the keyboard reference should list goes in heks-toon's own
-  ~scheme/heks-toon/keys.scm~ instead: the reference is that program's data, and
-  this repository no longer keeps a second copy of it.
-- *A page of your own* → not here.  The three pages this configuration used to
-  render - the keyboard reference, the wall chooser and the palette chooser - are
-  one GTK4 window now, [[https://codeberg.org/jjba23/heks-toon][heks-toon]], and
-  a fourth view belongs in its ~scheme/~ the way the other three do.
-  ~src/heks-linux/toon.scm~ only names the command lines, the application id and
-  the window rule; it renders nothing.
-- *The buttons that open those views* → the ~custom-module~ rows in
-  ~balkr-rows~ in ~src/heks-linux/balkr.scm~ and the matching ~bnd~ entries in
-  ~src/heks-linux/niri.scm~.  They call ~toon-keys-command~, ~toon-walls-command~
-  and ~toon-palettes-command~, so the view names live in one place.
+  find the matching ~(#:mod … #:bind …)~ pattern and add a ~bnd~ entry.  The
+  chord is listed for a reader by the compositor's own hotkey overlay, which
+  reads the rendered config, so there is no second list to keep in step.
+- *The buttons that open a view* → the ~custom-module~ rows in ~balkr-rows~ in
+  ~src/heks-linux/balkr.scm~ and the matching entries in ~niri-bindings~ and
+  ~labwc-bindings~.  The palette ones call ~palette-picker-command~, which is the
+  menu this tree renders for hittir; the wall ones call Skyla's own verbs.
 - *A row of the session menu* → the menu is hittir's own
   (~hittir --session-menu~): about this system, the ways into it, recent items,
-  force quit and the ways out of the session.  heks-toon's own views are bar
-  rows rather than menu rows, so a second copy of
-  their commands does not have to be kept in step.
+  force quit and the ways out of the session.  The desktop's own views are bar
+  rows and compositor keys rather than menu rows, so a second copy of their
+  commands does not have to be kept in step.
 - *A new colour palette* → ~src/heks-linux/palette.scm~, see [[*Adding a palette][Adding a palette]].
 - *A surface whose config embeds palette colours* → its own module, plus an
   entry in ~theme-surfaces~ in ~maak.scm~. That list is what
@@ -197,38 +189,15 @@ package list.
   re-resolves its icons when its settings file changes, so a switch that rewrote
   the dock first left it wearing the icons of the palette being left.
 - *A wallpaper set* → the ~match~ in ~wallpapers~ in
-  ~src/heks-linux/wallpaper.scm~, then ~maak install-wallpapers~: the engine and
-  the rotation timer are both rendered from that one list.  The engine's own
-  behaviour lives in ~mk-random-wall-cmd~ - command dispatch, renderer choice,
-  state file, the poll for the Wayland socket - so that is the file to read
-  before changing how the background is set.  heks-toon's wall chooser is the
-  picker, and it hands every choice to this engine.
-  heks-toon keeps its own curated per-palette sets in ~scheme/heks-toon/walls.scm~;
-  they name the same collection, so a set added here and not there shows up in
-  the window's catch-all list rather than in the palette's.
-- *The window that replaced the pages* → heks-toon, in its own repository.
-  ~src/heks-linux/toon.scm~ is everything this configuration says to it: the
-  three command lines (~heks-toon~, ~heks-toon walls~, ~heks-toon palettes~), the
-  application id its window rule matches, and the retirement of what the pages
-  left on disk.  Three things about that hand-off are worth knowing before you
-  change it:
-  - The application id is a contract.  ~toon-app-id~ here, the GTK app id, the
-    desktop entry's ~StartupWMClass~ and the niri ~window-rule~ are one string;
-    change one and the rule stops matching, which looks like a window that opens
-    behind everything else rather than like a typo.
-  - The window gains focus and blur from that rule alone - it maps without
-    asking for activation, so without it a click on the bar looks like it did
-    nothing.  ~heks-toon --niri-rule~ prints the block for machines that write
-    their own niri config; ~niri-toon-window-rules~ is the same block built from
-    ~toon-app-id~, and its spec asserts that the rendered KDL parses as KDL.
-  - The views do the switching, not this configuration.  A card in the palette
-    view runs the palette picker with ~WHELK_RETV=1~ - the same script the
-    bar's palette button spawns - so there is one implementation of the most
-    delicate step.  A wallpaper choice goes to ~skyla set PATH~, and the
-    window reads what is on the wall from the engine's own state file.  Progress is
-    read from ~${XDG_RUNTIME_DIR:-/tmp}/heks-theme-progress~, which the picker
-    writes and heks-toon polls: two programs, one path, so the stage words have
-    to agree.
+  ~src/heks-linux/wallpaper.scm~, then ~maak install-wallpapers~.  Skyla renders
+  that list, rotates it on the interval this module writes down, and answers
+  ~next~, ~random~, ~set PATH~ and ~pick~ itself - so the only thing to change
+  here is the taste: which pictures a palette wears.
+- *The palette picker* → ~src/heks-linux/palette-picker.scm~ renders
+  =~/.local/bin/heks-theme-menu=, a table of swatches and the switch behind them,
+  which hittir draws as a menu.  A palette card - a background, an accent, a
+  sentence and a keycap - is a row of that table, so a new palette appears in the
+  menu when it appears in the registry.
 - *A new Launcher entry, bar row or panel* → a row in ~balkr-rows~ in
   ~src/heks-linux/balkr.scm~, which is the list the bar's right half is made of,
   or in ~balkr-overflow-rows~, the shelf behind the chevron at the end of it:
@@ -473,8 +442,8 @@ the other firmware.
 
 The demo is a recording of a real session, not a mock-up:
 ~scripts/record-demo.sh~ opens an empty workspace, types ~fastfetch~ in a
-terminal, switches the palette under it, opens heks-toon's palette view beside
-it, the launcher and the dock's launchpad, and hands the clip to
+terminal, switches the palette under it, opens launcher and the dock's
+launchpad, and hands the clip to
 ~heks-capture gif-from~.  ~maak record-demo~ runs the same tour into
 ~dist/heks-demo.gif~.
 
@@ -489,7 +458,7 @@ scripts/record-demo.sh --keep           # keep the recording next to the GIF
 
 It needs a running session with ~wl-screenrec~ (or ~wf-recorder~), ~gifski~,
 ~ffmpeg~ and ~gifsicle~; ~heks-capture doctor~ says which of them are missing.
-The scenes are turned off one by one with ~--no-terminal~, ~--no-toon~,
+The scenes are turned off one by one with ~--no-terminal~,
 ~--no-launcher~, ~--no-launchpad~, and ~--picker SECONDS~ adds the swatch picker
 that used to be in the default tour.  ~--overlay SECONDS~ shortens the launcher
 and the launchpad overlays.  The launcher opens last and stays open, because it
@@ -511,9 +480,9 @@ Six things make the result reproducible:
   that command in the same shell.  What follows on screen is the real output.
 
 - The palette changes are not keystrokes.  Each one runs the palette picker with
-  ~WHELK_RETV=1~ - the same script the bar's palette glyph and every heks-toon
-  card run - so the tour has no second implementation of a switch to fall out of
-  step.
+  ~WHELK_RETV=1~ - the same script the bar's palette glyph and the compositor's
+  palette key run - so the tour has no second implementation of a switch to fall
+  out of step.
 - A beat ends when the switch ends.  The picker writes the stage it is in to
   ~${XDG_RUNTIME_DIR:-/tmp}/heks-theme-progress~, and the script waits for
   ~done~ (and gives up on ~failed~) before it starts the hold, so a slower

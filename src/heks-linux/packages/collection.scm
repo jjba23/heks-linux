@@ -7,7 +7,7 @@
 ;;
 ;; The collection's programs, as each distribution packages them.
 ;;
-;; balkr, gagn, gna, hittir, kveld, loka, skyla, Lambdock, heks-toon and Maak
+;; balkr, gagn, gna, hittir, kveld, loka, skyla, Lambdock and Maak
 ;; are programs of their own, and none of them belongs on a Nix list: a desktop
 ;; that needs a store to draw its bar is a desktop that stops when the store
 ;; does.  Each one is therefore a package the machine's own manager installs -
@@ -15,9 +15,8 @@
 ;; repository is where those packagings live, under `packaging/':
 ;;
 ;; - `packaging/void/<name>/template' is the xbps-src recipe, copied from the
-;;   program's own tree where it has one, and written here where it does not
-;;   (heks-toon ships no packaging).  `maak xbps-build' builds them in a
-;;   void-packages checkout;
+;;   program's own tree, which every one of them ships.  `maak xbps-build'
+;;   builds them in a void-packages checkout;
 ;; - `packaging/debian/<name>/debian/' is the Debian packaging, in the same
 ;;   spirit.  `maak deb-build' fetches the release it names, drops this
 ;;   directory into it and runs `dpkg-buildpackage';
@@ -100,7 +99,7 @@
 ;; anything by leaving the packaged one alone.
 (define collection-desktop-names
   '("balkr" "gagn" "gna" "hittir" "kveld" "loka" "skyla"
-    "lambdock" "heks-toon"))
+    "lambdock"))
 
 ;; ===========================================
 ;; Reading a Void template
@@ -421,7 +420,7 @@ It refuses when nothing has been built, and names the task that builds it: the
 packages are this repository's, not the distribution's, and a machine that has
 not run `maak xbps-build', `maak deb-build' or `maak rpm-build' has nothing to
 install.  What it installs is balkr, gagn, gna, hittir, kveld, loka, skyla,
-Lambdock and heks-toon - see @code{collection-desktop-names} - from whichever of
+Lambdock - see @code{collection-desktop-names} - from whichever of
 the three managers this machine has."
   (let* ((manager (collection-manager))
          (files (and manager
@@ -488,7 +487,7 @@ does: a build that fails must not leave the next step in the wrong tree."
 The archive is the one the package's Void template names, and it is checked
 against that template's own checksum before anything is unpacked: one pin, two
 packagings.  The tree is unpacked with its top directory stripped - GitHub packs
-@file{balkr-0.8.7/} and Codeberg packs @file{heks-toon/} - the vendored
+@file{balkr-0.8.7/} - the vendored
 @file{debian/} directory is dropped in, and @command{dpkg-buildpackage} builds a
 binary package, which is what a machine installs.  It leaves the .deb beside the
 unpacked tree, which is @var{directory} itself."

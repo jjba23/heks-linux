@@ -52,7 +52,7 @@ the next machine is the same one.
 | What is it written in? | [[https://www.gnu.org/software/guile/][GNU Guile Scheme]], a [[https://en.wikipedia.org/wiki/Lisp_(programming_language)][Lisp]]: parameters, modules, records, and a REPL into the system, with unit specs in [[https://github.com/jjba23/veritas][Veritas]]. No YAML, no templating language, no shell templates. |
 | Official path     | Void Linux (runit, xbps) with Niri, Labwc and greetd, validated daily.     |
 | Second target     | Debian 13 or newer (systemd, apt): the same desktop, the distribution's own package names. |
-| Core stack        | [[https://guix.gnu.org/][GNU Guix]], [[https://www.gnu.org/software/guile/][Guile Scheme]], [[https://github.com/jjba23/maak][Maak]], [[https://github.com/YaLTeR/niri][Niri]], [[https://labwc.github.io/][Labwc]], [[https://github.com/jjba23/balkr][Bálkr]], [[https://github.com/jjba23/gagn][gagn]], [[https://github.com/jjba23/gna][Gná]], [[https://github.com/jjba23/hittir][hittir]], [[https://github.com/jjba23/kveld][kveld]], [[https://github.com/jjba23/loka][loka]], [[https://github.com/jjba23/skyla][Skýla]], [[https://sw.kovidgoyal.net/kitty/][Kitty]], [[https://github.com/jjba23/lambdock][Lambdock]], [[https://codeberg.org/jjba23/heks-toon][heks-toon]]. |
+| Core stack        | [[https://guix.gnu.org/][GNU Guix]], [[https://www.gnu.org/software/guile/][Guile Scheme]], [[https://github.com/jjba23/maak][Maak]], [[https://github.com/YaLTeR/niri][Niri]], [[https://labwc.github.io/][Labwc]], [[https://github.com/jjba23/balkr][Bálkr]], [[https://github.com/jjba23/gagn][gagn]], [[https://github.com/jjba23/gna][Gná]], [[https://github.com/jjba23/hittir][hittir]], [[https://github.com/jjba23/kveld][kveld]], [[https://github.com/jjba23/loka][loka]], [[https://github.com/jjba23/skyla][Skýla]], [[https://sw.kovidgoyal.net/kitty/][Kitty]], [[https://github.com/jjba23/lambdock][Lambdock]]. |
 | License           | [[https://opensource.org/license/mit][MIT]] for code, documentation, and every font configuration in the tree.   |
 
 #+begin_quote
@@ -321,7 +321,7 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
   [[https://github.com/aristocratos/btop][btop]], and the matching wallpaper set.
   [[https://www.gnu.org/software/emacs/][Emacs]] receives the matching theme
   through the Emacs bridge.
-- Change the palette from [[https://codeberg.org/jjba23/heks-toon][heks-toon]]
+- Change the palette from the palette menu
   with ~Mod+Shift+C~, from the bar's palette glyph, or from the picker that
   glyph opens on a right click: every palette is drawn as a card of its own four
   colours, and choosing one repaints the whole desktop, the bar, the
@@ -403,7 +403,7 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
   [[https://github.com/jjba23/loka][loka]],
   [[https://github.com/jjba23/skyla][Skýla]],
   [[https://github.com/jjba23/lambdock][Lambdock]],
-  [[https://codeberg.org/jjba23/heks-toon][heks-toon]] - as **native packages**,
+  - as **native packages**,
   built from the recipes under ~packaging/~: ~maak xbps-build~, ~maak deb-build~
   or ~maak rpm-build~, then ~maak install-collection~.  No store is needed for a
   session to start, and the machine's own manager upgrades them.
@@ -528,7 +528,6 @@ The desktop's own programs are separate projects, each readable on its own:
 | [[https://github.com/jjba23/kveld][kveld]] | The night light |
 | [[https://github.com/jjba23/loka][loka]] | The lock screen |
 | [[https://github.com/jjba23/skyla][Skýla]] | The wallpaper engine |
-| [[https://codeberg.org/jjba23/heks-toon][heks-toon]] | The GTK4 window behind palettes, wallpapers and the keyboard reference |
 | [[https://github.com/jjba23/maak][Maak]] | The task runner this tree is automated with |
 | [[https://github.com/jjba23/veritas][Veritas]] | The test framework its specs are written in |
 | [[https://github.com/jjba23/scriba][Scriba]] | The logging library its modules talk through |

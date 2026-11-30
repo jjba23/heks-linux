@@ -10,8 +10,8 @@ list: every chord in this page comes from the same two tables the compositors ar
 rendered from - ~niri-bindings~ and ~labwc-bindings~ - joined against the surface
 manifest, which is what says which surface each command reaches. ~heks-surfaces
 --keys~ prints the whole table, and ~maak surfaces~ prints the manifest it comes
-from. ~Mod+?~ opens Niri's own hotkey cheatsheet in the session. ~Mod+Shift+?~ opens heks-toon instead: Niri, Kitty, Emacs, the shell and
-the bar, one page each.  The reference opens with a legend for its own notation -
+from. ~Mod+?~ opens the compositor's own hotkey cheatsheet in the session, and
+~Mod+Shift+?~ opens the same overlay - the list this file is generated from.  The reference opens with a legend for its own notation -
 ~s~ is Super, which is Command on this desktop, ~C~ is Control, ~M~ is Alt, ~S~
 is Shift - because a cheat sheet written in a notation it never explains is only
 useful to its author.
@@ -91,7 +91,7 @@ a stacking compositor has verbs a tiling one does not:
 | ~W-Left/Right/Up/Down~         | Snap the window to that edge                 |
 | ~W-f~                          | Maximise the focused window                  |
 | ~Alt+F4~                       | Close the focused window                     |
-| ~W-Shift+/~                    | Open the keyboard reference in heks-toon     |
+| ~W-Shift+/~                    | Open the desktop menu                        |
 | ~W-Shift+b~                    | Shuffle the wallpaper                        |
 
 The bar along the top is Bálkr, the same bar the Niri session wears: ~labwc.scm~

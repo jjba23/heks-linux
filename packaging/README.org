@@ -3,7 +3,7 @@
 
 [[file:../README.org][← Back to the README]]
 
-Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, Lambdock, heks-toon and
+Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, Lambdock and
 [[https://github.com/jjba23/maak][Maak]] are
 programs of their own, and no distribution repository carries the first nine.
 A desktop that drew its bar from a Nix store would be a desktop that stops when
@@ -15,9 +15,9 @@ nor Nix to start.
 
 | Directory                     | What it holds                                                     |
 |-------------------------------+-------------------------------------------------------------------|
-| ~packaging/void/<name>/template~ | The xbps-src recipe.  Copied from the program's own tree where it ships one, written here where it does not (heks-toon). |
+| ~packaging/void/<name>/template~ | The xbps-src recipe, copied from the program's own tree. |
 | ~packaging/debian/<name>/debian/~ | The Debian packaging: ~control~, ~rules~, ~changelog~, ~copyright~, ~source/format~.  Same rule: upstream's where it exists. |
-| ~packaging/opensuse/<name>/<name>.spec~ | The RPM spec, with the ~_service~ its project publishes from and its rpmlintrc.  Same rule: upstream's where it exists, written here for heks-toon. |
+| ~packaging/opensuse/<name>/<name>.spec~ | The RPM spec, with the ~_service~ its project publishes from and its rpmlintrc.  Same rule: upstream's, where it exists. |
 
 One declaration, three recipes.  The Void template is what says which release a
 machine gets - ~version~, ~homepage~, ~distfiles~, ~checksum~ - and all three

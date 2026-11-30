@@ -25,7 +25,6 @@
 | ~fontconfig.scm~             | Font rendering (grey smoothing, light hinting, no LCD filter) and the family rules: the generic sans answers with Work Sans, the named one falls back to Helvetica Neue. | ~maak install-fontconfig~ |
 | ~dconf.scm~                  | Desktop-wide dconf settings.                               | ~maak install-dconf~         |
 | ~wallpaper.scm~              | Wallpaper engine and rotation timer.                       | ~maak install-wallpapers~    |
-| ~toon.scm~                   | heks-toon's commands, window rule, page retirement.        | ~maak install-heks-toon~, ~maak install-toon~ |
 | ~capture.scm~                | Screenshots, GIFs and video recordings.                    | ~maak install-capture~        |
 | ~btop.scm~                   | btop resource monitor.                                     | ~maak install-btop~          |
 | ~fastfetch.scm~              | fastfetch system summary.                                  | ~maak install-fastfetch~     |
@@ -37,7 +36,7 @@
 | ~image.scm~                  | The void-mklive rootfs and live ISO.                       | ~maak image~                 |
 | ~packages/flatpak.scm~       | Flatpak catalog, remotes, and per-machine extras.          | ~maak install-flatpak~       |
 | ~packages/nix.scm~           | Nix packages the distribution does not carry (tooling).     | ~maak install-nix-packages~  |
-| ~packaging/~                 | The shell, the dock and heks-toon as native packages.       | ~maak install-collection~    |
+| ~packaging/~                 | The shell and the dock as native packages.                  | ~maak install-collection~    |
 
 If you only want a couple of config files, read the modules in
 ~src/heks-linux/~: each one renders one configuration file and documents the
@@ -104,7 +103,7 @@ gone empties ~balkr-overflow-rows~ rather than hiding the chevron.
 The readings that belong to another program are ~custom~ readings whose glyph
 runs that program's verb: the search glyph opens hittir, the clipboard glyph
 opens hittir's clipboard mode, the bell opens Gná, the picture glyph opens
-heks-toon's wall view, and the moon opens or closes kveld's filter.
+Skýla's picker, and the moon opens or closes kveld's filter.
 
 ** The desktop's cards
 
@@ -187,11 +186,11 @@ means. Three ways in, all of them the same code path:
 - or run ~maak install-theme~ yourself after editing
   ~$XDG_CONFIG_HOME/heks-linux/local-settings.scm~.
 
-The first two open the palette view of heks-toon, where every palette is a card
-painted in its own colours - its background, its accent, a sentence and a keycap
-- so a theme is chosen by looking at it.  Choosing a card runs the same palette
-picker the bar's glyph runs, so a switch takes the same path whichever way it was
-started; the bar's right click opens that picker's swatch list on its own.
+The first two open the palette menu this tree renders - =~/.local/bin/heks-theme-menu=,
+run through hittir's menu protocol - with every palette listed in its own
+colours, so a theme is chosen by looking at it.  Choosing one runs the same switch
+the bar's glyph runs, so a palette takes the same path whichever way it was
+started.
 
 What the picker does, in order:
 
@@ -224,21 +223,16 @@ What the picker does, in order:
 Step 7 is what makes the wait legible. A switch is a few seconds of work -
 rendering fifteen surfaces is most of it - and a few seconds of silence reads as
 a hang. So the picker opens *one* notification when it starts and edits it as it
-moves on, from ~Applying palette: nord~ to ~Palette applied: nord~, and heks-toon
-shows a pill of its own over the palette view: the stage the switch is in, how
-long it has taken, and a bar that fills as the stages go by.  It reads that from
-~${XDG_RUNTIME_DIR:-/tmp}/heks-theme-progress~, the one file the picker writes,
-so a switch started from the bar shows up in the window as well.  While a switch is
-running the window refuses a second one rather than starting a second rendering
-of the desktop on top of the first.
+moves on, from ~Applying palette: nord~ to ~Palette applied: nord~, and the
+picker's own swatch list is drawn from the same file it writes -
+~${XDG_RUNTIME_DIR:-/tmp}/heks-theme-progress~ - so a switch started from a
+keybinding and one started from the bar report the same way.
 
 Each palette in the picker is drawn as a swatch of its own four colours,
 generated once with ImageMagick and cached under
 ~$XDG_CACHE_HOME/heks-linux/palette-swatches~ - a palette whose colours change
 invalidates that cache exactly once, because the signature is baked into the
-generated picker script.  heks-toon paints its own cards and needs none of that:
-the same table is in its own Scheme, and the window is drawn from the palette the
-desktop is wearing.
+generated picker script.
 
 If you add a surface that embeds palette colours, add it to ~theme-surfaces~ in
 ~maak.scm~: that list is what a palette switch renders, in two Guile processes
@@ -305,32 +299,26 @@ Three things are worth knowing:
   the ones the previous engine used, so an override written for it keeps its
   meaning.
 
-~heks-toon walls~, bound to ~Mod+Shift+W~, is the interactive half: the whole
-collection in the wall chooser view of heks-toon, one GTK4 window that also holds
-the keyboard reference and the palette chooser. The palette's own set comes
-first with the one on screen marked, the rest of the collection follows, and the
-picture you select is shown large before you commit to it.
+~skyla pick~, bound to ~Mod+Shift+W~, is the interactive half: the palette's own
+set as a grid of thumbnails in a card that floats in the middle of the screen,
+with the picture already on the wall marked out of the grid. Clicking one records
+it the way ~skyla set PATH~ does, and the running engine swaps the picture; the
+card closes.
 
 | Key or gesture        | What it does                                  |
 |-----------------------+-----------------------------------------------|
-| ~Type~                | Filter by file name or by folder              |
-| ~↑ ↓ ← →~             | Move the selection; the preview follows it    |
-| ~Enter~, double-click | Put the wallpaper on the screen - on the wall |
-|                       | or on the picture in the preview              |
-| ~Ctrl+1~ ~Ctrl+2~ ~Ctrl+3~ | Keys, walls, palettes: the three views   |
-| ~Ctrl+F~, ~/~         | Search the view you are looking at            |
-| ~Esc~                 | Close the window                              |
+| ~Click~               | Put that picture on the wall                  |
+| ~↑ ↓ ← →~             | Move the focus around the grid                |
+| ~Enter~               | Choose the focused picture                    |
+| ~Esc~                 | Close the picker and choose nothing           |
 
-The window does not own the wallpaper: every choice it makes is handed to
-~skyla set~, the same engine the keybindings call, and what is on the wall is
-read from the engine's own state file. Nothing is served and
-nothing is cached by a server in the middle - the thumbnails it draws are
-generated in the window and cached under ~$XDG_CACHE_HOME/heks-toon~. It arrives
-focused, which takes a Niri window rule because the window maps without asking
-for activation - without it the chooser opens behind whatever you were reading,
-and a click on the bar looks like it did nothing. The rule comes from
-~heks-toon --niri-rule~ and ~src/heks-linux/niri.scm~ renders it into the
-session, blur included.
+The picker does not own the wallpaper: it is the engine's own verb, so the choice
+goes to Skýla's state file and the daemon that draws the background reads it.
+Nothing is served and nothing is cached in the middle - thumbnails are decoded at
+the size a tile shows them, a batch per main-loop turn, so a large collection
+opens at once. It needs no window rule and no focus rule: it is an overlay layer
+surface anchored to nothing, which is the protocol's spelling of "centred on the
+output", and it asks for the keyboard while it is up so Escape closes it.
 
 Three things are worth knowing:
 

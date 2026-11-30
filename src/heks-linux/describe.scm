@@ -10,7 +10,7 @@
 ;; Every fact here already exists as a parameter: the palette, the three faces,
 ;; the shell, the editor, the clone directory, the language and the timezone.
 ;; The problem is that they exist *inside* a Guile process, so anything that
-;; wants them - a bug report, a screenshot caption, the About window, heks-toon -
+;; wants them - a bug report, a screenshot caption, the About window -
 ;; re-derives them from files the modules wrote, which is a second reading of the
 ;; same truth and a second thing to keep in step.
 ;;

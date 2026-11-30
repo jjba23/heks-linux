@@ -24,12 +24,12 @@
                    install-dconf install-distrobox install-eca install-emacs-bridge
                    install-fastfetch install-flatpak install-fontconfig install-gagn
                    install-git install-gna install-gtk install-heks-tools
-                   install-heks-toon install-hittir install-home-config
+                   install-hittir install-home-config
                    install-icon-files install-image-tools install-kitty
                    install-kotlin-lsp install-kveld install-labwc install-lambdock
                    install-locale install-loka install-niri install-nix-packages
                    install-rmpc install-skyla install-ssh install-tela-icons
-                   install-theme install-toon install-wallpaper-files
+                   install-theme install-wallpaper-files
                    install-wallpapers install-xbps install-zen install-zypper lint
                    nix-argv palette-reload-commands pins pins-check pins-update
                    profile pulled-guix reconfigure record-demo
@@ -204,7 +204,6 @@
     (ssh ssh)
     (fastfetch fastfetch)
     (fontconfig fontconfig)
-    (toon toon)
     (containers containers-registries)
     (containers containers-policy)
     (distrobox distrobox)
@@ -461,7 +460,7 @@ programs come from `maak xbps-build', and on openSUSE from `maak rpm-build'."
   "Build the collection's RPM packages into `dist/rpm'.
 
 The RPM specs in `packaging/opensuse/' - balkr, gagn, gna, hittir, kveld, loka,
-skyla, lambdock, heks-toon and maak - are the machine's own packages the way the
+skyla, lambdock and maak - are the machine's own packages the way the
 Void and Debian recipes are: this task fetches the release each one's Void
 template names, the same version, the same archive, the same SHA-256, and runs
 `rpmbuild' on it with the spec dropped in.  What comes out is one .rpm per
@@ -477,7 +476,7 @@ fetches."
   "Install the collection's desktop programs from the packages built here.
 
 The bar, the cards, the notification daemon, the launcher, the night light, the
-lock screen, the wallpaper engine, Lambdock and heks-toon are what a session
+lock screen, the wallpaper engine and Lambdock are what a session
 needs and what no distribution repository
 carries, so they are this repository's packages rather than a store's: build
 them with `maak xbps-build' on Void, `maak deb-build' on Debian or `maak
@@ -523,8 +522,8 @@ what to install instead of failing the first time a key is pressed."
 (define (record-demo)
   "Record the demo GIF from the running session into `dist/heks-demo.gif'.
 
-The script is the tour: palettes landing on the launcher, heks-toon, the swatch
-picker and the dock's launchpad, with hittir's launcher left open at the end.  It
+The script is the tour: palettes landing on the launcher, the wallpaper picker, the
+swatch picker and the dock's launchpad, with hittir's launcher left open at the end.  It
 needs a running session, so this
 task is a convenience rather than part of a build; run `scripts/record-demo.sh'
 itself for its flags - `--rehearse' walks the tour without recording and
@@ -628,15 +627,6 @@ and this task is the one that downloads."
   (mkdir-p (~ "~a/.config/btop" home))
   (run-heks-install-config-script 'btop))
 
-(define (install-toon)
-  "Retire the HTML pages heks-toon replaces.
-heks-toon is a program of its own (see `install-heks-toon'), so the pages left
-only one thing to do: remove the launchers and the generated keyboard reference
-they installed, so a machine that had the pages does not keep scripts that open
-documents nothing writes any more."
-  (mkdir-p (~ "~a/.local/bin" home))
-  (run-heks-install-config-script 'toon))
-
 (define (install-git)
   "Install Git config files."
   (run-heks-install-config-script 'git))
@@ -695,24 +685,6 @@ text.  It sits beside the surfaces that choose fonts rather than with them: it i
 read by every fontconfig client on the machine, not by one program."
   (mkdir-p (~ "~a/.config/fontconfig" home))
   (run-heks-install-config-script 'fontconfig))
-
-(define (install-heks-toon)
-  "Install heks-toon, the window behind the keyboard, wallpaper and palette views.
-
-It is one of the collection's three programs, so it is installed from the package
-this repository builds - `maak xbps-build' on Void, `maak deb-build' on Debian,
-`maak rpm-build' on openSUSE - rather than from a store: `maak
-install-collection' puts the shell, the dock and
-this window on the machine in one step, and the machine's own manager keeps all
-three current from then on.  No store is needed for a session to work; that is
-the point of packaging them.
-
-heks-toon is installed, not configured: it reads the palette from
-~/.config/heks-linux/local-settings.scm, the wallpapers from the collection
-`maak install-wallpaper-files' clones, and asks the palette picker and
-Skýla's own control verbs - which the engine installs - to do the
-switching."
-  (install-collection))
 
 (define (install-flatpak)
   "Install Flatpak packages."
@@ -1267,7 +1239,7 @@ from the one the image is meant to carry."
   "Build the collection's Void packages into `dist/xbps'.
 
 The templates in `packaging/void/' - balkr, gagn, gna, hittir, kveld, loka,
-skyla, lambdock, heks-toon and maak - are
+skyla, lambdock and maak - are
 copied into the void-packages checkout at `dist/void-packages', a masterdir is
 bootstrapped the first time, and `xbps-src pkg' builds them.  What comes out is
 copied to `dist/xbps', which is what `maak install-collection' installs and where
@@ -1749,7 +1721,7 @@ nothing is restarted.
 
 The GTK files are rendered first and their dconf keys applied straight away, so
 the new icon theme is in place before the dock rebuilds its launchers - see
-`render-configs'.  Emacs is the one exception: heks-toon's palette view loads
+`render-configs'.  Emacs is the one exception: the palette switch loads
 the new theme into the running daemon itself, because only that program knows
 which Emacs theme the palette maps to."
   (setenv "SCRIBA_LOGGER" "color-console")
@@ -1854,7 +1826,7 @@ the channel pins rather than whatever `sift' happens to be on PATH."
 ;;; in another, and the sum is the total the tree may carry, so a rule this
 ;;; table does not name has a budget of zero.
 (define lint-warning-budget
-  '((line-length . 359)
+  '((line-length . 355)
     (negated-if . 33)
     (naming-convention . 1)))
 

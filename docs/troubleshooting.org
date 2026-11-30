@@ -218,7 +218,7 @@ order, is on [[file:desktop.org][the desktop page]].
 
 ** The bar, the shell or the dock is missing
 
-Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, Lambdock and heks-toon are not in any distribution's repositories: they
+Bálkr, gagn, Gná, hittir, kveld, loka, Skýla and Lambdock are not in any distribution's repositories: they
 are packages this repository builds, and a machine can be perfectly installed
 with none of them.
 

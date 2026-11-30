@@ -123,7 +123,7 @@ the build finishes, beside the path of the artefact it belongs to.
   =plymouthd= starts in the initramfs and keeps the console until something quits
   it, or the login prompt is drawn underneath the logo.
 - *The desktop's programs*: Bálkr, gagn, Gná, hittir, kveld, loka, Skýla,
-  Lambdock and heks-toon are packages this repository builds, and the image
+  Lambdock are packages this repository builds, and the image
   installs them; no Void repository carries them and no store is involved.
 - *The projects*, cloned into =~/Hacking= at the branches the image was
   built from.
@@ -457,11 +457,10 @@ and the medium carries them when it was built after =maak xbps-build=.
 :CUSTOM_ID: void-packages
 :END:
 
-The desktop's programs, the keyboard window and the task runner are packages this
-repository builds.  Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, Lambdock and Maak ship a template in their own trees -
-=packaging/voidlinux/template= for the ones that live there - heks-toon ships
-none, so its
-template is written here, and Void's own repositories carry none of the programs
+The desktop's programs and the task runner are packages this repository builds.
+Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, Lambdock and Maak each ship a
+template in their own trees - =packaging/voidlinux/template= for the ones that
+live there - and Void's own repositories carry none of the programs
 (lambdock is there at an older release, which is not the one this desktop is
 written against, and the rest are not there at all).  So this repository keeps the
 copies it builds, and Debian's too:
@@ -476,7 +475,6 @@ copies it builds, and Debian's too:
 | =loka=      | =packaging/void/loka/template=            | =packaging/debian/loka/debian/=           | the lock screen                                               |
 | =skyla=     | =packaging/void/skyla/template=           | =packaging/debian/skyla/debian/=          | the wallpaper engine                                          |
 | =lambdock=  | =packaging/void/lambdock/template=        | =packaging/debian/lambdock/debian/=       | the dock                                                      |
-| =heks-toon= | =packaging/void/heks-toon/template=       | =packaging/debian/heks-toon/debian/=      | the keyboard reference, the wall chooser and the palette chooser |
 | =maak=      | =packaging/void/maak/template=            | =packaging/debian/maak/debian/=           | the task runner every other task is run with                  |
 
 =maak xbps-build= puts the static xbps this tree keeps in =dist/image/xbps-static=

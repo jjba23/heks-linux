@@ -8,7 +8,7 @@
 #
 # The tour is driven by the programs the desktop already has, not by synthetic
 # input.  A palette change runs the palette picker with WHELK_RETV=1 - the
-# same script the bar's palette button and every heks-toon card run - and each
+# same script the bar's palette button and the palette key run - and each
 # beat waits for that script's own progress file to say `done`, so a beat lasts
 # as long as the switch lasts instead of as long as a sleep guessed it would.
 # The clip is encoded by `heks-capture gif-from`, so there is one GIF pipeline
@@ -17,10 +17,9 @@
 #
 # The other surfaces are shown the way they are reached: the dock exposes what a
 # click does over its own REPL socket (the launchpad, and the auto-hide the
-# recording needs off), hittir's launcher opens, and heks-toon opens its
-# palette and wall views.  Nothing here needs a keyboard, a pointer or an X
-# server, so the tour is reproducible: the same palettes, the same scenes, in
-# the same order with the same holds.
+# recording needs off) and hittir's launcher opens.  Nothing here needs a
+# keyboard, a pointer or an X server, so the tour is reproducible: the same
+# palettes, the same scenes, in the same order with the same holds.
 #
 # The tour runs on a workspace of its own - the one the session has empty, or
 # the last one - and the session goes back to where it was afterwards: a
@@ -46,7 +45,6 @@ palettes=(catppuccin-latte)
 tour=()
 with_picker=0
 with_launcher=1
-with_toon=1
 with_launchpad=1
 with_terminal=1
 with_workspace=1
@@ -88,7 +86,6 @@ Usage: record-demo.sh [options]
   --no-workspace   record on the workspace in use
   --no-terminal    leave the typed terminal scene out
   --no-launcher    leave hittir's launcher out
-  --no-toon        leave heks-toon's palette view out
   --no-launchpad   leave the dock's launchpad out
   --no-picker      leave the swatch picker out
   --small          encode with the capture program's small preset (the default)
@@ -101,8 +98,8 @@ Usage: record-demo.sh [options]
   -h, --help       this text
 
 The tour: an empty workspace, a terminal that types its own command, the
-palette arriving on that terminal and on heks-toon's cards, hittir's launcher,
-and the dock's launchpad.  The dock's auto-hide is turned off for the recording
+palette arriving on that terminal and on the bar, hittir's launcher, and the
+dock's launchpad.  The dock's auto-hide is turned off for the recording
 and back on afterwards, the session's palette and workspace are recorded first
 and put back at the end, so a run leaves the desktop as it found it.
 
@@ -121,7 +118,6 @@ while [ $# -gt 0 ]; do
         --overlay) shift; overlay_hold=${1:-} ;;
         --picker) shift; picker_hold=${1:-}; with_picker=1 ;;
         --no-launcher) with_launcher=0 ;;
-        --no-toon) with_toon=0 ;;
         --no-launchpad) with_launchpad=0 ;;
         --no-picker) with_picker=0 ;;
         --workspace) shift; workspace=${1:-} ;;
@@ -255,7 +251,7 @@ dock_show_setup() {
 
 # ====== The workspace ======
 #
-# The tour opens a terminal, the launcher and heks-toon, and doing that on top of the
+# The tour opens a terminal and the launcher, and doing that on top of the
 # windows somebody is working in is not a demo, it is an interruption.  It runs
 # on a workspace of its own - an empty one when the session has one, the last
 # one otherwise - and goes back to the workspace it found on the way out.
@@ -394,36 +390,6 @@ scene_launcher() {
     sleep "$overlay_hold"
 }
 
-scene_toon() {
-    local view="$1" i=0 windows
-    command -v heks-toon >/dev/null 2>&1 || {
-        say "toon: heks-toon is not installed, skipping $view"
-        return 0
-    }
-    say "toon: $view"
-    heks-toon "$view" >"$state/toon-$view.log" 2>&1 &
-    toon_pid=$!
-    # The beat starts when the window is on screen, not when the process is:
-    # the compositor rule opens it focused, and a first frame of empty desktop
-    # is a second of the demo saying nothing.
-    while [ "$i" -lt 40 ]; do
-        windows=$(niri msg windows 2>/dev/null) || windows=""
-        case "$windows" in *'App ID: "heks-toon"'*) break ;; esac
-        sleep 0.1
-        i=$((i + 1))
-    done
-    # Two windows on one workspace is what tiling looks like from the inside:
-    # moving the focus shows the change instead of describing it.
-    niri_do focus-window-previous
-    sleep 0.4
-    niri_do focus-window-next
-    sleep "$scene_hold"
-    kill -TERM "$toon_pid" 2>/dev/null
-    wait "$toon_pid" 2>/dev/null
-    toon_pid=""
-    sleep 0.3
-}
-
 scene_launchpad() {
     local i=0
     dock_available || return 0
@@ -463,16 +429,12 @@ fi
 
 state=$(mktemp -d "${TMPDIR:-/tmp}/heks-demo.XXXXXX") || die "cannot create a work directory"
 rec_pid=""
-toon_pid=""
 term_pid=""
 switched=0
 
 cleanup() {
     local status=$?
     trap - EXIT INT TERM
-    if [ -n "$toon_pid" ] && kill -0 "$toon_pid" 2>/dev/null; then
-        kill -TERM "$toon_pid" 2>/dev/null
-    fi
     if [ -n "$term_pid" ] && kill -0 "$term_pid" 2>/dev/null; then
         kill -TERM "$term_pid" 2>/dev/null
     fi
@@ -639,7 +601,6 @@ run_tour() {
         dock_keep_shown
         sleep "$hold"
     done
-    [ "$with_toon" = 1 ] && scene_toon palettes
     dock_keep_shown
     [ "$with_launchpad" = 1 ] && scene_launchpad
     dock_keep_shown
@@ -667,7 +628,7 @@ if [ -n "$from" ]; then
 fi
 
 say "tour: $original$([ "${#tour[@]}" -gt 0 ] && printf ' -> %s' "${tour[@]}") -> $original (restored)"
-say "scenes: terminal=$([ "$with_terminal" = 1 ] && printf yes || printf no), toon=$([ "$with_toon" = 1 ] && printf yes || printf no), launcher=$([ "$with_launcher" = 1 ] && printf yes || printf no), picker=$([ "$with_picker" = 1 ] && printf yes || printf no), launchpad=$([ "$with_launchpad" = 1 ] && printf yes || printf no)"
+say "scenes: terminal=$([ "$with_terminal" = 1 ] && printf yes || printf no), launcher=$([ "$with_launcher" = 1 ] && printf yes || printf no), picker=$([ "$with_picker" = 1 ] && printf yes || printf no), launchpad=$([ "$with_launchpad" = 1 ] && printf yes || printf no)"
 say "width: $width, hold: ${hold}s, scene: ${scene_hold}s, overlay: ${overlay_hold}s, preset: $([ "$small" = 1 ] && printf small || printf full)"
 say "workspace: $([ "$with_workspace" = 1 ] && printf 'an empty one, given back at the end' || printf 'the one in use')"
 if [ "$dry_run" = 1 ]; then

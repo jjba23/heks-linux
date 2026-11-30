@@ -366,14 +366,14 @@ test about one ink rather than about which palette happens to be in use."
       ;; Most of this bar carried its hover text there, which is exactly
       ;; why most of it had nothing to say.
       (assert-equal #:expect #f
-        #:got (module-option (waybar-keybindings)
+        #:got (module-option (waybar-palette)
                              'tooltip)
         #:name
         "A string in tooltip is a bool waybar ignores")
-      (assert-true (not (eq? #f (module-option (waybar-keybindings)
+      (assert-true (not (eq? #f (module-option (waybar-palette)
                                                'tooltip-format)))
         #:name
-        "The reference says what its two buttons do")
+        "The palette button says which palette is on")
       (assert-true (not (eq? #f (module-option (waybar-clipboard)
                                                'tooltip-format)))
         #:name "So does the clipboard")
@@ -385,10 +385,7 @@ test about one ink rather than about which palette happens to be in use."
         #:name "So does the launcher")
       (assert-true (not (eq? #f (module-option (waybar-wallpaper)
                                                'tooltip-format)))
-        #:name "So does the wall chooser")
-      (assert-true (not (eq? #f (module-option (waybar-docs)
-                                               'tooltip-format)))
-        #:name "So does the documentation")
+        #:name "So does the wall picker")
       ;; The readouts that waybar does not document a tooltip for.
       (assert-equal #:expect '()
         #:got
@@ -459,50 +456,6 @@ test about one ink rather than about which palette happens to be in use."
         #:name
         "Only modules waybar implements should be in the config"))
 
-    (test "Keybinding Reference Button"
-      (assert-true (not (eq? #f (member 'custom/heks-keys
-                                        (vector->list
-                                         (assoc-ref (waybar-conf)
-                                                    'modules-right)))))
-        #:name
-        "The question-mark button should sit on the bar")
-      (assert-true (eq? #f (member 'custom/heks-info
-                                   (vector->list
-                                    (assoc-ref (waybar-conf)
-                                               'modules-right))))
-        #:name
-        "The bar should carry only the new question mark")
-      (assert-equal #:expect (waybar-icon "\uf059")
-        #:got (assoc-ref (waybar-keybindings)
-                         'format)
-        #:name
-        "The button should be a circled question mark glyph, in the solid face")
-      ;; The bar asks the compositor to spawn the window: a client
-      ;; that spawns it itself has no activation token, and an open
-      ;; window cannot be raised without one.
-      (assert-true (not (eq? #f (string-contains
-                                 (assoc-ref (waybar-keybindings)
-                                            'on-click)
-                                 "niri msg action spawn")))
-        #:name
-        "Clicking it should ask the compositor to activate it")
-      (assert-true (not (eq? #f (string-contains
-                                 (assoc-ref (waybar-keybindings)
-                                            'on-click)
-                                 "heks-toon")))
-        #:name
-        "Clicking it should open the keyboard reference")
-      (assert-true (not (eq? #f (css-rule-for "#custom-heks-keys")))
-        #:name
-        "The button should be styled like the rest of the bar")
-
-      (assert-true (not (eq? #f (string-contains
-                                 (assoc-ref (waybar-keybindings)
-                                            'on-click-right)
-                                 "github.com/jjba23/heks-linux")))
-        #:name
-        "A right click should still reach the project page"))
-
     (test "Wallpaper Button"
       (assert-true (not (eq? #f (member 'custom/heks-wallpaper
                                         (vector->list
@@ -512,9 +465,9 @@ test about one ink rather than about which palette happens to be in use."
         "The wallpaper button should sit beside the palette")
       (assert-true (not (eq? #f (string-contains
                                  (assoc-ref (waybar-wallpaper) 'on-click)
-                                 "heks-toon walls")))
+                                 "skyla pick")))
         #:name
-        "Clicking it should open the wall chooser")
+        "Clicking it should open the engine's picker")
       (assert-true (string? (assoc-ref (waybar-wallpaper) 'format))
         #:name "The button is a glyph, not a label")
       (assert-equal #:expect (waybar-icon "\uf03e")
@@ -528,35 +481,6 @@ test about one ink rather than about which palette happens to be in use."
         #:expect (css-rule-for "#custom-heks-wallpaper")
         #:name
         "The palette and the wall chooser should wear one style"))
-
-    (test "Documentation Button"
-      ;; The docs button is the same question as the palette and the
-      ;; wall chooser - what is this desktop - answered from the
-      ;; projects' own READMEs instead of a browser tab.
-      (assert-true (not (eq? #f (member 'custom/heks-docs
-                                        (vector->list
-                                         (assoc-ref (waybar-conf)
-                                                    'modules-right)))))
-        #:name
-        "The documentation button should sit on the bar")
-      (assert-true (not (eq? #f (string-contains
-                                 (assoc-ref (waybar-docs) 'on-click)
-                                 "heks-toon docs")))
-        #:name
-        "Clicking it should open the documentation view")
-      (assert-true (not (eq? #f (string-contains
-                                 (assoc-ref (waybar-docs) 'on-click)
-                                 "niri msg action spawn")))
-        #:name
-        "It should ask the compositor for the activation a bar click cannot prove")
-      (assert-equal #:expect (waybar-icon "\uf518")
-        #:got (assoc-ref (waybar-docs) 'format)
-        #:name
-        "The glyph should be the book, in the solid face that has it")
-      (assert-true (not (eq? #f (module-option (waybar-docs)
-                                               'tooltip-format)))
-        #:name
-        "The tooltip should say what the book opens"))
 
     (test "Clipboard Button"
       ;; The clipboard glyph is the bar's way into the history the

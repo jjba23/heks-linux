@@ -6,11 +6,11 @@
 (define-module (heks-linux niri)
   #:declarative? #t
   #:use-module (heks-linux palette)
-  #:use-module (heks-linux toon)
   #:use-module (heks-linux balkr)
   #:use-module (heks-linux gagn)
   #:use-module (heks-linux gna)
   #:use-module (heks-linux hittir)
+  #:use-module (heks-linux palette-picker)
   #:use-module (heks-linux wallpaper)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux session)
@@ -560,11 +560,13 @@ escaped for the KDL string here, so a caller escapes nothing itself."
              #:bind "Tab"
              #:desc "Switch between open windows"
              #:cmd (spawn-sh (hittir-window-switcher-command)))
-        ;; Omarchy Super+Ctrl+Shift+Space: theme / palette picker.
+        ;; Omarchy Super+Ctrl+Shift+Space: theme / palette picker.  It is the
+        ;; menu this tree renders (`heks-theme-menu' through hittir), the same
+        ;; one the bar's palette glyph opens.
         (bnd #:mod "s-S"
              #:bind "C"
              #:desc "Open the palette chooser"
-             #:cmd (spawn-sh (toon-spawn-command (toon-palettes-command))))
+             #:cmd (spawn-sh (palette-picker-command)))
         ;; Omarchy Super+Ctrl+V: clipboard history.
         (bnd #:mod "s"
              #:bind "V"
@@ -590,8 +592,9 @@ escaped for the KDL string here, so a caller escapes nothing itself."
                                      (wallpaper-script-command))))
         (bnd #:mod "s-S"
              #:bind "W"
-             #:desc "Browse the wallpapers with a large preview"
-             #:cmd (spawn-sh (toon-walls-command)))
+             #:desc "Pick a wallpaper from the collection"
+             #:cmd (spawn-sh (format #f "~a pick"
+                                     (wallpaper-script-command))))
         (bnd #:mod "s-S"
              #:bind "D"
              #:desc "Start Lambdock dock process"
@@ -649,10 +652,13 @@ escaped for the KDL string here, so a caller escapes nothing itself."
              ;; palette - Bálkr draws its own, and a second program deciding
              ;; what the lock screen looks like is what this binding used to be.
              #:cmd (spawn-sh (session-lock-command)))
+        ;; The reference is the compositor's own hotkey overlay: `Mod+?` lists
+        ;; every binding this file declares, which is the same list a second
+        ;; window would have had to read from.
         (bnd #:mod "s-S"
              #:bind "/"
-             #:desc "Open the full keybinding reference"
-             #:cmd (spawn-sh (toon-keys-command)))
+             #:desc "Open the compositor's hotkey overlay"
+             #:cmd "show-hotkey-overlay")
 
         ;; Media captures.  Every binding names a verb of the same program,
         ;; `heks-capture', which decides which tool does the work: the region is
@@ -1146,29 +1152,6 @@ what its glass shows is the desktop it is covering."
                   (prop '((namespace "\"^lambdock-launchpad$\""))))
              (niri-glass-effect #:xray? #f))))
 
-(define* (niri-toon-window-rules)
-  "Return the window rule that makes heks-toon usable on arrival.
-
-heks-toon maps its window without asking for activation, so Niri is entitled to
-put it behind whatever is focused, which makes a click on the bar look like it
-did nothing at all.  The window exists to be read the moment it appears, so it
-appears focused; the blurred backdrop is the other half of the look - the window
-paints its own glass and the compositor blurs whatever is behind it, which is
-what `heks-toon --niri-rule' prints for machines that configure Niri by hand."
-  (list (rul 'window-rule
-             (dec 'match
-                  (prop `((app-id ,(format #f "\"^~a$\""
-                                           toon-app-id)))))
-             (dec 'open-focused
-                  'true)
-             ;; `background-effect' is a block of its own, not a declaration
-             ;; whose value happens to be one: built with `rul', it serializes
-             ;; as `background-effect { blur true }', the way the Kitty and
-             ;; Emacs rules already ask for it.
-             (rul 'background-effect
-                  (dec 'blur
-                       'true)))))
-
 (define (niri-app-id-pattern id)
   "Return the KDL @code{match} value naming exactly the application @var{id}.
 
@@ -1338,7 +1321,6 @@ gets a configuration without those rules instead of one with dead matches.
           (niri-focus-policy)
           (niri-blur-rules)
           (niri-layer-rules)
-          (niri-toon-window-rules)
           ;; Which application a window is, said once per application: whether
           ;; it opens on the whole screen, across the width, floating, or out
           ;; of every capture.  Before the catch-all rule below, so that the

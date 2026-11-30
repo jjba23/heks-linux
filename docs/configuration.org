@@ -273,7 +273,7 @@ keybinding or from the launcher does, because niri hands a spawned command its
 token. Everything else opens where it landed, and the notification names the
 application and the window instead of letting it slide in unannounced. A window
 that the config does want focused - the keyboard reference, whose rule comes
-from ~heks-toon --niri-rule~ - says so in a window rule of its own, which is
+- says so in a window rule of its own, which is
 applied after the policy.
 
 The program is installed by ~maak install-niri~ into =~/.local/bin= and started

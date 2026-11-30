@@ -209,9 +209,9 @@ be the thing that depends on it."
         #:name "Super+Q should close the focused window")
       (assert-true (niri-conf-occurs? "Mod+V")
         #:name "Super+V should browse the clipboard history")
-      (assert-true (niri-conf-occurs? "heks-toon palettes")
+      (assert-true (niri-conf-occurs? "heks-theme-menu")
         #:name
-        "The palette chooser should be reachable from a binding, on its own view")
+        "The palette chooser should be reachable from a binding")
       (assert-true (niri-conf-occurs? "gna --toggle")
         #:name "Do-not-disturb should be reachable from a binding"))
 
@@ -231,17 +231,15 @@ be the thing that depends on it."
       (assert-true (not (niri-conf-occurs? "heks-wallpaper"))
         #:name "And nothing names the front end Skýla's verbs replaced"))
 
-    (test "The Reference Window Opens Focused And Blurred"
-      ;; heks-toon maps its window without asking for activation, so
-      ;; without this rule it opens behind whatever is focused and a
-      ;; click on the bar looks like it did nothing.
-      (assert-true (niri-conf-occurs?
-                    "match app-id=\"^org.jointhefreeworld.heks-toon$\"")
-        #:name "The window should be matched by its application id")
-      (assert-true (niri-conf-occurs? "open-focused true")
-        #:name "The window should be focused the moment it opens")
-      (assert-true (niri-conf-occurs? "blur true")
-        #:name "The compositor should blur what is behind the glass"))
+    (test "The Wallpaper Picker Needs No Window Rule"
+      ;; Skyla's picker is an overlay layer surface anchored to nothing: the
+      ;; protocol's spelling of "centred on the output".  A layer surface is not
+      ;; a window, so nothing here should be matching one for it - and the
+      ;; window the old reference opened is gone.
+      (assert-true (not (niri-conf-occurs? "heks-toon"))
+        #:name "No rule names the reference window any more")
+      (assert-true (not (niri-conf-occurs? "open-focused true"))
+        #:name "And none is left asking for the focus that window needed"))
 
     (test "The Wide Applications Open At The Full Width, Bar And All"
       ;; Niri lays a new window into a column two-thirds wide, which is the
@@ -670,10 +668,10 @@ be the thing that depends on it."
                         (string-contains (render-niri-config)
                                          "heks-window-notify"))
         #:name "A window that takes the focus has nothing to announce")
-      ;; The reference window comes from a click on the bar and exists to be
-      ;; read on arrival, so its rule says so itself.
-      (assert-true (niri-conf-occurs? "open-focused true")
-        #:name "The reference window should open focused")
+      ;; No window this desktop opens asks for the focus by rule: the reference
+      ;; that did is gone, and the pickers are layer surfaces.
+      (assert-true (not (niri-conf-occurs? "open-focused true"))
+        #:name "No window rule asks for the focus any more")
       ;; A machine that would rather not be interrupted turns the policy on:
       ;; `strict-new-window-focus-policy' leaves the focus to windows that
       ;; activate themselves with a valid xdg-activation token - what a window

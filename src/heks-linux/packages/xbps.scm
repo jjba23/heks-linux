@@ -300,8 +300,7 @@
                     guile
                     llvm
                     make
-                    ;; ninja is the backend Meson and CMake drive, and
-                    ;; heks-toon's own build needs it: Void packages it as
+                    ;; ninja is the backend CMake drives: Void packages it as
                     ;; `ninja', Debian as `ninja-build'.
                     ninja
                     nix

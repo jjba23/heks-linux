@@ -168,8 +168,10 @@ binding is a fact about the compositor's table rather than about the file."
         (surface 'palette-picker
                  #:module 'palette-picker
                  #:installer 'install-palette-picker-config
-                 #:readers '(("heks-toon" . "heks-toon"))
-                 #:reach '("heks-toon palettes"))
+                 ;; The menu is hittir's: `hittir --menu' draws the swatch list
+                 ;; this module renders and runs the switch on the answer.
+                 #:readers '(("hittir" . "hittir"))
+                 #:reach '("hittir --menu"))
         (surface 'kitty
                  #:module 'kitty
                  #:installer 'install-kitty-config
@@ -192,8 +194,7 @@ binding is a fact about the compositor's table rather than about the file."
                  #:module 'wallpaper
                  #:installer 'install-wallpaper-config
                  #:readers '(("skyla" . "skyla"))
-                 #:reach '("skyla next" "skyla random"
-                           "heks-toon walls"))
+                 #:reach '("skyla next" "skyla random" "skyla pick"))
         (surface 'bridges-emacs
                  #:module 'bridges
                  #:installer 'install-heks-linux-to-emacs-bridge-config
@@ -233,11 +234,6 @@ binding is a fact about the compositor's table rather than about the file."
                  #:installer 'install-rmpc-config
                  #:readers '(("rmpc" . "rmpc"))
                  #:reach '("rmpc"))
-        (surface 'toon
-                 #:module 'toon
-                 #:installer 'install-toon-config
-                 #:readers '(("heks-toon" . "heks-toon"))
-                 #:reach '("heks-toon"))
         (surface 'containers-registries
                  #:module 'containers
                  #:installer 'install-containers-registries-config
@@ -359,9 +355,10 @@ one, and the caller owns removing it."
   "Render @var{surface} and return @code{(OK? OUTPUT WRITES)}.
 
 @code{WRITES} is a list of @code{(TARGET PERMS CONTENTS)}.  The status is kept
-beside the writes because a surface can legitimately write nothing - @code{toon}
-retires files - and a render that failed must be told apart from one that had
-nothing to say."
+beside the writes because a surface can legitimately write nothing - the
+@@(wallpaper) surface retires the front end it replaced and writes no file of its
+own - and a render that failed must be told apart from one that had nothing to
+say."
   (let* ((scratch (or directory (make-scratch-directory)))
          (result (run-render surface scratch)))
     (list (car result)

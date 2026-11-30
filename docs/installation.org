@@ -42,7 +42,6 @@ palettes, the task deck - is the same on both.
 | Skýla                      | The wallpaper engine.                                          | ~maak install-collection~, then ~maak install-skyla~.         |
 | Lambdock                   | The application dock.                                          | ~maak install-collection~ (the same packages; no distribution repository carries it). |
 | Fonts and icons            | The intended look: JuliaMono, Work Sans, Source Serif 4, Tela icons. | ~maak install-xbps~ for the fonts Void carries (Source Serif 4 is =font-adobe-source-serif-pro=), ~maak install-apt~ for the ones Debian carries, ~maak install-icon-files~ for the icons; JuliaMono and Work Sans have no package on either and are installed by hand. |
-| heks-toon                  | The keyboard reference, the wall chooser and the palette chooser, one GTK4 window. | ~maak install-heks-toon~. |
 | Optional: Emacs 30 PGTK    | The full Emacs-integrated experience.                          | Build from source or use your distro package.         |
 | Optional: Flatpak, Podman, Nix | Extra applications and development workflows.              | See the sections below.                               |
 
@@ -749,7 +748,7 @@ a step on Void: ~uidmap~ for Guix's installer, and Niri and
 carries none of the three.  [[file:install-debian.org][The Debian page]] is the
 same install in that order, and its first step is the apt line for ~uidmap~.
 
-Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, Lambdock and heks-toon arrive in one step too, and from this repository
+Bálkr, gagn, Gná, hittir, kveld, loka, Skýla and Lambdock arrive in one step too, and from this repository
 rather than from a store: ~maak xbps-build~ (Void), ~maak deb-build~ (Debian) or
 ~maak rpm-build~ (openSUSE) builds the three packages from ~packaging/~, ~maak
 install-collection~ installs
@@ -822,7 +821,7 @@ The one line that changes is the package list, and the pages say why:
 
 | *Target*  | *The desktop packages* | *What that list does not carry*                                  |
 |-----------+------------------------+-------------------------------------------------------------------|
-| Void      | ~maak install-xbps~    | Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, Lambdock and heks-toon - they are packages this repository builds (~maak xbps-build~), and ~rmpc~, ~wbg~ and the two faces, which no repository carries. |
+| Void      | ~maak install-xbps~    | Bálkr, gagn, Gná, hittir, kveld, loka, Skýla and Lambdock - they are packages this repository builds (~maak xbps-build~), and ~rmpc~, ~wbg~ and the two faces, which no repository carries. |
 | Debian    | ~maak install-apt~     | The same three programs (~maak deb-build~), and ~rmpc~, ~wbg~, the two faces and the Void-only tools. |
 | openSUSE  | ~maak install-zypper~  | The same three programs (~maak rpm-build~), and the pieces openSUSE packages under another name or not at all, which ~src/heks-linux/packages/zypper.scm~ names one by one. |
 

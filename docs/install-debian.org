@@ -196,7 +196,7 @@ one.
 
 ** 6. Build and install the desktop's programs, the dock and the keyboard reference
 
-Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, Lambdock and heks-toon are not Debian packages, so this repository carries
+Bálkr, gagn, Gná, hittir, kveld, loka, Skýla and Lambdock are not Debian packages, so this repository carries
 their Debian packaging and builds them on the machine that will run them:
 
 #+begin_src shell
