@@ -16,7 +16,7 @@
 #
 
 Name:           skyla
-Version:        0.4.0
+Version:        0.4.1
 Release:        0
 Summary:        Wallpaper engine for Wayland, written in Rust, GTK4 and GNU Guile Scheme
 License:        MIT
@@ -95,6 +95,10 @@ scripts/install.sh --prefix /usr --destdir %{buildroot} --no-build
 %{_datadir}/guile/site/3.0/skyla
 
 %changelog
+* Mon Nov 30 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.4.1
+- New upstream release: the settings language of 0.4.0 (the collection,
+  presets, fourteen transitions, five easings, Ken Burns modes, animated
+  overlays and captions) and the crystal-glass badge row of 0.4.1
 * Sun Nov 29 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.3.3
 - New upstream release: the container harness builds and installs the package
   on Void Linux with xbps-src, and checks the Debian package harder

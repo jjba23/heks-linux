@@ -287,6 +287,14 @@ Three things are worth knowing:
   by default), converted to the seconds Skýla counts and handed over with the
   set.  Nothing schedules it from outside: the engine that draws the background
   is already running, so it is the one that can count.
+- *A picture arrives with a transition, and not always the same one.* 0.4.0 made
+  @code{#:animation} a list the engine cycles through, so
+  ~src/heks-linux/skyla.scm~ hands over five - a crossfade, a zoom, a defocus, an
+  iris and a wipe - at 1400ms each on @code{smooth} easing: a rotation where no
+  two changes look alike.  Ken Burns is off by default, because a continuous pan
+  is a redraw every frame for a window nobody is looking at; a machine that wants
+  it writes @code{#:ken-burns 'drift} in its own
+  ~$XDG_CONFIG_HOME/heks-linux/skyla-settings.scm~.
 - *The set is the palette's.* Switching palette changes the set, because the
   pictures are part of the palette's definition rather than a separate gallery.
 - *Local overrides work like every other module.* Put

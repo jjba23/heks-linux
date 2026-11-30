@@ -236,7 +236,25 @@
         (assert-true (number? (keyword-value tree #:interval))
           #:name "The interval should be seconds")
         (assert-equal #:expect 'cover
-          #:got (unquoted (keyword-value tree #:fit)))))))
+          #:got (unquoted (keyword-value tree #:fit)))))
+    (test "A picture arrives with a transition, not with a switch"
+      (let* ((tree (rendered (skyla-config)))
+             (animations (unquoted (keyword-value tree #:animation))))
+        ;; 0.4.0 made `#:animation' a list the engine cycles through, which is
+        ;; the whole reason a rotation looks alive: one transition repeated is a
+        ;; slideshow with a gimmick.
+        (assert-true (and (pair? animations) (>= (length animations) 2))
+          #:name "More than one transition, so no two changes look alike")
+        (assert-true (and (memq 'crossfade animations) #t)
+          #:name "A crossfade among them, which reads as a fade on any GPU")
+        (assert-true (>= (keyword-value tree #:animation-duration) 800)
+          #:name "Long enough to be seen rather than blinked")
+        (assert-equal #:expect 'smooth
+          #:got (unquoted (keyword-value tree #:easing)))
+        (assert-true (and (memq (unquoted (keyword-value tree #:ken-burns))
+                                '(none zoom pan drift))
+                       #t)
+          #:name "And the slow motion is one of the modes the engine knows")))))
 
 (define (spec)
   (veritas-run balkr-suite gagn-suite gna-suite hittir-suite

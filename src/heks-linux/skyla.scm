@@ -62,19 +62,31 @@ starts at the first picture of the collection."
 the one the desktop wears.  The collection is the palette's own handful of
 pictures, the interval is the one this tree writes down, and the fit translates
 the desktop's @code{fill}, @code{fit} and @code{stretch} vocabulary into the
-engine's."
+engine's.
+
+The motion is the part a slideshow does not have.  0.4.0 made @code{#:animation}
+a list the engine cycles through, so the transitions below are not one effect
+repeated: a crossfade, a zoom, a defocus, an iris and a wipe, in that order, each
+1400ms on @code{smooth} easing.
+
+Ken Burns stays off, and that is a decision rather than an omission: a
+continuous pan is a redraw every frame for as long as the machine is on, and a
+wallpaper is the one window nobody is looking at.  A machine that wants it writes
+@code{#:ken-burns 'drift} in its own
+@file{~/.config/heks-linux/skyla-settings.scm}, where the cost is that machine's
+to pay."
   `(skyla!
     #:enabled? #t
     #:paths (list ,@(wallpapers))
     #:current ,(or (skyla-current) #f)
     #:interval ,(wallpaper-interval-seconds)
     #:shuffle? #t
-    #:animation 'crossfade
-    #:animation-duration 1200
+    #:animation '(crossfade zoom defocus circle wipe-left)
+    #:animation-duration 1400
     #:easing 'smooth
     #:fit ',(wallpaper-fit)
     #:ken-burns 'none
-    #:ken-burns-period 60
+    #:ken-burns-period 120
     #:video? #t
     #:mute-video? #t
     #:overlay 'none

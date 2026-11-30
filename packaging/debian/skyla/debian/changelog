@@ -1,3 +1,13 @@
+skyla (0.4.1-1) unstable; urgency=medium
+
+  * New upstream release: fourteen transitions, five easings, Ken Burns in
+    three modes, animated overlays, captions and presets -- the settings
+    language 0.4.0 documents -- plus the crystal-glass badge row of 0.4.1.
+  * Void: the template's checksum is the one the published v0.4.1 archive
+    gives; upstream's own line at the tag still held v0.4.0's.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 30 Nov 2026 13:30:00 +0100
+
 skyla (0.4.0-1) unstable; urgency=medium
 
   * New upstream release: the wallpaper engine gains its 0.4.0 settings
