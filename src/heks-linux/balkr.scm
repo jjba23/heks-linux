@@ -129,10 +129,12 @@ Every reading carries its clicks.  What belongs to another program is a
 notification centre, the palette, the wallpapers, the night light - because one
 bar is not a second shell.
 
-Not every action has a mark in the bundled set: the clipboard and the capture
-menu do not, so they are keys (@code{Mod+V} and @code{Mod+A}) rather than bar
-rows.  A row of this module's own names a name in that set; a character here
-would put the font back on the whole bar."
+Not every action is a row: the clipboard and the capture menu have marks in
+that set (=balkr-clipboard-symbolic= and =balkr-capture-symbolic=), but this
+desktop keeps them on keys (@code{Mod+V} and @code{Mod+A}) - a row on the bar
+is for what is read all day, and a capture menu is opened by the key your hands
+already know.  A row of this module's own names a name in that set; a character
+here would put the font back on the whole bar."
   `((mpris #:format "{icon} {title}"
            #:max-length 40
            #:interval 2
@@ -226,7 +228,7 @@ Click: btop"
     (temperature #:format "{icon} {temperature}°C"
                  #:interval 5
                  #:tooltip "{sensor}: {temperature}°C")
-    (custom #:exec ,(balkr-icon "balkr-settings-symbolic")
+    (custom #:exec ,(balkr-icon "balkr-palette-symbolic")
             #:interval 0
             #:format "{icon}"
             #:tooltip "Palette: pick one
@@ -239,7 +241,7 @@ Click: the palette list"
 Click: the grid · Right-click: shuffle"
             #:on-click "skyla pick"
             #:on-click-right "skyla random")
-    (custom #:exec ,(balkr-icon "balkr-backlight-symbolic")
+    (custom #:exec ,(balkr-icon "balkr-night-light-symbolic")
             #:interval 0
             #:format "{icon}"
             #:tooltip "Night light
