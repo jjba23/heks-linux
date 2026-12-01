@@ -1,28 +1,10 @@
-flowchart TD
-  boot["the medium boots<br/>runsv starts heks-installer on tty1"] --> welcome
-  welcome["welcome: what this is, and what it cannot undo"] --> menu
-  menu["main menu: install, a shell, reboot"] --> mode
-  mode["firmware: UEFI first, MBR second"] --> disk
-  disk["disk: every disk attached,<br/>the one the medium runs from refused"] --> erase
-  erase["type the disk's name to ERASE"] --> net
-  net["the network: already up, or an interface<br/>picked, a wireless network and its password"] --> pass
-  pass["passphrase twice, into a file<br/>only root can read, never on a command line"] --> identity
-  identity["hostname, the account's name, its password"] --> rootpass
-  rootpass["root's password, twice:<br/>the image ships a published one"] --> extras
-  extras["checklist: the checkouts, the package sets, the Flatpak apps, Emacs"] --> summary
-  summary["summary: the plan, and whether the network is here"] --> partition
+flowchart LR
+  boot["the medium boots into the wizard<br/>welcome, then the main menu"] --> disk
 
-  subgraph work["after the confirmation"]
-    direction TB
-    partition["the disk: wipefs, parted, LUKS2, BTRFS,<br/>the subvolumes, /boot and the ESP"]
-    unpack["the system: unpack the payload the medium carries"]
-    files["the files: fstab, GRUB's command line, dracut"]
-    loader["the bootloader: grub-install, grub-mkconfig, xbps-reconfigure"]
-    account["the user: rename the rendered account, its password, root's, wheel"]
-    desktop["the desktop: heks-setup installs the two stores and renders"]
-    chosen["the extras: the checkouts, then the sets, Flatpak, Emacs"]
-    done["done: sync, umount -R, cryptsetup close"]
-    partition --> unpack --> files --> loader --> account --> desktop --> chosen --> done
-  end
+  disk["the layout and the disk<br/>firmware, disk, partitions"] --> net
 
-  done --> reboot["reboot: the initramfs asks for the passphrase once"]
+  net["the network<br/>up already, or an interface picked"] --> identity
+
+  identity["the passphrase, the machine,<br/>the account, root's password"] --> summary
+
+  summary["the checklist and the summary<br/>nothing is written before one confirmation"]

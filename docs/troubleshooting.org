@@ -33,8 +33,13 @@ answer CI gets. [[file:commands.org][The command deck]] lists what the rest do.
 The tree below is the whole of this page as a decision: what to ask the machine,
 and which page explains the answer.
 
-#+attr_html: :width 620 :alt The triage tree: symptom, question, the read-only command that answers it, then a re-render
+#+attr_html: :width 900 :alt The triage tree: symptom, question, and the read-only command that answers it
 [[file:../resources/diagrams/triage.svg]]
+
+The last question, and what to do when the answer is still not right:
+
+#+attr_html: :width 900 :alt The last question, then one re-render, and where to go when it stays wrong
+[[file:../resources/diagrams/triage-value.svg]]
 
 ** The first boot is building things, and the machine is busy
 

@@ -1,0 +1,10 @@
+flowchart LR
+  fstab["/etc/fstab mounts @home and /.snapshots<br/>from the UUIDs the install found"] --> greeter
+
+  greeter["greetd, on tty1"] --> session
+
+  session["the session<br/>niri, or labwc"] --> render
+
+  render["the account's surfaces are rendered<br/>maak home-reconfigure"] --> desktop
+
+  desktop["a desktop: the bar, the dock,<br/>the palette, the wallpaper"]

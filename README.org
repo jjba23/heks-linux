@@ -6,7 +6,7 @@
 
 [[./badges/scheme-guile.svg]] [[./badges/maak.svg]] [[./badges/license-mit.svg]] [[./badges/gnu-guix.svg]]
 
-[[https://github.com/jjba23/heks-linux][GitHub]] · [[https://github.com/jjba23/heks-linux/issues][Issues]] · [[file:docs/index.org][The manual]] · [[https://jointhefreeworld.org/api-docs/heks-linux/index.html][API reference]] · [[https://bmc.link/jjbigorra][Buy me a coffee ☕]]
+*[[file:docs/installation.org][Install]]* · *[[file:docs/index.org][The manual]]* · [[https://github.com/jjba23/heks-linux][GitHub]] · [[https://github.com/jjba23/heks-linux/issues][Issues]] · [[https://jointhefreeworld.org/api-docs/heks-linux/index.html][API reference]] · [[https://bmc.link/jjbigorra][Buy me a coffee ☕]]
 
 #+attr_html: :width 160 :alt Heks GNU/Linux logo
 [[file:logo.svg]]
@@ -41,6 +41,17 @@ real programs parse, and a REPL into a running session is the debugging tool.
 Change a parameter and the next render is a different desktop; keep the file and
 the next machine is the same one.
 
+** Start here
+
+- *Install it.* [[file:docs/installation.org][Installation]] is the whole path:
+  the requirements, the seven lines, full-disk encryption and the live medium.
+- *Install it, step by step.*
+  [[file:docs/install-void.org][Void]] or
+  [[file:docs/install-debian.org][Debian]]: every command, in order, with
+  the check that says it worked.
+- *Read the manual.* [[file:docs/index.org][The manual]] maps every page, and
+  [[file:docs/commands.org][the command deck]] is the one to keep open.
+
 ** At a glance
 
 | *Question*        | *Answer*                                                                   |
@@ -69,9 +80,9 @@ every instruction here is written against.
 The whole project is the picture below: settings go in, renderers turn them into
 files, and the programs that read those files are the desktop. The loop back is
 the part people miss — the same render that writes a file is what the tests, the
-manifest and the audit inspect.
+manifest and the audit inspect — and the surface table below draws it.
 
-#+attr_html: :width 760 :alt Parameters become files, the files become the session, and the session is audited
+#+attr_html: :width 900 :alt A setting becomes a parameter, a parameter becomes a file, and the files become the session
 [[file:resources/diagrams/architecture.svg]]
 
 [[file:docs/how-it-works.org][How Heks works]] takes the picture apart, step by step.
@@ -500,7 +511,7 @@ searching the niri and labwc binding tables. The docs, the doctor and
 ~heks-audit~ print those same rows, which is why they cannot disagree about
 what a surface writes.
 
-#+attr_html: :width 720 :alt The surface table built from renders, readers and compositor bindings
+#+attr_html: :width 900 :alt The surface table built from renders, readers and compositor bindings
 [[file:resources/diagrams/surface-table.svg]]
 
 ** Companion projects

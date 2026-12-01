@@ -3,6 +3,10 @@
 
 [[file:../README.org][← Back to the README]]
 
+[[file:install-void.org][Void, step by step]] ·
+[[file:install-debian.org][Debian, step by step]] ·
+[[file:index.org][The manual]]
+
 * Requirements
 
 Heks does not need an installer: you install your GNU/Linux distribution first,
@@ -17,7 +21,7 @@ Both ways in end in the same place — every file rendered on the machine that
 will keep it — which is why the two paths share their last step and everything
 above the requirements.
 
-#+attr_html: :width 720 :alt Two ways in: provision a machine that has a distribution, or build and install the medium
+#+attr_html: :width 900 :alt Two ways in: provision a machine that has a distribution, or build and install the medium
 [[file:../resources/diagrams/two-ways-in.svg]]
 
 Two distributions are supported, and they differ in one file and one init
@@ -80,8 +84,14 @@ a shell and prints the four steps - partition, make the filesystems, mount and
 unpack the payload, finish it in a chroot - because a person who wants to type
 those commands should not have to read them off a wiki.
 
-#+attr_html: :width 640 :alt The installer's screens, then the eight phases it runs after the confirmation
+#+attr_html: :width 900 :alt The installer's screens: the welcome and menu, the layout and disk, the network, the identity, the summary
 [[file:../resources/diagrams/installer-flow.svg]]
+
+The screens answer what the wizard cannot know; the phases below are what it
+then does, in order, once the summary is confirmed.
+
+#+attr_html: :width 900 :alt The phases after the confirmation: the disk, the system and bootloader, the account and desktop, the extras, done
+[[file:../resources/diagrams/installer-work.svg]]
 
 It is already on the screen when the medium finishes booting - the console *is*
 the installer - so the first screen after the kernel is the welcome.  If you are
@@ -433,8 +443,14 @@ Inside the encrypted volume there are three BTRFS subvolumes: =@= for the root,
 separately keeps a snapshot of the root from carrying every home directory with
 it.
 
-#+attr_html: :width 720 :alt The two partition tables, the three subvolumes inside the encrypted volume, and what boots them
+#+attr_html: :width 900 :alt The two partition tables, UEFI and MBR, both end in the LUKS2 container
 [[file:../resources/diagrams/disk-layout.svg]]
+
+The container is the same on both tables; inside it are the three subvolumes,
+and GRUB and the initramfs are the two programs that open and mount it.
+
+#+attr_html: :width 900 :alt The three subvolumes inside the container, and the GRUB and initramfs that open and mount it
+[[file:../resources/diagrams/disk-subvolumes.svg]]
 
 ** Create the encrypted volume
 
@@ -613,8 +629,13 @@ survive an upgrade that regenerates the menu, and the file says what each entry
 is for.  The theme is =/boot/grub/themes/heks/=, and it is *not* on the encrypted
 volume: GRUB has to read it before anything has been unlocked.
 
-#+attr_html: :width 620 :alt The boot sequence: firmware, GRUB, kernel, initramfs, LUKS2, BTRFS, the prompt, the session
+#+attr_html: :width 900 :alt The unlock chain: firmware, GRUB, the kernel and its initramfs, the LUKS2 container, BTRFS inside it
 [[file:../resources/diagrams/boot-sequence.svg]]
+
+Unlocking ends at the mount; the session is the half after it.
+
+#+attr_html: :width 900 :alt After the unlock: fstab, greetd, the session, the render, and the desktop
+[[file:../resources/diagrams/boot-session.svg]]
 
 ** What this protects, and what it does not
 

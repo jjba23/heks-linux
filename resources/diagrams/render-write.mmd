@@ -1,0 +1,10 @@
+flowchart LR
+  temp["a temporary file beside the target<br/>mkstemp!, so two renders cannot collide"] --> perms
+
+  perms["the mode the surface asked for<br/>0644, or 0755 for a program"] --> rename
+
+  rename["renamed over the target<br/>a reader sees the old file or the new one"] --> watch
+
+  watch["the surface watches its own file<br/>niri reloads, the programs rebuild"]
+
+  rename -. "HEKS_RENDER_DIR set" .-> record["recorded instead of written<br/>a manifest.tsv line the specs,<br/>the manifest and maak audit read"]

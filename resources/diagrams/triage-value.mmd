@@ -1,0 +1,9 @@
+flowchart LR
+  q4{"value right?"}
+  q4 -- "no" --> d1["render it to stdout,<br/>and read the override"]
+  q4 -- "yes" --> e1["rm -rf ~/.cache/guile"]
+  d1 --> fix["maak home-reconfigure<br/>every file, rendered again"]
+  e1 --> fix
+  fix --> still{"still wrong?"}
+  still -- "no" --> ok["done: the file<br/>is the tree's"]
+  still -- "yes" --> page["the page that owns it<br/>then the issues"]

@@ -1,0 +1,8 @@
+flowchart LR
+  tty1["tty1: heks-installer"] --> wizard["heks-install<br/>flock: one wizard at a time"]
+  tty2["tty2: heks-live-gui"] --> wizard
+
+  tty2 -. "no /dev/dri" .-> getty["tty2 falls back to agetty"]
+  tty1 -. "the wizard exits<br/>or is refused" .-> getty
+
+  wizard --> out["the disk it was pointed at<br/>and /var/log/heks-install.log"]

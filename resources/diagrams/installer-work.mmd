@@ -1,0 +1,10 @@
+flowchart LR
+  partition["the disk<br/>wipefs, parted, LUKS2, BTRFS, subvolumes"] --> system
+
+  system["the system and its bootloader<br/>unpack, fstab, GRUB, dracut"] --> desktop
+
+  desktop["the account and the desktop<br/>rename, passwords, heks-setup"] --> extras
+
+  extras["the extras<br/>checkouts, sets, Flatpak, Emacs"] --> done
+
+  done["done<br/>sync, umount -R, cryptsetup close"]

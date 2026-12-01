@@ -3,7 +3,7 @@
   "themeVariables": {
     "background": "#050807",
     "fontFamily": "JuliaMono, ui-monospace, SFMono-Regular, Menlo, monospace",
-    "fontSize": "14px",
+    "fontSize": "17px",
     "primaryColor": "#0a1710",
     "primaryTextColor": "#c8ffd6",
     "primaryBorderColor": "#2f9e57",
@@ -23,9 +23,9 @@
   },
   "flowchart": {
     "curve": "linear",
-    "nodeSpacing": 50,
-    "rankSpacing": 60,
-    "padding": 14,
-    "wrappingWidth": 260
+    "nodeSpacing": 60,
+    "rankSpacing": 80,
+    "padding": 18,
+    "wrappingWidth": 200
   }
 }

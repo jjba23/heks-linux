@@ -3,6 +3,10 @@
 
 [[file:../README.org][← Back to the README]]
 
+[[file:installation.org][Installation]] ·
+[[file:install-debian.org][Debian, step by step]] ·
+[[file:index.org][The manual]]
+
 The whole install by hand on a machine that already runs Void Linux: the steps in
 the order a person checks them, each one ending in a command whose answer says
 whether it worked.  [[file:installation.org][The installation guide]] is the same

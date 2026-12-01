@@ -66,8 +66,13 @@ behind three things on this page — the spec suite, the surface manifest and
 ~maak audit~ — and it is why they can inspect a whole render without touching
 your home directory.
 
-#+attr_html: :width 700 :alt A parameter is rendered to text, checked by the target's own reader, written atomically, and then read back by the surface
+#+attr_html: :width 900 :alt A parameter is rendered to text, computed by the module, and checked by the target's own reader
 [[file:../resources/diagrams/render-path.svg]]
+
+The write itself is the second half, and the details are the five promises above.
+
+#+attr_html: :width 900 :alt The write path: a temporary file, the mode, an atomic rename, the surface that watches it, and a recording
+[[file:../resources/diagrams/render-write.svg]]
 
 *The target's own reader is asked first.* Before anything is written, the
 contents are handed to whatever the file's format says should judge them:
@@ -152,7 +157,7 @@ in one pass applied the dconf keys seconds later, so the dock rebuilt its
 launchers from the icon theme of the palette being *left* and kept them until the
 next switch. Writing GTK first is what makes the icons follow the palette.
 
-#+attr_html: :width 620 :alt A palette switch: GTK, then dconf, then the surfaces that reload themselves
+#+attr_html: :width 900 :alt A palette switch: GTK and the dconf keys first, then the surfaces that reload themselves
 [[file:../resources/diagrams/palette-switch.svg]]
 
 Two more properties of the graph are load-bearing:

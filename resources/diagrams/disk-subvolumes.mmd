@@ -1,0 +1,6 @@
+flowchart LR
+  container["the LUKS2 container<br/>BTRFS inside it"] --> at["@<br/>mounted at /"]
+  at --> home["@home<br/>mounted at /home"]
+  home --> snaps["@snapshots<br/>mounted at /.snapshots"]
+
+  grub["GRUB, from the ESP or the MBR<br/>reads /boot: outside the encryption"] -.-> initramfs["the initramfs opens the volume<br/>and mounts subvol=@ as root"]

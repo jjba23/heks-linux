@@ -3,6 +3,10 @@
 
 [[file:../README.org][← Back to the README]]
 
+[[file:installation.org][Installation]] ·
+[[file:install-void.org][Void, step by step]] ·
+[[file:index.org][The manual]]
+
 The whole install by hand on a machine that already runs Debian 13 (~trixie~):
 the steps in the order that works, each one ending in a command that says whether
 it did.  [[file:installation.org][The installation guide]] is the same install

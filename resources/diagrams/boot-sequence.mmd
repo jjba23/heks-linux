@@ -1,22 +1,10 @@
-flowchart TD
+flowchart LR
   firmware["the firmware<br/>UEFI, or the disk's own MBR"] --> grub
 
-  grub["GRUB, from the ESP or the disk's boot sectors<br/>reads /boot: kernel and initramfs, outside the encryption"]
+  grub["GRUB, from the ESP or the MBR<br/>reads /boot: kernel and initramfs"]
 
-  grub --> kernel["the kernel<br/>rd.luks.uuid= names the container, root= the filesystem"]
+  grub --> kernel["the kernel and its initramfs<br/>rd.luks.uuid= names the container;<br/>dracut asks for the passphrase once"]
 
-  kernel --> initramfs["the initramfs<br/>dracut's crypt module asks for the passphrase once"]
+  kernel --> luks["the LUKS2 container<br/>Argon2id, and the cost follows the RAM"]
 
-  initramfs --> luks["the LUKS2 container, opened with that passphrase<br/>Argon2id, and the cost follows the machine's memory"]
-
-  luks --> btrfs["BTRFS inside it<br/>root is mounted with rootflags=subvol=@"]
-
-  btrfs --> fstab["/etc/fstab mounts @home and /.snapshots<br/>from the UUIDs the install found"]
-
-  fstab --> greeter["greetd, on tty1"]
-
-  greeter --> session["the session<br/>niri, or labwc"]
-
-  session --> render["the account's surfaces are rendered<br/>maak home-reconfigure"]
-
-  render --> desktop["a desktop: the bar, the dock,<br/>the palette, the wallpaper"]
+  luks --> btrfs["BTRFS inside it<br/>root is mounted with subvol=@"]
