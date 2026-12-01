@@ -328,7 +328,8 @@ wears."
                             (menu #:shortcuts? #t
                                   #:app-name? #t
                                   #:accelerator-style 'emacs))
-               #:center (list ,(balkr-tasks))
+               ;; #:center (list ,(balkr-tasks))
+               #:center '()
                #:right (list ,@(balkr-rows))
                #:overflow (list ,@(balkr-overflow-rows))
                #:overflow-expanded? #f))))
