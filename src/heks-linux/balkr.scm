@@ -53,7 +53,7 @@
 ;; behind the bar with the same number, so a rule at another radius would leave
 ;; a square patch of blur past a rounded corner.
 (define balkr-bar-radius
-  (make-parameter 10))
+  (make-parameter 0))
 
 ;; How much of the palette's own background survives in the bar, as a 0-1
 ;; fraction: 0 leaves the neutral menu-bar grey, 1 leaves the palette's colour
