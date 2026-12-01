@@ -62,6 +62,9 @@
     ("the idle daemon" swayidle swayidle)
     ("the input event reader" wev wev)
     ("the clipboard" wl-clipboard wl-clipboard)
+    ;; A menu row is a chord typed into the focused window, so the bar's own
+    ;; menus need a typing tool on both targets.
+    ("the bar's typing tool" wtype wtype)
     ("the backlight" brightnessctl brightnessctl)
     ("the terminal" kitty kitty)
     ("the dialogs" zenity zenity)

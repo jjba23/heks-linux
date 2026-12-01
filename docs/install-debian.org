@@ -181,9 +181,9 @@ no index, so the update is its own line:
 What arrives: the session (=labwc=, =xwayland=, the portals, PipeWire and
 WirePlumber, the Mesa drivers, =kitty=, the XDG tools), the login prompt
 (=greetd= and =tuigreet=), the fallback bar (=waybar=, =rofi=, =mako-notifier=,
-=swaylock=), the capture stack, the command line, the toolchain and the fonts
-Debian carries - including =firmware-sof-signed=, which is the reason step 1
-comes first.
+=swaylock=), =wtype= for the bar's menus, the capture stack, the command line,
+the toolchain and the fonts Debian carries - including
+=firmware-sof-signed=, which is the reason step 1 comes first.
 
 Check: ~command -v labwc kitty greetd tuigreet waybar rofi~ prints six paths.
 

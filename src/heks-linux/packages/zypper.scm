@@ -110,6 +110,11 @@
                     cava
                     wdisplays
                     ;; wshowkeys
+                    ;; Bálkr's global menu is each application's documented
+                    ;; shortcuts, and the row a click chooses types its chord
+                    ;; into the focused window: without wtype the bar has no
+                    ;; Edit, View or File rows to open at all.
+                    wtype
                     zenity)))
 
 (define heks-linux-session-zypper

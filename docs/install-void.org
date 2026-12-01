@@ -184,6 +184,7 @@ fallback bar, the capture stack, the command line, the fonts and the toolchain:
 | the login prompt   | greetd and tuigreet                                                    |
 | the log            | socklog, which is where every service's output goes                     |
 | the fallback bar   | Waybar, Rofi, mako and swaylock, for a machine without the collection    |
+| the bar's menus    | =wtype=, the typing tool a menu row's chord goes through                 |
 | the capture stack  | grim, slurp, satty, wf-recorder, ffmpeg                                 |
 | the command line   | a pager, jq, ripgrep, fd, bat, htop, the archive tools                  |
 | the toolchain      | gcc, make, rust, cargo, git, curl, gnupg, podman, nix                  |

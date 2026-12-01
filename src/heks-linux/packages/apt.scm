@@ -177,7 +177,10 @@
                     playerctl
                     slurp
                     swappy
-                    wf-recorder)))
+                    wf-recorder
+                    ;; The typing tool Bálkr's global menu sends a row's chord
+                    ;; through; see the Zypper list for why the bar needs it.
+                    wtype)))
 
 ;; ===========================================
 ;; The command line

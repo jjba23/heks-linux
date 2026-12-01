@@ -446,6 +446,22 @@
                       (package-backend-packages apt-backend))
         #:name "No Debian name is an option or two words"))))
 
+;;; The global menu is the application's documented shortcuts, and a row of it is
+;;; a chord typed into the focused window: a machine with no typing tool has a
+;;; File menu with one row in it.  Every target's list names the package, and the
+;;; three spell it the same way.
+(define (bar-menu-cases)
+  (suite "The Bar's Menus"
+    (test "The typing tool is installed by every distribution"
+      (for-each (lambda (pair)
+                  (assert-true (contains? (backend-names (car pair)) "wtype")
+                    #:name (string-append "wtype is in the "
+                                          (cdr pair)
+                                          " list")))
+                (list (cons xbps-backend "xbps")
+                      (cons apt-backend "apt")
+                      (cons zypper-backend "zypper"))))))
+
 (define (spec)
   (veritas-run (protocol-cases)
     (declaration-cases)
@@ -453,4 +469,5 @@
     (dev-tooling-cases)
     (void-list-cases)
     (debian-list-cases)
-    (nix-list-cases)))
+    (nix-list-cases)
+    (bar-menu-cases)))
