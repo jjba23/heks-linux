@@ -38,6 +38,7 @@
                          balkr-bar-tint balkr-bar-neutral-light
                          balkr-bar-neutral-dark balkr-bar-base balkr-bar-ink
                          balkr-icon-font balkr-extra-css
+                         balkr-tasks
                          balkr-rows balkr-overflow-rows balkr-settings))
 
 (define s
@@ -120,6 +121,24 @@ ink, at whatever scale the output uses, so the mark needs no font."
   "Return the command a custom reading uses when it needs one line of a player."
   (string-append "playerctl metadata --format '{{title}} — {{artist}}'"
                  " 2>/dev/null || echo 'Nothing playing'"))
+
+(define (balkr-tasks)
+  "Return the window tracking reading: the bar's taskbar, grouped by workspace.
+
+It is the reading that makes the bar a taskbar, and the one a floating session
+uses instead of a dock.  Bálkr asks the session for the list: Niri has
+@command{niri msg -j windows}, and LabWC announces every toplevel through
+@code{wlr-foreign-toplevel-management}, which the bar's own tracker follows.  A
+compositor that publishes neither leaves the row empty rather than breaking the
+bar.
+
+Clicking a window focuses it and the middle button closes it, so the bar and
+the dock's window tracking are one vocabulary rather than two."
+  `(tasks #:max-length 28
+          #:show-workspaces? #t
+          #:hide-empty-workspaces? #t
+          #:show-icons? #t
+          #:expand? #f))
 
 (define (balkr-rows)
   "Return the right half of the bar: the readings that stay on screen.
@@ -309,7 +328,7 @@ wears."
                             (menu #:shortcuts? #t
                                   #:app-name? #t
                                   #:accelerator-style 'emacs))
-               #:center '()
+               #:center (list ,(balkr-tasks))
                #:right (list ,@(balkr-rows))
                #:overflow (list ,@(balkr-overflow-rows))
                #:overflow-expanded? #f))))

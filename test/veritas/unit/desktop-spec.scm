@@ -100,6 +100,11 @@
           #:name "The bar should carry the clock")
         (assert-true (eq? #f (memq 'notifications kinds))
           #:name "Notifications are Gná's, not a bar reading")))
+    (test "The bar tracks the session's windows"
+      (assert-true (eq? 'tasks (car (balkr-tasks)))
+        #:name "The window reading is a tasks module")
+      (assert-true (mentions? (balkr-config) "(tasks")
+        #:name "And the rendered bar carries it"))
     (test "The launcher and the session menu are hittir's verbs"
       (let ((text (balkr-config)))
         (assert-true (mentions? text "hittir --launcher")
