@@ -148,8 +148,9 @@ the installer asks for root's and writes that instead.
 =(heks-linux platform)= makes the target a value.  =(target-libc 'musl)= picks
 the =x86_64-musl= architecture string and Void's musl repository, so the build
 is a parameter away - but it is refused today, before anything is written,
-because the collection's programs and lambdock come from a glibc Nix flake and Flatpak is glibc-only.
-The refusal is a sentence at render time, not a login prompt that cannot start.
+because the collection's programs are packages built against glibc and the
+desktop's Flatpaks are glibc-only.  The refusal is a sentence at render time, not
+a login prompt that cannot start.
 
 * Building it
 
@@ -158,10 +159,11 @@ The refusal is a sentence at render time, not a login prompt that cannot start.
   # rendered build looks for it.
   git clone https://github.com/void-linux/void-mklive dist/image/void-mklive
 
-  # xbps-src builds the collection's four packages for Void.  maak image runs it
-  # itself when dist/xbps is empty, so this clone is the only step of the two
-  # that has to be done by hand: a build with no checkout here stops at the start
-  # rather than packing a medium with no bar, no dock and no runner.
+  # xbps-src builds the collection's nine packages for Void - the eight desktop
+  # programs and the task runner.  maak image runs it itself when dist/xbps is
+  # empty, so this clone is the only step of the two that has to be done by
+  # hand: a build with no checkout here stops at the start rather than packing a
+  # medium with no bar, no dock and no runner.
   git clone --depth 1 https://github.com/void-linux/void-packages dist/void-packages
 
   maak image-check   # render, then parse every script with bash -n
@@ -244,6 +246,86 @@ fetches the one written after the packages were, and the artifacts already
 downloaded are reused.  If both attempts fail the build stops and says which of
 two things it was: a name xbps has never carried, or a mirror to ask again in a
 few minutes.
+
+** The stages, in order
+
+Two scripts, eight stages, one of them the expensive one:
+
+| Stage                        | What happens                                                                | Where                    |
+|------------------------------+-----------------------------------------------------------------------------+--------------------------|
+| 1. the base                  | =mkrootfs.sh -b base-system -z none= writes an uncompressed base tarball     | =build-rootfs.sh=        |
+| 2. the disk packages         | the base is unpacked into =dist/image/work-rootfs=, =/proc=, =/sys= and =/dev= are mounted inside it | =build-rootfs.sh=        |
+| 3. the desktop packages      | =xbps-install -Suy= the whole list into that chroot, from the package cache  | =build-rootfs.sh=        |
+| 4. the collection's packages | =dist/xbps/*.xbps= indexed with =xbps-rindex= and installed by name          | =build-rootfs.sh=        |
+| 5. the configuration phase   | =config.sh= in the chroot: the machine's identity, the account, the payload, **GNU Emacs from master**, the three git checkouts in parallel | =config.sh=              |
+| 6. the artefact              | =tar -I 'xz -T0 -6'= of the finished system, and its SHA-256                  | =build-rootfs.sh=        |
+| 7. the live rootfs           | =mklive.sh= installs the same package list a second time, offline from the same cache, with the payload and the rootfs tarball linked into it | =build-iso.sh=           |
+| 8. the medium                | =mksquashfs= of the live rootfs, GRUB's two loaders, =xorriso=, and its SHA-256 | =mklive.sh=, =build-iso.sh= |
+
+Stages 3, 4 and 7 are package installs, and they are what the caches below are
+for.  Stage 5 is the hour: GNU Emacs from master, compiled with every core and
+with its Lisp compiled ahead of time, is most of the wall clock of a full build,
+and nothing else comes close.  Stages 6 and 8 are compression, and they are
+minutes rather than hours - measured, below.
+
+** How long it takes, and where the time goes
+
+The build's own numbers are the ones worth quoting, and they are the ones this
+tree can measure without pretending to be a build farm.  The compression stages
+were measured on a 963 MB tree on twelve cores, which is about a third of a
+medium:
+
+| Pass                       | Time   | Size     |
+|----------------------------+--------+----------|
+| squashfs, =-comp xz=       | 27 s   | 308 MB   |
+| squashfs, =-comp zstd=     | 17 s   | 334 MB   |
+| squashfs, =-comp gzip=     | 13 s   | 367 MB   |
+| rootfs tarball, =xz -T0 -6= | 48 s  | 261 MB   |
+| the same with =zstd -T0 -3= | 1.3 s | 349 MB   |
+
+Which is the answer to "why is this slow, and would another compression be
+faster": on a medium three times that size the squashfs is about a minute and a
+half with xz and about forty seconds with gzip, so the choice buys a minute of an
+hour and costs nineteen percent of the medium.  xz stays the default for that
+reason - the artefact is what gets shipped - and the editor is where the hour
+goes, which is what the next section is about.
+
+** Making a second build cheaper
+
+Four things a build keeps between runs, and one thing that costs the hour the
+first time and not the second:
+
+- *The editor's build tree*, at =dist/image/emacs-build=.  It is mounted into the
+  chroot at the directory the recipe builds in, so the next build fetches master,
+  finds most of its objects already compiled and runs an incremental =make=.  A
+  medium rebuilt the same day - the common case, when the change is to this
+  tree's renderer and not to Emacs - skips the hour.  It is a cache and not an
+  artefact: =rm -rf dist/image/emacs-build= costs the next build its hour and
+  nothing else, and =maak image-clean= leaves it alone.
+- *The package cache*, at =dist/image/xbps-cache/<arch>=.  Both halves of the
+  build - the rootfs and the live medium - install the same package list, and
+  they hand void-mklive the same cache directory rather than letting it make a
+  second one inside its own checkout.  Deleting it re-downloads a gigabyte of
+  packages.
+- *The rendered build*, at =dist/image=.  =maak image-render= is seconds and
+  writes into it; nothing else in the repository is touched, which is why the
+  whole directory is git-ignored.
+- *The collection's packages*, at =dist/xbps=, built by =maak xbps-build= (which
+  =maak image= runs itself when they are missing or older than their templates).
+
+Two environment variables choose the compressions, for the machine that would
+rather have the medium sooner than smaller:
+
+#+begin_src shell
+HEKS_IMAGE_SQUASHFS_COMPRESSION=gzip maak image    # gzip, lzo or xz (default xz)
+HEKS_IMAGE_INITRAMFS_COMPRESSION=lz4 maak image    # lz4, gzip, bzip2 or xz (default xz)
+#+end_src
+
+The build also runs at =nice -n 19= and puts its temporary files in
+=dist/image/tmp= rather than =/tmp=: the first is the build stepping aside for
+the desktop it runs beside, and the second is a tmpfs that a couple of gigabytes
+of build would otherwise hold in RAM.  Both cost wall clock on a busy machine and
+save the machine itself, which is the trade this build makes for every stage.
 
 * What the build does to the machine it runs on
 
@@ -403,18 +485,23 @@ and a =trap= that names the line and the command that stopped it:
 
 * What runs at once
 
-The phases are in order, but three things inside them are not one after another:
+The phases are in order, but six things inside them are not one after another:
 
 - *The editor phase also downloads what the medium needs.*  The three checkouts
   and the wallpaper collection are cloned in subshells of their own and joined
   after GNU Emacs has compiled: an hour of every core and two minutes of network
   do not have to be an hour and two minutes, and a `git clone' wants the
   opposite of what `make -j' wants.
+- *The editor is compiled once and kept.*  `dist/image/emacs-build` is mounted
+  into the chroot at the directory the recipe builds in, so a second build of the
+  same master commit fetches, finds its objects compiled and runs an incremental
+  `make` - the hour is paid when Emacs' master has moved, not when this tree has.
 - *The rootfs tarball is compressed by every core* (`xz -T0`), rather than by the
   single thread `tar -J` hands it.  The artefact is a gigabyte and a half, and
   that is the difference between a quarter of an hour and a couple of minutes.
 - *The medium's squashfs* is `mksquashfs` at its default, which is already every
-  processor.
+  processor, in the compression `HEKS_IMAGE_SQUASHFS_COMPRESSION` names - xz
+  unless it says otherwise, and measured in the section above.
 - *The two installs share one cache.*  The rootfs build and the medium build
   install the same package list, and mklive caches beside the script it runs
   from unless it is told otherwise: the medium is now handed
@@ -492,11 +579,10 @@ and the medium carries them when it was built after =maak xbps-build=.
 
 The desktop's programs and the task runner are packages this repository builds.
 Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, Lambdock and Maak each ship a
-template in their own trees - =packaging/voidlinux/template= for the ones that
-live there - and Void's own repositories carry none of the programs
-(lambdock is there at an older release, which is not the one this desktop is
-written against, and the rest are not there at all).  So this repository keeps the
-copies it builds, and Debian's too:
+template here, under =packaging/void/<name>/template=, and Void's own
+repositories carry none of the programs (lambdock is there at an older release,
+which is not the one this desktop is written against, and the rest are not there
+at all).  So this repository keeps the copies it builds, and Debian's too:
 
 | Package     | Void template                            | Debian packaging                        | What it is                                                    |
 |-------------+------------------------------------------+-----------------------------------------+---------------------------------------------------------------|
@@ -518,16 +604,15 @@ time - a few hundred megabytes of base Void - runs @command{xbps-src pkg} once p
 package, and copies what came out into =dist/xbps=.  xbps-src refuses to run as
 root, so the task asks for no password: the builds happen inside the namespace it
 makes for its own chroot.
-=maak install-collection= installs the three the desktop needs from there with
-xbps, which is what makes them packages: xbps upgrades and removes them with the
-rest of the machine.
+=maak install-collection= installs the nine from there with xbps, which is what
+makes them packages: xbps upgrades and removes them with the rest of the machine.
 
 =maak image= then installs =dist/xbps/*.xbps= into the target with
-@command{xbps-install}, before =config.sh= runs: the three programs are on the
+@command{xbps-install}, before =config.sh= runs: the nine programs are on the
 medium and in the system the medium installs, and xbps upgrades them with the
 rest of the distribution.  Nothing is written into the account's home to keep a
 store out of the way any more, because there is nothing to keep out of the way:
-none of the three is on the Nix list.
+none of them is on the Nix list.
 
 =maak deb-build= is the same packaging for Debian: it reads the same four fields
 from each Void template - =version=, =distfiles= and the =checksum= that names the
@@ -537,7 +622,7 @@ archive - verifies the digest before it unpacks anything, drops
 release a machine gets, because there is one declaration and two recipes that read
 it.
 
-=maak image= builds =dist/xbps= itself when it is empty, so the collection's four
+=maak image= builds =dist/xbps= itself when it is empty, so the collection's nine
 programs are on the medium and in the system it installs, by xbps, upgraded with
 the rest of the distribution.  A checkout with no void-packages tree stops the
 task before it starts, with the clone that fixes it: the machine a medium without
@@ -636,6 +721,9 @@ file cannot end up on an installed disk:
   every other service it enables.
 
 * Two honest limitations
+:PROPERTIES:
+:CUSTOM_ID: two-honest-limitations
+:END:
 
 The live ISO does not run =config.sh=: =mklive.sh= cannot, and a medium has no
 way to know what should be rendered.  It boots to a session after
@@ -669,8 +757,8 @@ the ISO's own boot sector and an EFI System Partition image beside it, so a
 machine with EFI firmware boots it through EFI and an older one through the boot
 sector.  Writing it to a stick is the same either way - the =<version>= in the
 names below is the tag the build was rendered from, so it is whichever release
-you are looking at (=5.6.1=, say; a build that was not made from a tag carries
-the distance from the last one in its name):
+you are looking at: =5.7.0= for a build made from the tag, and one made after it
+carries the distance from the last tag in its name:
 
 #+begin_src shell
   # write the live image to a stick
@@ -691,7 +779,10 @@ path, which is what the last screenshot in a "no EFI environment detected"
 console shows.
 #+end_quote
 
-Once it is up, one command installs it:
+The installer is already on the console when the medium finishes booting - Void's
+tty1 getty is parked and a service of the medium's starts =heks-install= there.
+From another console (@kbd{Ctrl+Alt+F2}), or after quitting it, the same command
+starts it again:
 
 #+begin_src shell
   sudo heks-install
@@ -699,28 +790,38 @@ Once it is up, one command installs it:
 
 * Installing the rootfs on an encrypted disk
 
-The rootfs is unpacked into the mounted =@= subvolume of a LUKS2 volume.
-[[file:installation.org::#full-disk-encryption][The installation guide]] has
-the partition, =cryptsetup=, BTRFS and GRUB commands; only the payload differs:
+The rootfs is unpacked into the mounted layout of a LUKS2 volume:
+[[file:installation.org::#full-disk-encryption][the installation guide]] has the
+partition, =cryptsetup= and BTRFS commands.  Only the payload differs, and it
+differs in one way: the tarball *is* a finished system, so there is no
+=xbps-install= to run.  Mount the whole layout, not just the root - the payload
+carries the home directory and the snapshots live on subvolumes of their own:
 
 #+begin_src shell
   sudo cryptsetup open /dev/sdX3 cryptroot
   sudo mount -o compress=zstd,noatime,subvol=@ /dev/mapper/cryptroot /mnt
-  sudo mkdir -p /mnt/boot /mnt/boot/efi
+  sudo mkdir -p /mnt/boot/efi /mnt/home /mnt/.snapshots
   sudo mount /dev/sdX2 /mnt/boot
   sudo mount /dev/sdX1 /mnt/boot/efi
+  sudo mount -o compress=zstd,noatime,subvol=@home /dev/mapper/cryptroot /mnt/home
+  sudo mount -o compress=zstd,noatime,subvol=@snapshots /dev/mapper/cryptroot /mnt/.snapshots
   sudo tar -xpf dist/image/heks-linux-<version>-rootfs.x86_64.tar.xz -C /mnt
 #+end_src
 
-The tarball's =/boot= files land on the boot partition because it is mounted
-first.  Then enter the chroot, write the same three files the guide describes -
-=/etc/fstab=, =/etc/default/grub= and =/etc/dracut.conf.d/10-crypt.conf= - and
-install GRUB:
+What is left is the three files that describe *this* disk rather than the one
+the payload was built for, and each of them is the installation guide's block:
+=/etc/fstab=, the =rd.luks.uuid= and =root= line in =/etc/default/grub=, and
+=/etc/dracut.conf.d/10-crypt.conf=.  =blkid= prints the identifiers they need,
+and there is one difference from the guide worth knowing: the payload already
+carries =/etc/default/grub= (the five-second menu, the theme and
+=plymouth.enable=0=) and =/etc/dracut.conf.d/99-heks.conf=, so this is the file
+to *edit* rather than replace.  Then GRUB, and the initramfs:
 
 #+begin_src shell
   for tree in proc sys dev; do sudo mount --rbind /$tree /mnt/$tree; done
   sudo cp /etc/resolv.conf /mnt/etc/
   sudo chroot /mnt /bin/bash
+  # /etc/fstab, /etc/default/grub and /etc/dracut.conf.d/10-crypt.conf here
   grub-install --target=x86_64-efi --efi-directory=/boot/efi \
       --bootloader-id=void
   grub-mkconfig -o /boot/grub/grub.cfg
@@ -729,10 +830,17 @@ install GRUB:
 #+end_src
 
 The image carries =cryptsetup=, =btrfs-progs=, GRUB and the EFI tools, so the
-chroot needs no network for them; =xbps-reconfigure= is what regenerates the
-initramfs with the crypt module.  The guide's layout asks for the passphrase
-once, in the initramfs, and keeps =/boot= on its own unencrypted partition
-because Void's GRUB 2.12 cannot read an Argon2 volume.
+chroot needs no network for them; =xbps-reconfigure -fa= is what regenerates the
+initramfs with the crypt module in it.  The guide's layout asks for the
+passphrase once, in the initramfs, and keeps =/boot= on its own unencrypted
+partition because Void's GRUB 2.12 cannot read an Argon2 volume.
+
+One thing this path does that the wizard's does not: it leaves the machine's own
+identity as the payload was built with it - the hostname, the clock, the language
+and the keyboard are =heks-linux='s defaults.  =maak install-home-config= on the
+installed machine re-renders everything that reads them, and
+[[file:install-void.org][the step-by-step page]] is the same install with the
+account, the services and the login prompt spelled out.
 
 * Changing it
 

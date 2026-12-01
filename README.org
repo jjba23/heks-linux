@@ -86,7 +86,7 @@ the whole path is seven lines:
 git clone https://github.com/jjba23/heks-linux.git
 cd heks-linux
 guix pull --channels=channels.scm          # the pin, not "latest"
-guix install maak guile
+guix install maak
 maak install-xbps                          # what the distribution carries
 maak xbps-build && maak install-collection # shell, dock, reference - from packages
 maak home-reconfigure                      # render every file, start what is idle
@@ -141,7 +141,9 @@ maak image                                 # both artefacts, into dist/image
 
 There is a Debian medium as well, second class to the Void one: Debian's own
 live-build and Debian's own installer, with this desktop's packages and
-~heks-setup~ on the medium instead of a wizard or a finished desktop:
+~heks-setup~ on the medium instead of a wizard or a finished desktop.  It builds
+on Debian, and anywhere else with Podman or Docker, where its live-build runs in
+a Debian container:
 
 #+begin_src shell
 maak image-debian                          # one ISO, into dist/image-debian

@@ -3,365 +3,513 @@
 
 [[file:../README.org][← Back to the README]]
 
-Void is the distribution this tree is written on and the one every task here is
-tested against: runit at the bottom, xbps at the door, no daemon nobody asked
-for.  This page is the whole install by hand, from a Void that has just booted
-to a session with Heks' bar, dock and palette on it - six steps, each one
-something you can check before the next.
+The whole install by hand on a machine that already runs Void Linux: the steps in
+the order a person checks them, each one ending in a command whose answer says
+whether it worked.  [[file:installation.org][The installation guide]] is the same
+install with the reasoning; [[file:install-debian.org][the Debian page]] is the
+same sequence in Debian's words.
 
-If you are on Debian instead, [[file:install-debian.org][the Debian page]] is the
-same install in Debian's own words, and [[file:installation.org][Installation]] is
-the map with the requirements every target shares.
+Almost everything here is installed by ~xbps~, from Void's own repositories or
+from packages this repository builds.  Guix has one job on the machine, and the
+next section is what it is and why nothing else needs it.
 
-#+begin_quote
-*The short version,* for a Void machine that already has Guix: clone, pin the
-channels, ~guix install maak guile~, ~maak install-xbps~, ~maak xbps-build~ and
-~maak install-collection~ for the desktop's programs, the dock and the keyboard window,
-~maak home-reconfigure~.  The six steps below are that, explained, with the two
-things that go wrong on a fresh machine and what they look like.
-#+end_quote
+Every command runs from the root of the checkout, after step 4.
 
-* Installation, step by step
+* What this page assumes
 
-** 1. Install GNU Guix
-
-Guix is GNU's reproducible functional package manager. You can install it
-system-wide with the official script.
-
-The script downloads with =wget= and checks what it downloaded with =gpg=, and
-it stops when either is missing.  ~maak install-xbps~ installs both (=gnupg= is
-the package =gpg= belongs to); otherwise:
+| *Assumption*             | *How to check it*                                        |
+|--------------------------+----------------------------------------------------------|
+| Void Linux, glibc        | ~cat /etc/os-release~ says ~NAME="Void"~, not ~-musl~     |
+| A full install           | ~xbps-query -l~ lists a few hundred packages, not a dozen |
+| An account in =wheel=    | ~id -nG~ lists ~wheel~                                   |
+| A network                | ~ping -c1 repo-default.voidlinux.org~                    |
+| Room                     | ~df -h /~ has ~15 GiB free: the editor's build tree is a few gigabytes and is kept |
 
 #+begin_src shell
-sudo xbps-install wget gnupg
+  cat /etc/os-release
+  id -nG
+  df -h /
+  ping -c1 repo-default.voidlinux.org
 #+end_src
 
+=musl= is refused by this tree's build and unsupported here: the collection's
+programs are packages built against glibc and the desktop's Flatpaks are
+glibc-only.  On =aarch64= everything below is the same, with ~x86_64~ spelled
+~aarch64~ in the two file names.
+
+* Where the software comes from
+
+Three layers, and a first install is easiest when they are kept apart:
+
+| *Layer*                       | *What it is*                                                  | *Installed by* |
+|-------------------------------+---------------------------------------------------------------+----------------|
+| Void's own packages           | the session, the compositors, the login prompt, the toolchain, the fonts Void carries | ~xbps~, through ~maak install-xbps~ |
+| This repository's packages    | Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, Lambdock and maak - built here, from =packaging/void/~ | ~xbps~, through ~maak xbps-build~ and ~maak install-collection~ |
+| The editor                    | GNU Emacs from master, compiled into =/usr/local=             | ~maak install-emacs~ |
+| The pinned Guile environment  | ~guile-scriba~, ~guile-json~, ~guile-gcrypt~ and the pinned ~maak~, which nothing else packages | Guix, once, for the reasons below |
+
+Guix is *not* how the desktop is installed: no program of the session comes from
+a store.  It is what this tree's own code runs in - every render and every task
+reads the modules =channels.scm= pins, and a render that ran on a distribution's
+Guile instead would be a render of a different program - so a machine installs
+Guix once and the ~maak~ from it, and that is the whole of Guix's job.
+
+Nix is *not* part of this install.  It is a second store for the development
+tooling ([[file:guides.org][the guides]] cover it), the desktop does not need it,
+and a first install that skipped it loses nothing.
+
+* 1. The machine's own packages
+
+Four things before anything else, because the steps after them clone, verify and
+render with them - and Void's base carries none of the four:
+
 #+begin_src shell
-cd /tmp
-wget https://guix.gnu.org/guix-install.sh
-chmod +x guix-install.sh
-sudo su
-./guix-install.sh
+  sudo xbps-install -Suy
+  sudo xbps-install -y curl git gnupg glibc-locales
 #+end_src
 
-Answer *yes* when the script asks about downloading pre-built package binaries,
-unless you really want to build every package from source.
+=glibc-locales= is Void's own and is what gives the account a UTF-8 locale: without
+it the session's text is bytes and the fonts draw boxes.  ~sudo~ comes with the
+system; on a machine without it, a root shell and ~xbps-install -y sudo~ is the
+first line.
 
-If the script asks you to import a signing key, run the command it prints. It
-will look like this:
+Check: ~command -v git curl gpg~ prints three paths, and
+~locale -a | grep -c UTF-8~ is not zero.
 
-#+begin_example
-wget 'https://sv.gnu.org/people/viewgpg.php?user_id=XXXXX' -qO - | sudo -i gpg --import -
-#+end_example
+* 2. GNU Guix, for the pin
 
-Then run the installer again:
+Guix's installer is a script from the project's own repository.  It verifies its
+own signature, and ~bash -n~ catches a truncated download before it runs as root:
 
 #+begin_src shell
-./guix-install.sh
+  cd /tmp
+  curl -fsSL --connect-timeout 10 \
+      https://git.savannah.gnu.org/cgit/guix.git/plain/etc/guix-install.sh \
+      -o guix-install.sh
+  bash -n guix-install.sh
+  chmod +x guix-install.sh
+  sudo ./guix-install.sh
 #+end_src
 
-Recommended answers:
-
-- Discover substitute servers on the local network: *yes*.
-- Permit downloading pre-built binaries from the project's build farms: *yes*.
-- Customize your Bash prompt for Guix: *yes* (you can replace it later).
-
-After the installer finishes, reboot.
-
-The installer knows how to enable its daemon only where there is an init system
-it recognises, and Void's is not one of them: it stops or warns at init
-detection.  The daemon needs a runit service of its own: this is the one the
-image writes, with the command line the installer would have used.
+The installer does not know runit, so its daemon is a service of the machine's
+own.  Write it, start it, and remember why it has to be running: every step after
+this one asks it something.
 
 #+begin_src shell
-sudo install -d /etc/sv/guix-daemon
-sudo tee /etc/sv/guix-daemon/run >/dev/null <<'EOF'
+  sudo install -d /etc/sv/guix-daemon
+  sudo tee /etc/sv/guix-daemon/run >/dev/null <<'EOF'
 #!/bin/sh
 exec /var/guix/profiles/per-user/root/current-guix/bin/guix-daemon \
     --build-users-group=guixbuild \
     --substitute-urls="https://ci.guix.gnu.org https://bordeaux.guix.gnu.org"
 EOF
-sudo chmod +x /etc/sv/guix-daemon/run
-sudo ln -sfn /etc/sv/guix-daemon /etc/runit/runsvdir/default/
+  sudo chmod +x /etc/sv/guix-daemon/run
+  sudo ln -sfn /etc/sv/guix-daemon /etc/runit/runsvdir/default/
 #+end_src
 
-If Guix reports a missing system services database, point =/etc/services= at
-the copy your distribution ships.
-
-Add the Guix profile to your shell startup files if the installer did not:
+Put the profile on the PATH of every new shell:
 
 #+begin_src shell
-GUIX_PROFILE="$HOME/.guix-profile"
-. "$GUIX_PROFILE/etc/profile"
-
-export GUIX_LOCPATH="$HOME/.guix-profile/lib/locale"
+  printf '%s\n' \
+      'GUIX_PROFILE="$HOME/.guix-profile"' \
+      '[ -f "$GUIX_PROFILE/etc/profile" ] && . "$GUIX_PROFILE/etc/profile"' \
+      'export GUIX_LOCPATH="$GUIX_PROFILE/lib/locale"' \
+      >> ~/.bashrc
+  . "$HOME/.guix-profile/etc/profile" 2>/dev/null || true
 #+end_src
 
-** 2. Clone Heks and pin the channels
+Check: ~sudo sv status guix-daemon~ says ~run~, and a new shell answers ~command
+-v guix~.  A machine that answers ~guix: command not found~ has the profile lines
+in the wrong file: a login shell reads =~/.bash_profile=, and Void's skeleton does
+not source =~/.bashrc= from it.
+
+* 3. The checkout, and the pin
 :PROPERTIES:
 :CUSTOM_ID: pinned-channels
 :END:
 
-#+begin_src shell
-git clone https://github.com/jjba23/heks-linux.git
-cd heks-linux
-
-guix pull --channels=channels.scm
-hash guix
-sudo sv restart guix-daemon
-sudo sv status guix-daemon
-#+end_src
-
-Treat ~channels.scm~ as a lock file: it pins the Guix revision that the project
-is known to work with. Updating is then a deliberate act, not an accident. Run
-~maak update-guix~ when you want to pull the pinned channels, upgrade the
-packages, and garbage-collect.
-
-The same file pins a second channel, [[https://github.com/jjba23/guix-jointhefreeworld][jointhefreeworld]], which carries the
-newest release of the collection this desktop is built from: =maak=, =veritas=,
-=scriba=, =kracht=, =hygguile=, =ggg=, =sift= and the Emacs packages. Because it
-comes after =guix= in the list, its packages take precedence over the copies in
-Guix itself, so ~guix install maak~ and every manifest entry get the latest
-release rather than whatever Guix imported last. ~manifest.scm~ no longer
-defines =guile-veritas= by hand for that reason; it imports
-~(jointhefreeworld packages guile)~ and ~(jointhefreeworld packages
-applications)~ instead, so the version is bumped once, in the channel.
-
-That is also why ~guix pull --channels=channels.scm~ comes before anything
-else: the pull installs the channel's modules into the Guix profile, and that
-is where ~guile~, ~maak test~ and the module renderer find
-~(jointhefreeworld packages applications)~.  On a profile that was pulled
-without this file, the same commands stop at =no code for module
-(jointhefreeworld packages applications)=.
-
-Guix also only pulls a channel that carries an introduction if it is one of
-your *trusted* channels: those in =~/.config/guix/trusted-channels.scm=, or
-else the channels the running guix already has.  A guix pulled before this
-channel existed therefore warns =channel 'jointhefreeworld' is not trusted=
-on the first pull (the pull still happens).  ~maak guix-pull~ writes that file
-as a copy of ~channels.scm~ first; by hand it is one line:
+Heks is not a released package: it is this repository, pinned to the channels its
+=channels.scm= names, so "the version I installed" and "the version you installed"
+are the same Guile modules.
 
 #+begin_src shell
-install -D -m 644 channels.scm ~/.config/guix/trusted-channels.scm
+  cd ~
+  git clone https://github.com/jjba23/heks-linux.git
+  cd heks-linux
+
+  install -D -m 644 channels.scm ~/.config/guix/trusted-channels.scm
+  guix pull --channels=channels.scm
+  hash guix
+  sudo sv restart guix-daemon
 #+end_src
 
-On a distribution that keeps its CA bundle where OpenSSL does not look - a
-=/etc/ssl/ca-bundle.pem= rather than =/etc/ssl/certs/ca-certificates.crt= - a
-fetch stops at
-=guix time-machine: fout: Git-fout: the SSL certificate is invalid= before a
-single object moves.  Guix links its Git support against OpenSSL, whose
-compiled-in trust store is its own store directory and therefore empty, so
-libgit2 falls back to a path this system does not have.  [[file:../maak.scm][maak.scm]]
-exports =SSL_CERT_FILE= and =GIT_SSL_CAINFO= when it loads, picking whichever
-bundle the machine has, so every task that runs in the pinned shell — and
-~maak guix-pull~ itself — fetches normally; an =SSL_CERT_FILE= you exported
-first is left alone.
+=trusted-channels.scm= is what tells Guix that this account trusts a channel with
+an introduction: without it the pull stops with a warning about a channel it
+cannot authenticate, and everything after this step runs a Guix that is not the
+pinned one.
 
-** 3. Install Maak and Guile
+Check: ~guix describe~ names the channels =channels.scm= pins.
+
+* 4. Maak, the runner
+
+One Guix package, because it is the program that knows where the pin is:
 
 #+begin_src shell
-guix install glibc-locales maak guile
+  guix install maak
 #+end_src
 
-Maak's config tasks wrap themselves in the project's manifest through
-~time-machine-manifest-shell~, so ~maak compile~ and ~maak test~ work from the
-repository root without you entering a shell manually.
+Nothing else is installed from the store.  The =guile= the next steps use comes
+from Void, in step 5, and it is the distribution's own 3.0.
 
-** 4. Install the desktop packages
+Check: ~maak --list | head~ prints tasks.
+
+* 5. The desktop's packages
+
+One task, one list, and ~xbps~ does the installing.  ~maak install-xbps~ is the
+whole of what Void contributes: the session, the login prompt, the log, the
+fallback bar, the capture stack, the command line, the fonts and the toolchain:
 
 #+begin_src shell
-maak install-xbps
+  sudo xbps-install -S            # the index, which install-xbps does not refresh
+  maak install-xbps
 #+end_src
 
-This installs the system packages Heks expects: the session and what it needs
-to draw (Niri, Kitty, the Wayland portals, PipeWire, NetworkManager), the greetd
-login prompt, the capture and audio programs, Emacs, a small command line, and
-the development tools its own tasks use - gcc, llvm (which carries clang, clangd
-and lldb), rust and cargo, gradle, guile, git, pandoc, nix and podman - plus the
-fonts Void carries: Source Serif 4, DejaVu, Liberation, and Noto with its emoji
-and CJK faces.  It also carries what every desktop assumes and a curated list has
-to say out loud: ~xdg-utils~ for the launcher's ~xdg-open~, ~xdg-user-dirs~ for
-the directories the session names, and ~zip~ and ~unzip~ beside ~7zip~.  It is not the
-whole workstation: the debugging and profiling tools, the database clients and
-the Lisp and JVM toolchains are not on it, so add them with ~xbps-install~ when
-you want them.  The list lives in ~src/heks-linux/packages/xbps.scm~ and is meant
-to be read and edited.  It carries =void-repo-nonfree=, so the same command is
-what enables Void's non-free tree on an existing machine: the microcode, the
-firmware a wireless card needs and the drivers main does not carry are
-available afterwards without a second step.
+| *Group*            | *What arrives, and why*                                                |
+|--------------------+------------------------------------------------------------------------|
+| the session        | dbus, elogind, polkit, rtkit, NetworkManager, PipeWire and WirePlumber, the portals, Mesa and its DRI drivers, niri, labwc, =xwayland-satellite=, swaybg, swayidle, kitty, the XDG tools, =guile= |
+| the login prompt   | greetd and tuigreet                                                    |
+| the log            | socklog, which is where every service's output goes                     |
+| the fallback bar   | Waybar, Rofi, mako and swaylock, for a machine without the collection    |
+| the capture stack  | grim, slurp, satty, wf-recorder, ffmpeg                                 |
+| the command line   | a pager, jq, ripgrep, fd, bat, htop, the archive tools                  |
+| the toolchain      | gcc, make, rust, cargo, git, curl, gnupg, podman, nix                  |
+| the fonts Void has | DejaVu, Liberation, Noto, Source Serif 4, Font Awesome 6, Nerd Font Symbols |
+| =void-repo-nonfree= | the repository, not a package: it makes the firmware a wireless card needs installable at all |
 
-Bálkr, gagn, Gná, hittir, kveld, loka, Skýla and Lambdock are not Void packages - no repository carries them
-- so this repository builds them: ~maak xbps-build~ puts their xbps-src templates
-(under ~packaging/void/~) into a void-packages checkout and builds three .xbps
-files into ~dist/xbps~, and ~maak install-collection~ installs them with xbps.
-They are then packages like any other: ~maak update~ upgrades them, xbps removes
-them, and nothing about a session starting depends on a store being up.  The one
-build costs a checkout of void-packages and its masterdir; the section on
-[[file:void-image.org][the Void image]] says what that involves.
+Check: ~command -v niri labwc kitty greetd tuigreet guile~ prints six paths.
+
+Three things the list does not carry, and where they come from:
+
+- *Chrony*: ~sudo xbps-install -y chrony~.  A machine whose clock drifts fails
+  every certificate check, and the desktop's stores arrive over TLS.
+- *JuliaMono and Work Sans* are the faces the desktop names and no repository
+  packages.  The render falls back to what is installed;
+  [[file:configuration.org][the configuration page]] names the two parameters
+  that choose them.
+- *Nix* is on the list because the development tooling wants it, and nothing in
+  this install does: a machine that would rather not have a second store removes
+  it with ~sudo xbps-remove -R nix~ and keeps a working desktop.
+
+* 6. The collection's programs
+
+The bar, the cards, the notification daemon, the launcher, the night light, the
+lock screen, the wallpaper engine, the dock and the task runner are packages this
+repository builds - natively, for the machine's own package manager, so ~xbps~
+upgrades and removes them with the rest of the system:
 
 #+begin_src shell
-git clone --depth 1 https://github.com/void-linux/void-packages dist/void-packages
-maak xbps-build           # three packages into dist/xbps
-maak install-collection   # and onto this machine
+  git clone --depth 1 https://github.com/void-linux/void-packages dist/void-packages
+  maak xbps-build            # nine packages into dist/xbps
+  maak install-collection    # and onto this machine, with xbps
 #+end_src
 
-~maak install-lambdock~ is the same install plus the dock's configuration, for a
-machine that only wanted that half.
+~maak xbps-build~ refuses to run as root - the namespace it builds in is what
+makes that safe - and the first run bootstraps a masterdir, a few hundred
+megabytes of base Void that later builds reuse.
 
-Nix is not part of this step, and does not need to be installed at all unless
-you want the development tooling: ~maak install-nix-packages~ is the language
-servers and the debuggers, [[file:guides.org][the guides]] say what is there.
+Check: ~xbps-query -l | grep -E 'balkr|gagn|gna|hittir|kveld|loka|skyla|lambdock|maak'~
+lists nine packages, and ~command -v balkr hittir lambdock maak~ prints four
+paths.
 
-The login prompt is a service, and Void's own getty already owns the console it
-wants: enable =greetd=, write the two files =(heks-linux greeter)= renders
-where each program reads them, and stop the getty on tty1 - the gettys on the
-other consoles stay, so =Ctrl+Alt+F4= is still a login with a shell on it.
+* 7. The editor
+
+GNU Emacs from master, with native compilation, tree-sitter and the pure GTK
+build: ~maak install-emacs~ installs the build dependencies with ~xbps~, clones,
+compiles and installs into =/usr/local=.  About an hour of every core, and the
+only step on this page like that.
 
 #+begin_src shell
-sudo install -d -m 755 /etc/greetd /etc/tuigreet
-guile -L src -c '(display ((@ (heks-linux greeter) greetd-config)))' \
-  | sudo tee /etc/greetd/config.toml >/dev/null
-guile -L src -c '(display ((@ (heks-linux greeter) greeter-config)))' \
-  | sudo tee /etc/tuigreet/config.toml >/dev/null
-sudo ln -sfn /etc/sv/greetd /etc/runit/runsvdir/default/
-sudo rm -f /etc/runit/runsvdir/default/agetty-tty1
+  maak install-emacs
 #+end_src
 
-The prompt lists the sessions in =/usr/share/wayland-sessions=, and starts the
-one picked with =F3= by that entry's own =Exec= line.  Void's =niri= package
-ships an entry whose =Exec= is =niri-session=, which is a wrapper that hands the
-session to a service manager - on runit it finds none, prints what to use
-instead and exits.  So the entries are this tree's:
+The recipe stays on the machine as =~/.local/bin/heks-emacs-build~: ~maak
+rebuild-emacs~ is a fetch and a compile, ~maak emacs-status~ says which editor the
+shell finds, and ~maak uninstall-emacs~ puts the distribution's copy back.  A
+machine that would rather not wait runs ~sudo xbps-install -y emacs-gtk3~ instead
+and skips this step: the desktop does not require master, it is what the
+configuration is written for.
+
+Check: ~maak emacs-status~ names =/usr/local/bin/emacs= and a version like
+~31.0.50~.
+
+* 8. The account's groups, and the sudo rule
+
+~maak install-xbps~ installs =sudo= but not the rule that makes =wheel= mean
+anything, and the device groups are what a session opens its hardware with:
 
 #+begin_src shell
-sudo install -d -m 755 /usr/share/wayland-sessions
-for session in heks-niri.desktop heks-labwc.desktop; do
-  guile -L src -c "(display (cdr (assoc \"$session\" ((@ (heks-linux greeter) greeter-session-entries)))))" \
-    | sudo tee "/usr/share/wayland-sessions/$session" >/dev/null
-done
-sudo rm -f /usr/share/wayland-sessions/niri.desktop /usr/share/wayland-sessions/labwc.desktop
+  sudo usermod -aG wheel,video,audio,input,kvm,plugdev,socklog "$USER"
+  sudo install -m 440 /dev/stdin /etc/sudoers.d/10-heks-wheel <<'EOF'
+# /etc/sudoers.d/10-heks-wheel -- the medium writes this file; a hand install
+# writes the same one.  It is not NOPASSWD: sudo asks for the account's own
+# password, which is what makes this an administration right.
+%wheel ALL=(ALL:ALL) ALL
+EOF
+  sudo visudo -c
 #+end_src
 
-That last line is the same removal the image does in stage 1: one entry per
-session, and every entry's command works on this init system.  The floating
-session's own configuration is =(heks-linux labwc)=, rendered by ~maak
-home-reconfigure~; the image carries =labwc= already, and ~maak install-xbps~
-installs it on a machine that came from somewhere else.
+Check: ~sudo -k && sudo true~ asks for the password once and succeeds, and
+~visudo -c~ says =parsed OK=.  The groups take effect at the next login.
 
-Two things keep that prompt clean, and both are worth doing on a machine that
-did not come from the medium.  Void ships no syslog daemon, and the services
-Void ships all hand their output to one: =vlogger= is =syslog(3)=, and a machine
-with nothing listening on =/dev/log= throws every one of those lines away.  What
-reaches the console instead is the kernel's own printk and whatever logs through
-=/dev/kmsg= - and the console is exactly where greetd draws the prompt, so a
-driver's message about a USB port lands in the middle of it.  =socklog= gives
-every line a file and takes the kernel's messages off the screen:
+* 9. The login prompt
+
+greetd authenticates and tuigreet draws.  Both files are rendered by the module
+the medium renders them with, so a machine installed this way shows the prompt the
+medium shows.  They need nothing but Guile, which step 5 installed:
 
 #+begin_src shell
-sudo ln -sfn /etc/sv/socklog-unix /etc/runit/runsvdir/default/
-sudo ln -sfn /etc/sv/nanoklogd /etc/runit/runsvdir/default/
-guile -L src -c '(display ((@ (heks-linux logging) console-sysctl)))' \
-  | sudo tee /etc/sysctl.d/60-heks-console.conf >/dev/null
-sudo sysctl -p /etc/sysctl.d/60-heks-console.conf
+  sudo install -d -m 755 /etc/greetd /etc/tuigreet /usr/share/wayland-sessions
+  guile -L src -c '(display ((@ (heks-linux greeter) greetd-config)))' \
+      | sudo tee /etc/greetd/config.toml >/dev/null
+  guile -L src -c '(display ((@ (heks-linux greeter) greeter-config)))' \
+      | sudo tee /etc/tuigreet/config.toml >/dev/null
 #+end_src
 
-The logs are then under =/var/log/socklog/=, one directory per facility, read
-with ~svlogtail~ (or =less=) as root or as a member of the =socklog= group:
-
-| File                     | What is in it                                  |
-|--------------------------+------------------------------------------------|
-| =secure/current=         | authentication: PAM, =su=, =sudo=, and the login prompt's own answers |
-| =daemon/current=         | greetd, elogind and the other daemons that log with the daemon facility |
-| =kernel/current=         | the kernel's ring buffer, forwarded by =nanoklogd= |
-| =messages/current=       | everything at info and above, without the auth lines |
-| =errors/current=         | errors and worse, from every facility           |
-
-=socklog-unix= is the daemon on =/dev/log=, and =nanoklogd= is what forwards
-the kernel's ring buffer to it: glibc's =syslog(3)= files a kernel message under
-=LOG_USER=, so without it =kernel/current= would stay empty.  Both are
-restarted like any other runit service (~sudo sv restart socklog-unix~).  The
-sysctl file is what stops the kernel writing on the console; a machine whose
-console is a serial line somebody is watching can raise the first number in it,
-and =sudo dmesg= still reads the ring buffer (the kernel log is root's - see
-[[file:installation.org::#hardening][What the machine refuses]]).
-
-The prompt itself is tuigreet, and its own file is why a login does not report an
-authentication failure before anybody has typed anything: it enables the
-remembered name and *not* the user menu, because tuigreet 0.11.x sends two
-session requests when both are on and greetd refuses the second one.  If your
-own =/etc/tuigreet/config.toml= still carries a =[user_menu]= table, remove it,
-or the prompt will report =Authentication failed= on every boot and work on the
-second try.
-
-The same tree carries what the system calls itself.  Void's =base-files= owns
-both files, so the =os-release= symlink into =/usr/lib= is replaced rather than
-written through - an upgrade then rewrites the distribution's copy and leaves
-this one alone.
+The sessions the prompt offers are this tree's, and the commands are the ones that
+work on runit: niri's own =niri.desktop= runs =niri-session=, which looks for a
+service manager to hand the session to and exits when it finds none - so the
+entries are rendered here and the package's entry is removed:
 
 #+begin_src shell
-sudo rm -f /etc/os-release
-guile -L src -c '(display ((@ (heks-linux identity) os-release)))' \
-  | sudo tee /etc/os-release >/dev/null
-guile -L src -c '(display ((@ (heks-linux identity) issue)))' \
-  | sudo tee /etc/issue >/dev/null
+  for session in heks-niri.desktop heks-labwc.desktop; do
+      guile -L src -c \
+          "(display (cdr (assoc \"$session\" ((@ (heks-linux greeter) greeter-session-entries)))))" \
+          | sudo tee "/usr/share/wayland-sessions/$session" >/dev/null
+  done
+  sudo rm -f /usr/share/wayland-sessions/niri.desktop
 #+end_src
 
-** 5. Install Flatpak applications (optional)
+Check: ~grep Exec /usr/share/wayland-sessions/heks-*.desktop~ prints
+~niri --session~ and ~labwc~, and ~ls /usr/share/wayland-sessions/niri.desktop~
+finds nothing.
+
+* 10. The services that have to be running
+
+Nine services, and each one is something a session assumes:
+
+| *Service*         | *What stops without it*                                              |
+|-------------------+----------------------------------------------------------------------|
+| =dbus=            | everything that talks over the session bus: the bar's readings, notifications, portals |
+| =elogind=         | the seat and the session id; the power menu's =loginctl=             |
+| =polkitd=         | programs that ask the machine for permission                          |
+| =rtkit=           | audio threads that need realtime priority                             |
+| =NetworkManager=  | the network, and with it every store the desktop installs from        |
+| =chronyd=         | the clock, and with a wrong clock every TLS connection                |
+| =socklog-unix=, =nanoklogd= | the log every service writes to: without it a failing service's output goes nowhere |
+| =greetd=          | the login prompt                                                     |
 
 #+begin_src shell
-# flatpak is already in maak install-xbps
-maak install-flatpak   # registers the Flathub remote if it is missing
+  for service in dbus elogind polkitd rtkit NetworkManager chronyd \
+                   socklog-unix nanoklogd greetd; do
+      sudo ln -sfn "/etc/sv/$service" "/etc/runit/runsvdir/default/$service"
+  done
 #+end_src
 
-** 6. Reconfigure your home
+Void's tty1 getty has to be parked, because greetd draws on that console: two
+programs writing to one screen is no prompt at all.  The =down= file is what keeps
+it parked - =xbps-reconfigure -fa= re-links every getty whose =down= file is
+absent, and an upgrade that runs it would otherwise put a login prompt under the
+greeter's box:
 
 #+begin_src shell
-maak home-reconfigure
+  sudo touch /etc/sv/agetty-tty1/down
+  sudo rm -f /etc/runit/runsvdir/default/agetty-tty1
 #+end_src
 
-Then log out, and log back in: the prompt on the first console takes the
-account's name and password and starts =niri --session=.  If the session does
-not come up, =Ctrl+Alt+F4= is a plain login with a shell on it.
+Check: ~sudo sv status dbus elogind polkitd rtkit NetworkManager chronyd
+socklog-unix nanoklogd greetd~ says ~run~ for all nine.  The gettys on the other
+consoles stay, and that is deliberate: @kbd{Ctrl+Alt+F4} is a shell when the
+session will not start.
 
-** When the login does not accept the password
+* 11. The machine's identity, and its hardening
+
+Four answers and four files.  The answers are the person's; the files are this
+tree's.
+
+#+begin_src shell
+  echo heks-linux | sudo tee /etc/hostname
+  printf '127.0.1.1 %s\n' heks-linux | sudo tee -a /etc/hosts
+  printf 'LANG=en_US.UTF-8\n' | sudo tee /etc/locale.conf
+  sudo ln -sfn /usr/share/zoneinfo/Europe/Lisbon /etc/localtime
+#+end_src
+
+The hostname, the language (=LANG= in =/etc/locale.conf=, with the =.UTF-8= that
+makes the session's text a character and not eight bits) and the timezone
+(=/etc/localtime= is a link into =/usr/share/zoneinfo=) are answers.  What the
+machine says it is, and the kernel settings this tree installs, are files:
+
+#+begin_src shell
+  sudo rm -f /etc/os-release
+  guile -L src -c '(display ((@ (heks-linux identity) os-release)))' \
+      | sudo tee /etc/os-release >/dev/null
+  guile -L src -c '(display ((@ (heks-linux identity) issue)))' \
+      | sudo tee /etc/issue >/dev/null
+
+  sudo tee /etc/sysctl.d/60-heks-hardening.conf >/dev/null <<'EOF'
+# /etc/sysctl.d/60-heks-hardening.conf -- written by Heks-Linux.
+#
+# Kernel addresses and the kernel log are root's business: a program in user
+# space that can read either can usually turn a bug of its own into a working
+# exploit.
+kernel.kptr_restrict = 1
+kernel.dmesg_restrict = 1
+
+# No routing advice from the wire, and a SYN flood does not exhaust the queue.
+net.ipv4.tcp_syncookies = 1
+net.ipv4.conf.all.accept_redirects = 0
+net.ipv4.conf.default.accept_redirects = 0
+net.ipv4.conf.all.send_redirects = 0
+net.ipv4.conf.default.send_redirects = 0
+net.ipv6.conf.all.accept_redirects = 0
+net.ipv6.conf.default.accept_redirects = 0
+
+# A privacy address that changes, so a machine is not the same address on every
+# network it joins.
+net.ipv6.conf.all.use_tempaddr = 2
+net.ipv6.conf.default.use_tempaddr = 2
+
+# A link in a world-writable directory is not a handle on somebody else's file.
+fs.protected_symlinks = 1
+fs.protected_hardlinks = 1
+EOF
+  sudo sysctl --system
+#+end_src
+
+Two of those files the medium writes itself, from ~(heks-linux image)~: the rule
+in step 8 and this sysctl drop-in.  A hand install writes the same two, and the
+only thing to keep in step with a future version of this tree is their text -
+which is why they are here as files and not as a render: the module that owns
+them reads the tree's logging library, and a first install has no reason to pull
+that in to print sixteen lines.
+
+Check: ~cat /etc/os-release~ names Heks, ~cat /etc/issue~ is the banner a console
+prints, and ~sysctl net.ipv4.tcp_syncookies~ says ~1~.
+
+* 12. Render the home
+
+Every file the session reads - the compositor's, the bar's, the launcher's, the
+lock screen's, the toolkit's - is rendered by one task, into the account that runs
+it:
+
+#+begin_src shell
+  maak home-reconfigure
+#+end_src
+
+This is the tree's own program running in the environment step 2 pinned, which is
+the whole reason Guix is on the machine.
+
+Check: ~ls ~/.config/niri/config.kdl ~/.config/balkr/settings.scm
+~/.config/hittir/settings.scm~ lists three files, and =~/.config/heks-linux/= is
+where a machine's own answers go: anything set there wins over the defaults the
+next time the render runs.
+
+* 13. Log in
+
+#+begin_src shell
+  sudo reboot
+#+end_src
+
+Log in with the account and its password, press @kbd{F3} for the session list, and
+pick *Heks Niri*.  The bar is on top, the dock at the bottom, and @kbd{Super}
+opens the launcher.
+
+Three checks worth making in the first session:
+
+#+begin_src shell
+  niri --version                       # the compositor that was installed
+  xbps-query -l | grep -c heks         # the collection is a package, not a copy
+  printf 'DISPLAY=%s\n' "${DISPLAY:-unset}"   # empty: no Xwayland in the way
+#+end_src
+
+[[file:keybindings.org][The keybinding page]] is the list, and @kbd{Super+Shift+/}
+shows the same list from the session.
+
+* When it does not work
+
+** The login prompt never appears
 :PROPERTIES:
 :CUSTOM_ID: login-refused
 :END:
 
-If the prompt says *Authentication failed* and a console login is refused as
-well - the same password you set - then the account has no password at all: the
-image builds it locked, and the installer is what sets the one you typed.  That
-was a real bug here, not a typing mistake: shadow's =chpasswd= walks PAM unless
-it is told a crypt method, and Void gives =chpasswd= the =chage= stack, whose
-password line is =pam_permit= - the call reports success and writes nothing.  So
-the account kept the locked hash from the image and no console would take it.
-=heks-install= now writes the hash with =chpasswd -c SHA512= (the way Void's own
-live scripts write theirs), and the installed system carries shadow's own
-=/etc/pam.d/chpasswd=.
-
-Nothing on the disk is lost, and there is no need to install again.  Open the
-disk from the medium and set the password - the layout is the one
-[[file:installation.org::#full-disk-encryption][Full disk encryption]] describes, so adjust the device
-names:
+greetd is running and the console shows a login prompt instead, or a black screen:
+a getty that was re-linked over greetd, which is what an upgrade that runs
+~xbps-reconfigure -fa~ does when the =down= file is missing.
 
 #+begin_src shell
-  sudo cryptsetup open /dev/sdX3 cryptroot
-  sudo mount -o compress=zstd,noatime,subvol=@ /dev/mapper/cryptroot /mnt
-  sudo mount /dev/sdX2 /mnt/boot
-  for tree in dev proc sys; do sudo mount --rbind /$tree /mnt/$tree; done
-  sudo chroot /mnt /bin/bash
-  passwd <your-name>
-  exit
+  ls /etc/runit/runsvdir/default/             # agetty-tty1 must not be here
+  sudo touch /etc/sv/agetty-tty1/down
+  sudo rm -f /etc/runit/runsvdir/default/agetty-tty1
+  sudo sv restart greetd
 #+end_src
 
-=passwd= works on any Void machine; its PAM stack is a real one.  If it is not
-there, say the same thing with =chpasswd=, which needs the crypt method spelled
-out:
+If the prompt appears and the password is refused, the account is the problem and
+not the session: ~passwd~ from another console (@kbd{Ctrl+Alt+F4}) is the fix.
+Void's =chpasswd= stack authenticates the old password first, and an account
+whose password is being set for the first time has not got one, so run =passwd=
+as root:
 
 #+begin_src shell
-  printf '%s:%s\n' <your-name> 'the password' | chpasswd -c SHA512
+  sudo passwd <your-account>
 #+end_src
 
-Then unmount, =cryptsetup close cryptroot=, and boot the machine again.  The
-account is in the =wheel= group, so =sudo= works from the first login.
+** The prompt accepts the login, and the session is black
 
+The compositor started and drew nothing, which is a renderer or a seat:
+
+| *Symptom*                     | *What it is*                                              |
+|-------------------------------+------------------------------------------------------------|
+| Back to the prompt, no message | niri could not open a renderer: ~sudo xbps-install -y mesa mesa-dri~ and log in again |
+| =unable to create backend=     | the session started without a seat: ~sudo sv status elogind~, and =video= in ~id -nG~ |
+| The session starts with no bar | ~xbps-query -l | grep balkr~: the collection is step 6, and a session without it draws Waybar instead |
+| Windows open but no text       | the fonts: ~fc-list | grep -ci juliamono~ is 0 until the face is installed by hand |
+| Every TLS connection fails     | the clock: ~sudo sv status chronyd~; there is no ~timedatectl~ on this machine, ~date~ is |
+| ~maak~ says a task does not exist | a ~maak~ that is not step 4's: ~command -v maak~ and ~maak --version~ |
+
+~journalctl~ is not on Void either: the log is in =/var/log/socklog/=, one
+directory per service, and ~tail -f /var/log/socklog/everything/current~ is the
+whole machine's.
+
+* Updating, and going back
+
+#+begin_src shell
+  maak update              # xbps, Flatpak, Nix and Guix, in parallel
+  maak check-updates       # the same, changing nothing
+#+end_src
+
+What is updated how, which is what "going back" depends on:
+
+| *Piece*                     | *Moved by*                          | *Undone by*                     |
++-----------------------------+-------------------------------------+---------------------------------+
+| Void's packages              | ~sudo xbps-install -Suy~ (or ~maak update-xbps~) | ~sudo xbps-install -Syu~ after a repository is pinned back |
+| the collection's programs    | a new ~maak xbps-build~ + ~maak install-collection~ | ~sudo xbps-remove -R balkr~ and the rest |
+| the desktop's files          | ~maak home-reconfigure~              | ~git -C ~/heks-linux pull~ then re-render, or a checkout at the old tag |
+| the editor                   | ~maak rebuild-emacs~                 | ~maak uninstall-emacs~ (the distribution's copy answers next) |
+| the pinned environment       | ~guix pull --channels=channels.scm~  | the previous ~guix~ generation: ~guix package -l~ lists them |
+
+A machine that wants the distribution's editor back, with nothing else changed:
+
+#+begin_src shell
+  maak uninstall-emacs
+  sudo xbps-install -y emacs-gtk3
+#+end_src
+
+* Where to go next
+
+- [[file:installation.org][The installation guide]] is the same install with the
+  reasoning, the encrypted layout and what the installer does when it runs.
+- [[file:void-image.org][The Void medium]] is the build that puts all of this on
+  a disk, and what it carries that a hand install does not.
+- [[file:configuration.org][Configuration]] is the settings the render reads:
+  fonts, palettes, and the per-machine overrides in =~/.config/heks-linux/=.
+- [[file:troubleshooting.org][Troubleshooting]] is the longer list, including
+  the Debian-side failures and the channel pin that will not authenticate.

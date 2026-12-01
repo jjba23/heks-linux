@@ -69,12 +69,12 @@ are grouped below.
 | ~maak image-render~   | Write the void-mklive build into ~dist/image~. No root, no network.   |
 | ~maak image-check~    | Render, then parse every script with ~bash -n~, without building it.  |
 | ~maak install-image-tools~ | Render, then copy ~heks-setup~, ~heks-render~, ~heks-install~ and ~heks-snapshot~ onto this machine. Root; no ISO. |
-| ~maak image~          | Build the installed rootfs and the live ISO into ~dist/image~.        |
+| ~maak image~          | Build the installed rootfs and the live ISO into ~dist/image~. [[file:void-image.org][The Void image]] has the stages, the caches and the compressions. |
 | ~maak image-debian-render~ | Write the live-build description into ~dist/image-debian~. No root, no network. |
-| ~maak image-debian-check~ | Render, then parse the configuration and the build script, without building them. |
-| ~maak image-debian~   | Build the Debian live medium into ~dist/image-debian~, with its checksum. Debian's live-build; root. |
+| ~maak image-debian-check~ | Render, then parse the configuration and both build scripts, without building them. |
+| ~maak image-debian~   | Build the Debian live medium into ~dist/image-debian~, with its checksum. Debian's live-build, here or in a Debian container; root. [[file:debian-image.org][The Debian medium]] has the stages. |
 | ~maak images~         | Build both media at once, in one root shell: two builds share the cores, so the hour is one hour. |
-| ~maak image-clean~    | Unmount and delete what an interrupted build left, and keep the artefacts. |
+| ~maak image-clean~    | Unmount and delete what an interrupted build left, and keep the artefacts and the caches. |
 
 Two artefacts come out of one package list and one payload:
 ~heks-linux-<version>-rootfs.<arch>.tar.xz~, the installed system that unpacks

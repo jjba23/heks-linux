@@ -37,25 +37,47 @@ not carry it: Guix is several gigabytes and the render is an hour of builds on a
 machine that has just been installed, and both belong to the machine rather than
 to the medium.  The Void medium avoids the download by carrying the
 checkout; this one leaves the checkout to ~heks-setup~, which clones it when it
-is missing - so the command on the Debian page and the command on the medium are
-the same command.
+is missing.  A machine installed from the medium runs one command, and a machine
+that already had Debian runs the eleven steps of
+[[file:install-debian.org][the Debian page]]; both end in the same render, and
+the page says which of its steps ~heks-setup~ would have done.
 
 * Building it
 
-The build is Debian's tooling, so it runs on a Debian machine - or in a Debian
-container - with ~live-build~ installed:
+The build is Debian's tooling, which Debian provides and any system can run.  On
+a Debian machine, with ~live-build~ installed, it runs here; on every other
+system it runs in a Debian container, from the same description, through the same
+script, and leaves the same artefact:
 
 #+begin_src shell
-sudo apt-get install live-build
-maak image-debian         # the collection's packages, then the medium carrying them
+  # on Debian, live-build is all the build needs
+  sudo apt-get install live-build
+  # anywhere else, the engine the build runs live-build in
+  sudo zypper install podman
+  maak image-debian         # the collection's packages, then the medium carrying them
 #+end_src
 
-~maak image-debian~ renders the description into ~dist/image-debian~ first and
-checks it - every generated script parsed, the package list present - and then
-runs ~live-build~ through ~sudo~, because a build that debootstraps a chroot and
-mounts filesystems inside it needs root.  It runs ~maak deb-build~ before either
-of those when ~dist/deb~ is empty, so the medium carries its own bar, dock and
-runner without a step to remember.  What comes out is one artefact:
+~maak image-debian~ asks the machine rather than assuming it: where ~lb~ is on
+the ~PATH~ it runs ~build-iso.sh~, and where it is not it runs
+~build-iso-container.sh~, which is a Debian container of the suite the medium is
+for - ~debian:trixie~ - with ~live-build~ installed in it, ~dist/image-debian~
+mounted at the path it has on this machine, and the same ~build-iso.sh~ run
+inside it.  The container is privileged, because the build is what it is: it
+debootstraps a chroot, mounts filesystems inside it and writes a disk image.
+Either way it goes through ~sudo~, and either way what comes out is the
+description in ~dist/image-debian~ turned into one ISO.
+
+~maak image-debian~ renders that description first and checks it - every
+generated script parsed, the package list present - and only then builds.  It
+runs ~maak deb-build~ before either of those when ~dist/deb~ is empty or older
+than the versions its changelogs name, so the medium carries its own bar, dock
+and runner without a step to remember.  That step is Debian's
+~dpkg-buildpackage~, which no other system has: on one of those the task says so
+in a line and builds the medium without them - the medium a tree that never ran
+~maak deb-build~ ships - and a ~dist/deb~ filled on a Debian machine is what the
+next build here picks up.
+
+What comes out is one artefact:
 
 #+begin_example
 dist/image-debian/heks-linux-<version>-debian-amd64.iso
@@ -66,27 +88,85 @@ dist/image-debian/heks-linux-<version>-debian-amd64.iso.sha256
 read, so a file's name says which release it is.  The checksum is written beside
 it and ~sha256sum -c~ reads it.
 
+** The stages, in order
+
+| *Stage*                  | *What happens*                                                        |
+|--------------------------+-----------------------------------------------------------------------+
+| 1. render                | the description into ~dist/image-debian~: ~auto/config~, the package list, the payload, the two build scripts |
+| 2. bootstrap             | ~lb config~ then ~debootstrap~ - the suite, from the mirror, into ~chroot/~ |
+| 3. chroot                | Debian's packages into ~chroot/~, then ~config/hooks/normal/0500-heks-emacs.hook.chroot~: **GNU Emacs from master**, about an hour |
+| 4. binary                | the live system, the kernel and initramfs, the squashfs, GRUB and the installer medium |
+| 5. artefact              | ~xorriso~ writes the ISO, ~build-iso.sh~ names it after this tree and writes its SHA-256 |
+
+Stage 3 is the whole of the build's wall clock.  Stages 2 and 4 are downloads and
+compression, and live-build has already chosen the cheap settings for them: the
+squashfs is ~mksquashfs~ at its own default (gzip, every core), the initramfs is
+gzipped, and the packages it downloads are cached.
+
+** What the build already saves, and what it cannot
+
+live-build caches its own work in the description's directory, and the build does
+not clear it: ~dist/image-debian/cache/~ holds the downloaded ~.deb~ files and the
+apt indices, and ~dist/image-debian/chroot/~ holds the bootstrapped suite.  A
+second build of the same suite fetches much less than the first, and deleting the
+directory is how you pay for the first build again.
+
+The description also tells live-build what not to download.  Two apt options are
+in ~auto/config~ for that reason:
+
+- ~--apt-source-archives false~ keeps it from fetching the archive's source
+  indices, which nothing on a medium that installs binary packages reads.
+- ~--apt-indices false~ keeps it from copying the binary ones into the image -
+  a download, a few dozen megabytes in the squashfs and a slower binary stage for
+  a list no machine installed from this medium uses: it runs ~apt-get update~
+  itself, and the quickstart's first line says so.
+
+What the build cannot save is stage 3.  GNU Emacs from master is compiled in the
+chroot, and the chroot is live-build's: nothing inside it survives a build, so a
+second medium compiles the editor again.  The Void medium is the one that keeps
+the build tree across runs ([[file:void-image.org][its page]] says how); this one
+pays the hour every time, and that is the honest price of the second-class
+medium.  A machine that only wants the desktop does not need the medium at all:
+[[file:install-debian.org][the Debian page]] is the same install without it.
+
+** When it stops
+
+| *Symptom*                                    | *What it is*                                                     |
+|----------------------------------------------+------------------------------------------------------------------+
+| =live-build is not installed=                 | Debian without ~lb~: ~sudo apt-get install live-build~.  Elsewhere this is a container and the message names the engine |
+| =neither podman nor docker is installed=      | the container path with no engine: install one, or ~lb~ on Debian |
+| a name in the apt list has left the release   | ~lb build~ says so by name; the fix is a line in ~src/heks-linux/image/debian.scm~ |
+| the build died and left filesystems mounted   | ~dist/image-debian~ is bind-mounted into a privileged container: ~maak image-clean~ unmounts what a dead build left |
+| nothing in the artefact directory changes     | the log is ~dist/image-debian/build.log~, and it is the whole of ~lb build~'s output |
+
+~maak image-debian-check~ is what to run first after changing anything: it
+renders the description and parses every script it wrote - ~sh -n~ on
+~auto/config~, on ~build-iso.sh~ and on ~build-iso-container.sh~ - without
+downloading a package.  That is also what CI does.
+
 Both media can be built at once, and that is how a release is made:
 
 #+begin_src shell
-sudo -v                   # once: the two builds share one root shell
-maak images
+  sudo -v                   # once: the two builds share one root shell
+  maak images
 #+end_src
 
 ~live-build~ and ~void-mklive~ share nothing but the machine - different tools,
 different directories, a mount namespace each - so the hour each spends compiling
 GNU Emacs is one hour rather than two.  ~maak images~ asks every check either
 build refuses to start without, for both, before either starts: the collection's
-packages current, ~live-build~ and ~void-mklive~ present, no mounts a dead build
-left behind, and room for two builds rather than one.
+packages current, an engine that can run the Debian build, ~void-mklive~ present,
+no mounts a dead build left behind, and room for two builds rather than one.  It
+is the Void half of that task that requires ~void-mklive~: ~maak images~ builds
+both mediums, and a machine that wants only this one runs ~maak image-debian~.
 
 The two halves are worth knowing separately, because the middle one is the part
 that surprises people:
 
 | *Task*                | *What it does*                                                     | *Root?* |
 |-----------------------+--------------------------------------------------------------------+---------|
-| ~maak image-debian-check~ | Renders the description and parses what it wrote. Nothing is downloaded. | No  |
-| ~maak image-debian~       | The same, then ~live-build~: a Debian release's worth of packages, a chroot of a couple of gigabytes, and the ISO. | Yes |
+| ~maak image-debian-check~ | Renders the description and parses what it wrote, without building.  | No  |
+| ~maak image-debian~       | The same, then ~live-build~ - here, or in a Debian container: a Debian release's worth of packages, a chroot of a couple of gigabytes, and the ISO. | Yes |
 
 * What the medium carries
 
@@ -94,22 +174,32 @@ that surprises people:
   needs to draw: the floating compositor, the Wayland portals, PipeWire,
   NetworkManager, the Mesa drivers, the greetd prompt, the capture stack,
   the command line, the toolchain and the fonts Debian carries.  It is the same
-  list ~maak install-apt~ installs, written into the build from one place - the
+  list ~maak install-apt~ installs plus ~sudo~ - a desktop's account is in
+  ~sudo~, a live user is nobody - written into the build from one place, so the
   medium and the Debian page cannot disagree about what a session is.  Niri is
   not in it because Debian 13 carries no Niri: the tiling session is built from
   its own repository on the installed machine, and
   [[file:install-debian.org::#debian-niri][the Debian page]] walks through it.
+- The login prompt, and the sessions it offers: ~/etc/greetd/config.toml~ and
+  ~/etc/tuigreet/config.toml~ rendered from the same modules the Void medium
+  renders them with, and one ~/usr/share/wayland-sessions/heks-*.desktop~ per
+  session.  Two things in them are Debian's rather than Void's: the account
+  greetd runs the prompt as is ~_greetd~, which is the one Debian's package
+  creates, where Void's is ~_greeter~; and the session behind the prompt is
+  LabWC, because Niri is not a package this medium could carry.  Niri is in the
+  list all the same, greyed out by the prompt until a machine builds it.
 - GNU Emacs from master, built in the chroot by a live-build hook that runs the
   same script the Void medium runs - so neither medium carries the release Debian
   packaged, and a machine installed from this one has native compilation,
   tree-sitter and the pure GTK build on its first boot.  The recipe stays on the
-  medium as ~/usr/local/lib/heks-linux/heks-emacs-build=, which is what
+  medium as ~/usr/local/lib/heks-linux/heks-emacs-build~, which is what
   ~maak rebuild-emacs~ runs.
 - ~heks-setup~, rendered for the init system this medium runs and reachable as
   ~/usr/local/bin/heks-setup~: it clones the pinned checkout if it is not there,
   installs Guix, pulls the pinned channels, renders the account's home, and says
-  which phase it is in.  Nix is installed by the same script when the machine
-  has it and skipped when it does not - the desktop does not need it.
+  which phase it is in.  It does not install Nix: it detects it, uses it when the
+  machine has it, and says in one line when it does not - the desktop's programs
+  are packages, not a store's.
 - ~heks-render~, the command that re-renders an account that is already set up.
 - The first login's own files, under ~/usr/local/lib/heks-linux/home~ and
   rendered by the same modules the Void payload renders them with: the
@@ -122,9 +212,10 @@ that surprises people:
 - The quickstart, and ~heks-help~ to read it - on a console, because this medium
   has no desktop to open a document in.
 - The collection's own .deb files, built by ~maak deb-build~ - which
-  ~maak image-debian~ runs itself when ~dist/deb~ is empty: they land in
-  ~/var/lib/heks/debs~ on the live root, so the machine installed from it can
-  ~apt-get install~ its bar and dock without a network.
+  ~maak image-debian~ runs itself when ~dist/deb~ is empty, on a machine that has
+  ~dpkg-buildpackage~: they land in ~/var/lib/heks/debs~ on the live root, so the
+  machine installed from it can ~apt-get install~ its bar and dock without a
+  network.
 - Debian's installer, carried on the medium for the reason the Void medium
   carries its own: the point of a medium is that it can put a system on a disk.
 
@@ -152,12 +243,18 @@ package Guix's installer builds through, and a Debian installed by Debian's
 installer has neither ~newuidmap~ nor ~newgidmap~ - so the three lines above are
 the whole prerequisite list.
 
-~heks-setup~ names each phase as it goes - the desktop's files, the network, the
-two stores, the desktop, the check at the end - and writes the whole record to
-~/var/log/heks-setup.log~.  It is safe to run again: every step asks for what it
-needs and does nothing when it is already there, and the files it copies from the
-medium never overwrite one the account has.  When it finishes, reboot, and
-the login prompt offers the session.
+~heks-setup~ names each phase as it goes - the desktop's files, the network,
+what the stores need, the stores themselves, the desktop, the check at the end -
+and writes the whole record to ~/var/log/heks-setup.log~.  It is safe to run
+again: every step asks for what it needs and does nothing when it is already
+there, and the files it copies from the medium never overwrite one the account
+has.  When it finishes, reboot, and the login prompt offers the session: *Heks
+LabWC* is the one that works on a Debian that has just been installed, and *Heks
+Niri* is listed and greyed out until Niri is built
+([[file:install-debian.org::#debian-niri][the Debian page]] is the step).  A
+machine whose prompt is the agreety one - a bare shell - is a machine installed
+from a medium older than this payload: give it the two files by hand, which is
+the same section of the Debian page.
 
 If you have a Debian machine already, you do not need the medium at all:
 [[file:install-debian.org][the Debian page]] is the same install by hand, with
@@ -182,6 +279,8 @@ Two honest limitations, in the spirit of the
 * Changing it
 
 Everything the build is comes from ~src/heks-linux/image/debian.scm~: the suite,
-the mirror, the archive areas, the package list and the payload.  Change one,
-run ~maak image-debian-check~, and read the rendered files in
-~dist/image-debian~ - they are what live-build will run.
+the mirror, the archive areas, the package list, the payload and the container
+the build runs in where live-build is not.  Change one, run
+~maak image-debian-check~, and read the rendered files in ~dist/image-debian~ -
+~build-iso.sh~ and ~build-iso-container.sh~ are what a machine will run, and one
+of the two is what builds the medium there.

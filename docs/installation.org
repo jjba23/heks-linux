@@ -29,8 +29,8 @@ palettes, the task deck - is the same on both.
 | *Requirement*              | *Why you need it*                                              | *How to get it*                                      |
 |----------------------------+----------------------------------------------------------------+------------------------------------------------------|
 | A GNU/Linux distribution   | Heks configures a running system; it is not a distro.          | Void Linux (glibc) is the official target; Debian 13 or newer is the second. |
-| Guile 3.0                  | The configuration language and runtime.                        | ~guix install guile~ or your package manager.         |
-| GNU Guix                   | Reproducible environments and pinned channels.                 | [[https://guix.gnu.org/][guix.gnu.org]]                                       |
+| Guile 3.0                  | The language the renderer is written in, and the one the guide's one-liners run. | your package manager (~guile~ on Void, ~guile-3.0~ on Debian); ~maak install-xbps~ installs it |
+| GNU Guix                   | The pinned environment the renderer and every task run in: it supplies ~guile-scriba~, ~guile-json~, ~guile-gcrypt~ and ~maak~, which no distribution packages.  It is not where the desktop's programs come from. | [[https://guix.gnu.org/][guix.gnu.org]], once |
 | Maak                       | The task runner that drives every install.                     | ~guix install maak~                                   |
 | Niri and Kitty             | The core Wayland session Heks targets.                         | ~maak install-xbps~ on Void, ~maak install-apt~ on Debian, or your package manager. |
 | Bálkr                      | The bar: readings, the overflow shelf and its clicks.          | ~maak install-collection~ for the program, then ~maak install-balkr~ for its settings; [[https://github.com/jjba23/balkr][its project page]] otherwise. |
@@ -43,7 +43,7 @@ palettes, the task deck - is the same on both.
 | Lambdock                   | The application dock.                                          | ~maak install-collection~ (the same packages; no distribution repository carries it). |
 | Fonts and icons            | The intended look: JuliaMono, Work Sans, Source Serif 4, Tela icons. | ~maak install-xbps~ for the fonts Void carries (Source Serif 4 is =font-adobe-source-serif-pro=), ~maak install-apt~ for the ones Debian carries, ~maak install-icon-files~ for the icons; JuliaMono and Work Sans have no package on either and are installed by hand. |
 | Optional: Emacs 30 PGTK    | The full Emacs-integrated experience.                          | Build from source or use your distro package.         |
-| Optional: Flatpak, Podman, Nix | Extra applications and development workflows.              | See the sections below.                               |
+| Optional: Flatpak, Podman, Nix | Extra applications and development workflows.  The desktop needs none of the three: Nix is the development tooling's second store and skipping it costs a first install nothing. | See the sections below. |
 
 #+begin_quote
 *Tip:* Void Linux with runit and xbps is the path this tree is tested against:
@@ -718,7 +718,7 @@ cd heks-linux
 
 guix pull --channels=channels.scm
 hash guix
-guix install maak guile
+guix install maak
 
 # the distribution's set: Niri, Kitty, the fonts and the tools
 maak install-xbps        # on Void
@@ -809,11 +809,11 @@ What is identical on both, and is most of the work:
 git clone https://github.com/jjba23/heks-linux.git
 cd heks-linux
 guix pull --channels=channels.scm          # the pin, not "latest"
-guix install maak guile
+guix install maak
 maak install-xbps                          # on Void: what the distribution carries
 maak install-apt                           # on Debian: the same, in Debian's names
 maak install-zypper                        # on openSUSE: the same, in zypper's names
-maak xbps-build && maak install-collection # on Void: the collection's three programs
+maak xbps-build && maak install-collection # on Void: the collection's nine programs
 maak home-reconfigure                      # every file, in one render
 #+end_src
 
@@ -822,8 +822,8 @@ The one line that changes is the package list, and the pages say why:
 | *Target*  | *The desktop packages* | *What that list does not carry*                                  |
 |-----------+------------------------+-------------------------------------------------------------------|
 | Void      | ~maak install-xbps~    | Bálkr, gagn, Gná, hittir, kveld, loka, Skýla and Lambdock - they are packages this repository builds (~maak xbps-build~), and ~rmpc~, ~wbg~ and the two faces, which no repository carries. |
-| Debian    | ~maak install-apt~     | The same three programs (~maak deb-build~), and ~rmpc~, ~wbg~, the two faces and the Void-only tools. |
-| openSUSE  | ~maak install-zypper~  | The same three programs (~maak rpm-build~), and the pieces openSUSE packages under another name or not at all, which ~src/heks-linux/packages/zypper.scm~ names one by one. |
+| Debian    | ~maak install-apt~     | The same nine programs (~maak deb-build~), and ~rmpc~, ~wbg~, the two faces and the Void-only tools. |
+| openSUSE  | ~maak install-zypper~  | The same nine programs (~maak rpm-build~), and the pieces openSUSE packages under another name or not at all, which ~src/heks-linux/packages/zypper.scm~ names one by one. |
 
 Nothing else about the install is per-distribution.  The renderer writes files
 into a home; which init system answers a question is read from the machine; and
