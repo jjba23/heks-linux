@@ -80,21 +80,44 @@ Adding a binding is an edit to the ~niri-bindings~ list, and
 * The LabWC session's own chords
 
 The floating session renders ~labwc-bindings~, and it carries Niri's chords
-where the action means the same thing there - ~W-t~, ~W-S-s~, ~W-l~, ~W-C-w~,
-the transport keys, the capture verbs.  These are the ones only it has, because
-a stacking compositor has verbs a tiling one does not:
+where the action means the same thing there - ~W-t~ and ~W-Return~, ~W-S-s~,
+~W-l~, ~W-C-w~, the transport keys, the capture verbs, and the editor and
+launcher chords (~W-/~, ~W-S-e~, ~W-S-t~, ~W-S-i~).  These are the ones only
+it has, because a stacking compositor has verbs a tiling one does not:
 
 | *Key*                          | *Action*                                     |
 |--------------------------------+----------------------------------------------|
 | ~W-1~ … ~W-4~                  | Go to that desktop                           |
 | ~W-Shift+1~ … ~W-Shift+4~      | Take the focused window to that desktop      |
+| ~W-PageUp/PageDown~            | Previous / next desktop                      |
+| ~W-Shift+PageUp/PageDown~      | Move the window to that desktop              |
 | ~W-Left/Right/Up/Down~         | Snap the window to that edge                 |
+| ~W-=~ / ~W--~                  | Widen / narrow the window by a tenth         |
+| ~W-Shift+=~ / ~W-Shift+-~      | Grow / shrink the window's height            |
 | ~W-f~                          | Maximise the focused window                  |
+| ~W-Shift+f~                    | Toggle fullscreen                            |
+| ~W-Shift+space~                | Stick the window to every desktop            |
+| ~W-Shift+d~ / ~W-Shift+a~      | Keep the window above / below the others     |
+| ~W-Shift+h~                    | Shade or unshade the window                  |
+| ~W-Shift+o~                    | Show or hide the window's decorations        |
+| ~W-Shift+k~                    | Toggle tearing                               |
+| ~W-Shift+m~                    | Toggle the magnifier                         |
+| ~W-d~                          | Show the desktop                             |
+| ~W-Escape~                     | Let the focused window take the keyboard     |
+| ~W-Tab~ / ~W-Shift+Tab~        | Cycle windows (LabWC's own switcher)         |
+| ~Alt+Tab~ / ~Alt+Shift+Tab~    | The same switcher, on LabWC's default chord  |
+| ~Alt+Space~                    | Open the focused window's menu               |
 | ~Alt+F4~                       | Close the focused window                     |
 | ~W-Shift+/~                    | Open the desktop menu                        |
-| ~W-Shift+b~                    | Shuffle the wallpaper                        |
+| ~W-Ctrl+b~                     | Show the next wallpaper picture              |
+| ~Ctrl+Alt+Left/Right/Up/Down~  | Focus the output in that direction           |
+| ~Ctrl+Alt+Shift+Left/Right/Up/Down~ | Move the window to that output         |
+| ~Ctrl+Alt+g~ / ~Ctrl+Alt+r~    | Small-region GIF / region recording          |
 
 The bar along the top is Bálkr, the same bar the Niri session wears: ~labwc.scm~
 starts the same programs and exports no session-specific preset variable.  It is
-the only bar this session starts - no dock - and its task reading comes from
-~wlr-foreign-toplevel-management~, which LabWC publishes through wlroots.
+the only bar this session starts - no dock - and its window list is Bálkr's
+~tasks~ reading, which comes from ~wlr-foreign-toplevel-management~, the
+protocol LabWC publishes through wlroots.  Click a window to focus it and
+middle-click to close it; the list is the dock's window tracking, kept on the
+bar.

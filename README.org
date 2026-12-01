@@ -234,6 +234,13 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
   [[https://www.gnu.org/software/emacs/][Emacs]] PGTK,
   [[https://sw.kovidgoyal.net/kitty/][Kitty]], and friends.
 - Rounded windows, soft shadows, spring-driven animations, and optional blur.
+- *Two sessions, one desktop.* [[https://github.com/YaLTeR/niri][Niri]]
+  scrolls and tiles;
+  [[https://labwc.github.io/][LabWC]] stacks and floats.  The same bar,
+  palettes, faces, launcher, notifications, capture and editor bridge run on
+  both, and the settings that differ - window rules, input, decorations - are
+  rendered from the same parameters.  The floating session keeps its window
+  list in the bar instead of a dock.
 - Clipboard history with a searchable picker: ~Mod+V~, or the clipboard glyph
   on the bar.
 - Passwords on the bar: the key glyph opens the machine's password manager,
@@ -378,6 +385,9 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
   top edge, the full width of the screen, 32 pixels tall, with the machine's own
   mark at the far left and the focused application's File, Edit and View beside
   it.
+- The session's windows in the centre: one button per window, grouped by
+  workspace, a click to focus and the middle button to close. It is the bar's
+  taskbar, and on LabWC it is the window tracking that replaces the dock.
 - The material under it is the wallpaper the compositor blurred, a veil tinted
   between the palette and a neutral grey, a lit top edge and a hairline at its
   foot - and there is no shadow, because a menu bar is the top of the screen.

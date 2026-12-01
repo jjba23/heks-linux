@@ -94,7 +94,86 @@
           #:name "Super+Shift+3 takes the window with it")
         (assert-equal #:expect 4
           #:got (length (labwc-desktops))
-          #:name "And the desktops the file declares are the ones with a key")))))
+          #:name "And the desktops the file declares are the ones with a key")))
+    (test "The Keyboard Follows The Machine"
+      (assert-true (holds? (parameterize ((labwc-keyboard-layout "nl"))
+                             (labwc-environment))
+                           "XKB_DEFAULT_LAYOUT=nl")
+        #:name "The layout is exported where LabWC reads it")
+      (assert-true (holds? (parameterize ((labwc-caps-to-ctrl? #t))
+                             (labwc-environment))
+                           "XKB_DEFAULT_OPTIONS=ctrl:nocaps")
+        #:name "Caps to Ctrl is composed into the options"))
+    (test "The Input Devices Follow The Desktop's Setting"
+      (assert-true (holds? (parameterize ((labwc-natural-scroll? #t))
+                             (labwc-rc-xml))
+                           "<naturalScroll>yes</naturalScroll>")
+        #:name "Natural scrolling reaches libinput")
+      (assert-true (holds? (labwc-rc-xml) "<tap>yes</tap>")
+        #:name "Tapping is on"))
+    (test "The Decorations Follow The Desktop's Setting"
+      (assert-true (holds? (parameterize ((labwc-client-side-decorations? #t))
+                             (labwc-rc-xml))
+                           "<decoration>client</decoration>")
+        #:name "Client-side decorations are the default")
+      (assert-true (holds? (parameterize ((labwc-client-side-decorations? #f))
+                             (labwc-rc-xml))
+                           "<decoration>server</decoration>")
+        #:name "And a machine that turns them off gets server-side ones"))
+    (test "The Theme Carries The Palette's Icons, Shadows And Switcher"
+      (assert-true (holds? (labwc-rc-xml)
+                           (format #f "<icon>~a</icon>"
+                                   (get-icon-theme (labwc-palette))))
+        #:name "The icon theme is the palette's")
+      (assert-true (holds? (labwc-rc-xml) "<dropShadows>yes</dropShadows>")
+        #:name "Windows cast a shadow")
+      (assert-true (holds? (labwc-rc-xml) "<windowSwitcher")
+        #:name "The compositor's own switcher is configured"))
+    (test "The Applications Open The Way Niri Opens Them"
+      (assert-true (holds? (parameterize ((labwc-maximized-apps '("firefox")))
+                             (labwc-rc-xml))
+                           "identifier=\"firefox\"")
+        #:name "A maximized application is named in a window rule")
+      (assert-true (holds? (parameterize ((labwc-maximized-apps '("firefox")))
+                             (labwc-rc-xml))
+                           "Maximize")
+        #:name "And the rule maximizes it")
+      (assert-true (holds? (parameterize ((labwc-fullscreen-apps '("mpv")))
+                             (labwc-rc-xml))
+                           "ToggleFullscreen")
+        #:name "A fullscreen application is opened fullscreen")
+      (assert-true (holds? (parameterize ((labwc-private-apps '("1password")))
+                             (labwc-rc-xml))
+                           "skipTaskbar=\"yes\"")
+        #:name "A private application is kept out of the taskbar")
+      (assert-true (holds? (parameterize ((labwc-private-apps '("1password")))
+                             (labwc-rc-xml))
+                           "skipWindowSwitcher=\"yes\"")
+        #:name "And out of the switcher"))
+    (test "The Floating Session Keeps Niri's Chords"
+      (let ((keys (map (lambda (binding) (cdr (assq 'key binding)))
+                       (labwc-bindings))))
+        (for-each (lambda (key)
+                    (assert-true (and (member key keys) #t)
+                      #:name (format #f "~a is bound here too" key)))
+                  '("W-/" "W-S-e" "W-S-t" "W-S-i" "W-C-b"
+                    "C-M-g" "C-M-r" "W-Escape" "W-S-space"
+                    "W-Page_Down" "W-Page_Up"
+                    "W-S-Page_Down" "W-S-Page_Up"
+                    "C-M-Left" "C-M-Right" "C-M-Up" "C-M-Down"
+                    "C-M-S-Left" "C-M-S-Right" "C-M-S-Up" "C-M-S-Down"
+                    "W-minus" "W-equal" "W-S-minus" "W-S-equal"
+                    "W-d" "A-Space" "W-S-d" "W-S-a" "W-S-h"))))
+    (test "The Window Switcher Is The Compositor's"
+      (let* ((bindings (labwc-bindings))
+             (tab (find (lambda (binding)
+                          (equal? "W-Tab" (cdr (assq 'key binding))))
+                        bindings))
+             (cmd (cdr (assq 'cmd tab))))
+        (assert-true (and (list? cmd) (eq? 'action (car cmd)))
+          #:name "W-Tab runs a LabWC action")
+        (assert-true (holds? (format #f "~s" cmd) "NextWindow")
+          #:name "W-Tab cycles windows, not hittir")))))
 
 (define (theme-suite)
   (suite "themerc-override"
@@ -146,6 +225,10 @@
         #:name "So does the password manager")
       (assert-true (holds? (labwc-autostart) (ssh-agent-session-command))
         #:name "A session without a user manager starts the agent")
+      (assert-true (holds? (parameterize ((labwc-extra-startups '("my-program")))
+                             (labwc-autostart))
+                           "my-program &")
+        #:name "A machine can add its own startup")
       (assert-equal #:expect 0
         #:got (length (filter (lambda (line)
                                 (and (not (string-prefix? "#" line))

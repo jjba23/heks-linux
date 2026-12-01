@@ -378,6 +378,7 @@ declares.
 | ~heks-linux-sans-font~             | ~"Work Sans"~             | Interface font (see *Where the interface face comes from*). |
 | ~heks-linux-serif-font~            | ~"Source Serif 4"~        | Serif font for documents and Emacs.        |
 | ~heks-linux-keyboard-layout~       | ~"us"~                    | XKB keyboard layout.                       |
+| ~heks-linux-keyboard-options~      | ~()~                      | Extra XKB options; ~ctrl:nocaps~ is composed in with ~heks-linux-caps-to-ctrl?~. |
 | ~heks-linux-language~              | ~"en_US"~                 | Locale language.                           |
 | ~heks-linux-timezone~              | ~"UTC"~                   | System timezone.                           |
 | ~heks-linux-hostname~              | ~"heks-linux"~            | Machine hostname.                          |
@@ -389,6 +390,10 @@ declares.
 | ~heks-linux-client-side-decorations?~ | ~#t~                  | Ask for window decorations.                |
 | ~heks-linux-blur?~                 | ~#t~                      | Enable compositor blur effects.            |
 | ~heks-linux-natural-scroll?~       | ~#f~                      | Invert touchpad and mouse scrolling.       |
+| ~heks-linux-maximized-apps~        | the browsers and editors  | Application ids that open at the output's width; Niri and LabWC both render the list. |
+| ~heks-linux-fullscreen-apps~       | ~()~                      | Ids that open over the bar too.            |
+| ~heks-linux-floating-apps~         | the dialogs and mixers    | Ids that float; Niri reads the list, and a stacking compositor already floats every window. |
+| ~heks-linux-private-apps~          | the password managers     | Ids kept out of captures, the bar's window list and LabWC's switcher. |
 | ~heks-linux-bash-highlight~        | ~"$(tput setaf 5)"~       | Bash prompt highlight colour.              |
 
 You can inspect and change any of these from a REPL:

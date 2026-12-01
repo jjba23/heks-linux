@@ -26,7 +26,11 @@
                                heks-linux-client-side-decorations?
                                heks-linux-blur?
                                heks-linux-caps-to-ctrl?
-                               heks-linux-natural-scroll?))
+                               heks-linux-natural-scroll?
+                               heks-linux-maximized-apps
+                               heks-linux-fullscreen-apps
+                               heks-linux-floating-apps
+                               heks-linux-private-apps))
 
 ;; ===========================================
 
@@ -303,6 +307,68 @@
 ;; touchpad and the wheel direction is inverted for mice.
 (define heks-linux-natural-scroll?
   (make-parameter #f))
+
+;; --- Which windows open how --------------------------------------------
+;;
+;; The compositors render these lists as window rules: Niri reads them as
+;; @code{window-rule} nodes, and LabWC reads the same ids as @code{windowRule}
+;; elements.  One list per answer, because two sessions that disagreed about
+;; which application opens wide would be two desktops wearing one name.
+;;
+;; An entry is the application id as the compositor sees it - for a Flatpak that
+;; is the app id, because a sandboxed window announces its sandbox id on
+;; Wayland and not the command that started it.  Both spellings of a program
+;; that ships as a distribution package and as a Flatpak are listed for that
+;; reason.  Emptying a list is how a machine says it does not want that rule at
+;; all.
+
+;; The whole width of the output, with the bar still drawing over it: browsers,
+;; the video tools whose timeline is the window, and the 3D and vector canvases
+;; that are read at the size of the screen.
+(define heks-linux-maximized-apps
+  (make-parameter '("google-chrome"
+                    "chromium"
+                    "firefox"
+                    "org.mozilla.firefox"
+                    "engineer.atlas.Nyxt"
+                    "mpv"
+                    "vlc"
+                    "org.kde.kdenlive"
+                    "com.obsproject.Studio"
+                    "obs"
+                    "blender"
+                    "org.gnome.Nautilus"
+                    "nautilus"
+                    "com.spotify.Client"
+                    "org.signal.Signal"
+                    "org.gimp.GIMP"
+                    "org.inkscape.Inkscape"
+                    "org.remmina.Remmina")))
+
+;; Empty on purpose: fullscreen covers the bar as well as the desktop, and
+;; nothing this configuration installs is worth hiding the bar for.  Adding an
+;; id here - a game, a player watched full screen - is how a machine says it
+;; wants one window to itself.
+(define heks-linux-fullscreen-apps
+  (make-parameter '()))
+
+;; Dialogs and small utilities.  Tiled, a mixer becomes a column-shaped window
+;; the height of the screen and the work it was opened to change is pushed off
+;; to the side; floating, it sits over the window it is about.  A stacking
+;; compositor floats everything, so it has nothing to do with this list.
+(define heks-linux-floating-apps
+  (make-parameter '("pavucontrol"
+                    "org.gnome.Calculator"
+                    "nm-connection-editor")))
+
+;; Windows that should not be in a picture of the desktop, or in the window
+;; list a bar keeps.  A screenshot is taken to be shown to someone, and the
+;; vault is the one window on the desktop whose contents are nobody else's
+;; business.
+(define heks-linux-private-apps
+  (make-parameter '("1password"
+                    "com.onepassword.OnePassword"
+                    "org.keepassxc.KeePassXC")))
 
 (load-local-overrides '(heks-linux user-settings)
                       'local-settings)

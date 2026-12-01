@@ -277,50 +277,26 @@ rule's property list."
 ;; the video tools whose timeline is the window, and the 3D and vector canvases
 ;; that are read at the size of the screen.
 (define niri-maximized-apps
-  (make-parameter '("google-chrome"
-                    "chromium"
-                    "firefox"
-                    "org.mozilla.firefox"
-                    "engineer.atlas.Nyxt"
-                    "mpv"
-                    "vlc"
-                    "org.kde.kdenlive"
-                    "com.obsproject.Studio"
-                    "obs"
-                    "blender"
-                    ;; The same argument from the other end: a file manager, a
-                    ;; client with its own columns or a remote desktop is also
-                    ;; read wide, and also wants the bar.
-                    "org.gnome.Nautilus"
-                    "nautilus"
-                    "com.spotify.Client"
-                    "org.signal.Signal"
-                    "org.gimp.GIMP"
-                    "org.inkscape.Inkscape"
-                    "org.remmina.Remmina")))
+  (make-parameter (heks-linux-maximized-apps)))
 
 ;; Empty on purpose: fullscreen covers the bar as well as the desktop, and
 ;; nothing this configuration installs is worth hiding the bar for.  Adding an
 ;; id here - a game, a player watched full screen - is how a machine says it
 ;; wants one window to itself.
 (define niri-fullscreen-apps
-  (make-parameter '()))
+  (make-parameter (heks-linux-fullscreen-apps)))
 
 ;; Dialogs and small utilities.  Tiled, a mixer becomes a column-shaped window
 ;; the height of the screen and the work it was opened to change is pushed off
 ;; to the side; floating, it sits over the window it is about.
 (define niri-floating-apps
-  (make-parameter '("pavucontrol"
-                    "org.gnome.Calculator"
-                    "nm-connection-editor")))
+  (make-parameter (heks-linux-floating-apps)))
 
 ;; Windows that should not be in a picture of the desktop.  A screenshot is
 ;; taken to be shown to someone, and the vault is the one window on the desktop
 ;; whose contents are nobody else's business.
 (define niri-private-apps
-  (make-parameter '("1password"
-                    "com.onepassword.OnePassword"
-                    "org.keepassxc.KeePassXC")))
+  (make-parameter (heks-linux-private-apps)))
 
 ;; =====================================================================
 ;; Configuration Logic

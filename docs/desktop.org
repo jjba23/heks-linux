@@ -390,6 +390,37 @@ editor daemon, and the capture verbs.  The four desktops are reachable: ~W-1~ to
 ~W-4~ go there, ~W-S-1~ to ~W-S-4~ take the focused window along.  The full
 list is in ~docs/keybindings.org~.
 
+Beyond the chords, the session reads the same settings the tiling one does:
+
+- *Window rules.* The lists in ~heks-linux-maximized-apps~,
+  ~heks-linux-fullscreen-apps~ and ~heks-linux-private-apps~ are rendered as
+  LabWC ~windowRule~ elements: a browser opens maximized, a fullscreen
+  application opens fullscreen, and the vault is kept out of the bar's list and
+  the switcher (~skipTaskbar~ and ~skipWindowSwitcher~).  The floating list has
+  no counterpart here, because every window already floats.
+- *Keyboard and pointer.* The layout, the XKB options and ~ctrl:nocaps~ travel
+  in the session's ~environment~ as ~XKB_DEFAULT_*~, where LabWC reads them;
+  ~heks-linux-natural-scroll?~ and tap-to-click are rendered into
+  ~<libinput>~.
+- *Decorations and theme.* ~heks-linux-client-side-decorations?~ chooses
+  ~<core><decoration>client|server</decoration>~; the palette's icon theme,
+  corner radius, drop shadows and titlebar layout are in the same file.
+- *The switcher.* ~W-Tab~ and ~A-Tab~ are LabWC's own ~NextWindow~, which reads
+  the same foreign-toplevel windows the bar's taskbar does; ~W-S-Tab~ and
+  ~A-S-Tab~ walk the list the other way.  Its OSD is set in the bar's face, so
+  the two sessions' window lists look like one desktop.
+- *Monitors and desktops.* ~Ctrl+Alt+Arrow~ focuses the output in that
+  direction and ~Ctrl+Alt+Shift+Arrow~ moves the window there; ~PageUp~ and
+  ~PageDown~ walk the desktops and their shifted twins take the window along.
+  These are Niri's monitor and workspace chords in the stacking vocabulary.
+- *Window state and size.* ~W-S-space~ sticks a window to every desktop,
+  ~W-S-d~ and ~W-S-a~ keep it above or below the others, ~W-S-h~ shades it,
+  ~W-S-o~ drops its decorations, ~W-Escape~ lets the focused window take the
+  keyboard, and ~W-=~, ~W--~, ~W-S-=~ and ~W-S--~ resize it by a tenth in each
+  direction.  A stacking compositor has no columns to consume or preset
+  widths to cycle, so the column verbs stop at the keys that still mean
+  something.
+
 ** Music: the rmpc keys
 
 RMPC is driven with Emacs' keys wherever rmpc has the action, and with rmpc's

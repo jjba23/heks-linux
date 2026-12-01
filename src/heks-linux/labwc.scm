@@ -59,6 +59,16 @@
             labwc-gap
             labwc-corner-radius
             labwc-desktops
+            labwc-keyboard-layout
+            labwc-keyboard-options
+            labwc-caps-to-ctrl?
+            labwc-natural-scroll?
+            labwc-client-side-decorations?
+            labwc-maximized-apps
+            labwc-fullscreen-apps
+            labwc-private-apps
+            labwc-extra-startups
+            labwc-window-rules
             labwc-bindings
             labwc-rc-xml
             labwc-themerc
@@ -103,6 +113,47 @@
 
 (define labwc-mono-font
   (make-parameter (heks-linux-mono-font)))
+
+;; The keyboard is where Niri and LabWC read the same settings from different
+;; places: Niri takes a `keyboard' block, and LabWC reads the layout and its
+;; options from the session's environment (XKB_DEFAULT_*).  The values are the
+;; same parameters, so a machine changes one name and both sessions follow.
+(define labwc-keyboard-layout
+  (make-parameter (heks-linux-keyboard-layout)))
+
+(define labwc-keyboard-options
+  (make-parameter (heks-linux-keyboard-options)))
+
+(define labwc-caps-to-ctrl?
+  (make-parameter (heks-linux-caps-to-ctrl?)))
+
+;; Touchpad and mouse scrolling.  LabWC configures libinput directly, which is
+;; where Niri's `input' block puts the same answer.
+(define labwc-natural-scroll?
+  (make-parameter (heks-linux-natural-scroll?)))
+
+;; Whether the session asks for client-side decorations.  LabWC spells the same
+;; choice as `<core><decoration>client|server</decoration>', the inverse of the
+;; `<core><prefer-no-csd>' Niri reads.
+(define labwc-client-side-decorations?
+  (make-parameter (heks-linux-client-side-decorations?)))
+
+;; The window rules, from the same lists Niri renders.  A stacking compositor
+;; has no floating state to set - every window floats - so the list that has no
+;; counterpart here is `heks-linux-floating-apps'.
+(define labwc-maximized-apps
+  (make-parameter (heks-linux-maximized-apps)))
+
+(define labwc-fullscreen-apps
+  (make-parameter (heks-linux-fullscreen-apps)))
+
+(define labwc-private-apps
+  (make-parameter (heks-linux-private-apps)))
+
+;; The programs a machine adds to this session before the desktop starts, the
+;; same hook Niri has.  They run in the order they are listed.
+(define labwc-extra-startups
+  (make-parameter '()))
 
 ;; A floating desktop still wants its windows to breathe.  Zero is the reference's
 ;; own answer - a stacking compositor's windows are drawn at their own size, so a
@@ -154,9 +205,6 @@ terminal, lock the screen or take a screenshot."
          (list (cons 'key "W-space")
                (cons 'cmd "hittir --launcher")
                (cons 'desc "Open the launcher"))
-         (list (cons 'key "W-Tab")
-               (cons 'cmd "hittir --mode window")
-               (cons 'desc "Switch between open windows"))
          (list (cons 'key "W-p")
                (cons 'cmd "hittir --session-menu")
                (cons 'desc "Open the session menu"))
@@ -184,7 +232,7 @@ terminal, lock the screen or take a screenshot."
                (cons 'cmd (format #f "~a random" (wallpaper-script-command)))
                (cons 'desc "Shuffle the wallpaper"))
          (list (cons 'key "W-S-/")
-               (cons 'cmd "labwc --show-menu top")
+               (cons 'cmd `(action (@ (name "ShowMenu") (menu "root-menu")) ""))
                (cons 'desc "Open the desktop menu"))
          (list (cons 'key "W-a")
                (cons 'cmd "heks-capture choose")
@@ -279,7 +327,157 @@ terminal, lock the screen or take a screenshot."
                (cons 'desc "Brightness +5%"))
          (list (cons 'key "XF86MonBrightnessDown")
                (cons 'cmd "brightnessctl set 5%-")
-               (cons 'desc "Brightness -5%")))
+               (cons 'desc "Brightness -5%"))
+         ;; The launcher's second chord, as in Niri: a hand that reaches for /
+         ;; finds it on this session too.
+         (list (cons 'key "W-/")
+               (cons 'cmd "hittir --launcher")
+               (cons 'desc "Open the launcher"))
+         ;; The two editor clients the tiling session has and this one did not:
+         ;; a sandboxed Eshell and a terminal frame.
+         (list (cons 'key "W-S-t")
+               (cons 'cmd (string-append
+                           "emacsclient -ce "
+                           "'(eshell \"new\")"
+                           "(rename-buffer (concat \"*eshell: \" "
+                           "(float-time) \"*\"))'"))
+               (cons 'desc "Open an Eshell window in Emacs"))
+         (list (cons 'key "W-S-e")
+               (cons 'cmd "kitty emacsclient -t")
+               (cons 'desc "Open terminal-mode Emacs client"))
+         (list (cons 'key "W-S-i")
+               (cons 'cmd "flatpak run engineer.atlas.Nyxt")
+               (cons 'desc "Launch Nyxt"))
+         ;; The engine's own next verb: Niri binds it to Mod+Ctrl+B, and the
+         ;; floating session should not be the one where the wheel is missing.
+         (list (cons 'key "W-C-b")
+               (cons 'cmd (format #f "~a next" (wallpaper-script-command)))
+               (cons 'desc "Show the next wallpaper picture"))
+         ;; The two capture verbs Niri has and LabWC did not: a small GIF and a
+         ;; region recording.
+         (list (cons 'key "C-M-g")
+               (cons 'cmd "heks-capture gif region --low")
+               (cons 'desc "Record a small region as a GIF"))
+         (list (cons 'key "C-M-r")
+               (cons 'cmd "heks-capture video region")
+               (cons 'desc "Record a region as a video"))
+         ;; Window switching.  LabWC's own switcher reads the same
+         ;; foreign-toplevel windows Bálkr's taskbar does, so the chord that
+         ;; asks hittir in the tiling session asks the compositor here.
+         (list (cons 'key "W-Tab")
+               (cons 'cmd `(action (@ (name "NextWindow")
+                                      (workspace "current")
+                                      (output "focused"))
+                                   ""))
+               (cons 'desc "Switch between open windows"))
+         (list (cons 'key "W-S-Tab")
+               (cons 'cmd `(action (@ (name "PreviousWindow")
+                                      (workspace "current")
+                                      (output "focused"))
+                                   ""))
+               (cons 'desc "Switch to the previous window"))
+         (list (cons 'key "A-Tab")
+               (cons 'cmd `(action (@ (name "NextWindow")
+                                      (workspace "current")
+                                      (output "focused"))
+                                   ""))
+               (cons 'desc "Switch between open windows"))
+         (list (cons 'key "A-S-Tab")
+               (cons 'cmd `(action (@ (name "PreviousWindow")
+                                      (workspace "current")
+                                      (output "focused"))
+                                   ""))
+               (cons 'desc "Switch to the previous window"))
+         ;; Window state.  A stacking compositor has no floating state to
+         ;; toggle, so the keys Niri spends on columns are spent here on the
+         ;; states LabWC does have.
+         (list (cons 'key "W-S-space")
+               (cons 'cmd `(action (@ (name "ToggleOmnipresent")) ""))
+               (cons 'desc "Stick the window to every desktop"))
+         (list (cons 'key "W-S-d")
+               (cons 'cmd `(action (@ (name "ToggleAlwaysOnTop")) ""))
+               (cons 'desc "Keep the window above the others"))
+         (list (cons 'key "W-S-a")
+               (cons 'cmd `(action (@ (name "ToggleAlwaysOnBottom")) ""))
+               (cons 'desc "Keep the window below the others"))
+         (list (cons 'key "W-S-h")
+               (cons 'cmd `(action (@ (name "ToggleShade")) ""))
+               (cons 'desc "Shade or unshade the window"))
+         (list (cons 'key "W-S-o")
+               (cons 'cmd `(action (@ (name "ToggleDecorations")) ""))
+               (cons 'desc "Show or hide the window's decorations"))
+         (list (cons 'key "W-d")
+               (cons 'cmd `(action (@ (name "ToggleShowDesktop")) ""))
+               (cons 'desc "Show the desktop"))
+         (list (cons 'key "W-Escape")
+               (cons 'cmd `(action (@ (name "ToggleKeybinds")) ""))
+               (cons 'desc "Let the focused window take the keyboard"))
+         (list (cons 'key "W-S-k")
+               (cons 'cmd `(action (@ (name "ToggleTearing")) ""))
+               (cons 'desc "Toggle tearing for the focused window"))
+         (list (cons 'key "W-S-m")
+               (cons 'cmd `(action (@ (name "ToggleMagnify")) ""))
+               (cons 'desc "Toggle the magnifier"))
+         ;; The focused window's own menu, as LabWC's default binds it.
+         (list (cons 'key "A-Space")
+               (cons 'cmd `(action (@ (name "ShowMenu") (menu "client-menu")) ""))
+               (cons 'desc "Open the focused window's menu"))
+         ;; Resizing by a tenth, the counterpart of Niri's column-width and
+         ;; window-height chords.
+         (list (cons 'key "W-minus")
+               (cons 'cmd `(action (@ (name "ResizeRelative") (right "-10%")) ""))
+               (cons 'desc "Shrink the window's width (-10%)"))
+         (list (cons 'key "W-equal")
+               (cons 'cmd `(action (@ (name "ResizeRelative") (right "10%")) ""))
+               (cons 'desc "Expand the window's width (+10%)"))
+         (list (cons 'key "W-S-minus")
+               (cons 'cmd `(action (@ (name "ResizeRelative") (bottom "-10%")) ""))
+               (cons 'desc "Shrink the window's height (-10%)"))
+         (list (cons 'key "W-S-equal")
+               (cons 'cmd `(action (@ (name "ResizeRelative") (bottom "10%")) ""))
+               (cons 'desc "Expand the window's height (+10%)"))
+         ;; Desktops: the numbered chords are below; these walk them the way
+         ;; Niri's Page Up and Page Down walk its workspaces.
+         (list (cons 'key "W-Page_Down")
+               (cons 'cmd `(action (@ (name "GoToDesktop") (to "right")
+                                      (wrap "yes"))
+                                   ""))
+               (cons 'desc "Go to the next desktop"))
+         (list (cons 'key "W-Page_Up")
+               (cons 'cmd `(action (@ (name "GoToDesktop") (to "left")
+                                      (wrap "yes"))
+                                   ""))
+               (cons 'desc "Go to the previous desktop"))
+         (list (cons 'key "W-S-Page_Down")
+               (cons 'cmd `(action (@ (name "SendToDesktop") (to "right")
+                                      (follow "yes") (wrap "yes"))
+                                   ""))
+               (cons 'desc "Move the window to the next desktop"))
+         (list (cons 'key "W-S-Page_Up")
+               (cons 'cmd `(action (@ (name "SendToDesktop") (to "left")
+                                      (follow "yes") (wrap "yes"))
+                                   ""))
+               (cons 'desc "Move the window to the previous desktop")))
+   ;; Monitor navigation and migration, the chords Niri uses for the
+   ;; same two questions.
+   (append-map
+    (lambda (direction)
+      (list (list (cons 'key (format #f "C-M-~a" (car direction)))
+                  (cons 'cmd `(action (@ (name "FocusOutput")
+                                         (direction ,(cdr direction))
+                                         (wrap "yes"))
+                                      ""))
+                  (cons 'desc (format #f "Focus the output to the ~a"
+                                      (cdr direction))))
+            (list (cons 'key (format #f "C-M-S-~a" (car direction)))
+                  (cons 'cmd `(action (@ (name "MoveToOutput")
+                                         (direction ,(cdr direction))
+                                         (wrap "yes"))
+                                      ""))
+                  (cons 'desc (format #f "Move the window to the ~a output"
+                                      (cdr direction))))))
+    '(("Left" . "left") ("Right" . "right") ("Up" . "up")
+      ("Down" . "down")))
    ;; The numbered desktops.  A desktop a key cannot reach is a desktop that is
    ;; not there, and LabWC's own answer - scrolling on the background - is not a
    ;; thing anybody discovers.
@@ -342,6 +540,44 @@ key, and a table of eight rows would be eight places to mistype a number."
                        ,(labwc-action binding)))
            (labwc-bindings))))
 
+(define (labwc-window-rule identifier children)
+  "Return one @code{windowRule} element for @var{identifier} and @var{children}."
+  `(windowRule (@ (identifier ,identifier))
+               ,@children))
+
+(define (labwc-window-rules)
+  "Return the @code{windowRules} element, or nothing when no list has an entry.
+
+The ids are the same ones Niri's @code{window-rule} nodes match, so a browser
+opens wide and a vault stays out of the window list in both sessions.  A
+stacking compositor has no floating state to set - every window already floats
+- so the floating list has no rule here.  @code{skipTaskbar} removes the window
+from the foreign-toplevel list Bálkr's taskbar reads, and
+@code{skipWindowSwitcher} removes it from LabWC's own switcher; the two
+together are how a window that should not be seen in a picture of the desktop
+is kept out of the lists that picture is taken from."
+  (let ((rules
+         (append
+          (map (lambda (id)
+                 (labwc-window-rule
+                  id
+                  (list `(action (@ (name "Maximize") (direction "both")) ""))))
+               (labwc-maximized-apps))
+          (map (lambda (id)
+                 (labwc-window-rule
+                  id
+                  (list `(action (@ (name "ToggleFullscreen")) ""))))
+               (labwc-fullscreen-apps))
+          (map (lambda (id)
+                 `(windowRule (@ (identifier ,id)
+                                 (skipTaskbar "yes")
+                                 (skipWindowSwitcher "yes"))
+                              ""))
+               (labwc-private-apps)))))
+    (if (null? rules)
+      '()
+      (list `(windowRules ,@rules)))))
+
 (define* (labwc-rc-xml #:key (palette (labwc-palette))
                        (sans-font (labwc-sans-font))
                        (mono-font (labwc-mono-font)))
@@ -350,9 +586,9 @@ key, and a table of eight rows would be eight places to mistype a number."
 Floating is not a setting here: LabWC is a stacking compositor, and a window that
 opens at 900x600 stays at 900x600 until it is moved.  What the file does say is
 the part a stacking desktop still has to be told - the theme, the fonts, the
-snapping and the keys - so the session is the same desktop in a different shape
-rather than a different desktop.  The tree is SXML, so the fonts and every
-command are escaped by the serializer."
+snapping, the input devices and the keys - so the session is the same desktop in
+a different shape rather than a different desktop.  The tree is SXML, so the
+fonts and every command are escaped by the serializer."
   (string-append
    (string-join
     (list "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
@@ -364,14 +600,28 @@ command are escaped by the serializer."
    (sxml->string
     `(labwc_config
       (core
+       (decoration ,(if (labwc-client-side-decorations?) "client" "server"))
        (gap ,(labwc-gap))
        (adaptiveSync "no")
-       (allowShade "no")
+       (allowTearing "no")
+       (primarySelection "yes")
        (reuseOutputMode "yes")
-       (snapping (range 10) (topMaximize "yes")))
+       (snapping
+        (range (inner 10) (outer 10))
+        (overlay (enabled "yes"))
+        (topMaximize "yes")
+        (notifyClient "always")))
       (theme
        (name "Clearlooks")
+       (icon ,(get-icon-theme (labwc-palette)))
        (cornerRadius ,(labwc-corner-radius))
+       (dropShadows "yes")
+       (dropShadowsOnTiled "no")
+       (maximizedDecoration "titlebar")
+       (keepBorder "yes")
+       (titlebar
+        (layout "icon:iconify,max,close")
+        (showTitle "yes"))
        (font (@ (place "ActiveWindow"))
              (name ,sans-font) (size 11) (weight "Bold"))
        (font (@ (place "InactiveWindow"))
@@ -383,8 +633,8 @@ command are escaped by the serializer."
        (font (@ (place "OnScreenDisplay"))
              (name ,mono-font) (size 12)))
       (focus
-       (followMouse "no")
-       (focusNew "yes")
+       (followMouse "yes")
+       (followMouseRequiresMovement "no")
        (raiseOnFocus "yes"))
       (placement (policy "center"))
       (desktops
@@ -393,7 +643,23 @@ command are escaped by the serializer."
       (resistance
        (screenEdgeStrength 20)
        (windowEdgeStrength 20))
+      (windowSwitcher
+       (@ (preview "yes") (outlines "yes") (order "focus"))
+       (osd (@ (show "yes") (style "thumbnail") (output "focused")) "")
+       (fields
+        (field (@ (content "icon") (width "5%")) "")
+        (field (@ (content "desktop_entry_name") (width "30%")) "")
+        (field (@ (content "title") (width "65%")) "")))
+      (libinput
+       (device (@ (category "touchpad"))
+               (naturalScroll ,(if (labwc-natural-scroll?) "yes" "no"))
+               (tap "yes")
+               (tapAndDrag "yes")
+               (disableWhileTyping "yes"))
+       (device (@ (category "non-touch"))
+               (naturalScroll ,(if (labwc-natural-scroll?) "yes" "no"))))
       ,(bindings-xml)
+      ,@(labwc-window-rules)
       (mouse
        (default)
        (context (@ (name "Titlebar"))
@@ -403,7 +669,9 @@ command are escaped by the serializer."
                 (mousebind (@ (button "Left") (action "Drag"))
                            (action (@ (name "Move")) ""))
                 (mousebind (@ (button "Left") (action "DoubleClick"))
-                           (action (@ (name "ToggleMaximize")) "")))
+                           (action (@ (name "ToggleMaximize")) ""))
+                (mousebind (@ (button "Right") (action "Press"))
+                           (action (@ (name "ShowMenu") (menu "client-menu")) "")))
        (context (@ (name "Frame"))
                 (mousebind (@ (button "Left") (action "Drag"))
                            (action (@ (name "Resize")) "")))
@@ -444,6 +712,14 @@ dark one."
            "padding.width: 6"
            "padding.height: 6"
            ""
+           ;; The drop shadows the stacking session keeps in place of Niri's
+           ;; compositor blur: a focused window casts a longer, darker shadow
+           ;; than an inactive one, so the stack reads without a border.
+           "window.active.shadow.size: 16"
+           "window.active.shadow.color: #00000066"
+           "window.inactive.shadow.size: 8"
+           "window.inactive.shadow.color: #00000033"
+           ""
            (format #f "menu.items.bg.color: ~a" background)
            (format #f "menu.items.text.color: ~a" text)
            (format #f "menu.items.active.bg.color: ~a" primary)
@@ -467,9 +743,10 @@ The list is @code{(heks-linux session)}'s, so LabWC starts the same bar,
 notification daemon, wallpaper, cards, night light, editor daemon, container
 service, password manager and agent as Niri - and not the dock: the bar keeps the
 window list here, and one bar with the windows on it is the whole point of the
-arrangement.  Everything runs in the background because LabWC runs the script
-again on a reconfigure, and the script waits so the session has one autostart
-process for as long as it lives."
+arrangement.  @code{labwc-extra-startups} comes first, so a machine's additions
+run before the desktop starts.  Everything runs in the background because LabWC
+runs the script again on a reconfigure, and the script waits so the session has
+one autostart process for as long as it lives."
   (string-join
    (append (list "#!/usr/bin/env bash"
                  "# ====== Heks-Linux LabWC session autostart ======"
@@ -478,7 +755,8 @@ process for as long as it lives."
                  "set -u"
                  "")
            (map (lambda (command) (format #f "~a &" command))
-                (session-startup-programs #:dock? #f))
+                (append (labwc-extra-startups)
+                        (session-startup-programs #:dock? #f)))
            (list "wait"))
    "\n"))
 
@@ -488,20 +766,33 @@ process for as long as it lives."
 LabWC reads one @code{KEY=value} per line and exports it before the first client
 starts.  The desktop is named here so a program that asks - a browser's
 @code{user.js}, a GTK app, an installer - gets an answer rather than an empty
-string."
-  (string-join
-   (append
-    (list "# Heks-Linux LabWC session environment -- generated, do not edit."
-          "XDG_CURRENT_DESKTOP=heks:labwc"
-          "XDG_SESSION_DESKTOP=heks-labwc"
-          (format #f "XCURSOR_THEME=~a" (get-cursor-theme (labwc-palette)))
-          (format #f "XCURSOR_SIZE=~a" (get-cursor-size (labwc-palette)))
-          "QT_QPA_PLATFORM=wayland"
-          "MOZ_ENABLE_WAYLAND=1")
-    (map (lambda (variable)
-           (format #f "~a=~a" (car variable) (cdr variable)))
-         (session-environment)))
-   "\n"))
+string.
+
+The keyboard is configured here rather than in @file{rc.xml}: LabWC has no XKB
+block, and its documented answer is the @code{XKB_DEFAULT_*} family the session
+exports.  The layout and the options are the same parameters Niri's
+@code{keyboard} block reads, with @code{ctrl:nocaps} composed in when the
+machine asks for it."
+  (let* ((options (lset-union string=?
+                              (if (labwc-caps-to-ctrl?)
+                                (list "ctrl:nocaps")
+                                '())
+                              (labwc-keyboard-options))))
+    (string-join
+     (append
+      (list "# Heks-Linux LabWC session environment -- generated, do not edit."
+            "XDG_CURRENT_DESKTOP=heks:labwc"
+            "XDG_SESSION_DESKTOP=heks-labwc"
+            (format #f "XKB_DEFAULT_LAYOUT=~a" (labwc-keyboard-layout))
+            (format #f "XKB_DEFAULT_OPTIONS=~a" (string-join options ","))
+            (format #f "XCURSOR_THEME=~a" (get-cursor-theme (labwc-palette)))
+            (format #f "XCURSOR_SIZE=~a" (get-cursor-size (labwc-palette)))
+            "QT_QPA_PLATFORM=wayland"
+            "MOZ_ENABLE_WAYLAND=1")
+      (map (lambda (variable)
+             (format #f "~a=~a" (car variable) (cdr variable)))
+           (session-environment)))
+     "\n")))
 
 (define (labwc-menu-xml)
   "Return the root menu @file{menu.xml}, the right-click menu on the desktop.
@@ -524,11 +815,37 @@ escaped where it is written, not by every caller."
                   (action (@ (name "Execute")) (command "emacsclient -c")))
             (item (@ (label "Browser"))
                   (action (@ (name "Execute")) (command "google-chrome")))
+            (item (@ (label "Nyxt"))
+                  (action (@ (name "Execute"))
+                          (command "flatpak run engineer.atlas.Nyxt")))
             (item (@ (label "Files"))
                   (action (@ (name "Execute")) (command "nautilus -w")))
+            (item (@ (label "Music"))
+                  (action (@ (name "Execute")) (command "kitty rmpc")))
             (separator)
             (item (@ (label "Launcher"))
                   (action (@ (name "Execute")) (command "hittir --launcher")))
+            (item (@ (label "Session menu"))
+                  (action (@ (name "Execute"))
+                          (command "hittir --session-menu")))
+            (item (@ (label "Lock the session"))
+                  (action (@ (name "Execute")) (command "loka --lock")))
+            (item (@ (label "Do not disturb"))
+                  (action (@ (name "Execute")) (command "gna --toggle")))
+            (separator)
+            (item (@ (label "Palette"))
+                  (action (@ (name "Execute")) (command "heks-theme-menu")))
+            (item (@ (label "Wallpapers"))
+                  (action (@ (name "Execute")) (command "skyla pick")))
+            (item (@ (label "Shuffle the wallpaper"))
+                  (action (@ (name "Execute")) (command "skyla random")))
+            (separator)
+            (item (@ (label "Screenshot a region"))
+                  (action (@ (name "Execute"))
+                          (command "heks-capture shot region")))
+            (item (@ (label "Screen recording"))
+                  (action (@ (name "Execute"))
+                          (command "heks-capture choose")))
             (separator)
             (item (@ (label "Re-read the configuration"))
                   (action (@ (name "Reconfigure")) ""))

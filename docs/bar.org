@@ -26,14 +26,39 @@ readable in one ink. It is Bálkr's ~start~ module, and it opens one menu of wha
 this machine is, how to make it yours, and every way out of the session, with
 About This System on its first row.
 
-** File, Edit and View, and the status items
+** The application's menus, and the status items
 
-Beside the mark is the focused application's own File, Edit and View
-(~menu~, with the application's name and the shortcuts shown). Everything
-after that is a status item on the right, in the order the bar this replaces
-kept: what is playing and what is copied, the things this desktop opens, the
-hardware, the network, the things that arrive, and then the magnifier and the
-clock at the far right where a menu bar puts them.
+Beside the mark are the focused application's own menus: its name, then File,
+Edit, View, Window and Help (~menu~, with the application's name and the
+shortcuts shown). Most applications publish no menus to a Wayland shell, so the
+rows come from Bálkr's corpus of documented shortcuts and each one is a chord
+typed into the window: the machine installs ~wtype~ for that, and without it the
+bar would keep only what the compositor itself can do - close the window, take
+it full screen, arrange it. Everything after that is a status item on the right,
+in the order the bar this replaces kept: what is playing and what is copied, the
+things this desktop opens, the hardware, the network, the things that arrive,
+and then the magnifier and the clock at the far right where a menu bar puts them.
+
+** The window list
+
+The centre of the bar is the session's windows: Bálkr's ~tasks~ reading, one
+button per open window, grouped by workspace.  A click focuses the window and
+the middle button closes it, so the list is a control and not a picture.  It is
+the reading that replaces a dock: the floating session starts Lambdock nowhere,
+and the bar's list is the one place a window is clicked.
+
+Bálkr asks the session for the list, so the two sessions share the row without
+sharing a command.  Niri has ~niri msg -j windows~; LabWC publishes every
+toplevel through ~wlr-foreign-toplevel-management~, which the bar's own tracker
+follows and which is also how a window is focused and closed there.  A
+compositor that publishes neither leaves the row empty rather than breaking the
+bar.  The windows in ~heks-linux-private-apps~ are kept out of the list on
+LabWC by its ~skipTaskbar~ rule, so the vault is not a button on the bar.
+
+The list is a list in ~src/heks-linux/balkr.scm~ like every other reading: the
+centre is ~(balkr-tasks)~, and a machine that wants a different length or no
+workspace labels changes it there or overrides it from
+~$XDG_CONFIG_HOME/heks-linux/balkr-settings.scm~.
 
 Every row carries two clicks - a left click that opens the thing and a right
 click that does the faster thing to it - so no reading on this bar is one you
