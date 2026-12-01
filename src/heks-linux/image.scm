@@ -1480,6 +1480,16 @@ work=\"$here/work-rootfs\"
 # The artefact this build *keeps* is compressed at the other end, once.
 rootfs=\"$here/work-base.tar\"
 
+# The editor's build tree, kept between builds.  GNU Emacs from master is the
+# hour of this build, and a second build of a medium whose master has not moved
+# fetches the same commit: the tree is mounted into the target at the path the
+# recipe uses for an image, so `git reset --hard' leaves every object in place
+# and `make' compiles only what changed.  It lives beside the build rather than
+# in the target, which is also why the medium does not carry it and why the
+# recipe's clean leaves it alone.
+emacs_cache=\"$here/emacs-build\"
+emacs_tree=\"$work/var/tmp/heks-emacs-build\"
+
 # The three filesystems the configuration phase cannot run without, mounted into
 # the target and unmounted on the way out.  Recursive and slave, the way a
 # chroot is mounted: a plain bind of /dev leaves out /dev/pts and /dev/shm, and
@@ -1493,9 +1503,12 @@ mount_pseudofs() {
         mount --rbind \"/$tree\" \"$work/$tree\"
         mount --make-rslave \"$work/$tree\"
     done
+    install -d \"$emacs_cache\" \"$emacs_tree\"
+    mount --bind \"$emacs_cache\" \"$emacs_tree\"
 }
 
 umount_pseudofs() {
+    umount -R -f \"$emacs_tree\" 2>/dev/null || true
     for tree in $pseudofs; do
         umount -R -f \"$work/$tree\" 2>/dev/null || true
     done
@@ -1535,6 +1548,11 @@ for tree in $pseudofs; do
         exit 1
     fi
 done
+if [ -e \"$emacs_tree\" ] && mountpoint -q \"$emacs_tree\"; then
+    echo \"FAILED: $emacs_tree is still a mount from a build that did not finish\" >&2
+    echo \"  clean it up first: maak image-clean\" >&2
+    exit 1
+fi
 rm -rf --one-file-system \"$work\"
 install -d \"$work\"
 tar -xpf \"$rootfs\" -C \"$work\"
@@ -1546,6 +1564,11 @@ cp /etc/resolv.conf \"$work/etc/resolv.conf\"
 # the machine has and needs /dev/fd for the process substitutions in its module
 # scripts.  Without them the hook still writes an initramfs - a warning, and an
 # image built for a machine with no devices - and the medium carries it.
+#
+# The editor's build tree is mounted with them and is the one mount that outlives
+# the build: it is a cache, and a second build pays the hour only when Emacs'
+# master has moved.
+echo \"==> the editor's build tree: $emacs_cache (kept between builds)\"
 mount_pseudofs
 
 # The initramfs's own settings, in the target before the kernel's hook reads
@@ -1739,6 +1762,16 @@ export SPLASH_IMAGE=\"$here/grub-splash.png\"
 # the script it runs from - a directory of its own, inside its own checkout - and
 # downloads the same packages a second time: on a build here that was 352
 # packages and 878 MB, of which 274 were already on disk.
+#
+# `-s' and `-i' are the two compressions this artefact is made of: the squashfs
+# the live system is unpacked from, and the initramfs that opens it.  Both are xz
+# unless HEKS_IMAGE_SQUASHFS_COMPRESSION or HEKS_IMAGE_INITRAMFS_COMPRESSION says
+# otherwise - xz is the smallest and the slowest, and a build machine that would
+# rather have a bigger ISO sooner runs
+#
+#   HEKS_IMAGE_SQUASHFS_COMPRESSION=gzip HEKS_IMAGE_INITRAMFS_COMPRESSION=lz4 maak image
+#
+# where each is measured in `docs/void-image.org'.
 nice -n 19 ./mklive.sh \\
     -a \"$arch\" \\
     -c \"$here/xbps-cache/$arch\" \\
@@ -1748,6 +1781,8 @@ nice -n 19 ./mklive.sh \\
     -I \"$payload\" \\
     -C \"~a\" \\
     -S \"~a\" \\
+    -s \"${HEKS_IMAGE_SQUASHFS_COMPRESSION:-xz}\" \\
+    -i \"${HEKS_IMAGE_INITRAMFS_COMPRESSION:-xz}\" \\
     -k ~a \\
     -l ~a.UTF-8 \\
     -T \"Heks GNU/Linux ~a\" \\

@@ -173,7 +173,9 @@ and the Debian medium's hook.  One argument says what to do with it:
   next.
 @item @code{clean} - the build dependencies go and the source tree goes, for an
   image that should not carry a compiler.  The installed editor stays: it is the
-  one thing in the build that is not a build artefact.
+  one thing in the build that is not a build artefact.  A tree the caller mounts
+  in - the image's cache, which is what turns a rebuild into an incremental
+  `make` - is left where it is: the medium never had it.
 @item @code{status} - where the editor is and what version it says it is.
 @end itemize
 
@@ -297,8 +299,18 @@ case \"$action\" in
         # this editor exists, so a removal that would take libgccjit would take
         # native compilation with it.  No autoremove, and the -devel names only.
 ~a
-        rm -rf \"$src\"
-        log 'the build tree and its dependencies are gone; the editor stays'
+        # A caller that keeps the tree across builds hands it over as a mount of
+        # its own: the image's cache lives on the host, and deleting it from
+        # inside the target would empty the one thing that makes the next build
+        # minutes instead of the hour.  The test is the mountpoint rather than a
+        # flag, because what the clean has to keep out of the medium is what is
+        # not in it twice.
+        if mountpoint -q \"$src\" 2>/dev/null; then
+            log \"the build tree is kept: $src belongs to the caller, not the medium\"
+        else
+            rm -rf \"$src\"
+        fi
+        log 'the build dependencies are gone; the editor stays'
         ;;
     status)
         log \"source:    $src\"

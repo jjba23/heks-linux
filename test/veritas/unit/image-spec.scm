@@ -1235,6 +1235,23 @@ deletes or packs across a mountpoint."
           ;; is a quarter of an hour there and a couple of minutes on the cores.
           (assert-true (contains? rootfs "-I 'xz -T0")
             #:name "The rootfs tarball is compressed by every core")
+          ;; The editor is the hour of this build, and a second build of a
+          ;; medium whose Emacs master has not moved should not pay it again:
+          ;; the build tree is kept beside the build and handed to the chroot,
+          ;; where `make' finds every object it already compiled.
+          (assert-true (contains? rootfs "emacs-build")
+            #:name "The editor's build tree is kept beside the build")
+          (assert-true (contains? rootfs "/var/tmp/heks-emacs-build")
+            #:name "And handed to the configuration phase at the recipe's own path")
+          ;; mklive compresses the medium's squashfs with xz and its initramfs
+          ;; with xz: the smallest artefacts and the slowest pass.  Both are a
+          ;; choice of the build, spelled where a person can make it.
+          (assert-true (contains? iso "HEKS_IMAGE_SQUASHFS_COMPRESSION")
+            #:name "The medium's compression is a choice, not a constant")
+          (assert-true (contains? iso "HEKS_IMAGE_INITRAMFS_COMPRESSION")
+            #:name "So is the initramfs's")
+          (assert-true (and (contains? iso ":-xz") (contains? iso "-s \""))
+            #:name "And it is xz unless somebody says otherwise")
           (assert-true (contains? rootfs "tar -C \"$work\" --one-file-system")
             #:name "And the tarball cannot contain the host's /proc, /sys or /dev")
           ;; /tmp is a tmpfs on most machines, which is RAM: a gigabyte of base

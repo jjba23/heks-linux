@@ -143,7 +143,17 @@ checked with the shell its shebang names."
      (assert-true (not (contains? (emacs-build-script #:target 'void) "apt-get"))
        #:name "And a Void render names no Debian one")
      (assert-true (contains? (emacs-build-script #:target 'void) "xbps-install -Sy")
-       #:name "Each render is the recipe in that manager's words"))))
+       #:name "Each render is the recipe in that manager's words")
+     ;; An image that rebuilds the medium has not changed Emacs: the tree is kept
+     ;; by the caller, `git reset --hard' to the same commit leaves every object
+     ;; in place, and the incremental `make' that follows is seconds where the
+     ;; cold build is the hour.  The tree is the caller's, so the clean - whose
+     ;; job is to keep a compiler out of the *medium* - must not delete what it
+     ;; does not own.
+     (assert-true (contains? script "mountpoint -q \"$src\"")
+       #:name "The clean leaves a build tree the caller keeps")
+     (assert-true (contains? script "the build tree is kept")
+       #:name "And says so rather than keeping a compiler tree quietly"))))
 
 (define (image-cases)
   "Return the cases for the recipe as the images carry it.
