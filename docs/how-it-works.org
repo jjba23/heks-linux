@@ -138,6 +138,11 @@ what you read.)
 
 A reconfigure renders both lists; a palette switch renders only
 ~theme-surfaces~, which is what makes a switch cheap enough to bind to a key.
+Both go through one Guile process - the GTK files, then the two dconf writers,
+then everything else, in that order and one crossing into the pinned shell - and
+a file whose contents and mode are already what the render would write is not
+written at all. So a switch only disturbs the surfaces whose file actually
+changed, and a reconfigure whose sources nobody touched compiles nothing.
 Both go through ~render-configs~, which does the GTK pass *first*, applies the
 dconf keys, and only then rewrites the surfaces that reload themselves. The order
 is not cosmetic: GTK is where the icon theme comes from, and a running surface

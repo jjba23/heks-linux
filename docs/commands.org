@@ -12,9 +12,9 @@ are grouped below.
 
 | *Command*                 | *What it does*                                                        |
 |---------------------------+-----------------------------------------------------------------------|
-| ~maak home-reconfigure~    | Compile in parallel, render every config, then reload the surfaces.    |
+| ~maak home-reconfigure~    | Compile what is out of date, render every config in one pass, then reload the surfaces. |
 | ~maak install-home-config~ | Render every dotfile a reconfigure writes, without compiling.          |
-| ~maak install-theme~       | Re-render every palette-dependent file, icons first, after a palette change. |
+| ~maak install-theme~       | Re-render the palette-dependent files, icons first, after a palette change - one Guile process, and only the files whose bytes changed. |
 | ~maak install-locale~      | Compile ~po/*.po~ into the user's locale directory for the rendered prose. |
 | ~maak install-niri~        | Render =~/.config/niri/config.kdl=.                                     |
 | ~maak audit~             | Render every surface into a scratch directory and diff it against the tree. Read-only, non-zero on drift. |

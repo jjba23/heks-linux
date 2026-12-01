@@ -771,15 +771,33 @@ with what to check after it.
 
 ** What just happened?
 
-~maak home-reconfigure~ is the friendly "do everything" task. It
-byte-compiles the project in parallel workers, renders every configuration file
-in two Guile processes rather than one per file, writes the dconf settings, and
-then starts the wallpaper timer. Nothing is signalled afterwards: every surface
-it wrote - Niri, the shell, the dock - watches its own file and rebuilds
-itself, which is the same path a running session takes when one of those files
-is edited by hand. It is two crossings into the pinned manifest shell where it
-used to be twenty-one, which is most of why it is a few seconds instead of a
-few dozen.
+~maak home-reconfigure~ is the friendly "do everything" task. It compiles the
+project's modules that are out of date, renders every configuration file in one
+Guile process, runs the two dconf writers between the GTK files and the rest, and
+reports when it is done. Nothing is signalled afterwards: every surface it wrote -
+Niri, the shell, the dock - watches its own file and rebuilds itself, which is
+the same path a running session takes when one of those files is edited by hand.
+
+Two things make it cheap, and both are about not doing what is already done.
+
+- *A module that is compiled is not compiled again.* Its bytecode is compared
+  against the newest source, and a tree nobody edited has nothing to send a
+  compiler. The step went from about six seconds to forty milliseconds, and it
+  says "compile: every module is up to date" instead of working through the list.
+- *A file whose bytes and mode are already right is not written.* Writing is an
+  atomic rename, and a rename is the event every surface watching that file
+  answers - Niri re-reads its KDL, each of the collection's programs rebuilds,
+  the dock resolves every launcher icon again. A render with nothing new to say
+  says nothing.
+
+Measured on one machine, ~maak home-reconfigure~ went from about seven seconds to
+about half a second, and ~maak install-theme~ - what a palette switch runs - from
+about 1.2 s to 0.45 s when nothing has changed, and to about 0.9 s for a real
+switch.  What is left of a switch is honest work: every file whose bytes change
+is validated by the program that will read it - Bálkr, gagn, Gná, hittir, kveld,
+loka and Skýla each parse their own settings file, and Niri validates its KDL -
+and a file is only written once its own reader agrees it is the file it meant to
+write.
 
 You can also install one piece at a time:
 
