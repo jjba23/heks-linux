@@ -136,7 +136,7 @@ expects for a model that takes its defaults.
 ;; `latest' so that two machines that ran the task hold the same client, and the
 ;; binary keeps its own ECA server current on its own.
 (define eca-cli-version
-  (make-parameter "0.1.107"))
+  (make-parameter "0.1.109"))
 
 (define (eca-cli-machine)
   "Return this machine's architecture as @command{uname -m} spells it."
