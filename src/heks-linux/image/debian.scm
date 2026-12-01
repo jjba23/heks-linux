@@ -38,6 +38,7 @@
   #:use-module (srfi srfi-13)
   #:use-module (heks-linux image)
   #:use-module (heks-linux emacs)
+  #:use-module (heks-linux greeter)
   #:use-module (heks-linux packages)
   #:use-module (heks-linux packages apt)
   #:use-module (heks-linux platform)
@@ -50,6 +51,8 @@
             debian-description-dir
             debian-config-filename
             debian-build-filename
+            debian-container-build-filename
+            debian-container-image
             debian-package-list-filename
             debian-setup-filename
             debian-share-dir
@@ -59,6 +62,10 @@
             debian-medium-packages
             debian-quickstart
             debian-issue
+            debian-greeter-user
+            debian-greetd-config
+            debian-greeter-ui
+            debian-session-entries
             debian-config-script
             debian-build-script
             debian-description
@@ -95,6 +102,11 @@
 
 (define debian-build-filename
   (make-parameter "build-iso.sh"))
+
+;; The same build for a machine that is not Debian: live-build is Debian's own
+;; tool, and a container is the whole of the answer.
+(define debian-container-build-filename
+  (make-parameter "build-iso-container.sh"))
 
 ;; live-build reads one package name per line from this file.
 (define debian-package-list-filename
@@ -172,6 +184,47 @@ Type 'heks-help' for what this medium is and what to do with it.
 
 "
           image-name (image-version) (debian-suite)))
+
+(define debian-greeter-user
+  (make-parameter "_greetd"))
+
+(define (debian-greetd-config)
+  "Return @file{/etc/greetd/config.toml} as the Debian medium carries it.
+
+Two things differ from the Void medium's file, and both are the distribution's.
+Debian's greetd package creates @code{_greetd} where Void's creates
+@code{_greeter}, and greetd refuses to start a prompt as an account that does not
+exist.  And the session behind the prompt is LabWC, because niri is not a Debian
+13 package: this medium cannot carry one, so a default session of niri would be a
+login that fails.  Niri is in the prompt's list all the same, greyed out until a
+machine builds it from its own repository - which
+@file{docs/install-debian.org} is where a person does.
+
+Without this file the medium would log in through the @command{agreety} prompt
+Debian's package ships, which is a shell and not the session this medium is
+carrying a desktop for."
+  (greetd-config #:user (debian-greeter-user) #:session "labwc"))
+
+(define (debian-greeter-ui)
+  "Return @file{/etc/tuigreet/config.toml}: how the prompt looks, not what it runs.
+
+Debian 13 carries tuigreet 0.9.1, which reads no configuration file at all: the
+file is written for the version that does, and a prompt that ignores it is the
+prompt's default look rather than a login that does not work."
+  (greeter-config))
+
+(define (debian-session-entries)
+  "Return the prompt's session list, as @code{(filename . contents)} pairs.
+
+The list is @code{(heks-linux greeter)}'s, so the medium offers what the rest of
+this tree offers, and each entry is a system file because tuigreet reads
+@file{/usr/share/wayland-sessions} as the greeter's own account."
+  (map (lambda (session)
+         (cons (format #f "config/includes.chroot~a/~a"
+                       greeter-session-dir
+                       (greeter-session-filename session))
+               (greeter-session-entry session)))
+       greeter-sessions))
 
 (define (debian-quickstart)
   "Return the quickstart the medium prints, as text.
@@ -262,7 +315,19 @@ package list the medium gets; @option{--firmware-chroot true} puts the firmware
 in the image, so a machine can reach the network it needs before it has a
 desktop; and @option{--bootappend-live} turns plymouth off, for the reason the
 Void medium does: a splash that cannot draw on a machine's graphics is a black
-screen where the console would have said something."
+screen where the console would have said something.
+
+The two apt options are the build's own work it does not need to do.
+@option{--apt-source-archives false} keeps live-build from fetching the
+archive's source indices, which nothing on a medium that installs binary
+packages reads; @option{--apt-indices false} keeps it from copying the binary
+ones into the image, which is a download, a few dozen megabytes in the squashfs
+and a slower binary stage for a list no machine installed from this medium uses -
+it runs @command{apt-get update} itself, and the quickstart's first line says
+so.  What live-build caches - the bootstrap stage, the downloaded .deb files and
+the indices it fetched - stays in the description's own @file{cache/} beside the
+chroot, so the second build of the same suite is packages out of a directory
+rather than off the mirror."
   (format #f "#!/bin/sh
 # ====== Heks-Linux: the Debian medium ======
 #
@@ -287,6 +352,8 @@ lb config noauto \\
     --firmware-chroot true \\
     --memtest none \\
     --apt-recommends false \\
+    --apt-source-archives false \\
+    --apt-indices false \\
     --initsystem systemd \\
     --iso-application \"~a\" \\
     --iso-volume \"HEKS_LINUX\"
@@ -339,8 +406,90 @@ mv \"$built\" \"$artefact\"
     > \"$(basename \"$artefact\").sha256\" )
 echo \"the medium is $artefact\"
 echo \"its checksum is beside it: sha256sum -c $(basename \"$artefact\").sha256\"
+
+# live-build runs as root and writes root's files into the description, and the
+# next `maak image-debian-render' runs as the person, not as root: the two trees
+# the renderer replaces are handed back, so a second build is a render away
+# rather than an rm that is refused.  The build's own stages stay root's.
+if [ -n \"${SUDO_UID:-}\" ]; then
+    chown -R \"$SUDO_UID:${SUDO_GID:-$SUDO_UID}\" \"$here/auto\" \"$here/config\"
+fi
 "
           (debian-image-name)))
+
+(define (debian-container-image)
+  "Return the image the medium is built in on a machine that is not Debian.
+
+Debian's own, at the suite this tree builds for: the container is not a
+packaging trick around live-build, it is the Debian live-build needs, and the
+medium that comes out of it is the one a Debian host builds from the same
+description."
+  (format #f "docker.io/library/debian:~a" (debian-suite)))
+
+(define (debian-container-build-script)
+  "Return @file{build-iso-container.sh}: the same build, on a machine that is not Debian.
+
+live-build is Debian's own build tool and a machine that is not Debian carries
+no @command{lb}, which made this medium the one artefact in this tree that could
+only be built from one distribution.  A container is the whole of the answer and
+nothing else changes: Debian at the suite the medium is for, live-build
+installed in it, and @file{build-iso.sh} itself run inside it, so there is one
+build with two ways to reach it.
+
+The container is privileged because live-build is what it is: it debootstraps a
+chroot, mounts filesystems inside it and writes a disk image.  The description is
+mounted at the absolute path it has on this machine, so the artefact lands in
+@file{dist/image-debian} rather than in a container that is deleted afterwards,
+and @option{--security-opt label=disable} is what lets an SELinux machine mount a
+checkout it labels itself.
+
+@command{lb} is installed in the container on every run rather than kept in a
+built image: it is a couple of megabytes against an hour of build, and an image
+somebody has to remember to refresh is a second live-build to keep in step."
+  (format #f "#!/bin/sh
+# ====== Heks-Linux: build the Debian medium in a container ======
+#
+# auto-generated file, DO NOT EDIT!
+#
+# The same build, in a Debian container: for a machine that is not Debian and so
+# carries no live-build.  It needs root, the way build-iso.sh does - live-build
+# mounts filesystems and writes a disk image - so it runs through sudo.
+
+set -eu
+
+here=$(CDPATH= cd -- \"$(dirname -- \"$0\")\" && pwd -P)
+cd \"$here\"
+
+engine=
+for candidate in podman docker; do
+    if command -v \"$candidate\" >/dev/null 2>&1; then
+        engine=$candidate
+        break
+    fi
+done
+[ -n \"$engine\" ] || {
+    echo 'neither podman nor docker is installed: this build runs live-build in one' >&2
+    echo 'of them.  On Debian, install live-build itself and run it here:' >&2
+    echo '    sudo apt-get install live-build' >&2
+    exit 1
+}
+
+# The build inside the container runs as root and leaves root's files in the
+# description; build-iso.sh hands the renderer's two trees back to whoever
+# started the build, and inside a container the only thing that knows who that is
+# is the SUDO_UID sudo set outside it.
+exec \"$engine\" run --rm --privileged --security-opt label=disable \\
+    -e SUDO_UID=\"${SUDO_UID:-}\" -e SUDO_GID=\"${SUDO_GID:-}\" \\
+    -v \"$here:$here\" -w \"$here\" \\
+    ~a \\
+    sh -c 'set -eu
+export DEBIAN_FRONTEND=noninteractive
+apt-get update
+apt-get install -y live-build ca-certificates
+sh ~a'
+"
+          (debian-container-image)
+          (debian-build-filename)))
 
 ;; ===========================================
 ;; The payload the medium carries
@@ -450,38 +599,54 @@ A description is a directory: live-build's configuration, its package list, the
 payload under @file{config/includes.chroot} - which live-build copies onto the
 live root - and the script that builds it.
 "
-  (list (cons (debian-config-filename) (debian-config-script))
-        (cons (debian-package-list-filename)
-              (format #f "~a\n" (string-join (debian-medium-packages) "\n")))
-        (cons (format #f "config/includes.chroot/usr/local/lib/heks-linux/~a"
-                      (debian-setup-filename))
-              (debian-payload-setup))
-        (cons (format #f "config/includes.chroot/usr/local/lib/heks-linux/~a"
-                      (image-payload-script-filename))
-              (debian-payload-render))
-        (cons "config/includes.chroot/usr/local/bin/heks-setup"
-              (debian-setup-wrapper))
-        (cons "config/includes.chroot/usr/local/bin/heks-render"
-              (debian-render-wrapper))
-        (cons "config/includes.chroot/usr/local/bin/heks-help"
-              (debian-help-wrapper))
-        (cons (format #f "config/includes.chroot~a/quickstart.txt"
-                      (debian-share-dir))
-              (debian-quickstart))
-        (cons "config/includes.chroot/etc/issue" (debian-issue))
-        ;; The editor's recipe, carried on the medium so that the system
-        ;; installed from it rebuilds Emacs master with the command the build
-        ;; itself ran, and the hook that runs it at build time.  The clean keeps
-        ;; the packages the medium itself declares: a live-build rootfs is the
-        ;; installed system, so a name this list carries must survive its own
-        ;; build.
-        (cons (format #f "config/includes.chroot/usr/local/lib/heks-linux/~a"
-                      (emacs-build-script-filename))
-              (emacs-build-script #:keep-source? #f #:target 'debian
-                                  #:keep (debian-medium-packages)))
-        (cons "config/hooks/normal/0500-heks-emacs.hook.chroot"
-              (debian-emacs-hook))
-        (cons (debian-build-filename) (debian-build-script))))
+  (append
+   (list (cons (debian-config-filename) (debian-config-script))
+         (cons (debian-package-list-filename)
+               (format #f "~a\n" (string-join (debian-medium-packages) "\n")))
+         (cons (format #f "config/includes.chroot/usr/local/lib/heks-linux/~a"
+                       (debian-setup-filename))
+               (debian-payload-setup))
+         (cons (format #f "config/includes.chroot/usr/local/lib/heks-linux/~a"
+                       (image-payload-script-filename))
+               (debian-payload-render))
+         (cons "config/includes.chroot/usr/local/bin/heks-setup"
+               (debian-setup-wrapper))
+         (cons "config/includes.chroot/usr/local/bin/heks-render"
+               (debian-render-wrapper))
+         (cons "config/includes.chroot/usr/local/bin/heks-help"
+               (debian-help-wrapper))
+         (cons (format #f "config/includes.chroot~a/quickstart.txt"
+                       (debian-share-dir))
+               (debian-quickstart))
+         (cons "config/includes.chroot/etc/issue" (debian-issue))
+         ;; The login prompt, and the sessions it offers.  Debian's greetd package
+         ;; ships an agreety file, which is a shell and not this medium's desktop,
+         ;; so the two files are rendered here - and every session entry is a
+         ;; system file because the prompt reads that directory as the greeter's
+         ;; own account.  A machine that builds Niri has one entry to add and one
+         ;; already there.
+         (cons (format #f "config/includes.chroot~a" greetd-config-path)
+               (debian-greetd-config))
+         (cons (format #f "config/includes.chroot~a" greeter-config-path)
+               (debian-greeter-ui))
+         ;; The editor's recipe, carried on the medium so that the system
+         ;; installed from it rebuilds Emacs master with the command the build
+         ;; itself ran, and the hook that runs it at build time.  The clean keeps
+         ;; the packages the medium itself declares: a live-build rootfs is the
+         ;; installed system, so a name this list carries must survive its own
+         ;; build.
+         (cons (format #f "config/includes.chroot/usr/local/lib/heks-linux/~a"
+                       (emacs-build-script-filename))
+               (emacs-build-script #:keep-source? #f #:target 'debian
+                                   #:keep (debian-medium-packages)))
+         (cons "config/hooks/normal/0500-heks-emacs.hook.chroot"
+               (debian-emacs-hook))
+         (cons (debian-build-filename) (debian-build-script))
+         (cons (debian-container-build-filename) (debian-container-build-script)))
+   ;; The sessions the prompt lists, one system file each: the list is
+   ;; (heks-linux greeter)'s, so the medium offers what the rest of the tree
+   ;; offers, and a machine that builds Niri finds its entry already there.
+   (debian-session-entries)))
 
 (define* (install-debian-image-config #:key (dir (debian-description-dir)))
   "Write the description into @var{dir} and return the directory.
@@ -521,6 +686,7 @@ until Guix answers, which is the gap the Void medium closed at its own build."
                  #:perms
                  (if (or (string=? path (debian-config-filename))
                        (string=? path (debian-build-filename))
+                       (string=? path (debian-container-build-filename))
                        ;; live-build runs a hook by executing it, and skips one
                        ;; it cannot: a hook that is 0644 is a step nobody
                        ;; notices is missing until the medium has no editor.

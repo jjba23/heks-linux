@@ -22,6 +22,7 @@
   #:use-module (veritas veritas)
   #:use-module (heks-linux image)
   #:use-module (heks-linux emacs)
+  #:use-module (heks-linux greeter)
   #:use-module (heks-linux image debian)
   #:use-module (heks-linux packages apt)
   #:use-module (ice-9 ftw)
@@ -69,7 +70,19 @@
         (assert-true (contains? config "--debian-installer live")
           #:name "The medium boots into the installer it carries")
         (assert-true (contains? config "--initsystem systemd")
-          #:name "Debian's init system is the one live-build configures for")))))
+          #:name "Debian's init system is the one live-build configures for")))
+    (test "It Does Not Download What The Medium Does Not Use"
+      ;; live-build fetches the archive's source indices and copies the binary
+      ;; ones into the image by default.  Neither is what this medium is for:
+      ;; the .debs it carries are installed by path, and the installed machine
+      ;; runs `apt-get update' itself - which is the first line of the
+      ;; quickstart - so the indices are a download and a few dozen megabytes in
+      ;; an image that never reads them.
+      (let ((config (described (debian-config-filename))))
+        (assert-true (contains? config "--apt-source-archives false")
+          #:name "The archive's source indices are not fetched")
+        (assert-true (contains? config "--apt-indices false")
+          #:name "And the binary ones are not copied into the medium")))))
 
 (define (package-cases)
   (suite "The package list"
@@ -139,6 +152,31 @@
           #:name "The wrapper hands over to the payload")
         (assert-true (contains? wrapper (debian-setup-filename))
           #:name "And names the file it hands to")))
+    (test "The Login Prompt Is The One This Tree Draws"
+      ;; Debian's greetd package ships an agreety file: a text prompt that starts
+      ;; a shell.  This medium carries a desktop, so it carries the prompt and the
+      ;; session list too - and two facts in that file are Debian's rather than
+      ;; Void's: the account greetd runs the prompt as, and the session behind it,
+      ;; because niri is not a Debian 13 package and a default session that is not
+      ;; installed is a login that fails.
+      (let ((config (described (format #f "config/includes.chroot~a"
+                                       greetd-config-path))))
+        (assert-true (contains? config (debian-greeter-user))
+          #:name "The prompt runs as the account Debian's package creates")
+        (assert-true (and (contains? config "tuigreet --cmd")
+                       (contains? config "labwc"))
+          #:name "And starts the session the medium actually installs")
+        (assert-true (not (contains? config "niri"))
+          #:name "Not the tiling session, which Debian's archive does not carry")
+        (assert-true (not (contains? config "_greeter"))
+          #:name "Not as Void's account, which Debian does not create"))
+      (let* ((dir (format #f "config/includes.chroot~a" greeter-session-dir))
+             (labwc (format #f "~a/heks-labwc.desktop" dir))
+             (niri (format #f "~a/heks-niri.desktop" dir)))
+        (assert-true (contains? (described labwc) "Exec=labwc")
+          #:name "The session list is the tree's, on a system path")
+        (assert-true (contains? (described niri) "Exec=niri --session")
+          #:name "Niri is offered, greyed out until a machine builds it")))
     (test "The Quickstart Says What To Do Next"
       (let ((quickstart (described (format #f "config/includes.chroot~a/quickstart.txt"
                                            (debian-share-dir)))))
@@ -168,7 +206,27 @@
         (assert-true (contains? script "sha256sum")
           #:name "The ISO is written with a checksum beside it")
         (assert-true (contains? script (debian-image-name))
-          #:name "And named after this tree, not after live-build's default")))))
+          #:name "And named after this tree, not after live-build's default")
+        (assert-true (contains? script "SUDO_UID")
+          #:name "The trees the renderer replaces are handed back to its user")))
+    (test "It Builds On A Machine That Is Not Debian"
+      ;; live-build is Debian's tool and a machine that is not Debian carries
+      ;; no lb.  The same rendered description is what a container runs, so the
+      ;; medium is built from any system that has podman - which this desktop
+      ;; already carries - rather than only from Debian.
+      (let ((script (described (debian-container-build-filename))))
+        (assert-true (contains? script "podman")
+          #:name "podman is asked first")
+        (assert-true (contains? script "docker")
+          #:name "docker is the second engine, and podman's own shim")
+        (assert-true (contains? script (debian-container-image))
+          #:name "The container is Debian at the suite the medium is built for")
+        (assert-true (contains? script "--privileged")
+          #:name "Privileged, because live-build mounts and writes a disk image")
+        (assert-true (contains? script "apt-get install")
+          #:name "live-build is installed in the container, not on the host")
+        (assert-true (contains? script (debian-build-filename))
+          #:name "And the same build script runs inside it")))))
 
 (define (render-cases)
   (suite "The description is written, not described"
@@ -184,7 +242,8 @@
                     (assert-true (access? (format #f "~a/~a" dir script)
                                           X_OK)
                       #:name (string-append script " is executable")))
-                  (list (debian-config-filename) (debian-build-filename)))
+                  (list (debian-config-filename) (debian-build-filename)
+                        (debian-container-build-filename)))
         (assert-equal #:expect '()
           #:got (remove (lambda (path)
                           (zero? (system* "sh" "-n"

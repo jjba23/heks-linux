@@ -34,7 +34,7 @@
         #:name "No compositor and no toolkit: a machine without a GPU can still be logged into"))
     (test "Greetd Starts The Terminal Prompt On The Session"
       (assert-equal #:expect "tuigreet --cmd \"niri --session\""
-        #:got greeter-command
+        #:got (greeter-command)
         #:name "The session is passed as one argument, so a name with a space stays one name"))))
 
 (define (prompt-cases)
@@ -113,7 +113,7 @@
       ;; tuigreet ignores keys it does not know, and greetd's `--cmd' is on the
       ;; command line rather than in this file: a prompt with an unreadable
       ;; config is plainer, not absent.
-      (assert-true (contains? greeter-command "--cmd")
+      (assert-true (contains? (greeter-command) "--cmd")
         #:name "The session is greetd's argument, not tuigreet's file"))))
 
 (define (config-cases)

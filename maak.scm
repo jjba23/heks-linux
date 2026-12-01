@@ -995,19 +995,58 @@ what makes the description reviewable before it does."
           debian-image-description-dir))
    #:verbose? #t))
 
+(define (debian-tool-here? program)
+  "Return @code{#t} when @var{program} is on this machine's PATH.
+
+The two tools the Debian medium needs are Debian's own - live-build builds the
+ISO and @command{dpkg-buildpackage} builds the collection's .deb files - so a
+machine that is not Debian answers @code{#f} for both, and each is asked for by
+name rather than assumed."
+  (zero? (system* "sh" "-c" (format #f "command -v ~a >/dev/null 2>&1" program))))
+
+(define (debian-build-script)
+  "Return the rendered script that builds the medium on this machine.
+
+live-build here builds the description directly; a machine that does not have it
+runs the same build in a Debian container, which is what
+@file{build-iso-container.sh} is."
+  (if (debian-tool-here? "lb")
+    "build-iso.sh"
+    "build-iso-container.sh"))
+
+(define (build-collection-debs!)
+  "Build the collection's .deb files when this machine can build them.
+
+@command{dpkg-buildpackage} is Debian's, and a machine that is not Debian carries
+none of it.  The medium is buildable without the packages - it is the medium a
+tree that never ran `maak deb-build' ships - so the build says which state it is
+in and builds the ISO rather than stopping over three packages the installed
+machine can fetch."
+  (unless (and (collection-debs-built?) (collection-debs-current?))
+    (if (debian-tool-here? "dpkg-buildpackage")
+      (deb-build)
+      (log-info (~
+                 "no dpkg-buildpackage on this machine: the collection's .deb
+files are not built, and the medium carries them the way one built before `maak
+deb-build' ran does - one download more on the machine it installs.  `maak
+deb-build' on a Debian machine fills dist/deb, and the next build of this medium
+carries what it finds there.")))))
+
 (define (image-debian-check)
   "Check the rendered Debian build without building it.
 
-The two scripts are parsed by the shell that will run them, and the package list
-has to exist: those are the mistakes that cost a build - a configuration quoted
-one level wrong, and a build with nothing to install.  What it cannot say is
-whether Debian has a package; only `lb build' can."
+The scripts are parsed by the shell that will run them, and the package list has
+to exist: those are the mistakes that cost a build - a configuration quoted one
+level wrong, and a build with nothing to install.  Both build scripts are read,
+because either one is what a machine runs: `build-iso.sh' where live-build is,
+and `build-iso-container.sh' where it is not.  What it cannot say is whether
+Debian has a package; only `lb build' can."
   (image-debian-render)
   (for-each (lambda (script)
               (run (list "sh" "-n"
                          (format #f "~a/~a" debian-image-description-dir script))
                    #:verbose? #t))
-            (list "auto/config" "build-iso.sh"))
+            (list "auto/config" "build-iso.sh" "build-iso-container.sh"))
   (unless (file-exists?
            (format #f "~a/config/package-lists/heks.list.chroot"
                    debian-image-description-dir))
@@ -1016,11 +1055,10 @@ whether Debian has a package; only `lb build' can."
 (define (image-debian)
   "Build the Debian live medium, `dist/image-debian/heks-linux-<version>-debian-<arch>.iso'.
 
-live-build is Debian's own tool and needs a Debian machine to run on: it
-debootstrap a chroot, mounts filesystems inside it and runs the package manager
-there.  So the check runs first - this tree's own description, parsed - and then
-the build runs through sudo, because a live-build with no root is a build that
-stops at its first mount.
+live-build is Debian's own tool: it debootstraps a chroot, mounts filesystems
+inside it and runs the package manager there, so a build with no root stops at
+its first mount.  The check runs first - this tree's own description, parsed -
+and then the build runs through sudo.
 
 The middle of it is the part to know before starting: it downloads a Debian
 release's worth of packages, writes a chroot of a couple of gigabytes beside the
@@ -1038,14 +1076,21 @@ afterwards.
 The collection's `.deb` files are built first when `dist/deb` is empty or older
 than the version its changelog names, for the same reason `maak image' builds the
 Void ones: a medium that carries no bar, no dock and no runner - or last
-release's runner - is a machine whose own runner is the wrong one."
-  (unless (and (collection-debs-built?) (collection-debs-current?))
-    (deb-build))
+release's runner - is a machine whose own runner is the wrong one.  A machine
+that is not Debian cannot build them, and the medium is still built: it is the
+medium a tree that never ran `maak deb-build' ships, and the task says so.
+
+Where it runs is asked, not assumed.  On Debian, which has live-build, the
+rendered description is built here, through sudo.  Everywhere else - a Guix
+machine, a Void one, openSUSE - it is built in a Debian container with podman or
+docker, which is the same description, the same `build-iso.sh' and the same
+artefact in the same directory: live-build is Debian's tool, and a container is
+Debian."
+  (build-collection-debs!)
   (image-debian-check)
-  (unless (zero? (system* "sh" "-c" "command -v lb >/dev/null 2>&1"))
-    (error (string-append "live-build is not installed: run "
-                          "`sudo apt-get install live-build', then this task again")))
-  (run (list "bash" (format #f "~a/build-iso.sh" debian-image-description-dir))
+  (run (list "bash"
+             (format #f "~a/~a" debian-image-description-dir
+                     (debian-build-script)))
        #:sudo? #t
        #:verbose? #t))
 
@@ -1059,10 +1104,11 @@ is one hour here rather than two - the cores are split between them and the wall
 clock is the longer of the two builds.
 
 The preparation is *not* overlapped: every check either build refuses to start
-without - the collection's packages current, void-mklive present, `lb` present,
-no mounts a dead build left behind, and room for two builds rather than one - is
-asked first, for both.  A build that stops after an hour because the other one's
-tool was missing is the failure this task exists not to have.
+without - the collection's packages current, void-mklive present, an engine that
+can run the Debian build, no mounts a dead build left behind, and room for two
+builds rather than one - is asked first, for both.  A build that stops after an
+hour because the other one's tool was missing is the failure this task exists
+not to have.
 
 Both builds want root, and one root shell runs both, so a machine whose `sudo`
 stops for a password stops once rather than twice.  It is still the honest place
@@ -1082,12 +1128,16 @@ they are built from the same checkout, so they do, and each names its own
             "~a still has filesystems mounted under it, left by a build that did not finish.
 Deleting them would delete what they point at, so run this first: maak image-clean"
             image-description-dir)))
-  (unless (and (collection-debs-built?) (collection-debs-current?))
-    (deb-build))
+  (build-collection-debs!)
   (image-debian-check)
-  (unless (zero? (system* "sh" "-c" "command -v lb >/dev/null 2>&1"))
-    (error (string-append "live-build is not installed: run "
-                          "`sudo apt-get install live-build', then this task again")))
+  ;; live-build, or the engine that runs it: the check is here rather than in
+  ;; the build, because the build it would stop starts an hour late.
+  (unless (or (debian-tool-here? "lb") (debian-tool-here? "podman")
+            (debian-tool-here? "docker"))
+    (error (string-append
+            "the Debian medium needs live-build, or podman or docker to run it "
+            "in: `sudo apt-get install live-build' on Debian, a container "
+            "engine anywhere else")))
   (unless (image-build-space-adequate? "."
                                        #:gigabytes (* 2 image-minimum-free-gigabytes))
     (error (~ "two image builds at once need about ~a GB free beside the checkout"
@@ -1107,7 +1157,7 @@ wait \"$d\" || fail=1
 echo 'both media: the artefacts are in dist/image and dist/image-debian'"
                      image-description-dir "build-rootfs.sh"
                      image-description-dir "build-iso.sh"
-                     debian-image-description-dir "build-iso.sh"))
+                     debian-image-description-dir (debian-build-script)))
        #:sudo? #t
        #:verbose? #t))
 

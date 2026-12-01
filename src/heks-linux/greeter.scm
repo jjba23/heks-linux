@@ -173,8 +173,14 @@ name this returns."
 ;; prompt and nothing else is passed here: everything about how the prompt looks
 ;; lives in greeter-config, where a key tuigreet does not know is ignored instead
 ;; of being an option it refuses to start with.
-(define greeter-command
-  (format #f "tuigreet --cmd ~s" greeter-session))
+;;
+;; The session is an argument rather than the module's first row read once: a
+;; medium whose default is not this tree's usual session - the Debian one, where
+;; niri is not a package and cannot be - names its own, and a default session that
+;; is not installed is a login that fails.
+(define* (greeter-command #:optional (session greeter-session))
+  "Return the command greetd runs the prompt with, for @var{session}."
+  (format #f "tuigreet --cmd ~s" session))
 
 (define (toml-string text)
   "Return @var{text} as a TOML basic string body.
@@ -279,13 +285,19 @@ button = \"green\"
           heks-name
           heks-name))
 
-(define (greetd-config)
+(define* (greetd-config #:key (user (greeter-user)) (session greeter-session))
   "Return @file{/etc/greetd/config.toml}, as text.
 
 greetd reads three tables: the terminal it takes over, the session that is the
 prompt, and - when a machine wants one - the session that starts before it.
 The comment at the top says the file is generated because it is: the next
-render replaces it."
+render replaces it.
+
+@var{user} and @var{session} are arguments because both are the distribution's:
+Void's greetd package creates @code{_greeter} and Debian's creates
+@code{_greetd}, and a file that names the other one is a prompt that does not
+start; the session behind the prompt is the one that is installed, which is not
+the same on a medium that can carry niri and one that cannot."
   (format #f "# ~a: the login prompt
 #
 # auto-generated file, DO NOT EDIT!
@@ -301,10 +313,10 @@ command = \"~a\"
 user = \"~a\"
 ~a"
           heks-name
-          greeter-session
+          session
           (greeter-vt)
-          (toml-string greeter-command)
-          (toml-string (greeter-user))
+          (toml-string (greeter-command session))
+          (toml-string user)
           (if (greeter-autologin-user)
             (format #f "
 # The session that starts before the prompt: a live image logs its own user
@@ -313,6 +325,6 @@ user = \"~a\"
 command = \"~a\"
 user = \"~a\"
 "
-                    (toml-string greeter-session)
+                    (toml-string session)
                     (toml-string (greeter-autologin-user)))
             "")))
