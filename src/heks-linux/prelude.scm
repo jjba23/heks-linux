@@ -41,6 +41,10 @@
                ensure-directory-tree!
                remove-directory-tree!
                create-temp-file
+               config-file-current?
+               run-scripts
+               render-surface!
+               render-surfaces!
                install-config-file!
                nix-profile-install
                fill-template
@@ -113,15 +117,24 @@ gettext, which is part of the development manifest, and a catalogue that does
 not compile stops the run rather than leaving a session half-translated."
   (for-each (lambda (file)
               (let* ((language (substring file 0 (- (string-length file) 3)))
+                     (source (format #f "~a/~a" source-dir file))
                      (target (format #f "~a/~a/LC_MESSAGES/~a.mo"
                                      target-dir language text-domain))
-                     (status (begin
-                               (ensure-directory-tree!
-                                (format #f "~a/~a/LC_MESSAGES"
-                                        target-dir language))
-                               (system* "msgfmt" "-o" target
-                                        (format #f "~a/~a" source-dir file)))))
-                (unless (and status (zero? status))
+                     ;; A catalogue older than its .po is the only one worth
+                     ;; rebuilding: a reconfigure runs this before it renders, and
+                     ;; a machine that has not touched po/ should not pay msgfmt
+                     ;; and a directory walk for it.
+                     (current? (and (file-exists? target)
+                                 (>= (stat:mtime (stat target))
+                                     (stat:mtime (stat source)))))
+                     (status (and (not current?)
+                               (begin
+                                 (ensure-directory-tree!
+                                  (format #f "~a/~a/LC_MESSAGES"
+                                          target-dir language))
+                                 (system* "msgfmt" "-o" target source)))))
+                (when (and (not current?)
+                        (not (and status (zero? status))))
                   (error "install-locale-catalogue: msgfmt failed:" file))))
             (if (file-exists? source-dir)
               (scandir source-dir
@@ -458,6 +471,69 @@ only atomic inside one directory."
                 (format #f "~a/~a" (dirname path) link))
               (1+ hops))))))
 
+(define (config-file-current? path contents perms)
+  "Return @code{#t} when @var{path} already holds @var{contents} with @var{perms}.
+
+The comparison is the whole of why a reconfigure can be cheap: writing is a
+rename, and a rename is an inotify event that every surface watching the file
+answers - Niri re-reads its KDL, the collection's programs rebuild their windows,
+the dock resolves every launcher icon again.  A render asked to write what is
+there already has nothing to tell them, so it writes nothing.
+
+A file that cannot be read is reported as different, and is written: a broken
+read is not a reason to leave a config file alone."
+  (and (file-exists? path)
+    (eqv? (logand (stat:perms (stat path)) #o7777) perms)
+    (catch #t
+           (lambda ()
+             (string=? (call-with-input-file path get-string-all) contents))
+           (lambda (key . args) #f))))
+
+(define (render-surface! surface)
+  "Render one surface, named as @code{(module function)}.
+
+The pair names @code{install-FUNCTION-config} in @code{(heks-linux MODULE)},
+which is the convention every renderer of this tree follows: the task file names
+surfaces as data, and this is what turns the data back into a call."
+  (let* ((module (resolve-interface (list 'heks-linux (car surface))))
+         (name (symbol-append 'install-
+                              (cadr surface)
+                              '-config))
+         (render (module-ref module name)))
+    (render)))
+
+(define (render-surfaces! surfaces)
+  "Render every surface in @var{surfaces}, in the order they are given.
+
+One at a time, and not in parallel, which is a decision rather than an omission:
+the renderers log through one shared port, and two threads writing one port made
+Guile raise `conversion to port encoding failed` in the middle of a reconfigure
+when the log line carried a colour escape.  The slow part of a render is the
+validator program each changed file starts - seven of them for a palette switch -
+and that is the price of writing a file only after its own reader agrees it is
+the file it meant to write.
+
+A surface that cannot be written raises here, in the caller, so the render fails
+loudly rather than leaving one file of the session rendered."
+  (for-each render-surface! surfaces))
+
+(define (run-scripts . paths)
+  "Run each script in @var{paths} in order, and return @code{#t} when they ran.
+
+Used for the passes that have to happen between two renders in one Guile
+process - the dconf writers between the GTK files and the surfaces that reload
+themselves.  A path that is not there and a script that fails are the same
+answer: the render it belongs to has already written what it had to write, and a
+palette switch must not stop because a machine has no dconf.
+
+@var{paths} are argv words, so a path with a space in it stays one word."
+  (for-each (lambda (path)
+              (catch #t
+                     (lambda ()
+                       (zero? (status:exit-val (apply system* (list path)))))
+                     (lambda (key . args) #f)))
+            paths))
+
 (define (create-temp-file target)
   "Create a temporary file beside @var{target} and return its open output port.
 
@@ -499,54 +575,64 @@ port = 8080\")
 @end example"
   (if (dry-run?)
     (record-render! (format #f "~a/~a" dir name) contents perms)
-    (begin
-      ;; The target's own reader is asked before anything is written.  A file
-      ;; that fails the check is reported and left alone: the old file stays, the
-      ;; task fails, and the session that would have read it keeps working.
-      (when (validate-configs?)
-        (let ((problem (validate-config-contents name dir contents)))
-          (when problem
-            (error (format #f "refusing to write ~a/~a: ~a"
-                           dir name problem)))))
-      (ensure-directory-tree! dir)
-      (let* ((path-to-file (format #f "~a/~a" dir name))
-             ;; A symlinked dotfile is written through, not replaced, so the target
-             ;; is what gets the temporary file and the rename.
-             (target (install-target path-to-file))
-             ;; Written beside the target and renamed over it, because a rename is
-             ;; atomic: every reader sees either the old file or the new one, never
-             ;; half of one.  One of those readers is the palette picker itself -
-             ;; re-rendering that script from inside the script is exactly what a
-             ;; palette switch does - and truncating it in place makes Bash carry on
-             ;; reading from an offset that no longer means what it did.
-             ;;
-             ;; The file is created exclusively by `create-temp-file', so two renders
-             ;; of one target cannot pick the same name.
-             (file-port (create-temp-file target))
-             (temp-file (port-filename file-port)))
-        (log-info s "Writing config to file: ~a" path-to-file)
-        ;; The clean-up is a `catch' handler and not a `dynamic-wind' after-thunk,
-        ;; on purpose: the runner that executes this tree's specs runs its suites as
-        ;; concurrent fibers, and a winder that fires on a fiber switch deletes the
-        ;; temporary file *while the body is still writing it*.  The body then
-        ;; resumes, finds nothing to rename, and dies in `chmod' with "No such file
-        ;; or directory" - a failure that moves between runs because it depends on
-        ;; when a fiber happened to yield.  A handler runs when the body throws and
-        ;; at no other time.
-        (catch #t
-               (lambda ()
-                 (set-port-encoding! file-port "UTF-8")
-                 (display contents file-port)
-                 (close-output-port file-port)
-                 ;; The permissions go on before the rename, so the file never exists
-                 ;; under its own name with the wrong ones.  `mkstemp!' made it #o600.
-                 (chmod temp-file perms)
-                 (rename-file temp-file target))
-               (lambda (key . args)
-                 (close-port file-port)
-                 (when (file-exists? temp-file)
-                   (delete-file temp-file))
-                 (apply throw key args)))))))
+    (let* ((path-to-file (format #f "~a/~a" dir name))
+           ;; A symlinked dotfile is written through, not replaced, so the target
+           ;; is what gets the temporary file and the rename.
+           (target (install-target path-to-file)))
+      (if (config-file-current? target contents perms)
+        (begin
+          ;; Reading and comparing is cheaper than writing, and it is much
+          ;; cheaper than what a write costs downstream: every surface that
+          ;; watches its file reloads when it changes, so a render that writes
+          ;; what is already there is a session that stutters for nothing.
+          (log-info s "Config already current: ~a" path-to-file)
+          target)
+        (begin
+          ;; The target's own reader is asked before anything is written.  A file
+          ;; that fails the check is reported and left alone: the old file stays, the
+          ;; task fails, and the session that would have read it keeps working.
+          (when (validate-configs?)
+            (let ((problem (validate-config-contents name dir contents)))
+              (when problem
+                (error (format #f "refusing to write ~a/~a: ~a"
+                               dir name problem)))))
+          (ensure-directory-tree! dir)
+          (let* (;; Written beside the target and renamed over it, because a rename
+                 ;; is atomic: every reader sees either the old file or the new one,
+                 ;; never half of one.  One of those readers is the palette picker
+                 ;; itself - re-rendering that script from inside the script is
+                 ;; exactly what a palette switch does - and truncating it in place
+                 ;; makes Bash carry on reading from an offset that no longer means
+                 ;; what it did.
+                 ;;
+                 ;; The file is created exclusively by `create-temp-file', so two
+                 ;; renders of one target cannot pick the same name.
+                 (file-port (create-temp-file target))
+                 (temp-file (port-filename file-port)))
+            (log-info s "Writing config to file: ~a" path-to-file)
+            ;; The clean-up is a `catch' handler and not a `dynamic-wind'
+            ;; after-thunk, on purpose: the runner that executes this tree's specs
+            ;; runs its suites as concurrent fibers, and a winder that fires on a
+            ;; fiber switch deletes the temporary file *while the body is still
+            ;; writing it*.  The body then resumes, finds nothing to rename, and
+            ;; dies in `chmod' with "No such file or directory" - a failure that
+            ;; moves between runs because it depends on when a fiber happened to
+            ;; yield.  A handler runs when the body throws and at no other time.
+            (catch #t
+                   (lambda ()
+                     (set-port-encoding! file-port "UTF-8")
+                     (display contents file-port)
+                     (close-output-port file-port)
+                     ;; The permissions go on before the rename, so the file never
+                     ;; exists under its own name with the wrong ones.  `mkstemp!'
+                     ;; made it #o600.
+                     (chmod temp-file perms)
+                     (rename-file temp-file target))
+                   (lambda (key . args)
+                     (close-port file-port)
+                     (when (file-exists? temp-file)
+                       (delete-file temp-file))
+                     (apply throw key args)))))))))
 
 (define (get-config-dir xdg-config)
   "Return the configuration directory used for local override files.

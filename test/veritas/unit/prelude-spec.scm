@@ -14,6 +14,7 @@
 (define-module (veritas unit prelude-spec)
   #:use-module (veritas veritas)
   #:use-module (heks-linux prelude)
+  #:use-module (heks-linux dconf)
   #:use-module (ice-9 textual-ports)
   #:use-module (ice-9 ftw)
   #:use-module (srfi srfi-1)
@@ -161,6 +162,44 @@ with a regular file?"
             "Every one of them should be a file while the others are open")
           (for-each close-port ports)
           (for-each delete-file names))))
+
+    (test "A Render Runs Every Surface It Is Given"
+      ;; The task file names surfaces as (module function) data, and the render
+      ;; turns that back into a call - in parallel, because each surface waits on
+      ;; a validator program and seven waits run one after another are the seven
+      ;; programs, not the seven files.  DConf is the surface this test can point
+      ;; at a scratch directory and then read back.
+      (let ((dir (format #f "~a/surfaces" scratch-dir)))
+        (parameterize ((dconf-config-dir dir))
+          (render-surfaces! '((dconf dconf))))
+        (assert-true
+          (file-exists? (format #f "~a/~a" dir (dconf-config-filename)))
+          #:name "The module's renderer ran and wrote its file")))
+
+    (test "An Unchanged File Is Not Written Again"
+      ;; A write is an inotify event, and a session's surfaces reload when their
+      ;; file changes: Niri re-reads its KDL, each of the collection's programs
+      ;; rebuilds, and the dock re-resolves every launcher icon.  A reconfigure
+      ;; that rewrote what was already there made a machine stutter for nothing,
+      ;; so a render that would write the same bytes with the same mode leaves
+      ;; the file alone - timestamp, inode and all, because that is what a
+      ;; watcher sees.
+      (let* ((dir (format #f "~a/unchanged" scratch-dir))
+             (file (format #f "~a/same.conf" dir)))
+        (install-config-file! #:name "same.conf" #:dir dir
+                              #:contents "stable\n")
+        (let ((old (- (stat:mtime (stat file)) 1000)))
+          (utime file old old)
+          (install-config-file! #:name "same.conf" #:dir dir
+                                #:contents "stable\n")
+          (assert-equal #:expect old
+            #:got (stat:mtime (stat file))
+            #:name "The file keeps its timestamp when the contents match")
+          (install-config-file! #:name "same.conf" #:dir dir
+                                #:contents "changed\n")
+          (assert-equal #:expect "changed\n"
+            #:got (read-file file)
+            #:name "And a different content is still written"))))
 
     (test "A Render Leaves Nothing Behind"
       (let ((target-dir (format #f "~a/repeated" scratch-dir)))

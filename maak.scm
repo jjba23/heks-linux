@@ -45,6 +45,9 @@
                    xbps-package-built? xbps-template-packages)
   #:declarative? #t
   #:use-module (maak maak)
+  ;; A compile asks Guile where it keeps a module's bytecode, which is the one
+  ;; thing that decides whether the file has to be compiled again.
+  #:use-module ((system base compile) #:select (compiled-file-name))
   ;; A release finds a version by a pattern rather than by a
   ;; line number.
   #:use-module (ice-9 regex)
@@ -210,6 +213,19 @@
     (distrobox distrobox)
     (bridges heks-linux-to-bash-bridge)))
 
+(define (surface-calls surfaces)
+  "Return the Scheme calls that render @var{surfaces}, one per line.
+
+@var{surfaces} is a list of @code{(module function)} pairs, each naming the
+@code{install-FUNCTION-config} procedure of that module."
+  (string-join (map (lambda (surface)
+                      (format #f
+                              "((@(heks-linux ~a) install-~a-config))"
+                              (car surface)
+                              (cadr surface)))
+                    surfaces)
+               "\n       "))
+
 (define* (run-heks-install-config-scripts surfaces
                                           #:key verbose?)
   "Render every surface in @var{surfaces} inside one Guile process.
@@ -218,17 +234,22 @@
 @code{install-FUNCTION-config} procedure of that module.  Entering the pinned
 manifest shell once for thirteen files is what makes a palette switch feel like
 a click; entering it thirteen times is what made it feel like a build."
-  (let ((calls (string-join (map (lambda (surface)
-                                   (format #f
-                                           "((@(heks-linux ~a) install-~a-config))"
-                                           (car surface)
-                                           (cadr surface))) surfaces) "\n       ")))
-    (time-machine-manifest-shell (list "guile" "-L" "./src" "-c"
-                                       (format #f "'(begin ~a)'" calls))
-                                 #:verbose? verbose?)))
+  (time-machine-manifest-shell (list "guile" "-L" "./src" "-c"
+                                     (format #f "'(begin ~a)'"
+                                             (surface-calls surfaces)))
+                               #:verbose? verbose?))
+
+(define (dconf-writer-paths)
+  "Return the two generated dconf writers, by absolute path.
+
+They are named rather than run here so that a render can call them from inside
+its own Guile process, between the GTK files and the surfaces that reload
+themselves - the order `render-configs' documents."
+  (map (lambda (name) (~ "~a/.local/bin/~a" home name))
+       '("write-gtk-dconf-settings" "write-heks-linux-dconf-settings")))
 
 (define* (render-configs surfaces
-                         #:key verbose?)
+                         #:key verbose? locale?)
   "Render @var{surfaces}, with the GTK pass and its dconf keys first.
 
 @var{surfaces} is every surface to write, as @code{(module function)} pairs; the
@@ -243,13 +264,33 @@ switch that rewrote the dock in the same pass as everything else applied the
 dconf keys seconds later, so the dock rebuilt its launchers from the icon theme
 of the palette being *left* and kept them until the next switch.  Writing the
 GTK files first, applying dconf, and only then rewriting the surfaces that
-reload themselves is what makes the icons follow the palette."
-  (run-heks-install-config-scripts theme-gtk-surfaces
-                                   #:verbose? verbose?)
-  (apply-dconf-settings)
-  (run-heks-install-config-scripts (lset-difference equal? surfaces
-                                                    theme-gtk-surfaces)
-                                   #:verbose? verbose?))
+reload themselves is what makes the icons follow the palette.
+
+The order is one process.  It used to be two - a crossing into the pinned shell
+for the GTK files, the dconf writers from here, and a second crossing for the
+rest - and a crossing costs as much as the twelve files it renders.  So the three
+steps are one expression, and the dconf writers are called from inside it.
+
+@var{locale?} puts the translation catalogues first in that expression, which is
+where a reconfigure needs them: the prose is translated when it is rendered, so a
+session that wants Dutch needs the Dutch @file{.mo} on disk before the first file
+is written.  It is the same process as the render rather than a crossing of its
+own."
+  (time-machine-manifest-shell
+   (list "guile" "-L" "./src" "-c"
+         (format #f (string-append
+                     "'(begin ~a ((@(heks-linux prelude) render-surfaces!) (quote ~s))"
+                     " ((@(heks-linux prelude) run-scripts) ~a)"
+                     " ((@(heks-linux prelude) render-surfaces!) (quote ~s)))'")
+                 (if locale?
+                   "((@(heks-linux prelude) install-locale-catalogue))"
+                   "")
+                 theme-gtk-surfaces
+                 (string-join (map (lambda (path) (format #f "~s" path))
+                                   (dconf-writer-paths))
+                              " ")
+                 (lset-difference equal? surfaces theme-gtk-surfaces)))
+   #:verbose? verbose?))
 
 (define (apply-dconf-settings)
   "Write the GTK and Heks Linux dconf keys from the current settings.
@@ -259,12 +300,9 @@ than by name: a palette picker started from a session whose PATH has no
 @file{~/.local/bin} would miss them, and `#:allow-failure?' swallows that
 silently.  A switch that repaints every dotfile and leaves the icon theme where
 it was is exactly what that looked like from the outside."
-  (run (list (~ "~a/.local/bin/write-gtk-dconf-settings" home))
-       #:allow-failure? #t
-       #:verbose? #t)
-  (run (list (~ "~a/.local/bin/write-heks-linux-dconf-settings" home))
-       #:allow-failure? #t
-       #:verbose? #t))
+  (for-each (lambda (path)
+              (run (list path) #:allow-failure? #t #:verbose? #t))
+            (dconf-writer-paths)))
 
 ;;; A render is followed by a signal to the two surfaces that do not read their
 ;;; file back.  It is not `reload-surfaces' back: Niri reloads its KDL when it is
@@ -388,23 +426,53 @@ exits non-zero if any worker did."
                                "rm -rf \"$work\""
                                "exit $fail")) "\n")))
 
+(define (compiled-form-of file)
+  "Return the bytecode file Guile reads for @var{file}, whether or not it exists."
+  (compiled-file-name file))
+
+(define (compile-targets)
+  "Return the module files whose bytecode is missing or out of date.
+
+A file is out of date when its compiled form is older than the newest source in
+the tree, and not merely when it is older than itself.  A macro change is a
+change to every file that expands it, and Guile does not record what a compiled
+file was built from - so one edit recompiles the tree rather than leaving a stale
+importer behind.  Nothing edited means nothing to compile, which is the state a
+reconfigure is usually in: that is the six seconds it used to spend proving it."
+  (let* ((files (compile-source-files))
+         (newest (apply max
+                        (map (lambda (file) (stat:mtime (stat file))) files))))
+    (filter (lambda (file)
+              (let ((go (compiled-form-of file)))
+                (or (not (file-exists? go))
+                  (< (stat:mtime (stat go)) newest))))
+            files)))
+
 (define (compile)
-  "Compile all project source code, in parallel workers.
+  "Compile the project's source that is out of date, in parallel workers.
 
 A compile used to be a single @code{guild compile} over the whole tree, and it
 was the slowest step of a reconfigure, ahead of rendering everything the
 reconfigure writes.  Every file goes through a compiler that parses it and its
 imports from scratch - work that splits cleanly - so the files are cut into
-groups and compiled side by side, and the task fails if any worker did."
-  (let* ((files (compile-source-files))
-         (workers (max 1
-                       (min compile-worker-limit
-                            (current-processor-count)
-                            (length files))))
-         (groups (split-into-groups files workers)))
-    (time-machine-manifest-shell (list "sh" "-c"
-                                       (format #f "'~a'"
-                                               (compile-script groups))))))
+groups and compiled side by side, and the task fails if any worker did.
+
+What it no longer does is compile a tree that has not changed: a reconfigure runs
+this first, and a reconfigure whose sources are untouched has nothing to compile."
+  (let ((stale (compile-targets)))
+    (if (null? stale)
+      (log-info "compile: every module is up to date")
+      (let* ((workers (max 1
+                           (min compile-worker-limit
+                                (current-processor-count)
+                                (length stale))))
+             (groups (split-into-groups stale workers)))
+        (log-info "compile: ~a of ~a module(s) need it"
+                  (length stale)
+                  (length (compile-source-files)))
+        (time-machine-manifest-shell (list "sh" "-c"
+                                           (format #f "'~a'"
+                                                   (compile-script groups))))))))
 
 ;;; Run @var{cmd-parts} in the pinned manifest shell, but inside a Guix
 ;;; container.  A plain `guix shell' (even with --pure) inherits the caller's
@@ -1762,15 +1830,20 @@ the pin is the one place they can agree."
   (time-machine-manifest-shell (list "guile" "-L" "./src" "-c"
                                      "'((@ (ares server) run-nrepl-server))'")))
 
-(define (install-home-config)
+(define* (install-home-config #:key locale?)
   "Render every dotfile a home reconfigure writes.
 
-The surfaces are rendered by two Guile processes rather than one per file: the
-pinned manifest shell costs more than any of the files it renders, and a
-reconfigure used to enter it twenty-one times.  @code{render-configs} splits it
-in two because the GTK pass has to land in dconf before the surfaces that reload
-themselves are rewritten."
+Every surface is rendered by one Guile process: the pinned manifest shell costs
+more than any of the files it renders, and a reconfigure used to enter it
+twenty-one times.  @code{render-configs} writes the GTK files first, applies the
+dconf keys, and rewrites the surfaces that reload themselves last - which is what
+makes the icons follow a palette.
+
+@var{locale?} compiles the translation catalogues in that same process, before
+the first file is written; @code{home-reconfigure} asks for it, because a
+catalogue that arrives afterwards is a render in the wrong language."
   (render-configs (append theme-surfaces home-surfaces)
+                  #:locale? locale?
                   #:verbose? #t)
   (reload-palette-surfaces))
 
@@ -1779,8 +1852,9 @@ themselves are rewritten."
 
 Each `po/<language>.po` becomes `~/.local/share/locale/<language>/LC_MESSAGES/heks-linux.mo`
 - the layout gettext reads - so a render that runs afterwards writes the
-project's own prose in the session's language.  `maak home-reconfigure` runs
-this before it renders, and a machine that has no catalogue falls back on the
+project's own prose in the session's language.  `maak home-reconfigure` compiles
+them inside its render, as the first thing that render does; this task is the
+same compile on its own, and a machine that has no catalogue falls back on the
 English msgids."
   (time-machine-manifest-shell
    (list "guile" "-L" "./src" "-c"
@@ -1793,11 +1867,11 @@ English msgids."
   ;; Compile first: the renderer reads the bytecode cache this fills, and the two
   ;; would race for it if they ran together.
   (compile)
-  ;; The catalogue goes in before the surfaces do: the prose is translated when
+  ;; The catalogue goes in before the surfaces do - the prose is translated when
   ;; it is rendered, so a session that wants Dutch needs the Dutch .mo on disk
-  ;; first.
-  (install-locale)
-  (install-home-config)
+  ;; first - and it goes in inside the render's own process, which is one
+  ;; crossing instead of two.
+  (install-home-config #:locale? #t)
   ;; The packages the module lists declare come from Nix, and a reconfigure is
   ;; where a machine notices one is missing - the capture tooling is the case
   ;; that matters: satty, swappy and gifski are in no openSUSE repository.  The
