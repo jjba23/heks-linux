@@ -49,9 +49,9 @@ surface and a deep red on a light one, both read against the panel."
                         (sans-font (heks-linux-sans-font)))
   "Return the loka settings file as one S-expression.
 
-@var{palette} supplies the background, the panel and the ink; @var{sans-font} is
-accepted for symmetry with the other surfaces and is not used, because loka
-takes its face from the theme module rather than a settings key."
+@var{palette} supplies the background, the panel, the accent and the ink;
+@var{sans-font} is the face the lock screen is drawn in, the same one the rest
+of the desktop uses."
   `(loka!
     #:message "Locked"
     #:prompt "Enter your password"
@@ -60,6 +60,11 @@ takes its face from the theme module rather than a settings key."
     #:foreground ,(readable-ink (get-color palette 'background-l)
                                 (list (get-color palette 'text)
                                       (get-color palette 'primary)))
+    ;; The accent is what the entry gains focus with, and it matches the
+    ;; highlight every other surface wears; `font-family` lets the lock speak in
+    ;; the desktop's own face instead of the toolkit default.
+    #:accent ,(get-color palette 'primary)
+    #:font-family ,sans-font
     #:error-color ,(loka-error-color palette)
     #:clock-format "%H:%M"
     #:date-format "%A, %d %B"

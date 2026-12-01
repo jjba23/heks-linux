@@ -75,6 +75,10 @@ background, measured against each other so a light palette keeps readable ink.
     #:radius ,(gna-radius)
     #:opacity 1.0
     #:top-margin 12
+    ;; The gap the toast stack and the centre keep from the edge of the output.
+    ;; `top-margin` above is the toast's own inner margin; this is the newer
+    ;; layout knob that sizes both surfaces against the screen.
+    #:margin 12
     #:font ,sans-font
     #:font-size "10pt"
     #:do-not-disturb? #f
