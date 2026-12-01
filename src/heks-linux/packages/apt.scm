@@ -99,7 +99,11 @@
                     swaybg
                     swayidle
                     wev
+                    ;; The clipboard and its two histories: hittir reads
+                    ;; cliphist, the fallback bar reads clipman.
                     wl-clipboard
+                    cliphist
+                    clipman
                     brightnessctl
                     kitty
                     zenity
@@ -178,9 +182,10 @@
                     slurp
                     swappy
                     wf-recorder
-                    ;; The typing tool Bálkr's global menu sends a row's chord
-                    ;; through; see the Zypper list for why the bar needs it.
-                    wtype)))
+                    ;; The typing tools Bálkr's global menu sends a row's chord
+                    ;; through: wtype on a Wayland window, xdotool on an X11 one.
+                    wtype
+                    xdotool)))
 
 ;; ===========================================
 ;; The command line

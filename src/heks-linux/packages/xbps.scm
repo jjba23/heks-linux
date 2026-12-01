@@ -113,7 +113,13 @@
                     ;; wev is how a keybinding is found: the input event names
                     ;; are what niri's config has to spell.
                     wev
+                    ;; The clipboard, its history and the two readers of that
+                    ;; history: hittir's clipboard mode reads cliphist, and the
+                    ;; fallback bar's glyph reads clipman.  Both are installed
+                    ;; so the session picks one watcher, not the list.
                     wl-clipboard
+                    cliphist
+                    clipman
                     brightnessctl
                     kitty
                     ;; The shell's menus and the capture scripts ask a question
@@ -225,8 +231,10 @@
                     slurp
                     wf-recorder
                     ;; The typing tool Bálkr's global menu sends a row's chord
-                    ;; through; see the Zypper list for why the bar needs it.
-                    wtype)))
+                    ;; through - wtype on a Wayland window, xdotool on an X11
+                    ;; one - so the bar's menus have a tool for each session.
+                    wtype
+                    xdotool)))
 
 ;; ===========================================
 ;; The command line

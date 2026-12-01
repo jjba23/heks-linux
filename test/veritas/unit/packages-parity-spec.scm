@@ -62,9 +62,17 @@
     ("the idle daemon" swayidle swayidle)
     ("the input event reader" wev wev)
     ("the clipboard" wl-clipboard wl-clipboard)
+    ;; hittir's clipboard mode reads cliphist; the fallback bar's clipboard glyph
+    ;; reads clipman.  A machine needs whichever its session starts, and both
+    ;; targets carry both so the choice is the session's, not the list's.
+    ("the clipboard history hittir reads" cliphist cliphist)
+    ("the clipboard history the fallback bar reads" clipman clipman)
     ;; A menu row is a chord typed into the focused window, so the bar's own
     ;; menus need a typing tool on both targets.
     ("the bar's typing tool" wtype wtype)
+    ;; The same chord on an X11 window goes through xdotool, which is what the
+    ;; bar reaches for when wtype is not the one that can type into it.
+    ("the X11 typing tool" xdotool xdotool)
     ("the backlight" brightnessctl brightnessctl)
     ("the terminal" kitty kitty)
     ("the dialogs" zenity zenity)

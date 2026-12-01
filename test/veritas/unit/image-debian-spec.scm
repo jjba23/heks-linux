@@ -91,7 +91,8 @@
         (for-each (lambda (name)
                     (assert-true (if (member name names) #t #f)
                       #:name (string-append name " is on the medium")))
-                  '("labwc" "greetd" "tuigreet" "kitty" "sudo"))
+                  '("labwc" "greetd" "tuigreet" "kitty" "sudo"
+                    "wl-clipboard" "cliphist" "clipman" "wtype" "xdotool"))
         ;; Debian 13 carries no Niri, so live-build cannot put one on the
         ;; medium: the tiling session is built from source on the machine, and
         ;; the Debian page is where that step lives.

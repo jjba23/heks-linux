@@ -139,7 +139,9 @@ the windows rather than over them.  They are a starting layout, not a fixed one:
   files, the web, SSH, arithmetic, the clipboard and the session menu.  The
   launcher key opens it in its default mode, ~Mod+Tab~ opens the window switcher,
   and the session menu's rows run the same power verbs the bar's battery glyph
-  does.
+  does.  Its clipboard mode reads ~cliphist~, which the session keeps storing
+  with ~wl-paste --watch~; a machine without it falls back to ~clipman~, and the
+  one watcher is chosen at login.
 - *loka* covers the session and verifies the password through PAM.  It reads its
   colours and its clock from ~loka.scm~, and a settings file that cannot be read
   still leaves a working lock.

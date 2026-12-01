@@ -32,6 +32,7 @@
   #:export (session-startup-programs
             session-environment
             session-password-startup
+            session-clipboard-startup
             session-dock-command
             session-installed-command
             session-desktop-commands
@@ -91,6 +92,24 @@ not let go of the lock yet at the moment its replacement is spawned."
     (format #f "command -v lambdock >/dev/null 2>&1 && exec flock ~a ~a lambdock || true"
             (if wait "-w 2" "-n")
             lock)))
+
+(define (session-clipboard-startup)
+  "Return the command that keeps the clipboard history.
+
+hittir's clipboard mode reads cliphist, and cliphist stores nothing unless
+@command{wl-paste --watch cliphist store} is running.  A machine without
+cliphist uses clipman's own store instead, which is what the fallback bar's
+clipboard glyph reads.  One command chooses between the two, under one lock, so
+a compositor that re-runs its startup list does not start a second watcher and a
+machine with both does not store every copy twice."
+  (format #f "sh -c 'lock=${XDG_RUNTIME_DIR:-/tmp/heks-linux-$USER}/heks-clipboard.lock
+if command -v hittir >/dev/null 2>&1 && command -v cliphist >/dev/null 2>&1 && command -v wl-paste >/dev/null 2>&1; then
+    exec flock -n \"$lock\" wl-paste --watch cliphist store
+fi
+if command -v clipman >/dev/null 2>&1; then
+    exec flock -n \"$lock\" clipman store
+fi
+exit 0'"))
 
 (define (session-welcome-command)
   "Return the greeting the session shows when it opens."
@@ -299,6 +318,10 @@ is a second place to click the same window."
    ;; A machine without Bálkr still gets a bar; one with it draws nothing here.
    (list (session-shell-fallback-command))
    (if dock? (list (session-dock-command)) '())
+   ;; The clipboard history: cliphist when hittir is there to read it, clipman
+   ;; when it is not.  The command chooses under one lock, so a reload does not
+   ;; start a second watcher.
+   (list (session-clipboard-startup))
    (map session-installed-command (heks-linux-session-startups))
    (list (session-installed-command (session-password-startup))
          (session-installed-command (session-welcome-command))

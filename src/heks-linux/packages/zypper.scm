@@ -105,16 +105,22 @@
                     ;; from wlroots and works on Niri as-is.
                     wbg
                     wev
+                    ;; The clipboard and its two histories: hittir reads
+                    ;; cliphist, the fallback bar reads clipman.
                     wl-clipboard
+                    cliphist
+                    clipman
                     rmpc
                     cava
                     wdisplays
                     ;; wshowkeys
                     ;; Bálkr's global menu is each application's documented
                     ;; shortcuts, and the row a click chooses types its chord
-                    ;; into the focused window: without wtype the bar has no
-                    ;; Edit, View or File rows to open at all.
+                    ;; into the focused window: wtype on Wayland, xdotool on
+                    ;; X11.  Without one of them the bar has no Edit, View or
+                    ;; File rows to open at all.
                     wtype
+                    xdotool
                     zenity)))
 
 (define heks-linux-session-zypper

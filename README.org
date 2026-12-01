@@ -242,7 +242,9 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
   rendered from the same parameters.  The floating session keeps its window
   list in the bar instead of a dock.
 - Clipboard history with a searchable picker: ~Mod+V~, or the clipboard glyph
-  on the bar.
+  on the bar. The history is ~cliphist~'s when hittir reads it and ~clipman~'s on
+  the fallback bar; the session starts one watcher and the package lists install
+  ~wl-clipboard~ either way.
 - Passwords on the bar: the key glyph opens the machine's password manager,
   started with the session and raised when it is already running. One setting
   (~heks-linux-password-command~) drives both the login line and the glyph, so

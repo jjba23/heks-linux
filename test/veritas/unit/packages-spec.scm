@@ -462,6 +462,25 @@
                       (cons apt-backend "apt")
                       (cons zypper-backend "zypper"))))))
 
+;;; A clipboard manager without a typing tool, or a history without the
+;;; clipboard it reads, is a feature that looks installed and does nothing.
+;;; Every target names all five, and the image lists are read from the same
+;;; backends, so one assertion keeps the installed machine and the medium in
+;;; step.
+(define (clipboard-cases)
+  (suite "The Clipboard"
+    (test "Every target installs the clipboard, its history and the typing tools"
+      (for-each (lambda (name)
+                  (for-each (lambda (pair)
+                              (assert-true (contains? (backend-names (car pair)) name)
+                                #:name (string-append name " is in the "
+                                                      (cdr pair)
+                                                      " list")))
+                            (list (cons xbps-backend "xbps")
+                                  (cons apt-backend "apt")
+                                  (cons zypper-backend "zypper"))))
+                '("wl-clipboard" "cliphist" "clipman" "wtype" "xdotool")))))
+
 (define (spec)
   (veritas-run (protocol-cases)
     (declaration-cases)
@@ -470,4 +489,5 @@
     (void-list-cases)
     (debian-list-cases)
     (nix-list-cases)
-    (bar-menu-cases)))
+    (bar-menu-cases)
+    (clipboard-cases)))

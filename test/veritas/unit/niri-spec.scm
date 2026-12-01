@@ -334,13 +334,22 @@ be the thing that depends on it."
         #:name "And fall back to swaylock on a machine without it"))
 
     (test "The Clipboard Is hittir's Own"
-      ;; The history is hittir's: its clipboard mode reads cliphist and
-      ;; wl-clipboard, so a clipman daemon in the startup list would be a second
-      ;; history nobody reads.
+      ;; hittir's clipboard mode reads cliphist and wl-clipboard; clipman is the
+      ;; store a machine without cliphist falls back to.  One command chooses
+      ;; between them, under one lock, so the session starts one watcher and
+      ;; never two.
       (assert-true (niri-conf-occurs? "exec balkr")
         #:name "The bar should be started with the session, or Waybar behind it")
-      (assert-true (not (niri-conf-occurs? "clipman"))
-        #:name "no clipman daemon and no clipman picker should be left"))
+      (assert-true (niri-conf-occurs? "cliphist store")
+        #:name "The history hittir reads is being stored")
+      (assert-true (niri-conf-occurs? "clipman store")
+        #:name "With clipman's own store as the fallback")
+      (assert-equal #:expect 1
+        #:got (length (filter (lambda (line)
+                                (not (eq? #f (string-contains line
+                                                              "heks-clipboard.lock"))))
+                              (string-split (render-niri-config) #\newline)))
+        #:name "One watcher, not two"))
 
     (test "Startup Scripts Exist Under ~/.local/bin"
       (assert-true (niri-conf-occurs? "write-heks-linux-dconf-settings")

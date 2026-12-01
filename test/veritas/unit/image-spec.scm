@@ -224,6 +224,19 @@ phase, with nobody watching."
           #:name "The image follows Void's newest mainline kernel")
         (assert-true (packaged? "niri")
           #:name "The compositor is on the image")
+        ;; The clipboard, its history and the two typing tools the bar's menu
+        ;; reaches for: a medium that carries the desktop and not these has a
+        ;; Mod+V and a File menu that answer nothing.
+        (assert-true (packaged? "wl-clipboard")
+          #:name "The clipboard is on the image")
+        (assert-true (packaged? "cliphist")
+          #:name "So is the history hittir's clipboard mode reads")
+        (assert-true (packaged? "clipman")
+          #:name "And the history the fallback bar reads")
+        (assert-true (packaged? "wtype")
+          #:name "The bar's menu can type into a Wayland window")
+        (assert-true (packaged? "xdotool")
+          #:name "And into an X11 one")
         (assert-true (packaged? "greetd")
           #:name "The login daemon is on the image")
         (assert-true (packaged? "tuigreet")

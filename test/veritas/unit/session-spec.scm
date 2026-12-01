@@ -75,6 +75,19 @@ login that prints a shell error instead of a greeting."
                     "bash ~/.local/bin/write-gtk-dconf-settings")
         #:name "The dconf writer is shared"))
 
+    (test "The Clipboard History Watcher Starts Once"
+      ;; hittir's clipboard mode reads cliphist, which stores nothing unless
+      ;; something is watching the clipboard; the fallback bar reads clipman's
+      ;; own store.  One command chooses between them, so a machine with both
+      ;; runs one watcher rather than two.
+      (assert-true (not (eq? #f (command-containing "cliphist store")))
+        #:name "hittir's history has a watcher")
+      (assert-true (not (eq? #f (command-containing "clipman store")))
+        #:name "A machine without cliphist falls back to clipman's")
+      (assert-equal #:expect 1
+        #:got (command-count "heks-clipboard.lock")
+        #:name "The two are one startup and one lock"))
+
     (test "A Startup Runs Only When Its Program Is Here"
       ;; The list used to be the author's machine written into everybody's:
       ;; Cloudflare's client, a container service, a password manager, all
