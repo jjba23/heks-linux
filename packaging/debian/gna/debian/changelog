@@ -1,3 +1,12 @@
+gna (0.7.1-1) unstable; urgency=medium
+
+  * New upstream release 0.7.1, folded in from 0.4.0: a configurable layout
+    (toast and panel width, margin, layer, output, centre positions), rules,
+    a dunstctl-style control interface, and shipped or configurable
+    notification sounds.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Tue, 01 Dec 2026 14:00:00 +0100
+
 gna (0.4.0-1) unstable; urgency=medium
 
   * New upstream release: the notification centre keeps a private, restorable

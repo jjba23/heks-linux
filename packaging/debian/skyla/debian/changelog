@@ -1,3 +1,10 @@
+skyla (0.6.1-1) unstable; urgency=medium
+
+  * New upstream release 0.6.1: the picker's card draws its soft shadow again
+    instead of a translucent square, and the README is a proper front page.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Tue, 01 Dec 2026 14:00:00 +0100
+
 skyla (0.6.0-1) unstable; urgency=medium
 
   * The picker: `skyla pick` opens the collection as a grid of thumbnails floating in the middle of the screen over a card that is barely there, and the picture you click is recorded the way `skyla set` records it.

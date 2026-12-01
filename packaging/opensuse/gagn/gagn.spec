@@ -16,7 +16,7 @@
 #
 
 Name:           gagn
-Version:        0.6.0
+Version:        0.7.1
 Release:        0
 Summary:        Floating desktop widget cards in Rust, GTK4 and GNU Guile Scheme
 License:        MIT
@@ -91,6 +91,8 @@ scripts/install.sh --prefix /usr --destdir %{buildroot} --no-build
 %{_datadir}/guile/site/3.0/gagn
 
 %changelog
+* Tue Dec 01 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.7.1
+- New upstream release 0.7.1, folded in from 0.6.0: a focus timer, a command pad and a storage reading you can press, and the README rewritten as a front door with recipes and an FAQ
 * Mon Nov 30 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.6.0
 - New upstream release: the widget catalogue, stable ids, per-widget control
   and placement validation

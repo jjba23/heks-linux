@@ -16,7 +16,7 @@
 #
 
 Name:           gna
-Version:        0.4.0
+Version:        0.7.1
 Release:        0
 Summary:        Notification daemon and centre in Rust, GTK4 and GNU Guile Scheme
 License:        MIT
@@ -36,6 +36,13 @@ BuildRequires:  rust
 # runtime pieces that carry no soname.
 Requires:       guile
 Requires:       hicolor-icon-theme
+
+# contrib/ travels as documentation and one of its s6 examples starts with
+# #!/bin/execlineb.  rpm's script generator turns that shebang into a hard
+# dependency on the interpreter, which no other part of gna needs and which
+# openSUSE does not package: the example is read, not run, so the generated
+# requirement is excluded here.
+%global __requires_exclude ^/bin/execlineb$
 
 %description
 Gna owns org.freedesktop.Notifications: it draws the transient toasts, stores
@@ -87,12 +94,17 @@ scripts/install.sh --prefix /usr --destdir %{buildroot} --no-build
 %license %{_datadir}/licenses/%{name}/LICENSE
 %{_datadir}/doc/%{name}
 %{_bindir}/gna
+# The shipped notification sounds chime and bell, which `#:sound "chime"` and
+# `#:sound "bell"` name.
+%{_datadir}/gna
 %dir %{_datadir}/guile
 %dir %{_datadir}/guile/site
 %dir %{_datadir}/guile/site/3.0
 %{_datadir}/guile/site/3.0/gna
 
 %changelog
+* Tue Dec 01 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.7.1
+- New upstream release 0.7.1, folded in from 0.4.0: a configurable layout (toast and panel width, margin, layer, output, centre positions), rules, a dunstctl-style control interface, and shipped or configurable notification sounds
 * Mon Nov 30 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.4.0
 - New upstream release: a notification centre with persistent, private history,
   search, application chips, folding groups, read state, inline images and a

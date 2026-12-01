@@ -1,3 +1,10 @@
+hittir (0.8.4-1) unstable; urgency=medium
+
+  * New upstream release 0.8.4: the README is a front door, with a demo GIF, a
+    quick start, and an FAQ.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Tue, 01 Dec 2026 14:00:00 +0100
+
 hittir (0.8.3-1) unstable; urgency=medium
 
   * The release logic is one ritual, the same in every project: `maak release' writes the copies, the notes, the commit, the tag, the push and the release on the forge.

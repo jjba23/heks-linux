@@ -11,12 +11,12 @@
 # for Wi-Fi, bluetoothctl (BlueZ), wpctl or pactl for audio, and
 # systemd-inhibit, which elogind's elogind-inhibit replaces on Void.
 #
-# Copied from balkr's own tree at v0.9.1 by this repository,
+# Copied from balkr's own tree at v0.11.1 by this repository,
 # so a build of the image and a build of its .deb read one checkout
 # instead of whatever upstream is at today.  The checksum is the one
-# `sha256sum` gives for the GitHub archive of v0.9.1.
+# `sha256sum` gives for the GitHub archive of v0.11.1.
 pkgname=balkr
-version=0.9.1
+version=0.11.1
 revision=1
 build_style=cargo
 hostmakedepends="pkg-config"
@@ -32,7 +32,7 @@ license="MIT"
 homepage="https://github.com/jjba23/balkr"
 changelog="https://raw.githubusercontent.com/jjba23/balkr/trunk/NEWS.org"
 distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
-checksum=d0ebc13632499a21dbe90fca9ae38e2146584935ddb240d1e407a900eb872b2b
+checksum=076e4d9ffc76d6d47bfed83ea0126a7770185e40dd9bcb0dd41b6e2cda5939bd
 
 do_install() {
 	# scripts/install.sh stages the binary, the (balkr config) settings

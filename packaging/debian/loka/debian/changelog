@@ -1,3 +1,11 @@
+loka (0.7.0-1) unstable; urgency=medium
+
+  * New upstream release 0.7.0, folded in from 0.5.5: video and animated-GIF
+    lock-screen backgrounds, frosted/solid/ghost surface presets, opt-in
+    secure mini widgets, and a native --set-background command.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Tue, 01 Dec 2026 14:00:00 +0100
+
 loka (0.5.5-1) unstable; urgency=medium
 
   * The release logic is one ritual, the same in every project: `maak release' writes the copies, the notes, the commit, the tag, the push and the release on the forge.
