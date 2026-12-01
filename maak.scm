@@ -996,6 +996,32 @@ echo 'dist/image: the scratch space is gone, the artefacts are kept'"
        #:sudo? #t
        #:verbose? #t))
 
+;;; The renderer runs with a cache of its own.  Guile looks for a compiled
+;;; module before the source beside it, and a checkout keeps the mtime a file
+;;; had when it was first written: a `image.scm.go' left in the shared cache by
+;;; an earlier run can render last release's scripts - which is how a
+;;; `build-iso.sh' without `ROOTDIR' reached a build and left void-mklive's
+;;; directory inside the `tmp' the same script deletes.  A fresh directory for
+;;; this run is what makes the source the only thing the renderer reads.
+(define (fresh-guile-cache)
+  "Return an environment alist that gives one Guile run a cache of its own."
+  (let ((cache (mkdtemp "/tmp/heks-guile-XXXXXX")))
+    (list (cons "XDG_CACHE_HOME" cache)
+          (cons "GUILE_LOAD_COMPILED_PATH" cache))))
+
+(define* (render-image-description cmd-parts)
+  "Run @var{cmd-parts} with a cache of this run's own, and remove it after."
+  (let ((env (fresh-guile-cache)))
+    (dynamic-wind
+      (lambda () #f)
+      (lambda ()
+        (time-machine-manifest-shell cmd-parts
+                                     #:env env
+                                     #:verbose? #t))
+      (lambda ()
+        (delete-file-recursively (cdr (assoc "XDG_CACHE_HOME" env))
+                                 #:verbose? #f)))))
+
 (define (image-render)
   "Render the image build into `dist/image'.
 
@@ -1003,12 +1029,15 @@ No root, no network, no build: the package list, the configuration phase, the
 two scripts that drive void-mklive and the payload they copy into the image,
 written where they can be read, diffed and checked.  That is what a change to
 the image has to be reviewable as, before a build that costs a couple of hours
-and a dozen gigabytes."
-  (time-machine-manifest-shell (list "guile" "-L" "./src" "-c"
-                                     (~
-                                      "'((@(heks-linux image) install-image-config) #:dir \"~a\")'"
-                                      image-description-dir))
-                               #:verbose? #t))
+and a dozen gigabytes.
+
+The renderer runs with a cache of its own so a `.go' left by an earlier run
+cannot render last release's `build-iso.sh'."
+  (render-image-description
+   (list "guile" "-L" "./src" "-c"
+         (~
+          "'((@(heks-linux image) install-image-config) #:dir \"~a\")'"
+          image-description-dir))))
 
 (define (image-check)
   "Check the rendered build without building it.
@@ -1056,12 +1085,11 @@ apt backend declares, and the payload - `heks-setup', `heks-render', the
 quickstart and the wrapper that prints it - written where they can be read,
 diffed and checked.  `lb build' is what turns that into an ISO, and this task is
 what makes the description reviewable before it does."
-  (time-machine-manifest-shell
+  (render-image-description
    (list "guile" "-L" "./src" "-c"
          (~
           "'((@ (heks-linux image debian) install-debian-image-config) #:dir \"~a\")'"
-          debian-image-description-dir))
-   #:verbose? #t))
+          debian-image-description-dir))))
 
 (define (debian-tool-here? program)
   "Return @code{#t} when @var{program} is on this machine's PATH.
