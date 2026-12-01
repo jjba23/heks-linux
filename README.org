@@ -315,8 +315,11 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
   arrive at the top right in the palette's own ink, a grouped centre keeps what
   they said, actions are buttons, and do-not-disturb is a switch rather than a
   mode in another program's config file. A critical notification waits to be
-  dismissed. Gná draws its own material for every one of those surfaces, so the
-  compositor adds no shadow or blur behind them.
+  dismissed. It also draws the small square HUD a brightness, volume,
+  microphone or backlight key asks for - ~gna --hud volume 65~ - which is
+  feedback and not a notification: never stored, never counted, never silenced
+  by do-not-disturb. Gná draws its own material for every one of those
+  surfaces, so the compositor adds no shadow or blur behind them.
 - A keyboard reference, one page per application
   ([[https://github.com/YaLTeR/niri][Niri]],
   [[https://sw.kovidgoyal.net/kitty/][Kitty]],
@@ -383,8 +386,13 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
 
 - A bar shaped like a classic menu bar, not a floating capsule: flush with the
   top edge, the full width of the screen, 32 pixels tall, with the machine's own
-  mark at the far left and the focused application's File, Edit and View beside
-  it.
+  mark at the far left and the focused application's name, File, Edit, View,
+  Window and Help beside it.
+- The menu is the application's own documented shortcuts, and a click types the
+  chord into the focused window; the session installs ~wtype~ for it. The rows
+  that do not need a keystroke - View's full-screen verb and Help - work on a
+  machine without one. Bálkr draws the menu's own paper, so it is the bar's
+  material rather than a toolkit default.
 - The session's windows in the centre: one button per window, grouped by
   workspace, a click to focus and the middle button to close. It is the bar's
   taskbar, and on LabWC it is the window tracking that replaces the dock.

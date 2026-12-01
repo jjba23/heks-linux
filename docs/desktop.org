@@ -131,7 +131,10 @@ the windows rather than over them.  They are a starting layout, not a fixed one:
 
 - *Gná* owns ~org.freedesktop.Notifications~.  Its toasts land in the corner
   ~gna-position~ names, stay ~gna-timeout~ milliseconds and stack
-  ~gna-max-toasts~ deep; the centre is the same program's other window.
+  ~gna-max-toasts~ deep; the centre is the same program's other window.  It also
+  draws the square HUD a brightness, volume, microphone or backlight key asks
+  for with ~gna --hud~, and a do-not-disturb toggle says which state the session
+  ended up in - feedback, not a notification, so it is never stored or silenced.
 - *hittir* is one card with several modes: applications, windows, PATH commands,
   files, the web, SSH, arithmetic, the clipboard and the session menu.  The
   launcher key opens it in its default mode, ~Mod+Tab~ opens the window switcher,

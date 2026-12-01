@@ -16,7 +16,7 @@
 #
 
 Name:           gna
-Version:        0.7.1
+Version:        0.8.0
 Release:        0
 Summary:        Notification daemon and centre in Rust, GTK4 and GNU Guile Scheme
 License:        MIT
@@ -103,6 +103,8 @@ scripts/install.sh --prefix /usr --destdir %{buildroot} --no-build
 %{_datadir}/guile/site/3.0/gna
 
 %changelog
+* Tue Dec 01 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.8.0
+- New upstream release 0.8.0: a HUD for the keys you press, not only for the notifications clients send; the package tests read the sounds the checkout ships
 * Tue Dec 01 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.7.1
 - New upstream release 0.7.1, folded in from 0.4.0: a configurable layout (toast and panel width, margin, layer, output, centre positions), rules, a dunstctl-style control interface, and shipped or configurable notification sounds
 * Mon Nov 30 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.4.0

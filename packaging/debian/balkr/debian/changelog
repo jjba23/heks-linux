@@ -1,3 +1,12 @@
+balkr (0.12.0-1) unstable; urgency=medium
+
+  * New upstream release 0.12.0: the menu bar is complete - the application's
+    name, File, Edit, View, Window and Help - and the rows that do not need a
+    keystroke (View's full-screen verb and the application's own help) work on
+    a machine with no typing tool.  The bar also draws its own paper.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Tue, 01 Dec 2026 18:31:00 +0100
+
 balkr (0.11.2-1) unstable; urgency=medium
 
   * New upstream release 0.11.2: the bundled mark set gains the palette,

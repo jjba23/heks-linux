@@ -1,3 +1,12 @@
+gna (0.8.0-1) unstable; urgency=medium
+
+  * New upstream release 0.8.0: a HUD for the keys you press, not only for the
+    notifications clients send.  Also fixes the package build's tests so they
+    read the sounds the checkout ships instead of the machine's installed
+    copies.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Tue, 01 Dec 2026 18:31:00 +0100
+
 gna (0.7.1-1) unstable; urgency=medium
 
   * New upstream release 0.7.1, folded in from 0.4.0: a configurable layout
