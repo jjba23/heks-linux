@@ -23,8 +23,16 @@ wrksrc="guile-dbi-guile-dbi-${version}"
 depends="guile sqlite"
 # autoconf, automake and libtool are what upstream's autogen.sh runs; configure
 # asks guile-config for the site directory and for the compiler flags.
-hostmakedepends="autoconf automake libtool pkg-config guile-devel"
-makedepends="sqlite-devel guile-devel"
+#
+# configure.ac calls LT_CONFIG_LTDL_DIR and LTDL_INIT, and Void puts ltdl.m4 in
+# libltdl-devel rather than in libtool, so libtoolize stops with `ltdl.m4 does
+# not exist' without it.  The same macros make the front end link -lltdl, which
+# is the other half of that package.
+hostmakedepends="autoconf automake libtool libltdl-devel pkg-config guile-devel"
+# The SQLite3 driver's src/Makefile.am links -ldl -lz whatever the configure
+# test found, so the zlib linker symlink has to be there even though nothing in
+# the front end asks for it.
+makedepends="sqlite-devel guile-devel libltdl-devel zlib-devel"
 short_desc="SQL database interface for Guile Scheme, with the SQLite3 driver"
 maintainer="Josep Bigorra <jjbigorra@gmail.com>"
 license="GPL-2.0-or-later"

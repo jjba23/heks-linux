@@ -106,6 +106,18 @@ the recipes here were written for this tree from their release archives: they
 are the one place where a refresh is not a copy of somebody else's file, and a
 new release means reading that project's own build instructions again.
 
+** One package Debian 13 cannot build
+
+~loka~'s Debian packaging asks for ~libgtk4-layer-shell-dev (>= 1.2)~, and
+Debian 13 carries 1.0.4 - ~trixie-backports~ has nothing newer.  The bound is
+real and not a preference: 1.2 is the release that added the
+=ext-session-lock-v1= API ~loka~ calls, and a build against 1.0.4 links as far
+as ~gtk_session_lock_is_supported~ and then stops with an undefined reference.
+Nothing in a control file can name a package the archive does not have, so on
+Debian ~maak deb-build~ stops at ~loka~ and the Debian medium cannot carry it;
+the Void and openSUSE recipes build it, and a Debian newer than 13 - or one
+with the library from another source - will.
+
 ** What is *not* here
 
 The distribution's own programs.  The session, the terminal, the capture stack,
