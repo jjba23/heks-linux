@@ -1,0 +1,30 @@
+Source: guile-fibers
+Section: lisp
+Priority: optional
+Maintainer: Josep Bigorra <jjbigorra@gmail.com>
+Build-Depends:
+ debhelper-compat (= 13),
+ autoconf,
+ automake,
+ libtool,
+ pkg-config,
+ guile-3.0,
+ guile-3.0-dev,
+ texinfo
+Standards-Version: 4.6.2
+Homepage: https://codeberg.org/guile/fibers
+Rules-Requires-Root: no
+
+Package: guile-fibers
+Architecture: any
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+ guile-3.0
+Description: concurrent programming for Guile Scheme
+ Fibers provides concurrency for Guile on top of delimited continuations:
+ lightweight threads, channels, promises, conditions, timeouts and an
+ io-wakeup backend, so a program can wait on many sockets from one thread.
+ .
+ The Scheme modules come with the C extension that libguile loads for the
+ epoll and posix-clock parts.

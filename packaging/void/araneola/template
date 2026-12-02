@@ -1,0 +1,68 @@
+# Template file for 'araneola'
+#
+# SPDX-License-Identifier: MIT
+# Copyright © Josep Bigorra <jjbigorra@gmail.com>
+#
+# Araneola crawls a site and writes its sitemap.  The program is Scheme and its
+# launcher is bash, so what it needs from outside is small and specific:
+# guile-lib is (htmlprag), the reader that turns a fetched page into a tree;
+# scriba is what every crawl line is logged through, so a package without it is
+# a program that cannot say what it did; coreutils is `readlink' and `dirname',
+# which the launcher finds its own prefix with; and bash is the shell its
+# shebang names rather than a choice of this recipe.
+pkgname=araneola
+version=0.2.18
+revision=1
+depends="guile guile-lib scriba bash coreutils"
+# `guild' byte-compiles the modules at build time, and it ships with Guile.
+hostmakedepends="guile"
+short_desc="Web crawler and sitemap generator written in Guile Scheme"
+maintainer="Josep Bigorra <jjbigorra@gmail.com>"
+license="MIT"
+homepage="https://github.com/jjba23/araneola"
+archs="x86_64* i686* aarch64* armv7l*"
+distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
+checksum=453626157ea3bb5ed9bba0d4e33bdc2c263035387d910ea5a5b00f8623f9e667
+
+# Guile reads a module from its site directory and its compiled form from the
+# site-ccache; with the `/usr' prefix this distribution installs under, those
+# are the two paths below.  They are Guile's own defaults rather than a guess.
+site_dir="usr/share/guile/site/3.0"
+ccache_dir="usr/lib/guile/3.0/site-ccache"
+
+do_build() {
+	# One module at a time, so a file that does not compile names itself
+	# rather than a loop.
+	local scm_file rel_path go_file
+
+	for scm_file in $(find src/araneola -name '*.scm'); do
+		rel_path=${scm_file#src/}
+		go_file="ccache/${rel_path%.scm}.go"
+		mkdir -p "$(dirname "$go_file")"
+		guild compile -L src -o "$go_file" "$scm_file"
+	done
+}
+
+do_install() {
+	vinstall scripts/araneola 755 usr/bin
+	# The launcher reads share/resources for its help screen and share/scripts
+	# for its log helper.  Both names are the program's own here, so installing
+	# this package cannot overwrite another program's help.txt.
+	sed -i -e 's|share/resources|share/araneola/resources|' \
+		-e 's|share/scripts|share/araneola/scripts|' \
+		"${DESTDIR}/usr/bin/araneola"
+
+	vmkdir "$site_dir"
+	vcopy src/araneola "$site_dir"
+	vmkdir "$ccache_dir"
+	vcopy ccache/araneola "$ccache_dir"
+
+	# The help screen and the diagrams are what the program prints and points
+	# at, so they are installed rather than left in the source.
+	vcopy resources usr/share/araneola
+	vinstall scripts/log.bash 644 usr/share/araneola/scripts
+
+	vlicense LICENSE
+	vinstall README.org 644 usr/share/doc/araneola
+	vinstall NEWS.org 644 usr/share/doc/araneola
+}

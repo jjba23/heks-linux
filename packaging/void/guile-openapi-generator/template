@@ -1,0 +1,62 @@
+# Template file for 'guile-openapi-generator'
+#
+# SPDX-License-Identifier: MIT
+# Copyright © Josep Bigorra <jjbigorra@gmail.com>
+#
+# The generator reads an OpenAPI 3 document and writes Guile code from it, so
+# guile-json is the one thing outside Guile it cannot do without: the reader
+# hands the document to it and a package without it reads nothing.  The launcher
+# is the only file on PATH, and it finds the library beside its own prefix
+# rather than through an environment variable, which is why the public module
+# and the directory of the rest are installed one level apart.
+pkgname=guile-openapi-generator
+version=0.1.18
+revision=1
+depends="guile guile-json"
+# `guild' byte-compiles the modules at build time, and it ships with Guile.
+hostmakedepends="guile"
+short_desc="OpenAPI 3 specification to Guile Scheme code generator"
+maintainer="Josep Bigorra <jjbigorra@gmail.com>"
+license="MIT"
+homepage="https://github.com/jjba23/guile-openapi-generator"
+archs="x86_64* i686* aarch64* armv7l*"
+distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
+checksum=eb0dc7b9ad82348465dfcd8bf2fcfd6ec75b07709681b4733a1ac1b579d7a668
+
+# Guile reads a module from its site directory and its compiled form from the
+# site-ccache; with the `/usr' prefix this distribution installs under, those
+# are the two paths below.  They are Guile's own defaults rather than a guess.
+site_dir="usr/share/guile/site/3.0"
+ccache_dir="usr/lib/guile/3.0/site-ccache"
+
+do_build() {
+	# One module at a time, so a file that does not compile names itself
+	# rather than a loop.  The public module is a file beside the directory of
+	# the rest, so both are walked.
+	local scm_file rel_path go_file
+
+	for scm_file in $(find src/openapi-generator src/openapi-generator.scm \
+		-name '*.scm'); do
+		rel_path=${scm_file#src/}
+		go_file="ccache/${rel_path%.scm}.go"
+		mkdir -p "$(dirname "$go_file")"
+		guild compile -L src -o "$go_file" "$scm_file"
+	done
+}
+
+do_install() {
+	vinstall scripts/guile-openapi-generator 755 usr/bin
+
+	vmkdir "$site_dir"
+	vcopy src/openapi-generator "$site_dir"
+	vinstall src/openapi-generator.scm 644 "$site_dir"
+	vmkdir "$ccache_dir"
+	vcopy ccache/openapi-generator "$ccache_dir"
+	vinstall ccache/openapi-generator.go 644 "$ccache_dir"
+
+	vinstall man/guile-openapi-generator.1 644 usr/share/man/man1
+
+	vlicense LICENSE
+	vinstall README.org 644 usr/share/doc/guile-openapi-generator
+	vcopy docs usr/share/doc/guile-openapi-generator
+}

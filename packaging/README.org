@@ -11,6 +11,27 @@ the store does, so each one is packaged here for the machine's own manager -
 xbps on Void, apt on Debian, rpm on openSUSE - and a session needs neither Guix
 nor Nix to start.
 
+The same is true of the collection's command line tools, and of the Guile
+libraries they import: a tool that needs a store before it can format a file is
+the same promise with a different failure.  There are three kinds of package
+here, and the difference between them is what a machine already has:
+
+- *The desktop's programs and the command line tools* - everything in
+  ~collection-desktop-names~: the bar, the cards, the notification daemon, the
+  launcher, the night light, the lock screen, the wallpaper engine, the dock, and
+  ggg, sift, veritas, skapa, araneola, iter-vitae, lenkesamler, mutastructura,
+  guile-dokgen, guile-openapi-generator and mimir.  ~maak install-collection~
+  installs all of them, and the Void medium carries them from the first boot.
+- *The Guile libraries those tools import* - ~guile-lib~, ~guile-json~,
+  ~guile-fibers~, ~guile-dbi~, ~guile-gcrypt~, ~guile-config~, ~scriba~ and
+  ~kracht~.  Void carries none of them and the other two carry some, so
+  ~collection-library-managers~ records which manager has no package of its own;
+  ~maak install-collection~ asks for exactly those, because a second copy of a
+  library beside the distribution's is a file conflict and not a dependency.
+- *Maak* - built and packaged, never installed by ~maak install-collection~.
+  A machine running the task already has a runner, and a second copy from apt is
+  a second version to keep in step.
+
 ** What is here
 
 | Directory                     | What it holds                                                     |
@@ -33,6 +54,11 @@ maak install-collection  # installs the desktop's programs and Lambdock with the
 ~maak install-collection~ leaves Maak itself alone: a machine running the task
 already has a runner, and a second copy from apt is a second version to keep in
 step.  The package is still built, for anyone who wants it system-wide.
+
+The Void ISO installs every package built here, in one go, because a medium has
+no repositories of its own to fetch from: ~maak image~ indexes ~dist/xbps~ as a
+local repository and asks for each name, so a tool and the libraries it depends
+on arrive together.
 
 ** Refreshing a package
 
@@ -66,7 +92,19 @@ One copy here differs from its project in a single line: ~loka~'s spec asked for
 ~BuildRequires: xvfb~, and no openSUSE package carries that name - the server is
 ~xorg-x11-server-Xvfb~ and ~xvfb-run~ is the wrapper the spec's own check calls,
 so the copy here names ~xvfb-run~.  A spec that asks for a name nothing provides
-stops before its first command, which is what a build here turned up.
+stops before its first command, which is what a build here turned up.  ~gna~'s
+copy carries two more differences for the same reason: its ~contrib/~ tree ships
+an s6 example with a ~#!/bin/execlineb~ shebang, which rpm's script generator
+turns into a hard requirement on an interpreter openSUSE does not package, and
+the two notification sounds the spec installs under ~%{_datadir}/gna~ are not in
+the project's own ~%files~, so an ~rpmbuild~ here stops on unpackaged files
+without them.
+
+The five third-party libraries - ~guile-lib~, ~guile-fibers~, ~guile-dbi~,
+~guile-gcrypt~ and ~guile-config~ - have no packaging of their own upstream, so
+the recipes here were written for this tree from their release archives: they
+are the one place where a refresh is not a copy of somebody else's file, and a
+new release means reading that project's own build instructions again.
 
 ** What is *not* here
 

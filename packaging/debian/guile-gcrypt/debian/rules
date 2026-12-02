@@ -1,0 +1,23 @@
+#!/usr/bin/make -f
+# guile-gcrypt -- access to libgcrypt from Guile Scheme
+#
+# SPDX-License-Identifier: MIT
+# Copyright © Josep Bigorra <jjbigorra@gmail.com>
+#
+# The tarball is a `git archive' of a tag: configure.ac and bootstrap.sh, but no
+# generated configure, so configure is generated before dh_auto_configure runs
+# it.
+#
+# Nothing here is compiled and linked: the binding is Scheme over Guile's
+# foreign function interface and it opens libgcrypt by name at load time.  The
+# configure step still verifies that libgcrypt loads through Guile, which is why
+# the -dev package is a build dependency.
+
+export DH_VERBOSE = 1
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+	./bootstrap.sh
+	dh_auto_configure

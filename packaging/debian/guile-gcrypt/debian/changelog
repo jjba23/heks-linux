@@ -1,0 +1,6 @@
+guile-gcrypt (0.5.0-1) unstable; urgency=medium
+
+  * Initial packaging: the gcrypt modules under Guile's site directory and their
+    compiled copies.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 01 Dec 2026 12:00:00 +0100

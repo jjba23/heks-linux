@@ -1,0 +1,44 @@
+# Template file for 'guile-gcrypt'
+#
+# SPDX-License-Identifier: MIT
+# Copyright © Josep Bigorra <jjbigorra@gmail.com>
+#
+# guile-gcrypt binds GNU libgcrypt for Guile: hashes, MACs, pk-crypto and the
+# randomness libgcrypt provides.  The binding is Scheme over (system foreign),
+# so there is nothing here to compile and link; libgcrypt is opened by name when
+# a module loads, which makes it a run-time dependency rather than a link one.
+#
+# configure asks Guile to load libgcrypt before it writes the Makefile, so what
+# the build needs is libgcrypt and its libgcrypt-config (both in the -devel
+# package) and guile-devel, which answers its pkg-config questions.
+#
+# The archive is a `git archive' of a tag: configure.ac and bootstrap.sh, but no
+# generated configure.
+pkgname=guile-gcrypt
+version=0.5.0
+revision=1
+build_style=gnu-configure
+# Codeberg packs the tag as `guile-gcrypt', with no version in the directory name.
+wrksrc="guile-gcrypt"
+depends="guile libgcrypt"
+makedepends="libgcrypt-devel guile-devel"
+# bootstrap.sh runs autoreconf, configure asks pkg-config for guile-3.0, and
+# texinfo builds guile-gcrypt.texi.
+hostmakedepends="autoconf automake texinfo pkg-config guile-devel"
+short_desc="Access to libgcrypt from Guile Scheme"
+maintainer="Josep Bigorra <jjbigorra@gmail.com>"
+license="LGPL-3.0-or-later"
+homepage="https://codeberg.org/guile-gcrypt/guile-gcrypt"
+distfiles="${homepage}/archive/v${version}.tar.gz"
+checksum=92dd5d2253ecb96a30483850528a76f6e1d7e53e5163670a7d9126f78fe4cfbe
+archs="x86_64* i686* aarch64* armv7l*"
+
+pre_configure() {
+	./bootstrap.sh
+}
+
+post_install() {
+	vlicense COPYING
+	vinstall README 644 usr/share/doc/guile-gcrypt
+	vinstall NEWS 644 usr/share/doc/guile-gcrypt
+}

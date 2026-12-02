@@ -1,0 +1,38 @@
+# Template file for 'mimir'
+#
+# SPDX-License-Identifier: MIT
+# Copyright © 2026 Josep Bigorra <jjbigorra@gmail.com>
+#
+# Mimir is one static binary that reads a directory of projects and writes
+# an atlas of them: HTML, Markdown, Mermaid, SVG and optional videos.  It needs
+# no display and no daemon, so a run over a checkout of projects is as safe on
+# Void as it is anywhere else; the videos additionally want ffmpeg and Chrome,
+# which are optional and deliberately not named as depends.
+#
+# Copied from mimir's own tree at v0.7.1 by this repository, so a build of the
+# image and a build of its .deb read one checkout instead of whatever upstream
+# is at today.  The checksum is the one `sha256sum` gives for the GitHub
+# archive of v0.7.1.
+pkgname=mimir
+version=0.7.1
+revision=1
+build_style=cargo
+hostmakedepends="cargo"
+makedepends="rust"
+short_desc="Generate architecture, domain and dependency documentation from projects"
+maintainer="Josep Bigorra <jjbigorra@gmail.com>"
+license="MIT"
+homepage="https://github.com/jjba23/mimir"
+changelog="https://raw.githubusercontent.com/jjba23/mimir/trunk/NEWS.org"
+distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
+checksum=810221550cbdfdcabae380bbbf779c253b7b5599bc32c54235f5182d3486dd23
+
+do_install() {
+	# scripts/install.sh stages the binary, the documents and the licence: the
+	# same tree the Guix and Nix recipes install.  The cargo build style
+	# compiles into target/$RUST_TARGET/release, and --binary names that binary
+	# so nothing is compiled twice.  The documents and the licence arrive with
+	# it, so vdoc and vlicense would only copy the same bytes.
+	scripts/install.sh --prefix=/usr --destdir="${DESTDIR}" \
+		--binary="target/${RUST_TARGET}/release/${pkgname}"
+}

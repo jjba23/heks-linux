@@ -528,12 +528,12 @@ programs come from `maak xbps-build', and on openSUSE from `maak rpm-build'."
 (define (rpm-build)
   "Build the collection's RPM packages into `dist/rpm'.
 
-The RPM specs in `packaging/opensuse/' - balkr, gagn, gna, hittir, kveld, loka,
-skyla, lambdock and maak - are the machine's own packages the way the
-Void and Debian recipes are: this task fetches the release each one's Void
-template names, the same version, the same archive, the same SHA-256, and runs
-`rpmbuild' on it with the spec dropped in.  What comes out is one .rpm per
-program, which `maak install-collection' installs with zypper.
+The RPM specs in `packaging/opensuse/' - every program in
+`collection-desktop-names' and the Guile libraries they need - are the machine's
+own packages the way the Void and Debian recipes are: this task fetches the
+release each one's Void template names, the same version, the same archive, the
+same SHA-256, and runs `rpmbuild' on it with the spec dropped in.  What comes out
+is one .rpm per program, which `maak install-collection' installs with zypper.
 
 It runs where RPM runs - openSUSE is what `maak install-zypper' provisions - and
 the Rust programs want crates.io, which an OBS build vendors and this one
@@ -1497,8 +1497,8 @@ from the one the image is meant to carry."
 (define (xbps-build)
   "Build the collection's Void packages into `dist/xbps'.
 
-The templates in `packaging/void/' - balkr, gagn, gna, hittir, kveld, loka,
-skyla, lambdock and maak - are
+The templates in `packaging/void/' - every program in
+`collection-desktop-names', the Guile libraries they need and maak - are
 copied into the void-packages checkout at `dist/void-packages', a masterdir is
 bootstrapped the first time, and `xbps-src pkg' builds them.  What comes out is
 copied to `dist/xbps', which is what `maak install-collection' installs and where

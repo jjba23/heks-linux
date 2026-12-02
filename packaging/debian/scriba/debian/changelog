@@ -1,0 +1,122 @@
+scriba (1.1.8-1) unstable; urgency=medium
+
+  * Every asset ~dokgen~ writes is copied beside the chapter, so a published API reference no longer 404s on ~dokgen-index.json~ and ~dokgen-mermaid.js~.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Wed, 02 Dec 2026 15:17:17 +0100
+
+scriba (1.1.7-1) unstable; urgency=medium
+
+  * Scriba builds against Guix master at ecbebf72 and the channel that carries jointhefreeworld 2.0.9; nothing else changed.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Wed, 02 Dec 2026 13:55:06 +0100
+
+scriba (1.1.6-1) unstable; urgency=medium
+
+  * The release logic is one ritual, the same in every project: `maak release' writes the copies, the notes, the commit, the tag, the push and the release on the forge.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 30 Nov 2026 14:47:15 +0100
+
+scriba (1.1.5-1) unstable; urgency=medium
+
+  * Continuous integration: every pull request now runs the suite on Byggsteg.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 30 Nov 2026 13:16:02 +0100
+
+scriba (1.1.4-1) unstable; urgency=medium
+
+  * Release v1.1.4: the badges wear ggg 2.4.0, whose main set is now
+    crystal glass — a plate lit from behind, rounded into a capsule and
+    rimmed with a bright hairline.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 30 Nov 2026 12:00:00 +0100
+
+scriba (1.1.3-1) unstable; urgency=medium
+
+  * Pin the jointhefreeworld channel at its v2.0.2 revision, which
+    carries guile-dokgen 0.23.2 and the rest of the collection at
+    the same commit.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Sun, 29 Nov 2026 21:10:00 +0100
+
+scriba (1.1.2-1) unstable; urgency=medium
+
+  * Sync with upstream 1.1.2: the pipeline diagram is redrawn as a dark card in
+    a monospace face with neon-green edges, its labels shortened so the text
+    stays legible at a README's column width, and the README shows the logo at
+    96px and the diagram at full width. No library code changed.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Thu, 26 Nov 2026 20:38:00 +0100
+
+scriba (1.1.1-1) unstable; urgency=medium
+
+  * Sync with upstream 1.1.1: a documentation release. The guide's redaction and
+    hot reconfiguration sections now say what a JSON line carries, what an unset
+    seam does and what the read costs; the README and the comparison table name
+    both features; and the pipeline diagram shows the redaction step.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Thu, 26 Nov 2026 17:55:00 +0100
+
+scriba (1.1.0-1) unstable; urgency=medium
+
+  * Sync with upstream 1.1.0: a redaction layer that masks the values of named
+    context keys before any layout renders them (default-redacted-keys), and a
+    hot reconfiguration seam (current-logger, set-current-logger!) that a
+    sigaction handler can swap without breaking ahead-of-time level filtering.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Thu, 26 Nov 2026 17:25:00 +0100
+
+scriba (1.0.7-1) unstable; urgency=medium
+
+  * Sync with upstream 1.0.7: the pinned Guix channel carries guile-dokgen
+    0.12.0, so the API reference folds each definition's source into a panel
+    and reads on a quieter page.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Thu, 26 Nov 2026 13:56:00 +0000
+
+scriba (1.0.0-1) unstable; urgency=medium
+
+  * New module (scriba exception): log a Guile exception's type, message and
+    trace through any backend, each rendering it in its own idiom.
+  * New documentation page comparing Scriba with the logging libraries of other
+    languages, with measured throughput.
+  * Public API declared stable.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Fri, 13 Nov 2026 23:15:00 +0100
+
+scriba (0.5.2-1) unstable; urgency=medium
+
+  * Build against the jointhefreeworld collection at v1.0.4.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Thu, 12 Nov 2026 15:44:58 +0000
+
+scriba (0.5.1-1) unstable; urgency=medium
+
+  * Install the documentation pages under docs/.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Fri, 06 Nov 2026 14:00:00 +0100
+
+scriba (0.5.0-1) unstable; urgency=medium
+
+  * Relicense to MIT.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Fri, 06 Nov 2026 13:40:00 +0100
+
+scriba (0.4.5-1) unstable; urgency=medium
+
+  * Fix the log-level test suite, which no longer compiled.
+  * Catch the packaging up with 0.4.5.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 26 Oct 2026 13:20:00 +0100
+
+scriba (0.4.2-1) unstable; urgency=medium
+
+  * Bump version for container and GNU/Linux packaging improvements.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Sat, 24 Oct 2026 12:00:00 +0200
+
+scriba (0.4.1-1) unstable; urgency=medium
+
+  * Initial packaging.
+  * Install the Guile modules and their byte-compiled copies.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Thu, 22 Oct 2026 12:00:00 +0000

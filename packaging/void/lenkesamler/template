@@ -1,0 +1,67 @@
+# Template file for 'lenkesamler'
+#
+# SPDX-License-Identifier: MIT
+# Copyright © Josep Bigorra <jjbigorra@gmail.com>
+#
+# Lenkesamler reads a browser's bookmark export, keeps it, and writes it back
+# out in the formats those programs import.  guile-json is the JSON half of that
+# - the export it reads and the report it writes - and guile-lib is named
+# because the packaging of this program for the other distributions names it;
+# Guile 3 already carries the (sxml …) modules it is usually installed for.
+# bash is the launcher's shell and coreutils is the `readlink' and `realpath' it
+# finds its prefix with.  The log helper and the help screen are read from
+# share/ at run time, so both are installed.
+pkgname=lenkesamler
+version=0.2.5
+revision=1
+depends="guile guile-json guile-lib bash coreutils"
+# `guild' byte-compiles the modules at build time, and it ships with Guile.
+hostmakedepends="guile"
+short_desc="Bookmark manager, sync tool and archiver in Guile Scheme"
+maintainer="Josep Bigorra <jjbigorra@gmail.com>"
+license="MIT"
+homepage="https://github.com/jjba23/lenkesamler"
+archs="x86_64* i686* aarch64* armv7l*"
+distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
+checksum=0832539ec93aa96135a48f108c1f9adc27fbd71467f981a00af10a58cd019e23
+
+# Guile reads a module from its site directory and its compiled form from the
+# site-ccache; with the `/usr' prefix this distribution installs under, those
+# are the two paths below.  They are Guile's own defaults rather than a guess.
+site_dir="usr/share/guile/site/3.0"
+ccache_dir="usr/lib/guile/3.0/site-ccache"
+
+do_build() {
+	# One module at a time, so a file that does not compile names itself
+	# rather than a loop.
+	local scm_file rel_path go_file
+
+	for scm_file in $(find src/lenkesamler -name '*.scm'); do
+		rel_path=${scm_file#src/}
+		go_file="ccache/${rel_path%.scm}.go"
+		mkdir -p "$(dirname "$go_file")"
+		guild compile -L src -o "$go_file" "$scm_file"
+	done
+}
+
+do_install() {
+	vinstall scripts/lenkesamler 755 usr/bin
+	# The launcher sources share/scripts/log.bash and prints
+	# share/resources/help.txt.  Both names are the program's own here, so
+	# installing it cannot overwrite another program's files.
+	sed -i -e 's|share/resources|share/lenkesamler/resources|' \
+		-e 's|share/scripts|share/lenkesamler/scripts|' \
+		"${DESTDIR}/usr/bin/lenkesamler"
+
+	vmkdir "$site_dir"
+	vcopy src/lenkesamler "$site_dir"
+	vmkdir "$ccache_dir"
+	vcopy ccache/lenkesamler "$ccache_dir"
+
+	vcopy resources usr/share/lenkesamler
+	vinstall scripts/log.bash 644 usr/share/lenkesamler/scripts
+
+	vlicense LICENSE
+	vinstall README.org 644 usr/share/doc/lenkesamler
+	vinstall NEWS.org 644 usr/share/doc/lenkesamler
+}

@@ -1,0 +1,41 @@
+# Template file for 'guile-config'
+#
+# SPDX-License-Identifier: MIT
+# Copyright © Josep Bigorra <jjbigorra@gmail.com>
+#
+# Guile-Config is a declarative configuration library: a program describes its
+# settings once, and the library renders a configuration file, parses it back,
+# and derives the getopt-long command line -- including --help, --usage and
+# --version -- from the same description.  There is no C in it, so the package is
+# modules under Guile's site directory and their compiled copies in its
+# site-ccache.
+#
+# The archive carries configure.ac only, so configure is generated here first.
+pkgname=guile-config
+version=0.5.1
+revision=1
+build_style=gnu-configure
+depends="guile"
+# autoreconf generates configure; pkg-config and guile-devel are what configure
+# reads Guile's module directories and compiler flags from, and texinfo builds
+# doc/config.texi.
+hostmakedepends="autoconf automake pkg-config guile-devel texinfo"
+short_desc="Declarative configuration for Guile Scheme applications"
+maintainer="Josep Bigorra <jjbigorra@gmail.com>"
+license="GPL-3.0-or-later"
+homepage="https://gitlab.com/a-sassmannshausen/guile-config"
+distfiles="https://gitlab.com/a-sassmannshausen/guile-config/-/archive/${version}/guile-config-${version}.tar.gz"
+checksum=c30bb76bf27dcdbda7cc13733cf907e3b28d14dec2a55a89097514be61f3278e
+archs="x86_64* i686* aarch64* armv7l*"
+
+pre_configure() {
+	autoreconf -fi
+}
+
+post_install() {
+	vlicense COPYING
+	# README is a symlink to README.org, so the page itself is what is copied.
+	vinstall README.org 644 usr/share/doc/guile-config
+	vinstall HACKING 644 usr/share/doc/guile-config
+	vinstall NEWS 644 usr/share/doc/guile-config
+}

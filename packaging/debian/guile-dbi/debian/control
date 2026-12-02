@@ -1,0 +1,31 @@
+Source: guile-dbi
+Section: lisp
+Priority: optional
+Maintainer: Josep Bigorra <jjbigorra@gmail.com>
+Build-Depends:
+ debhelper-compat (= 13),
+ autoconf,
+ automake,
+ libtool,
+ pkg-config,
+ guile-3.0,
+ guile-3.0-dev,
+ libsqlite3-dev
+Standards-Version: 4.6.2
+Homepage: https://github.com/opencog/guile-dbi
+Rules-Requires-Root: no
+
+Package: guile-dbi
+Architecture: any
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+ guile-3.0,
+ libsqlite3-0
+Description: SQL database interface for Guile Scheme, with the SQLite3 driver
+ guile-dbi is a database interface in two halves: a front end that turns a
+ connection string into a handle, and one backend shared object per database.
+ The front end opens a backend by name, so more than one database can be used
+ from the same program.
+ .
+ This package carries the front end and the SQLite3 driver.

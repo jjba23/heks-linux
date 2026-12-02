@@ -1,0 +1,46 @@
+Source: sift
+Section: devel
+Priority: optional
+Maintainer: Josep Bigorra <jjbigorra@gmail.com>
+Build-Depends:
+ debhelper-compat (= 13),
+ guile-3.0,
+ guile-3.0-dev,
+ pkg-config,
+Standards-Version: 4.7.0
+Homepage: https://github.com/jjba23/sift
+Vcs-Git: https://github.com/jjba23/sift.git -b trunk
+Vcs-Browser: https://github.com/jjba23/sift
+Rules-Requires-Root: no
+
+Package: sift
+Architecture: any
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+ guile-3.0,
+ bash,
+ coreutils,
+# Guile is the whole interpreter sift needs.  The four suggestions each buy one
+# feature and nothing else: emacs runs emacs/sift.el, the editor half this
+# package does not install; curl and tar fetch a standard library that the
+# documentation names as an archive; gzip reads a compressed source.  sift
+# reports a missing program and skips the feature rather than refusing to run,
+# so none of them belongs in Depends.
+Suggests:
+ emacs,
+ curl,
+ tar,
+ gzip,
+Description: formatter and linter for Scheme, Racket, Emacs Lisp and Common Lisp
+ sift formats and lints a Lisp file without losing a byte: every comment,
+ blank line and reader prefix is read into a node of its own, so formatting is
+ reversible and idempotent, and the dialect a file is written in decides which
+ rules apply to it.
+ .
+ The same tree answers a pipeline and an editor: reports as text, JSON, SARIF
+ or GitHub annotations, YAML configuration that is data rather than code, a
+ catalogue of checkers that can be queried one by one, a pre-commit hook, and a
+ language server over the reader.  Moving a form takes the comments, docstrings
+ and reader prefixes around it along, which is the property a formatter is
+ judged on.

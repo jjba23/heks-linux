@@ -1,0 +1,47 @@
+# Template file for 'guile-fibers'
+#
+# SPDX-License-Identifier: MIT
+# Copyright © Josep Bigorra <jjbigorra@gmail.com>
+#
+# Fibers is concurrency for Guile: green threads over delimited continuations,
+# with channels, promises, conditions and an io-wakeup backend.  The Scheme
+# modules are half of the package; the other half is a small C extension
+# (extensions/epoll.c on Linux, plus the posix clock helpers) that libguile loads
+# from its extensions directory, so the recipe needs guile's headers at build time
+# and guile itself at run time.
+#
+# The archive is a `git archive' of a tag: configure.ac and autogen.sh, but no
+# generated configure, so configure is generated here first.
+pkgname=guile-fibers
+version=2.0.0
+revision=1
+build_style=gnu-configure
+# Codeberg packs the tag as `fibers', with no version in the directory name.
+wrksrc="fibers"
+# The C extension links libguile, and the modules are byte-compiled by the same
+# guile; both arrive with guile-devel.
+makedepends="guile-devel"
+depends="guile"
+# autogen.sh runs autoreconf, configure asks pkg-config for guile-3.0, and
+# texinfo builds fibers.texi on the way to installing the manual.
+hostmakedepends="autoconf automake libtool pkg-config texinfo guile-devel"
+short_desc="Concurrent programming for Guile Scheme"
+maintainer="Josep Bigorra <jjbigorra@gmail.com>"
+license="LGPL-3.0-or-later"
+homepage="https://codeberg.org/guile/fibers"
+distfiles="https://codeberg.org/guile/fibers/archive/v${version}.tar.gz"
+checksum=5cf63d8afbafe94b51fc94ccaf24f1643438dabfdd8f5fa83ff89cb0b2650b13
+archs="x86_64* i686* aarch64* armv7l*"
+
+pre_configure() {
+	# NOCONFIGURE keeps autogen.sh from configuring on its own: the build style
+	# configures once, with the flags this template passes.
+	NOCONFIGURE=1 ./autogen.sh
+}
+
+post_install() {
+	# COPYING is empty in the tarball and the licence is COPYING.LESSER.
+	vlicense COPYING.LESSER
+	vinstall README 644 usr/share/doc/guile-fibers
+	vinstall NEWS 644 usr/share/doc/guile-fibers
+}

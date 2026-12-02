@@ -1,0 +1,74 @@
+kracht (0.4.8-1) unstable; urgency=medium
+
+  * Every asset ~dokgen~ writes is copied beside the chapter, so a published API reference no longer 404s on ~dokgen-index.json~ and ~dokgen-mermaid.js~.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Wed, 02 Dec 2026 15:17:42 +0100
+
+kracht (0.4.7-1) unstable; urgency=medium
+
+  * Builds against Guix master at ecbebf72 and the channel that carries jointhefreeworld 2.0.9; nothing else changed.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Wed, 02 Dec 2026 14:04:11 +0100
+
+kracht (0.4.6-1) unstable; urgency=medium
+
+  * The release logic is one ritual, the same in every project: `maak release' writes the copies, the notes, the commit, the tag, the push and the release on the forge.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 30 Nov 2026 14:27:43 +0100
+
+kracht (0.4.5-1) unstable; urgency=medium
+
+  * Continuous integration: every pull request now runs the suite on Byggsteg.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 30 Nov 2026 13:15:21 +0100
+
+kracht (0.4.4-1) unstable; urgency=medium
+
+  * Wear the crystal-glass badges of ggg 2.4.0: every badge of ggg's main
+    set is now a plate lit from behind, rounded into a capsule and rimmed
+    with a bright hairline.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 30 Nov 2026 12:00:00 +0100
+
+kracht (0.4.3-1) unstable; urgency=medium
+
+  * Pin the jointhefreeworld channel at its v2.0.2 revision, which
+    carries guile-dokgen 0.23.2 and the rest of the collection at
+    the same commit.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Sun, 29 Nov 2026 21:10:00 +0100
+
+kracht (0.4.2-1) unstable; urgency=medium
+
+  * Pin the jointhefreeworld revision that carries guile-dokgen 0.12.0.
+  * The package version catches up with the tags: it says 0.4.2, which is the
+    next free patch above v0.4.1.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Thu, 26 Nov 2026 12:00:00 +0100
+
+kracht (0.4.0-1) unstable; urgency=medium
+
+  * Relicense the library under the MIT License.
+  * Point the recipes, the links and the image metadata at GitHub.
+  * Move CI to GitHub Actions, publishing the JUnit report as a check.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Tue, 24 Nov 2026 12:40:00 +0100
+
+kracht (0.3.8-1) unstable; urgency=medium
+
+  * Build against the jointhefreeworld collection at v1.0.4.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Thu, 12 Nov 2026 15:33:42 +0000
+
+kracht (0.3.2-1) unstable; urgency=medium
+
+  * Bump version for container and GNU/Linux packaging improvements.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Sat, 24 Oct 2026 12:00:00 +0200
+
+kracht (0.3.1-1) unstable; urgency=medium
+
+  * Initial packaging.
+  * Install the Guile modules and their byte-compiled copies.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Thu, 15 Oct 2026 12:00:00 +0000

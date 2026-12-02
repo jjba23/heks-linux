@@ -1,0 +1,18 @@
+#!/usr/bin/make -f
+# guile-lib -- a library of utility modules for Guile Scheme
+#
+# SPDX-License-Identifier: MIT
+# Copyright © Josep Bigorra <jjbigorra@gmail.com>
+#
+# The modules have to land where Guile looks for them, and the compiled copies
+# wherever Guile asks pkg-config for its site-ccache: --with-guile-site=yes is
+# what stops guile-lib from installing under /usr/share/guile-lib, which is on no
+# load path.
+
+export DH_VERBOSE = 1
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+	dh_auto_configure -- --with-guile-site=yes

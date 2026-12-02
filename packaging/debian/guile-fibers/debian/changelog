@@ -1,0 +1,7 @@
+guile-fibers (2.0.0-1) unstable; urgency=medium
+
+  * Initial packaging: the fibers modules under Guile's site directory, their
+    compiled copies, and the C extension Guile loads from its extensions
+    directory.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 01 Dec 2026 12:00:00 +0100

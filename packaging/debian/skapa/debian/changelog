@@ -1,0 +1,79 @@
+skapa (0.0.27-1) unstable; urgency=medium
+
+  * Every asset ~dokgen~ writes is copied beside the chapter, so a published API reference no longer 404s on ~dokgen-index.json~ and ~dokgen-mermaid.js~.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Wed, 02 Dec 2026 15:18:41 +0100
+
+skapa (0.0.26-1) unstable; urgency=medium
+
+  * Builds against Guix master at ecbebf72 and the channel that carries jointhefreeworld 2.0.9; nothing else changed.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Wed, 02 Dec 2026 14:18:55 +0100
+
+skapa (0.0.25-1) unstable; urgency=medium
+
+  * The release logic is one ritual, the same in every project: `maak release' writes the copies, the notes, the commit, the tag, the push and the release on the forge.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 30 Nov 2026 14:55:40 +0100
+
+skapa (0.0.24-1) unstable; urgency=medium
+
+  * Wear the crystal-glass badges of ggg 2.4.0.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 30 Nov 2026 10:00:00 +0100
+
+skapa (0.0.23-1) unstable; urgency=medium
+
+  * Pin the jointhefreeworld channel at its v2.0.2 revision, which
+    carries guile-dokgen 0.23.2 and the rest of the collection at
+    the same commit.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Sun, 29 Nov 2026 21:10:00 +0100
+
+skapa (0.0.22-1) unstable; urgency=medium
+
+  * Pin the channel that carries guile-dokgen 0.12.0.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Thu, 26 Nov 2026 14:56:00 +0100
+
+skapa (0.0.21-1) unstable; urgency=medium
+
+  * Stop patching the launcher's readlink call twice in the Nix expression.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Tue, 24 Nov 2026 16:20:00 +0100
+
+skapa (0.0.20-1) unstable; urgency=medium
+
+  * Check the modules in CI instead of building the container image.
+  * Pin the v0.0.19 source checksum and unpack the GitHub archive by its name.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Tue, 24 Nov 2026 16:05:00 +0100
+
+skapa (0.0.19-1) unstable; urgency=medium
+
+  * Relicense the project under the MIT licence.
+  * Ship SPDX headers in every source file.
+  * Build the checkout on GitHub Actions and publish the release from there.
+  * Unify the version string across the Guix, Nix and distribution recipes.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Tue, 24 Nov 2026 15:10:37 +0100
+
+skapa (0.0.11-1) unstable; urgency=medium
+
+  * Build against the jointhefreeworld collection at v1.0.4.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Thu, 12 Nov 2026 15:33:42 +0000
+
+skapa (0.0.4-1) unstable; urgency=medium
+
+  * Bump version for container and GNU/Linux packaging improvements.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Sat, 24 Oct 2026 12:00:00 +0200
+
+skapa (0.0.3-1) unstable; urgency=medium
+
+  * Initial packaging.
+  * Install the launcher, the Guile modules and their byte-compiled copies.
+  * Install the runtime resources under /usr/share/skapa.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Thu, 22 Oct 2026 12:00:00 +0000

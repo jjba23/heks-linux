@@ -1,0 +1,44 @@
+# Template file for 'guile-lib'
+#
+# SPDX-License-Identifier: MIT
+# Copyright © Josep Bigorra <jjbigorra@gmail.com>
+#
+# Guile-Lib is the set of Scheme modules Guile does not carry itself: the
+# (sxml ...) readers, the (texinfo ...) writers, (unit-test), (statprof), the
+# container, string, math and io helpers.  There is no C in it, so the package is
+# modules under Guile's site directory plus their compiled copies in its
+# site-ccache, which is what keeps the first import of a module from compiling
+# the library into the user's own cache.
+#
+# It is in this repository because Void has no package for it: a program that
+# imports (sxml ...) or (texinfo ...) elsewhere would have to vendor its own copy.
+pkgname=guile-lib
+version=0.2.8.1
+revision=1
+build_style=gnu-configure
+# Left to itself guile-lib installs under /usr/share/guile-lib, which is on no
+# load path; --with-guile-site=yes puts the modules in Guile's own site directory
+# and the compiled copies in its site-ccache.
+configure_args="--with-guile-site=yes"
+# The library is Scheme: guile runs it, and guile-devel is what configure reads
+# the site directories from.
+depends="guile"
+# texinfo builds the manual; pkg-config is what configure asks for guile-3.0.
+hostmakedepends="guile-devel texinfo pkg-config"
+short_desc="Library of utility modules for Guile Scheme"
+maintainer="Josep Bigorra <jjbigorra@gmail.com>"
+license="GPL-3.0-or-later"
+homepage="https://www.nongnu.org/guile-lib/html/"
+distfiles="https://download.savannah.gnu.org/releases/guile-lib/guile-lib-${version}.tar.gz"
+checksum=1374c2d839e6a33d190cd1dabd9c7f87753f8384f55b866f3e142155c22b49b1
+archs="x86_64* i686* aarch64* armv7l*"
+
+post_install() {
+	# Each module carries its own copying conditions, so all three licence texts
+	# travel with the package.
+	vlicense COPYING
+	vlicense COPYING.GPL
+	vlicense COPYING.LGPL
+	vinstall README 644 usr/share/doc/guile-lib
+	vinstall NEWS 644 usr/share/doc/guile-lib
+}

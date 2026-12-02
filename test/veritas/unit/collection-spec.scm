@@ -184,6 +184,47 @@
       (assert-equal #:expect '()
         #:got (collection-built-files 'apt #:directory "/nonexistent/heks")
         #:name "An unbuilt tree is a task that says so, not an error here"))
+    (test "The Libraries A Machine Lacks Are Its Own To Install"
+      ;; A Guile library is installed into the one directory Guile reads modules
+      ;; from, so our copy beside the distribution's would be a file conflict
+      ;; rather than a dependency.  What is installed is therefore what the
+      ;; manager has no package of its own for.
+      (assert-true (if (memq 'xbps (assoc-ref collection-library-managers
+                                              "scriba"))
+                     #t
+                     #f)
+        #:name "Void has no scriba, so xbps gets ours")
+      (assert-true (not (memq 'apt (assoc-ref collection-library-managers
+                                              "guile-lib")))
+        #:name "Debian carries guile-lib, so apt does not get a second one")
+      (let ((files (collection-files-for-desktop
+                    '("dist/deb/scriba_1.1.8-1_amd64.deb"
+                      "dist/deb/guile-lib_0.2.8.1-1_amd64.deb"
+                      "dist/deb/balkr_0.12.1-1_amd64.deb")
+                    #:manager 'apt)))
+        (assert-equal #:expect 2 #:got (length files)
+          #:name "The tool and the library Debian lacks are installed beside it")
+        (assert-true (if (member "dist/deb/scriba_1.1.8-1_amd64.deb" files)
+                       #t
+                       #f)
+          #:name "scriba is one of them")
+        (assert-true (not (member "dist/deb/guile-lib_0.2.8.1-1_amd64.deb"
+                                  files))
+          #:name "And Debian's own guile-lib is left alone"))
+      (for-each (lambda (entry)
+                  (assert-true (if (member (car entry)
+                                           (collection-package-names))
+                                 #t
+                                 #f)
+                    #:name (string-append (car entry)
+                                          " is a package this tree builds"))
+                  (assert-true (if (lset<= eq? (cdr entry)
+                                           '(xbps apt zypper))
+                                 #t
+                                 #f)
+                    #:name (string-append (car entry)
+                                          " names only managers this tree has")))
+                collection-library-managers))
     (test "Only The Files The Manager Installs Are Listed"
       (let* ((directory (format #f "/tmp/heks-collection-spec-~a" (getpid)))
              (deb (format #f "~a/balkr_0.8.4-1_amd64.deb" directory))

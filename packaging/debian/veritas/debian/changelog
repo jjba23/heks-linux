@@ -1,0 +1,198 @@
+veritas (1.6.6-1) unstable; urgency=medium
+
+  * Every asset ~dokgen~ writes is copied beside the chapter, so a published API reference no longer 404s on ~dokgen-index.json~ and ~dokgen-mermaid.js~.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Wed, 02 Dec 2026 15:12:12 +0100
+
+veritas (1.6.5-1) unstable; urgency=medium
+
+  * Builds against Guix master at ecbebf72 and the channel that carries jointhefreeworld 2.0.9; nothing else changed.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Wed, 02 Dec 2026 14:30:32 +0100
+
+veritas (1.6.4-1) unstable; urgency=medium
+
+  * Continuous integration: every pull request now runs the suite on Byggsteg.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 30 Nov 2026 13:16:06 +0100
+
+veritas (1.6.3-1) unstable; urgency=medium
+
+  * Wear the crystal-glass badges of ggg 2.4.0.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 30 Nov 2026 10:00:00 +0100
+
+veritas (1.6.2-1) unstable; urgency=medium
+
+  * Pin the jointhefreeworld channel at its v2.0.2 revision, which
+    carries guile-dokgen 0.23.2 and the rest of the collection at
+    the same commit.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Sun, 29 Nov 2026 21:10:00 +0100
+
+veritas (1.6.1-1) unstable; urgency=medium
+
+  * Pin the channel that carries guile-dokgen 0.12.0.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Thu, 26 Nov 2026 15:00:00 +0100
+
+veritas (1.6.0-1) unstable; urgency=medium
+
+  * Add end-to-end testing: services, readiness waits, and a suite that
+    starts a system before its tests and stops it after them.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Wed, 25 Nov 2026 00:00:00 +0100
+
+veritas (1.5.0-1) unstable; urgency=medium
+
+  * Generate the API documentation with guile-dokgen.
+  * Present the generated chapter with its own stylesheet and script.
+  * Draw the module documentation's diagram once and ship the image.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Sat, 21 Nov 2026 00:00:00 +0100
+
+veritas (1.4.4-1) unstable; urgency=medium
+
+  * Build against the jointhefreeworld collection at v1.0.4.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Thu, 12 Nov 2026 15:45:15 +0000
+
+veritas (1.4.3-1) unstable; urgency=medium
+
+  * Ship .github/FUNDING.yml, so the repository shows a Sponsor button for
+    Buy Me a Coffee.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Tue, 10 Nov 2026 00:00:00 +0100
+
+veritas (1.4.0-1) unstable; urgency=medium
+
+  * Property-based testing: property runs a thunk over generated inputs and
+    shrinks a failing input to its smallest reproducible form.
+  * assert-match checks a value against an (ice-9 match) pattern.
+  * A failing assert-equal prints where lists, vectors and strings first differ.
+  * More generators and fake data: naturals, reals, booleans, vectors, tuples,
+    names, emails, beers and cars.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Thu, 05 Nov 2026 12:00:00 +0100
+
+veritas (1.3.1-1) unstable; urgency=medium
+
+  * A suite reports its children in declaration order again: the concurrent
+    evaluator collected them as they finished, so a nested suite moved in the
+    JUnit document from run to run.
+  * The README drops its release-notes list; the notes live in NEWS.org.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Thu, 05 Nov 2026 12:00:00 +0100
+
+veritas (1.3.0-1) unstable; urgency=medium
+
+  * maak agents writes AGENTS.md from the two skills pinned in maak.scm and
+    the practices kept in the same file.  Each skill is imported whole and the
+    practices name no project path, module or task, so the task is the recipe
+    for another repository.
+  * The recipes, the container image metadata and the package homepages name
+    github.com/jjba23/veritas now that Codeberg is archived.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Thu, 05 Nov 2026 12:00:00 +0100
+
+veritas (1.2.0-1) unstable; urgency=medium
+
+  * veritas is MIT licensed: LICENSE replaces COPYING, and the packaging, the
+    container image labels and the manual page name the new licence.
+  * CI/CD runs on GitHub Actions (Byggsteg), replacing the Woodpecker pipeline.
+  * The rerun tests build their fixtures with the positional constructor, which
+    Guile 3.0.10's keyword-call inlining broke; make-raw-pre-test-result is
+    exported.
+  * The guide documents rerunning only the tests that failed, the record every
+    run writes, and the full environment table.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Thu, 05 Nov 2026 12:00:00 +0100
+
+veritas (1.1.1-1) unstable; urgency=medium
+
+  * Fix the coverage suite: loading its compiled fixture no longer leaves the
+    loader in the fixture's module, so the file's suites are evaluated where
+    `suite' is defined.
+  * Flaky tests get a reporter level of their own (`flaky`), and the GitHub
+    step summary gains a flaky column.
+  * Change-aware selection reads the data files a test names, not only the
+    modules it imports.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Wed, 04 Nov 2026 12:00:00 +0100
+
+veritas (1.1.0-1) unstable; urgency=medium
+
+  * Change-aware runs: --changed/--since select the test files a diff reaches
+    through #:use-module imports, and --list prints that selection without
+    running it.
+  * #:retries, veritas-retries and VERITAS_RETRIES rerun a failing test; a test
+    that then passes is counted as flaky and marked flaky="true" in the JUnit
+    document.
+  * --trace records suites, tests and assertions step by step, and --show-trace
+    prints the timeline of the last run.
+  * (veritas all) re-exports the whole framework behind one import.
+  * docs/incremental.org, docs/debugging.org and docs/batteries.org.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Wed, 04 Nov 2026 12:00:00 +0100
+
+veritas (1.0.0-1) unstable; urgency=medium
+
+  * Assertions defer work with (lazy expr) instead of the quoted (comp ...)
+    forms, which lost lexical scope and compiled at run time.
+  * Test results carry the file they were declared in, written into the JUnit
+    document and used by CI annotations; lines are opt-in.
+  * The wall clock and the running test's location are injectable parameters,
+    and report ordering is deterministic.
+  * Assertion execution is about 11% faster; report generation no longer scans
+    the case list once per class.
+  * The README is a landing page; the guide lives in docs/.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Wed, 04 Nov 2026 12:00:00 +0100
+
+veritas (0.11.0-1) unstable; urgency=medium
+
+  * Test results record their file and duration: the JUnit document carries
+    file, suite path and time per test, and adds a GitHub Actions reporter that
+    writes check annotations and a step summary.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Wed, 04 Nov 2026 12:00:00 +0100
+
+veritas (0.10.1-1) unstable; urgency=medium
+
+  * A single-process run keeps going after a failing file: the files after it
+    still run, every failure is named together, and the global totals are
+    printed before the run exits 1.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Tue, 03 Nov 2026 18:00:00 +0100
+
+veritas (0.10.0-1) unstable; urgency=medium
+
+  * Every run ends with its totals: the files, suites, tests and assertions of
+    the whole run, merged across the workers of --jobs.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Tue, 03 Nov 2026 12:00:00 +0100
+
+veritas (0.9.0-1) unstable; urgency=medium
+
+  * Coverage that works: the VM engine is switched for the measured part of a
+    run, so the reports carry real counts.
+  * LCOV, JSON, Cobertura, JaCoCo and a one-page HTML report, merged over a
+    whole run and over the workers of --jobs.
+  * Coverage filters, destinations and formats through keywords, environment
+    variables and command line flags.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 26 Oct 2026 12:00:00 +0100
+
+veritas (0.8.2-1) unstable; urgency=medium
+
+  * Bump version for container and GNU/Linux packaging improvements.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Sat, 24 Oct 2026 12:00:00 +0200
+
+veritas (0.8.1-1) unstable; urgency=medium
+
+  * Initial packaging.
+  * Install the launcher, the Guile modules and their byte-compiled copies.
+  * Install the veritas(1) manual page.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Thu, 22 Oct 2026 12:00:00 +0000

@@ -7,10 +7,13 @@
 ;;
 ;; The collection's programs, as each distribution packages them.
 ;;
-;; balkr, gagn, gna, hittir, kveld, loka, skyla, Lambdock and Maak
-;; are programs of their own, and none of them belongs on a Nix list: a desktop
-;; that needs a store to draw its bar is a desktop that stops when the store
-;; does.  Each one is therefore a package the machine's own manager installs -
+;; balkr, gagn, gna, hittir, kveld, loka, skyla, Lambdock and the command line
+;; tools - ggg, sift, veritas, skapa, araneola, iter-vitae, lenkesamler,
+;; mutastructura, guile-dokgen, guile-openapi-generator, mimir - are programs of
+;; their own, and none of them belongs on a Nix list: a desktop that needs a
+;; store to draw its bar is a desktop that stops when the store does, and a tool
+;; that needs a store to format a file is the same promise with a different
+;; failure.  Each one is therefore a package the machine's own manager installs -
 ;; an xbps package on Void, a .deb on Debian, an .rpm on openSUSE - and this
 ;; repository is where those packagings live, under `packaging/':
 ;;
@@ -23,6 +26,14 @@
 ;; - `packaging/opensuse/<name>/<name>.spec' is the RPM spec, copied from the
 ;;   program's own tree where it has one.  `maak rpm-build' fetches the same
 ;;   release and runs `rpmbuild' on it.
+;;
+;; The Guile libraries the tools need are packaged here too, because Void
+;; carries none of them and openSUSE carries only some: a tool whose runtime
+;; library is missing is a package that installs and then cannot start.
+;; `collection-library-managers' says which managers already have a library of
+;; their own, so `install-collection' asks only the ones that do not - a second
+;; copy of a library beside the distribution's is a file conflict, not a
+;; dependency.
 ;;
 ;; The packagings must not disagree about which release a machine gets, and the
 ;; way they are kept in step is that they are not three declarations: the Void
@@ -63,6 +74,8 @@
             collection-packages
             collection-package-names
             collection-desktop-names
+            collection-library-managers
+            collection-library-names
             collection-template-path
             collection-debian-path
             collection-debian-package?
@@ -97,9 +110,34 @@
 ;; is not every package this repository builds: Maak is the task runner, and a
 ;; machine that has it from a Guix profile or a Nix profile is not missing
 ;; anything by leaving the packaged one alone.
+;;
+;; The command line tools are here for the same reason the bar is: they are this
+;; collection's programs, and a machine that had to install a whole store before
+;; it could run `sift' or `veritas' would be a machine whose tools stop when the
+;; store does.  The libraries they need are not listed - a dependency arrives
+;; through the package's own `depends', not through a list of things to ask for.
 (define collection-desktop-names
-  '("balkr" "gagn" "gna" "hittir" "kveld" "loka" "skyla"
-    "lambdock"))
+  '("araneola" "balkr" "gagn" "ggg" "gna" "guile-dokgen"
+    "guile-openapi-generator" "hittir" "iter-vitae" "kveld" "lambdock"
+    "lenkesamler" "loka" "mimir" "mutastructura" "sift" "skapa"
+    "skyla" "veritas"))
+
+;; The libraries this repository packages that a distribution may already carry,
+;; and the managers that do not.  A Guile library is installed into the one
+;; directory Guile reads modules from, so our copy beside the distribution's is a
+;; file conflict rather than a dependency: `install-collection' asks for the
+;; library from the manager whose own repositories have no package of that name,
+;; and lets the others resolve it from theirs.  The value is the list of managers
+;; that need it - read it as "this machine has no package for it", not as a
+;; preference.
+(define collection-library-managers
+  '(("guile-config" xbps apt zypper)
+    ("guile-dbi" xbps apt)
+    ("guile-fibers" xbps)
+    ("guile-gcrypt" xbps)
+    ("guile-lib" xbps zypper)
+    ("kracht" xbps apt zypper)
+    ("scriba" xbps apt zypper)))
 
 ;; ===========================================
 ;; Reading a Void template
@@ -375,17 +413,37 @@ one that says how to make them."
             string<?)
       '())))
 
-(define (collection-files-for-desktop files)
+(define (collection-library-names manager)
+  "Return the names of the libraries @var{manager} has no package for.
+
+@code{collection-library-managers} says which managers need each library, so
+this is that table read the other way round: a machine whose repositories carry
+a library does not install ours beside it."
+  (map car (filter (lambda (entry)
+                     (memq manager (cdr entry)))
+                   collection-library-managers)))
+
+(define* (collection-files-for-desktop files #:key manager)
   "Return the @var{files} that belong to the desktop's own programs.
 
 A build leaves one file per package this repository packages, Maak included; the
-desktop needs the other three, and installing the runner a second time - from the
-package it is running - is how a machine ends up with two of them."
-  (filter (lambda (file)
-            (any (lambda (name)
-                   (string-prefix? name (basename-of file)))
-                 collection-desktop-names))
-          files))
+desktop needs the other programs, and installing the runner a second time - from
+the package it is running - is how a machine ends up with two of them.
+
+When @var{manager} is given, the libraries that manager has no package for are
+installed beside them: a program's dependency is not something to ask a machine
+to fetch from a repository that does not carry it.  The libraries a manager does
+carry are left to the manager, because two packages owning the same Guile module
+is a file conflict and not a dependency."
+  (let ((names (append collection-desktop-names
+                       (if manager
+                         (collection-library-names manager)
+                         '()))))
+    (filter (lambda (file)
+              (any (lambda (name)
+                     (string-prefix? name (basename-of file)))
+                   names))
+            files)))
 
 (define (basename-of path)
   "Return @var{path} without its directory."
@@ -414,18 +472,21 @@ invocation's, not the machine's: what the repositories serve is still checked."
     [else (error "collection-install-argv: unknown manager:" manager)]))
 
 (define (install-collection)
-  "Install the collection's desktop programs from the packages built here.
+  "Install the collection's programs from the packages built here.
 
 It refuses when nothing has been built, and names the task that builds it: the
 packages are this repository's, not the distribution's, and a machine that has
 not run `maak xbps-build', `maak deb-build' or `maak rpm-build' has nothing to
-install.  What it installs is balkr, gagn, gna, hittir, kveld, loka, skyla,
-Lambdock - see @code{collection-desktop-names} - from whichever of
-the three managers this machine has."
+install.  What it installs is every program in @code{collection-desktop-names} -
+the bar, the cards, the notification daemon, the launcher, the night light, the
+lock screen, the wallpaper engine, Lambdock and the command line tools - plus the
+libraries the machine has no package of its own for, from whichever of the three
+managers this machine has."
   (let* ((manager (collection-manager))
          (files (and manager
                   (collection-files-for-desktop
-                   (collection-built-files manager)))))
+                   (collection-built-files manager)
+                   #:manager manager))))
     (cond
       [(not manager)
        (error (string-append "no package manager this tree packages for:"

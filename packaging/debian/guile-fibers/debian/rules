@@ -1,0 +1,23 @@
+#!/usr/bin/make -f
+# guile-fibers -- concurrency for Guile Scheme on delimited continuations
+#
+# SPDX-License-Identifier: MIT
+# Copyright © Josep Bigorra <jjbigorra@gmail.com>
+#
+# The tarball is a `git archive' of a tag: configure.ac and autogen.sh, but no
+# generated configure, so configure is generated in the directory before
+# dh_auto_configure runs it.  NOCONFIGURE keeps autogen.sh from configuring on
+# its own first.
+#
+# The C extension is loaded from Guile's extensions directory, which the
+# Makefile derives from $(libdir): dh_auto_configure passes Debian's multiarch
+# libdir, so it lands beside the one Guile itself installs and finds.
+
+export DH_VERBOSE = 1
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+	NOCONFIGURE=1 ./autogen.sh
+	dh_auto_configure

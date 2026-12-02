@@ -1,0 +1,97 @@
+#!/usr/bin/make -f
+
+# sift's Debian build: put the modules where Guile reads them, byte-compile
+# each of them, install the launcher with the load path it computed rewritten
+# to the directory its modules went to, and ask the installed program for its
+# version.  Nothing is configured and nothing is compiled from C, so there is
+# no configure step and no shared library to link.
+
+export DH_VERBOSE = 1
+export LC_ALL = C.UTF-8
+
+GUILE_VER = 3.0
+PKG_CONFIG ?= pkg-config
+SITE_DIR = debian/sift/usr/share/guile/site/$(GUILE_VER)
+SITE_PATH = /usr/share/guile/site/$(GUILE_VER)
+BUILD_SITE = build/site
+BUILD_CCACHE = build/ccache
+
+# Guile answers where a module and its compiled form are read from, and Debian
+# does not use one directory for both: the modules belong under
+# /usr/share/guile/site, while the site-ccache is under the multiarch libdir.
+# Asking guile-3.0.pc rather than hard-coding the pair is what puts the
+# compiled files where the Guile this package depends on looks for them.
+CCACHE_DIR = $(shell $(PKG_CONFIG) --variable=siteccachedir guile-3.0)
+
+# `guild' byte-compiles the modules.  Debian ships it in guile-3.0-dev under the
+# versioned name and no plain `guild', so the program is found rather than
+# assumed.
+GUILD := $(or $(shell command -v guild-3.0 2>/dev/null),$(shell command -v guild 2>/dev/null))
+
+%:
+	dh $@
+
+# Guile's .go files are ELF objects whose debug sections dwz does not
+# understand; there is no separate debug binary to compress.
+override_dh_dwz:
+
+override_dh_auto_configure:
+	# Nothing to configure: Scheme modules and a POSIX sh launcher, installed
+	# by hand below.
+
+override_dh_auto_build:
+	@test -n "$(GUILD)" && test -n "$(CCACHE_DIR)" || \
+	  { echo "debian/rules: guile-3.0-dev and pkg-config are needed to find guild and the site-ccache" >&2; exit 1; }
+	mkdir -p $(BUILD_SITE)/sift $(BUILD_CCACHE)/sift
+	cp -r src/sift/. $(BUILD_SITE)/sift/
+
+	# Byte-compile every module so that loading it does not compile it again
+	# on first use.  A module that does not compile fails the build: shipping
+	# the sources without their compiled form runs slower and hides why.
+	find $(BUILD_SITE)/sift -name '*.scm' | while read -r scm_file; do \
+		rel_path="$${scm_file#$(BUILD_SITE)/}"; \
+		go_file="$(BUILD_CCACHE)/$${rel_path%.scm}.go"; \
+		mkdir -p "$$(dirname "$$go_file")"; \
+		$(GUILD) compile -L $(BUILD_SITE) -o "$$go_file" "$$scm_file"; \
+	done
+
+override_dh_auto_test:
+	# No suite is run: it needs Veritas, which Debian does not carry.  What can
+	# be asked of the installed program without it is asked at the end of the
+	# install step.
+
+override_dh_auto_install:
+	install -Dm755 bin/sift debian/sift/usr/bin/sift
+	# The launcher puts $here/../src on Guile's load path, which is right in a
+	# checkout and wrong under /usr/bin; the installed copy names the directory
+	# its modules went to instead, and $SIFT_LOAD_PATH still takes precedence.
+	# The interpreter is asked for under its versioned name because that is the
+	# name Debian installs Guile 3 under.
+	sed -i 's|"$$here/../src"|"$(SITE_PATH)"|; s|^exec guile |exec guile-$(GUILE_VER) |' \
+	  debian/sift/usr/bin/sift
+
+	# Scheme modules and their byte-compiled copies.
+	mkdir -p $(SITE_DIR) debian/sift$(CCACHE_DIR)
+	cp -r $(BUILD_SITE)/sift $(SITE_DIR)/
+	cp -r $(BUILD_CCACHE)/sift debian/sift$(CCACHE_DIR)/
+
+	# The guide, one page per subject, and the README beside it.
+	install -d debian/sift/usr/share/doc/sift
+	cp -r doc debian/sift/usr/share/doc/sift/
+	install -m644 README.org debian/sift/usr/share/doc/sift/README.org
+
+	# What was just installed is asked the question an installer asks it: a
+	# module set, a site directory or a site-ccache computed wrongly is a
+	# failure here rather than a package that installs and then cannot start.
+	# The launcher names the directory the modules are installed into, while the
+	# build has them staged under debian/sift/usr, so those two staged
+	# directories are put on Guile's load path for the run.  They are set rather
+	# than inherited, so what is asked is this tree and not a profile elsewhere
+	# on the build machine.
+	env GUILE_LOAD_PATH=$(CURDIR)/$(SITE_DIR) \
+	    GUILE_LOAD_COMPILED_PATH=$(CURDIR)/debian/sift$(CCACHE_DIR) \
+	  ./debian/sift/usr/bin/sift version
+
+override_dh_auto_clean:
+	rm -rf build
+	dh_auto_clean

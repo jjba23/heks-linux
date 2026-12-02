@@ -1,0 +1,6 @@
+guile-lib (0.2.8.1-1) unstable; urgency=medium
+
+  * Initial packaging: the Guile-Lib modules under Guile's site directory and
+    their compiled copies, with the manual.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 01 Dec 2026 12:00:00 +0100

@@ -1,0 +1,49 @@
+Source: guile-dokgen
+Section: devel
+Priority: optional
+Maintainer: Josep Bigorra <jjbigorra@gmail.com>
+Build-Depends:
+ debhelper-compat (= 13),
+ guile-3.0,
+ guile-3.0-dev,
+ pkg-config,
+ guile-config,
+ guile-library,
+Standards-Version: 4.7.0
+Homepage: https://github.com/jjba23/guile-dokgen
+Vcs-Git: https://github.com/jjba23/guile-dokgen.git -b trunk
+Vcs-Browser: https://github.com/jjba23/guile-dokgen
+Rules-Requires-Root: no
+
+Package: guile-dokgen
+Architecture: any
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+ guile-3.0,
+ guile-config,
+ guile-library,
+ coreutils,
+# Debian's archive does not carry guile-config: (config), (config api) and
+# (config licenses) come from a package that has to be built from
+# packaging/debian/guile-config in this tree, or guile-dokgen cannot be built or
+# installed.  It is named as a dependency rather than assumed absent, because a
+# package that starts and then fails on "no code for module (config)" is worse
+# than one that says what it needs.  coreutils answers the copy of the Mermaid
+# renderer dokgen makes beside each generated page.  gnuplot is optional: a plot
+# is drawn when it is installed, and the diagram is kept as source when it is
+# not.
+Suggests:
+ gnuplot,
+Description: API documentation generator for GNU Guile Scheme projects
+ Dokgen reads a project's Guile modules and writes their API reference as
+ Texinfo: every exported procedure, macro, variable, parameter object and record
+ type, with the docstring that documents it.  The documentation is read from the
+ module that is loaded rather than parsed from its text, so a name the program
+ can call is a name the manual documents.
+ .
+ A docstring may carry a Mermaid or a Gnuplot diagram, drawn into the page or
+ kept as source when no renderer could draw it, and the renderer itself is
+ copied beside the page so a published reference works without a network.  A
+ check command reports the exported names that have no docstring, which is what
+ holds a library to a documented API.

@@ -1,0 +1,73 @@
+araneola (0.2.18-1) unstable; urgency=medium
+
+  * Every asset ~dokgen~ writes is copied beside the chapter, so a published API reference no longer 404s on ~dokgen-index.json~ and ~dokgen-mermaid.js~.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Wed, 02 Dec 2026 15:32:41 +0100
+
+araneola (0.2.17-1) unstable; urgency=medium
+
+  * Builds against Guix master at ecbebf72 and the channel that carries jointhefreeworld 2.0.9; nothing else changed.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Wed, 02 Dec 2026 13:58:25 +0100
+
+araneola (0.2.16-1) unstable; urgency=medium
+
+  * The release logic is one ritual, the same in every project: `maak release' writes the copies, the notes, the commit, the tag, the push and the release on the forge.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 30 Nov 2026 14:35:44 +0100
+
+araneola (0.2.15-1) unstable; urgency=medium
+
+  * Continuous integration: every pull request now runs the suite on Byggsteg.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 30 Nov 2026 13:15:50 +0100
+
+araneola (0.2.14-1) unstable; urgency=medium
+
+  * Wear the crystal-glass badges of ggg 2.4.0, a plate lit from behind,
+    rounded into a capsule and rimmed with a bright hairline.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 30 Nov 2026 10:00:00 +0100
+
+araneola (0.2.13-1) unstable; urgency=medium
+
+  * Pin the jointhefreeworld channel at its v2.0.2 revision, which
+    carries guile-dokgen 0.23.2 and the rest of the collection at
+    the same commit.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Sun, 29 Nov 2026 21:10:00 +0100
+
+araneola (0.2.12-1) unstable; urgency=medium
+
+  * Pin the channel that carries guile-dokgen 0.12.0: every definition in the
+    published API reference opens to its source, on a quieter page.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Thu, 26 Nov 2026 00:00:00 +0000
+
+araneola (0.2.7-1) unstable; urgency=medium
+
+  * Generate the API reference with guile-dokgen.
+  * Pin the latest Guix and jointhefreeworld channels.
+  * Add a test task, a diagrams task and the README's workflow diagrams.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Sat, 21 Nov 2026 15:40:00 +0000
+
+araneola (0.2.5-1) unstable; urgency=medium
+
+  * Build against the jointhefreeworld collection at v1.0.4.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Thu, 12 Nov 2026 15:33:42 +0000
+
+araneola (0.0.2-1) unstable; urgency=medium
+
+  * Bump version for container and GNU/Linux packaging improvements.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Sat, 24 Oct 2026 12:00:00 +0200
+
+araneola (0.0.1-1) unstable; urgency=medium
+
+  * Initial packaging.
+  * Install the launcher, the Guile modules and their byte-compiled copies.
+  * Install the runtime resources under /usr/share/araneola.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Tue, 20 Oct 2026 12:00:00 +0000

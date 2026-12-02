@@ -1,0 +1,70 @@
+# Template file for 'ggg'
+#
+# SPDX-License-Identifier: MIT
+# Copyright © Josep Bigorra <jjbigorra@gmail.com>
+#
+# GGG draws badges: a Scheme file describes a glyph, the renderer turns it into
+# SVG, and the logos it can inline travel with the package because the gallery
+# reads them at run time.  bash is the launcher's shell; coreutils is the
+# readlink/realpath/dirname it finds its own prefix with; util-linux is the
+# `getopt' that parses its options before Scheme sees them.  guile-lib is named
+# to keep this collection's Scheme programs on one dependency list - a Guile 3
+# build already carries the (sxml …) modules ggg reads, so nothing breaks if it
+# is dropped.  ImageMagick's `convert', or Inkscape, turns a badge into a PNG
+# when asked for one; the SVG is the product, so neither is a dependency.
+pkgname=ggg
+version=2.4.4
+revision=1
+depends="guile guile-lib bash coreutils util-linux"
+# `guild' byte-compiles the modules at build time, and it ships with Guile.
+hostmakedepends="guile"
+short_desc="SVG badge and glyph generator written in Guile Scheme"
+maintainer="Josep Bigorra <jjbigorra@gmail.com>"
+license="MIT"
+homepage="https://github.com/jjba23/ggg"
+archs="x86_64* i686* aarch64* armv7l*"
+distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
+checksum=acc55cca69a53c265010568905f7812acd7d37519d2566596b83fffb53dce074
+
+# Guile reads a module from its site directory and its compiled form from the
+# site-ccache; with the `/usr' prefix this distribution installs under, those
+# are the two paths below.  They are Guile's own defaults rather than a guess.
+site_dir="usr/share/guile/site/3.0"
+ccache_dir="usr/lib/guile/3.0/site-ccache"
+
+do_build() {
+	# One module at a time, so a file that does not compile names itself
+	# rather than a loop.
+	local scm_file rel_path go_file
+
+	for scm_file in $(find src/ggg -name '*.scm'); do
+		rel_path=${scm_file#src/}
+		go_file="ccache/${rel_path%.scm}.go"
+		mkdir -p "$(dirname "$go_file")"
+		guild compile -L src -o "$go_file" "$scm_file"
+	done
+}
+
+do_install() {
+	# The launcher reads its resources from share/ggg/resources relative to its
+	# own prefix - the layout Guix and Nix install - so it needs no rewrite, and
+	# the logo the gallery inlines sits beside the logos it lists.
+	vinstall scripts/ggg 755 usr/bin
+	vcopy resources usr/share/ggg
+
+	vmkdir "$site_dir"
+	vcopy src/ggg "$site_dir"
+	vmkdir "$ccache_dir"
+	vcopy ccache/ggg "$ccache_dir"
+
+	# The example glyph files are what a reader starts from and nothing loads
+	# them at run time.
+	vcopy glyphs usr/share/doc/ggg/examples
+
+	vlicense LICENSE
+	vinstall README.org 644 usr/share/doc/ggg
+	vinstall NEWS.org 644 usr/share/doc/ggg
+	# The logos ship under the licences listed here, so the credits are part of
+	# the package rather than of the source only.
+	vinstall CREDITS.org 644 usr/share/doc/ggg
+}

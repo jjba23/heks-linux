@@ -1,0 +1,85 @@
+mutastructura (0.9.24-1) unstable; urgency=medium
+
+  * Every asset ~dokgen~ writes is copied beside the chapter, so a published API reference no longer 404s on ~dokgen-index.json~ and ~dokgen-mermaid.js~.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Wed, 02 Dec 2026 15:16:38 +0100
+
+mutastructura (0.9.23-1) unstable; urgency=medium
+
+  * Builds against Guix master at ecbebf72 and the channel that carries jointhefreeworld 2.0.9; nothing else changed.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Wed, 02 Dec 2026 14:08:04 +0100
+
+mutastructura (0.9.22-1) unstable; urgency=medium
+
+  * The release logic is one ritual, the same in every project: `maak release' writes the copies, the notes, the commit, the tag, the push and the release on the forge.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 30 Nov 2026 14:46:00 +0100
+
+mutastructura (0.9.21-1) unstable; urgency=medium
+
+  * Continuous integration: every pull request now runs the suite on Byggsteg.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 30 Nov 2026 13:15:59 +0100
+
+mutastructura (0.9.20-1) unstable; urgency=medium
+
+  * The badges under badges/ are the crystal-glass set of ggg 2.4.0.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 30 Nov 2026 21:20:00 +0100
+
+mutastructura (0.9.19-1) unstable; urgency=medium
+
+  * Pin the jointhefreeworld channel at its v2.0.2 revision, which
+    carries guile-dokgen 0.23.2 and the rest of the collection at
+    the same commit.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Sun, 29 Nov 2026 21:20:00 +0100
+
+mutastructura (0.9.18-1) unstable; urgency=medium
+
+  * Sync with upstream 0.9.18.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Thu, 26 Nov 2026 13:53:12 +0000
+
+mutastructura (0.9.10-1) unstable; urgency=medium
+
+  * Build against the jointhefreeworld collection at v1.0.4.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Thu, 12 Nov 2026 15:33:42 +0000
+
+mutastructura (0.9.9-1) unstable; urgency=medium
+
+  * Sync with upstream 0.9.9.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Tue, 10 Nov 2026 21:01:00 +0100
+
+mutastructura (0.9.6-1) unstable; urgency=medium
+
+  * Build the API documentation again: the modules carry their code marker,
+    docstrings escape the @ Texinfo would read as a command, and two stale
+    exports are gone.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Sat, 07 Nov 2026 21:48:16 +0100
+
+mutastructura (0.9.5-1) unstable; urgency=medium
+
+  * Move the project to the MIT license.
+  * Run the pipeline on GitHub Actions instead of Woodpecker.
+  * Track the sources at GitHub now that Codeberg is archived.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Sat, 07 Nov 2026 21:21:23 +0100
+
+mutastructura (0.9.2-1) unstable; urgency=medium
+
+  * Bump version for container and GNU/Linux packaging improvements.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Sat, 24 Oct 2026 12:00:00 +0200
+
+mutastructura (0.9.1-1) unstable; urgency=medium
+
+  * Initial packaging.
+  * Install the launcher, the Guile modules and their byte-compiled copies.
+  * Install the runtime resources under /usr/share/mutastructura.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Tue, 20 Oct 2026 12:00:00 +0000

@@ -1,0 +1,101 @@
+ggg (2.4.4-1) unstable; urgency=medium
+
+  * Every asset ~dokgen~ writes is copied beside the chapter, so a published API reference no longer 404s on ~dokgen-index.json~ and ~dokgen-mermaid.js~.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Wed, 02 Dec 2026 14:58:43 +0100
+
+ggg (2.4.3-1) unstable; urgency=medium
+
+  * Builds against Guix master at ecbebf72 and the channel that carries jointhefreeworld 2.0.9; nothing else changed.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Wed, 02 Dec 2026 14:00:06 +0100
+
+ggg (2.4.2-1) unstable; urgency=medium
+
+  * The release logic is one ritual, the same in every project: `maak release' writes the copies, the notes, the commit, the tag, the push and the release on the forge.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 30 Nov 2026 14:36:59 +0100
+
+ggg (0.22.3-1) unstable; urgency=medium
+
+  * Build against the jointhefreeworld collection at v1.0.4.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Thu, 12 Nov 2026 15:33:42 +0000
+
+ggg (0.22.0-1) unstable; urgency=medium
+
+  * New upstream release.
+  * `maak production-server` starts the badge server the way a deployment
+    does, so a pulled checkout and a restarted service run the pulled code.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 09 Nov 2026 17:20:00 +0100
+
+ggg (0.21.0-1) unstable; urgency=medium
+
+  * New upstream release.
+  * The gallery gains the builder's light/dark theme toggle: it follows the
+    system preference and remembers the choice.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 09 Nov 2026 16:55:00 +0100
+
+ggg (0.20.0-1) unstable; urgency=medium
+
+  * New upstream release.
+  * The badge builder gains a light theme: a header toggle between the dark and
+    a Catppuccin Latte palette, following the system preference and remembered.
+  * The gallery wears the project mark and ends with the builder's footer:
+    version, build revision, source, README, API docs, credits and license.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 09 Nov 2026 16:35:00 +0100
+
+ggg (0.19.0-1) unstable; urgency=medium
+
+  * New upstream release.
+  * The badge builder autocompletes logos and theme colors, shows a preview per
+    finish, offers starting points, copies URL, Markdown and HTML snippets and
+    ends with a footer naming the version, build revision, license and docs.
+  * Serve the project mark at /logo.svg and link the gallery from the builder.
+  * Default corners are slightly rounder: 3.5px, drawn as 3.82px.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 09 Nov 2026 16:05:00 +0100
+
+ggg (0.18.0-1) unstable; urgency=medium
+
+  * New upstream release.
+  * Showcase every badge finish twice, with four more Frutiger Aero badges
+    and one more badge in each other style.
+  * Document the badge server's URL, paths and query parameters in the README.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 09 Nov 2026 15:45:00 +0100
+
+ggg (0.17.1-1) unstable; urgency=medium
+
+  * New upstream release.
+  * Point the homepage at GitHub now that Codeberg archived the repository.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 09 Nov 2026 13:05:00 +0100
+
+ggg (0.17.0-1) unstable; urgency=medium
+
+  * New upstream release.
+  * Serve badges from URL parameters with ggg --serve, including a badge
+    builder at the server's root path.
+  * Allow any number of badge sections from a URL.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 09 Nov 2026 12:50:43 +0100
+
+ggg (0.16.1-1) unstable; urgency=medium
+
+  * New upstream release.
+  * Install the help text and logo library under /usr/share/ggg/resources
+    instead of the generic /usr/share/resources.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Thu, 22 Oct 2026 15:00:00 +0200
+
+ggg (0.16.0-1) unstable; urgency=medium
+
+  * Initial packaging.
+  * Ship the Scheme sources, their byte-compiled copies, the launcher, the
+    logo library and example glyph files.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Thu, 22 Oct 2026 12:00:00 +0200

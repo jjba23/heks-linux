@@ -1,0 +1,49 @@
+# Template file for 'kracht'
+#
+# SPDX-License-Identifier: MIT
+# Copyright © Josep Bigorra <jjbigorra@gmail.com>
+#
+# Kracht is a prelude: modules a project imports beside the standard library,
+# with no binary and no C to link.  A package is the modules under Guile's site
+# directory and their byte-compiled copies, so loading it costs no compile.
+#
+# It is in this repository because the collection's programs import it and Void
+# has no package for it.  Nothing here is a runtime dependency of anything in
+# the standard library: kracht is helpers, which is why `depends' is Guile and
+# not a list of libraries.
+pkgname=kracht
+version=0.4.8
+revision=1
+depends="guile"
+hostmakedepends="guile"
+short_desc="Prelude of helper procedures for Guile Scheme"
+maintainer="Josep Bigorra <jjbigorra@gmail.com>"
+license="MIT"
+homepage="https://github.com/jjba23/kracht"
+archs="x86_64* i686* aarch64* armv7l*"
+distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
+checksum=f3abe6c42092bc736304151e41f625a586a0927bd2bbce6b425c28d62353b36b
+
+site_dir="usr/share/guile/site/3.0"
+ccache_dir="usr/lib/guile/3.0/site-ccache"
+
+do_build() {
+	local scm_file rel_path go_file
+
+	for scm_file in $(find src/kracht -name '*.scm'); do
+		rel_path=${scm_file#src/}
+		go_file="ccache/${rel_path%.scm}.go"
+		mkdir -p "$(dirname "$go_file")"
+		guild compile -L src -o "$go_file" "$scm_file"
+	done
+}
+
+do_install() {
+	vmkdir "$site_dir"
+	vcopy src/kracht "$site_dir"
+	vmkdir "$ccache_dir"
+	vcopy ccache/kracht "$ccache_dir"
+
+	vlicense LICENSE
+	vinstall README.org 644 usr/share/doc/kracht
+}

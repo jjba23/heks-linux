@@ -36,7 +36,7 @@
 | ~image.scm~                  | The void-mklive rootfs and live ISO.                       | ~maak image~                 |
 | ~packages/flatpak.scm~       | Flatpak catalog, remotes, and per-machine extras.          | ~maak install-flatpak~       |
 | ~packages/nix.scm~           | Nix packages the distribution does not carry (tooling).     | ~maak install-nix-packages~  |
-| ~packaging/~                 | The shell and the dock as native packages.                  | ~maak install-collection~    |
+| ~packaging/~                 | The shell, the dock and the command line tools as native packages, with the Guile libraries they need. | ~maak install-collection~    |
 
 If you only want a couple of config files, read the modules in
 ~src/heks-linux/~: each one renders one configuration file and documents the

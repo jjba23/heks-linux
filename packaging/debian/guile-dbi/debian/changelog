@@ -1,0 +1,5 @@
+guile-dbi (2.1.8-1) unstable; urgency=medium
+
+  * Initial packaging: the DBI front end and its SQLite3 driver.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 01 Dec 2026 12:00:00 +0100

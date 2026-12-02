@@ -1,0 +1,20 @@
+guile-dokgen (0.23.7-1) unstable; urgency=medium
+
+  * Initial Debian release.  The modules are installed under
+    /usr/share/guile/site/3.0/dokgen and byte-compiled into the site-ccache
+    that guile-3.0.pc names, so a first run does not compile the library.  The
+    Mermaid renderer dokgen bundles, mermaid.min.js, sits beside the module
+    because a generated page loads it from there rather than from the page's
+    own directory.  The launcher in /usr/bin/dokgen is upstream's, with the
+    fallback load path rewritten to the directory the modules went to.
+  * guile-config, which provides (config), is a dependency Debian's archive
+    does not carry: it is built from this tree's packaging/debian/guile-config
+    first.  guile-library provides (texinfo serialize), and coreutils answers
+    the copy of the renderer beside a page.  gnuplot is only suggested: a plot
+    is drawn when it is installed, and the diagram is kept as source when it is
+    not.
+  * The texinfo manual and the reference it generates ship under
+    /usr/share/doc/guile-dokgen, which is documentation this package installs
+    rather than a manual page it would have to invent.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Wed, 02 Dec 2026 16:15:00 +0100

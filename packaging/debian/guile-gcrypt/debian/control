@@ -1,0 +1,31 @@
+Source: guile-gcrypt
+Section: lisp
+Priority: optional
+Maintainer: Josep Bigorra <jjbigorra@gmail.com>
+Build-Depends:
+ debhelper-compat (= 13),
+ autoconf,
+ automake,
+ pkg-config,
+ guile-3.0,
+ guile-3.0-dev,
+ libgcrypt20-dev,
+ texinfo
+Standards-Version: 4.6.2
+Homepage: https://codeberg.org/guile-gcrypt/guile-gcrypt
+Rules-Requires-Root: no
+
+Package: guile-gcrypt
+Architecture: any
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+ guile-3.0,
+ libgcrypt20
+Description: access to libgcrypt from Guile Scheme
+ Guile-Gcrypt binds GNU libgcrypt for Guile: hash functions, message
+ authentication codes, public-key crypto and the randomness libgcrypt
+ provides.
+ .
+ The binding is Scheme over Guile's foreign function interface, and libgcrypt
+ is opened by name when a module is loaded.

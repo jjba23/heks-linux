@@ -1,0 +1,20 @@
+#!/usr/bin/make -f
+# guile-config -- declarative configuration for Guile Scheme applications
+#
+# SPDX-License-Identifier: MIT
+# Copyright © Josep Bigorra <jjbigorra@gmail.com>
+#
+# The tarball carries configure.ac only, so configure is generated before
+# dh_auto_configure runs it.  The rest is dh's default: the modules are installed
+# from $(prefix)/share/guile/site and their compiled copies from $(libdir), which
+# dh_auto_configure points at Debian's multiarch libdir -- the same place Guile
+# itself asks pkg-config for.
+
+export DH_VERBOSE = 1
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+	autoreconf -fi
+	dh_auto_configure

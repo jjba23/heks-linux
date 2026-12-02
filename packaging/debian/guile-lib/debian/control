@@ -1,0 +1,25 @@
+Source: guile-lib
+Section: lisp
+Priority: optional
+Maintainer: Josep Bigorra <jjbigorra@gmail.com>
+Build-Depends:
+ debhelper-compat (= 13),
+ guile-3.0,
+ guile-3.0-dev,
+ pkg-config,
+ texinfo
+Standards-Version: 4.6.2
+Homepage: https://www.nongnu.org/guile-lib/html/
+Rules-Requires-Root: no
+
+Package: guile-lib
+Architecture: any
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+ guile-3.0
+Description: library of utility modules for Guile Scheme
+ Guile-Lib is a set of modules Guile does not carry itself: SXML and XPath
+ readers, Texinfo writers, a unit-test framework, a statistical profiler, and
+ the container, string, math and IO helpers a program would otherwise write
+ again.

@@ -1,0 +1,26 @@
+Source: guile-config
+Section: lisp
+Priority: optional
+Maintainer: Josep Bigorra <jjbigorra@gmail.com>
+Build-Depends:
+ debhelper-compat (= 13),
+ autoconf,
+ automake,
+ pkg-config,
+ guile-3.0,
+ guile-3.0-dev,
+ texinfo
+Standards-Version: 4.6.2
+Homepage: https://gitlab.com/a-sassmannshausen/guile-config
+Rules-Requires-Root: no
+
+Package: guile-config
+Architecture: any
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+ guile-3.0
+Description: declarative configuration for Guile Scheme applications
+ Guile-Config describes an application's settings once: the library renders the
+ configuration file, parses it back, and derives the getopt-long command line --
+ including --help, --usage and --version -- from the same description.

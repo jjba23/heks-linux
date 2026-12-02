@@ -1,0 +1,64 @@
+# Template file for 'skapa'
+#
+# SPDX-License-Identifier: MIT
+# Copyright © Josep Bigorra <jjbigorra@gmail.com>
+#
+# Skapa asks a few questions and writes a project: the templates it copies, the
+# licence texts it writes into them and the help screen it prints are data the
+# package has to carry, which is why resources/ is installed whole.  scriba is
+# how a run says what it did, and the wizard cannot start without it; bash runs
+# the launcher and coreutils is the `readlink' it finds its prefix with.
+pkgname=skapa
+version=0.0.27
+revision=1
+depends="guile scriba bash coreutils"
+# `guild' byte-compiles the modules at build time, and it ships with Guile.
+hostmakedepends="guile"
+short_desc="Project scaffolding and templating wizard in Guile Scheme"
+maintainer="Josep Bigorra <jjbigorra@gmail.com>"
+license="MIT"
+homepage="https://github.com/jjba23/skapa"
+archs="x86_64* i686* aarch64* armv7l*"
+distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
+checksum=78a76297313af8a138f15633a4b0ecedc56cc0ab5a934fc1172c2e0d9c9b8248
+
+# Guile reads a module from its site directory and its compiled form from the
+# site-ccache; with the `/usr' prefix this distribution installs under, those
+# are the two paths below.  They are Guile's own defaults rather than a guess.
+site_dir="usr/share/guile/site/3.0"
+ccache_dir="usr/lib/guile/3.0/site-ccache"
+
+do_build() {
+	# One module at a time, so a file that does not compile names itself
+	# rather than a loop.
+	local scm_file rel_path go_file
+
+	for scm_file in $(find src/skapa -name '*.scm'); do
+		rel_path=${scm_file#src/}
+		go_file="ccache/${rel_path%.scm}.go"
+		mkdir -p "$(dirname "$go_file")"
+		guild compile -L src -o "$go_file" "$scm_file"
+	done
+}
+
+do_install() {
+	vinstall scripts/skapa 755 usr/bin
+	# The launcher reads share/resources for its help screen and hands the same
+	# directory to the wizard.  The program's own name there keeps a second
+	# install from overwriting its templates.
+	sed -i 's|share/resources|share/skapa/resources|' \
+		"${DESTDIR}/usr/bin/skapa"
+
+	vmkdir "$site_dir"
+	vcopy src/skapa "$site_dir"
+	vmkdir "$ccache_dir"
+	vcopy ccache/skapa "$ccache_dir"
+
+	# templates/ and licenses/ are what the wizard copies into a new project,
+	# so they are the package's payload rather than documentation.
+	vcopy resources usr/share/skapa
+
+	vlicense LICENSE
+	vinstall README.org 644 usr/share/doc/skapa
+	vinstall NEWS.org 644 usr/share/doc/skapa
+}

@@ -1,0 +1,65 @@
+# Template file for 'veritas'
+#
+# SPDX-License-Identifier: MIT
+# Copyright © Josep Bigorra <jjbigorra@gmail.com>
+#
+# Veritas is a test framework and the runner a suite is started with, and the
+# two packages it needs outside Guile are load-time needs of the installed
+# modules rather than extras: guile-json writes the report and reads a suite's
+# fixtures, and guile-fibers is what runs suites in parallel and drives the
+# black-box tests.  bash and coreutils are what those tests reach for when the
+# thing under test is a program and not a procedure, which is the half of the
+# framework that has no Scheme in it.
+pkgname=veritas
+version=1.6.6
+revision=1
+depends="guile guile-json guile-fibers bash coreutils"
+# `guild' byte-compiles the modules at build time, and it ships with Guile.
+hostmakedepends="guile"
+short_desc="Unit, integration and black-box testing framework for Guile Scheme"
+maintainer="Josep Bigorra <jjbigorra@gmail.com>"
+license="MIT"
+homepage="https://github.com/jjba23/veritas"
+archs="x86_64* i686* aarch64* armv7l*"
+distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
+checksum=b9cfb5dc8811f03acfa703c3fde24f63051258befed46f3ace635d3a469a9e79
+
+# Guile reads a module from its site directory and its compiled form from the
+# site-ccache; with the `/usr' prefix this distribution installs under, those
+# are the two paths below.  They are Guile's own defaults rather than a guess.
+site_dir="usr/share/guile/site/3.0"
+ccache_dir="usr/lib/guile/3.0/site-ccache"
+
+do_build() {
+	# One module at a time, so a file that does not compile names itself
+	# rather than a loop.
+	local scm_file rel_path go_file
+
+	for scm_file in $(find src/veritas -name '*.scm'); do
+		rel_path=${scm_file#src/}
+		go_file="ccache/${rel_path%.scm}.go"
+		mkdir -p "$(dirname "$go_file")"
+		guild compile -L src -o "$go_file" "$scm_file"
+	done
+}
+
+do_install() {
+	vinstall bin/veritas 755 usr/bin
+	# In a checkout the launcher's load path is the sources beside it; installed
+	# there is no such directory, so the fallback names Guile's site directory.
+	sed -i 's|"\$here/\.\./src"|"/usr/share/guile/site/3.0"|' \
+		"${DESTDIR}/usr/bin/veritas"
+
+	vmkdir "$site_dir"
+	vcopy src/veritas "$site_dir"
+	vmkdir "$ccache_dir"
+	vcopy ccache/veritas "$ccache_dir"
+
+	vinstall man/veritas.1 644 usr/share/man/man1
+
+	vlicense LICENSE
+	vinstall README.org 644 usr/share/doc/veritas
+	vinstall NEWS.org 644 usr/share/doc/veritas
+	vcopy docs usr/share/doc/veritas
+	vcopy resources usr/share/doc/veritas
+}

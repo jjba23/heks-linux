@@ -1,0 +1,81 @@
+# Template file for 'guile-dbi'
+#
+# SPDX-License-Identifier: MIT
+# Copyright © Josep Bigorra <jjbigorra@gmail.com>
+#
+# guile-dbi is a database interface in two halves: a front end that turns a
+# connection string into a handle, and one backend shared object per database.
+# The front end opens the backend by name -- lt_dlopenext("libguile-dbd-<name>")
+# -- so the two files live in two different places, and a package that ships only
+# one of them installs a library whose every (dbi-open "sqlite3" ...) answers an
+# error.
+#
+# The upstream archive is four autotools projects side by side and its top level
+# has no configure, so both halves are bootstrapped, configured and made here.
+# Void carries sqlite, so the front end and the SQLite3 driver are what this
+# package is; shortcut: the mysql and postgresql drivers are left out because
+# each needs its own client library, add them as subpackages when a program in
+# the collection talks to one of those servers.
+pkgname=guile-dbi
+version=2.1.8
+revision=1
+wrksrc="guile-dbi-guile-dbi-${version}"
+depends="guile sqlite"
+# autoconf, automake and libtool are what upstream's autogen.sh runs; configure
+# asks guile-config for the site directory and for the compiler flags.
+hostmakedepends="autoconf automake libtool pkg-config guile-devel"
+makedepends="sqlite-devel guile-devel"
+short_desc="SQL database interface for Guile Scheme, with the SQLite3 driver"
+maintainer="Josep Bigorra <jjbigorra@gmail.com>"
+license="GPL-2.0-or-later"
+homepage="https://github.com/opencog/guile-dbi"
+distfiles="${homepage}/archive/refs/tags/guile-dbi-${version}.tar.gz"
+checksum=c6a84a63b57ae23c259c203063f4226ac566161e0261f4e1d2f2f963ad06e4e7
+archs="x86_64* i686* aarch64* armv7l*"
+
+site_dir="usr/share/guile/site/3.0"
+ccache_dir="usr/lib/guile/3.0/site-ccache"
+
+do_build() {
+	local stage="${wrksrc}/stage"
+
+	cd "${wrksrc}/guile-dbi"
+	./autogen.sh --no-configure
+	./configure --prefix=/usr --with-guile-site-dir="/${site_dir}"
+	make ${makejobs}
+
+	# The driver includes <guile-dbi/guile-dbi.h>, whose path the front end fixes
+	# at configure time.  Stage the front end and hand its headers to the
+	# driver's compiler through CPPFLAGS: upstream's configure overwrites CFLAGS
+	# with guile's own flags, and automake adds CPPFLAGS to those.
+	make install DESTDIR="$stage"
+
+	cd "${wrksrc}/guile-dbd-sqlite3"
+	./autogen.sh --no-configure
+	./configure --prefix=/usr CPPFLAGS="-I${stage}/usr/include"
+	make ${makejobs}
+}
+
+do_install() {
+	# The front end: dbi.scm under Guile's site directory, and libguile-dbi.so,
+	# its header and its pkg-config file beside the system libraries.
+	make -C "${wrksrc}/guile-dbi" install DESTDIR="${DESTDIR}"
+
+	# The driver, libguile-dbd-sqlite3.so, stays in /usr/lib: the front end opens
+	# it through the dynamic linker's own search path, which is where upstream's
+	# libdir puts it and where /usr/lib already is.
+	make -C "${wrksrc}/guile-dbd-sqlite3" install DESTDIR="${DESTDIR}"
+
+	# src/test builds a dummy backend to exercise the front end with and installs
+	# it like a real driver: a package must not ship it.
+	rm -f "${DESTDIR}"/usr/lib/libguile-dbd-test.*
+
+	# dbi.scm is the Scheme half of the front end, and its compiled copy saves the
+	# first import a compile.
+	vmkdir "${ccache_dir}/dbi"
+	guild compile -o "${DESTDIR}/${ccache_dir}/dbi/dbi.go" \
+		"${DESTDIR}/${site_dir}/dbi/dbi.scm"
+
+	vlicense "${wrksrc}/guile-dbi/COPYING"
+	vinstall "${wrksrc}/guile-dbi/README" 644 usr/share/doc/guile-dbi
+}

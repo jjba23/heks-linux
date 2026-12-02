@@ -1,0 +1,26 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: guile-lib
+Upstream-Contact: Andreas Rottmann <rotty@debian.org>
+Source: https://download.savannah.gnu.org/releases/guile-lib/
+
+Files: *
+Copyright: 2003-2024 the Guile-Lib authors
+License: GPL-3.0-or-later
+ The package as a whole is distributed under the GNU General Public License as
+ published by the Free Software Foundation, either version 3 of the License, or
+ (at your option) any later version.
+ .
+ Each module carries its own copying conditions in the comment at the top of
+ its source file: the parts taken from SLIB, from Oleg Kiselyov and from the
+ SSAX project are under a permissive or public-domain licence, and
+ COPYING.GPL and COPYING.LGPL travel with the package for them.  The AUTHORS
+ file names the module of each author.
+ .
+ On Debian systems the full text of the GNU General Public License version 3
+ is in /usr/share/common-licenses/GPL-3.
+
+Files: debian/*
+Copyright: 2026 Josep Bigorra <jjbigorra@gmail.com>
+License: GPL-3.0-or-later
+ On Debian systems the full text of the GNU General Public License version 3
+ is in /usr/share/common-licenses/GPL-3.

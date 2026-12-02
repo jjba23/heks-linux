@@ -1,0 +1,64 @@
+#!/usr/bin/make -f
+# guile-dbi -- SQL database interface for Guile Scheme, with the SQLite3 driver
+#
+# SPDX-License-Identifier: MIT
+# Copyright © Josep Bigorra <jjbigorra@gmail.com>
+#
+# The upstream archive is four autotools projects side by side and its top level
+# has no configure, so configure, build, test and install are all overridden:
+# dh's defaults would run make in a directory that has no Makefile.
+#
+# Two of the four are installed, the front end (guile-dbi/) and the SQLite3
+# driver (guile-dbd-sqlite3/); the mysql and postgresql drivers are left out
+# with the client libraries they need.
+#
+# The driver includes <guile-dbi/guile-dbi.h>, which the front end installs, so
+# the front end is built and staged first and its headers reach the driver's
+# compiler through CPPFLAGS: upstream's configure overwrites CFLAGS with guile's
+# own flags, and automake adds CPPFLAGS to those.
+
+export DH_VERBOSE = 1
+
+GUILE_VER = 3.0
+SITE_DIR = /usr/share/guile/site/$(GUILE_VER)
+STAGE = $(CURDIR)/debian/guile-dbi
+# The compiled copy of dbi.scm goes where Guile looks for one; ask Guile's
+# pkg-config file instead of hard-coding a path that would be wrong on the next
+# architecture.
+CCACHE_DIR = $(shell pkg-config --variable=siteccachedir guile-$(GUILE_VER))
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+	cd guile-dbi && ./autogen.sh --no-configure
+	cd guile-dbi && ./configure --prefix=/usr --with-guile-site-dir=$(SITE_DIR)
+	cd guile-dbd-sqlite3 && ./autogen.sh --no-configure
+	cd guile-dbd-sqlite3 && ./configure --prefix=/usr CPPFLAGS="-I$(STAGE)/usr/include"
+
+override_dh_auto_build:
+	$(MAKE) -C guile-dbi
+	$(MAKE) -C guile-dbi install DESTDIR=$(STAGE)
+	$(MAKE) -C guile-dbd-sqlite3
+
+# There is no top-level Makefile and so no `check' target: the two halves are
+# built and there is nothing for dh_auto_test to run.
+override_dh_auto_test:
+
+override_dh_auto_install:
+	$(MAKE) -C guile-dbi install DESTDIR=$(STAGE)
+	$(MAKE) -C guile-dbd-sqlite3 install DESTDIR=$(STAGE)
+
+	# src/test builds a dummy backend to exercise the front end with and installs
+	# it like a real driver: a package must not ship it.
+	rm -f $(STAGE)/usr/lib/libguile-dbd-test.*
+
+	# dbi.scm is the Scheme half of the front end, and its compiled copy saves
+	# the first import a compile.
+	mkdir -p $(STAGE)$(CCACHE_DIR)/dbi
+	guild compile -o $(STAGE)$(CCACHE_DIR)/dbi/dbi.go \
+		$(STAGE)$(SITE_DIR)/dbi/dbi.scm
+
+override_dh_auto_clean:
+	$(MAKE) -C guile-dbi distclean || true
+	$(MAKE) -C guile-dbd-sqlite3 distclean || true
