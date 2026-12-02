@@ -14,6 +14,11 @@ revision=1
 depends="guile scriba bash coreutils"
 # `guild' byte-compiles the modules at build time, and it ships with Guile.
 hostmakedepends="guile"
+# `guild compile' below reads the modules each file imports, so the library
+# they come from is needed at build time too: a package named only in
+# `depends' is installed for the install and not for the build, and the
+# compiler stops with `no code for module'.
+makedepends="scriba"
 short_desc="Project scaffolding and templating wizard in Guile Scheme"
 maintainer="Josep Bigorra <jjbigorra@gmail.com>"
 license="MIT"

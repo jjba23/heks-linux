@@ -100,6 +100,60 @@
                                           "'s archive names its version")))
                 (collection-packages)))))
 
+;; The Guile *libraries* a template can import from a package rather than from
+;; Guile itself.  Guile is not among them: it is the interpreter, and the
+;; template names it in `hostmakedepends' because `guild' is what compiles.
+(define guile-module-packages
+  '("guile-lib" "guile-json" "guile-fibers" "guile-dbi" "guile-gcrypt"
+    "guile-config" "scriba" "kracht"))
+
+(define (template-words text field)
+  "Return the words a Void template's @var{field} assigns, or @code{'()}.
+
+The value is one shell word per dependency, written inside double quotes.  A
+field a template does not have answers @code{'()}, which is what a package built
+with no dependencies at all looks like."
+  (let ((prefix (string-append field "=")))
+    (let ((line (find (lambda (candidate)
+                        (string-prefix? prefix candidate))
+                      (string-split text #\newline))))
+      (if line
+        ;; `string-trim' is the left edge only in this Guile, whatever srfi-13's
+        ;; name suggests: `string-trim-both' is the one that takes the closing
+        ;; quote off too.
+        (string-split
+         (string-trim-both (substring line (string-length prefix)) #\")
+         #\space)
+        '()))))
+
+(define (compile-cases)
+  (suite "A Build Has What It Compiles Against"
+    (test "Every Module A Package Compiles Is Installed For The Build"
+      ;; `guild compile' reads the module a file imports, so a library named only
+      ;; in `depends' is a compiler that stops with `no code for module' after the
+      ;; fetch and the extract - which is what `maak xbps-build' met the first
+      ;; time scriba was built: (scriba json) needs guile-json, and scriba's
+      ;; `depends' was where it was written.
+      (for-each (lambda (package)
+                  (let* ((text (contents (collection-template-path package)))
+                         (depends (template-words text "depends"))
+                         (makedepends (template-words text "makedepends")))
+                    (when (contains? text "guild compile")
+                      (for-each (lambda (library)
+                                  ;; `any' answers #t or #f, which is what the
+                                  ;; assertion wants: `member' answers a tail.
+                                  (assert-true (any (lambda (dependency)
+                                                      (string=? dependency library))
+                                                    makedepends)
+                                    #:name (string-append package
+                                                          " builds against "
+                                                          library)))
+                                (filter (lambda (dependency)
+                                          (member dependency
+                                                  guile-module-packages))
+                                        depends)))))
+                (collection-package-names)))))
+
 (define (agreement-cases)
   (suite "The Packagings Agree"
     (test "The Debian Packaging Names The Same Release As The Void One"
@@ -242,4 +296,4 @@
           #:name "A .rpm is a package to zypper and the .deb beside it is not")))))
 
 (define (spec)
-  (veritas-run (package-cases) (agreement-cases) (install-cases)))
+  (veritas-run (package-cases) (compile-cases) (agreement-cases) (install-cases)))
