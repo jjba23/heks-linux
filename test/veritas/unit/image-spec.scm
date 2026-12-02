@@ -36,6 +36,7 @@
   #:use-module (heks-linux platform)
   #:use-module (heks-linux services)
   #:use-module (heks-linux user-settings)
+  #:use-module (heks-linux packages collection)
   #:use-module (ice-9 ftw)
   #:use-module (ice-9 regex)
   #:use-module (ice-9 textual-ports)
@@ -334,6 +335,17 @@ The image does not carry a prompt of its own: it carries what
           ;; most often booted on.
           (assert-true (contains? iso (format #f "-C \"~a\"" plymouth-kernel-argument))
             #:name "The medium asks for its passphrase the same way: on the console")
+          ;; A medium of one's own asks for more than that: `rd.overlay=' is what
+          ;; makes a live stick keep its changes, `nomodeset' what a machine whose
+          ;; graphics the medium does not know needs.  They belong in the same
+          ;; switch, so a boot does not start with a menu edit.
+          (assert-true (contains?
+                        (parameterize ((image-kernel-arguments
+                                        (string-append plymouth-kernel-argument
+                                                       " rd.overlay=LABEL=heks-overlay")))
+                          (image-iso-script))
+                        "-C \"plymouth.enable=0 rd.overlay=LABEL=heks-overlay\"")
+            #:name "And a medium built with more arguments carries them")
           ;; void-mklive's scripts open with `. ./lib.sh', so they only work from
           ;; their own directory: run from the checkout they die on the first
           ;; function the missing library would have defined.
@@ -1525,20 +1537,6 @@ which release they had.  The version is the tag the build came from."
         (assert-true (contains? (image-iso-script) "$base.sha256")
           #:name "The digest names the artefact, so the check works from any directory")))
 
-(define (template-text package)
-  "Return the text of @var{package}'s Void template, or the empty string."
-  (let ((path (format #f "packaging/void/~a/template" package)))
-    (if (file-exists? path)
-      (call-with-input-file path get-string-all)
-      "")))
-
-(define (template-field package field)
-  "Return the value of @var{field} in @var{package}'s template, trimmed, or #f."
-  (let* ((prefix (format #f "~a=" field))
-         (line (find (lambda (line) (string-prefix? prefix line))
-                     (string-split (template-text package) #\newline))))
-    (and line (string-trim-both (substring line (string-length prefix))))))
-
 (define (boot-menu-cases)
   "Return the cases for the boot menu the image ships.
 
@@ -1605,24 +1603,44 @@ that is not the directory's name is a build whose output lands under a name
 nobody looks for.  The archival URL is the template's own, so what is asked of
 it is an https archive that names the version, not one particular forge's path."
   (list (assert-equal #:expect
-          '("balkr" "gagn" "gna" "hittir" "kveld" "lambdock"
-            "loka" "maak" "skyla")
+          ;; The directory holds the collection's programs, the libraries they
+          ;; need and the runner, and nothing else: a template that has left
+          ;; `collection-desktop-names' or `collection-library-managers' behind
+          ;; is one `maak install-collection' would not install, and one that is
+          ;; here without being named in either list is a package nobody asked
+          ;; for.
+          (sort (append collection-desktop-names
+                        (map car collection-library-managers)
+                        '("maak"))
+                string<?)
           #:got (sort (scandir "packaging/void"
                                (lambda (name)
                                  (not (member name '("." "..")))))
                       string<?)
-          #:name "The desktop's seven, the dock and the runner are here")
-        (assert-true (every (lambda (package)
-                              (and (string=? package
-                                             (or (template-field package "pkgname") ""))
-                                (template-field package "version")
-                                (contains? (or (template-field package "distfiles") "")
-                                           "archive")
-                                (= 64 (string-length
-                                       (or (template-field package "checksum") "")))
-                                #t))
-                            '("balkr" "gagn" "gna" "hittir" "kveld" "loka"
-                              "skyla" "lambdock" "maak"))
+          #:name "Every program and library this tree names is here, and nothing else is")
+        (assert-true (every (lambda (name)
+                              ;; The four fields a build needs, read the way the
+                              ;; build reads them: the URL with the template's
+                              ;; variables expanded, so `https://...' is what
+                              ;; curl is handed and not `${homepage}'.
+                              (let ((package (find (lambda (candidate)
+                                                     (string=? name
+                                                               (collection-package-name
+                                                                candidate)))
+                                                   (collection-packages))))
+                                (and package
+                                  (string-prefix? "https://"
+                                                  (collection-package-archive package))
+                                  (not (string-null?
+                                        (collection-package-version package)))
+                                  (contains? (collection-package-archive package)
+                                             (collection-package-version package))
+                                  (= 64 (string-length
+                                         (collection-package-checksum package)))
+                                  #t)))
+                            (append collection-desktop-names
+                                    (map car collection-library-managers)
+                                    '("maak")))
           #:name "Each names its package, its archive and a filled-in checksum")
         ;; xbps-install takes a package name and looks it up in a repository;
         ;; handed the path of a .xbps file it answers `Package ... not found in

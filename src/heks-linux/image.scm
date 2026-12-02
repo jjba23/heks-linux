@@ -84,6 +84,7 @@
             image-checkouts
             image-upstream
             image-kernel
+            image-kernel-arguments
             image-dracut-hostonly?
             image-dracut-conf-filename
             image-dracut-conf
@@ -237,6 +238,21 @@ is a path *inside another filesystem*: the one the build is not running in."
 ;; the image follows the repositories without this file changing.
 (define image-kernel
   (make-parameter "linux-mainline"))
+
+;; What the medium adds to the kernel command line, beyond what a boot loader
+;; puts there.
+;;
+;; One entry is not optional: dracut starts plymouthd whenever the module is in
+;; the initramfs, whatever the theme, and the command line is the switch -
+;; `getargbool 1 plymouth.enable' - so a medium whose splash is on is a medium
+;; whose passphrase prompt is drawn under a logo on hardware it has never met.
+;; The rest is a medium of one's own: `rd.overlay=LABEL=heks-overlay' is what
+;; makes a live stick keep its changes (see `docs/portable.org'), `nomodeset'
+;; what a machine whose graphics the medium does not know asks for, and a serial
+;; console what a headless one asks for.  Retyping either at the boot menu of
+;; every boot is what this parameter is for.
+(define image-kernel-arguments
+  (make-parameter plymouth-kernel-argument))
 
 ;; Is the initramfs built for one machine, or for any?
 ;;
@@ -850,11 +866,13 @@ the dock this desktop's shelf rather than lambdock's fallback."
 ;; The collection's programs and maak are Void packages in their own trees, and
 ;; this repository keeps the copies it builds in `packaging/void/' - see
 ;; `maak xbps-build', which leaves the built .xbps files in `dist/xbps'.  The
-;; build installs whatever it finds there, so an image made after that task
-;; carries the bar, the cards, the notification daemon, the launcher, the night
-;; light, the lock screen, the wallpaper engine, the dock and the task runner on
-;; the medium, and in the system the medium installs, instead of fetching them
-;; from the two stores after the disk is written.
+;; build installs whatever it finds there - every program in
+;; `collection-desktop-names' and every Guile library in
+;; `collection-library-managers' - so an image made after that task carries the
+;; bar, the cards, the notification daemon, the launcher, the night light, the
+;; lock screen, the wallpaper engine, the dock, the task runner and the command
+;; line tools on the medium, and in the system the medium installs, instead of
+;; fetching them from the two stores after the disk is written.
 ;;
 ;; Nothing here is required.  A build that did not run `maak xbps-build` has no
 ;; directory to read, and is exactly the image it was before: the render fills the
@@ -1721,7 +1739,7 @@ if [ -d \"$checkout/~a\" ] && [ -n \"$(ls \"$checkout/~a\"/*.xbps 2>/dev/null ||
         done'
     rm -rf \"$work/tmp/heks-xbps\"
 else
-    echo \"==> no collection packages: $checkout/~a is empty, so this image carries no maak or desktop programs (balkr, gagn, gna, hittir, kveld, loka, skyla, lambdock)\" >&2
+    echo \"==> no collection packages: $checkout/~a is empty, so this image carries no maak, no command line tool and no desktop program (balkr, gagn, gna, hittir, kveld, loka, skyla, lambdock)\" >&2
     echo \"    build them first with: maak xbps-build\" >&2
 fi
 
@@ -1868,7 +1886,7 @@ echo \"Heks GNU/Linux: $out\"
           (image-rootfs-script-filename) (image-live-payload-dir)
           (xbps-repository)
           (image-packages-filename)
-          plymouth-kernel-argument
+          (image-kernel-arguments)
           (string-join (image-live-services) " ")
           (heks-linux-keyboard-layout)
           (heks-linux-language)
