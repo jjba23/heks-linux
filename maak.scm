@@ -30,7 +30,7 @@
                    install-kotlin-lsp install-kveld install-labwc install-lambdock
                    install-locale install-loka install-niri install-nix-packages
                    install-rmpc install-skyla install-ssh install-tela-icons
-                   install-theme install-wallpaper-files
+                   install-theme install-vm-guest install-wallpaper-files
                    install-wallpapers install-xbps install-zen install-zypper lint
                    nix-argv palette-reload-commands pins pins-check pins-update
                    profile pulled-guix reconfigure record-demo
@@ -825,6 +825,32 @@ profile that @code{pulled-guix} then names."
   (time-machine-manifest-shell (list "guile" "-L" "./src" "-c"
                                      "'((@(heks-linux packages xbps) install-xbps))'")
                                #:verbose? #t))
+
+(define (install-vm-guest)
+  "Install the guest tools this machine's hypervisor wants.
+
+A virtual machine is a desktop with three things missing that no compositor can
+supply - the clipboard and the display size the host is told about, the clock
+kept in step with it, and a shutdown the host can ask for - and every hypervisor
+ships a program that supplies them.  None of those programs is on this tree's
+package lists, because a bare-metal machine has no use for any of them, so this is
+a task of its own rather than one more name in a list: the installer offers it
+while it runs, and this is the same offer on a machine already installed -
+including one installed before the question existed.
+
+The hypervisor is detected rather than asked for, from the firmware's own strings;
+see `(heks-linux virtual-machine)'.  A machine that is not a guest says so and
+installs nothing, which is not an error.
+
+@example
+maak install-vm-guest
+@end example"
+  (time-machine-manifest-shell
+   (list "guile" "-L" "./src" "-c"
+         "'((lambda ()
+               (unless ((@ (heks-linux virtual-machine) install-virtual-machine-guest))
+                 (exit 1))))'")
+   #:verbose? #t))
 
 (define (install-apt)
   "Install Heks Linux system APT packages (Debian, Ubuntu and their children).

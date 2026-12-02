@@ -122,6 +122,42 @@ draws the whole desktop on the CPU: slower, and a session rather than a black
 screen. Turning 3D acceleration on in the virtual machine's display settings is
 the faster answer, and needs no change on the machine.
 
+That software renderer is also what makes a virtual machine *seem* to freeze.
+Niri draws shadows and blur for every window and every one of the desktop's
+panels — =heks-linux-blur?= in the account's settings — and on two emulated cores
+that work is the session: the picture stops moving, and the console behind it
+answers a key a second later. Turn the blur off first, then the shadows, then
+give the machine the 3D acceleration:
+
+#+begin_src scheme
+;;; ~/.config/heks-linux/local-settings.scm
+(heks-linux-blur? #f)
+#+end_src
+
+#+begin_src shell
+maak install-niri       # and the panels' own files
+#+end_src
+
+The two sessions differ here, which is the cheap way to tell a slow renderer
+from a broken one: LabWC draws none of it, so a LabWC session that works on the
+same machine is a renderer that is slow rather than a session that will not
+start.
+
+** The clipboard, the display size or the clock is wrong in a virtual machine
+
+A guest without its hypervisor's tools is a desktop that cannot paste from the
+host, whose screen does not resize with the window it runs in, and whose clock
+drifts.  One task detects the hypervisor and installs what it wants:
+
+#+begin_src shell
+maak install-vm-guest
+#+end_src
+
+The medium's installer asks the same question while it runs, so a machine
+installed from it arrives with this done; one installed before that question
+existed is the machine this task is for.  A machine that is not a guest is told so
+and nothing is installed.
+
 ** The compositor cannot write its own configuration
 
 The log's first line is what says so:
@@ -248,6 +284,14 @@ which program is missing either way, and
 - *The key in this window*: a chord a program has claimed never reaches the
   compositor. Kitty claims no bare Emacs chord for exactly this reason —
   [[file:kitty.org][Kitty]] explains the modal prefix it uses instead.
+- *The program behind the key*: the tree's own programs are files in
+  =~/.local/bin= and the bindings name them by that bare name, so what makes
+  them reachable is the session's =PATH=. It arrives two ways: the prompt starts
+  a session through =/usr/local/bin/heks-session=, which puts that directory in
+  front of the =PATH= the session was handed without replacing it, and on a
+  machine with a user manager =~/.config/environment.d= says the same thing. A
+  key that was added before either existed needs ~maak home-reconfigure~ and a
+  fresh login.
 - *Capture*: the stack drives several programs, and ~heks-capture doctor~ says
   which of them are missing and which task installs them:
 

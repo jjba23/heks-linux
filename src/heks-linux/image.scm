@@ -2778,6 +2778,20 @@ command -v maak >/dev/null 2>&1 \\
 log 'rendering the desktop'
 /usr/local/bin/~a \"$user\"
 
+# A machine that asked for its hypervisor's guest tools while the disk was being
+# written and had no network to fetch them with gets them here: the installer
+# leaves the answer in a file rather than in a sentence, and the file goes when
+# the tools are on the machine.
+if [ -e /etc/heks-linux/vm-guest-tools ]; then
+    log 'installing the guest tools this machine asked for during the install'
+    if runuser -u \"$user\" -- bash -lc \\
+        \"cd \\\"\\$HOME/Hacking/heks-linux\\\" && maak install-vm-guest\"; then
+        rm -f /etc/heks-linux/vm-guest-tools
+    else
+        log 'the guest tools did not install: run maak install-vm-guest'
+    fi
+fi
+
 phase 'is it ready?'
 missing=0
 check_path() {

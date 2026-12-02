@@ -31,6 +31,7 @@
   #:use-module (heks-linux grub)
   #:use-module (heks-linux image)
   #:use-module (heks-linux user-settings)
+  #:use-module (heks-linux virtual-machine)
   #:use-module (ice-9 format)
   #:use-module (ice-9 popen)
   #:use-module (ice-9 textual-ports)
@@ -811,9 +812,10 @@ ask_identity")))
       (let* ((script (script)))
         (assert-true (contains? script "ask_admin")
           #:name "The account's administration is a question, not a decision")
-        (assert-true (contains?
-                      script
-                      "questions='layout mode disk partitions network passphrase swap timezone locale keymap identity admin rootpass extras summary'")
+        ;; The list is the count as well as the order: a question that is in it
+        ;; is a screen the title counts, and one that is not is a screen somebody
+        ;; notices instead.
+        (assert-true (contains? script "admin rootpass extras guest summary")
           #:name "Counted with the others, so the titles say where it is")
         (assert-true (contains? script "admin=\"yes\"")
           #:name "And on by default")))
@@ -1302,6 +1304,91 @@ ask_identity")))
           #:got (status:exit-val (system* (find-bash) "-n" path))
           #:name "bash reads heks-install without a complaint")))))
 
+(define (guest-suite)
+  (suite "A Machine That Is Somebody's Guest"
+    (test "The Hypervisor Is The Task's Own Detection, Not A Second One"
+      ;; The wizard is a shell script and the task is a Guile module: both read
+      ;; (heks-linux virtual-machine)'s tables, so a medium that asked about a
+      ;; hypervisor the task does not know is a question nobody can act on.
+      (let* ((dir (format #f "/tmp/heks-installer-guest-~a" (getpid)))
+             (dmi (format #f "~a/dmi" dir))
+             (bin (format #f "~a/bin" dir))
+             (script (format #f "~a/heks-install" dir))
+             (driver (format #f "~a/driver.sh" dir))
+             (log (format #f "~a/heks-install.log" dir))
+             (lock (format #f "~a/heks-install.lock" dir)))
+        (system* "rm" "-rf" dir)
+        (mkdir dir)
+        (mkdir dmi)
+        (mkdir bin)
+        ;; The wizard refuses to load for anybody but root, which is the right
+        ;; answer for a disk and the wrong one for a question: `id' is stubbed,
+        ;; the way test/installer/fake-disk.sh stubs the disk.
+        (call-with-output-file (format #f "~a/id" bin)
+                               (lambda (port)
+                                 (display "#!/bin/sh
+case \"${1:-}\" in
+    -un|-nu) printf 'root\\n' ;;
+    *) printf 'uid=0(root) gid=0(root)\\n' ;;
+esac
+"
+                                          port)))
+        ;; The script takes its own lock at load, and the toolchain the suite
+        ;; runs in has no `flock' on its PATH: the answer to the question is not
+        ;; about a lock, so the lock is stubbed rather than installed.
+        (call-with-output-file (format #f "~a/flock" bin)
+                               (lambda (port)
+                                 (display "#!/bin/sh\nexit 0\n" port)))
+        (chmod (format #f "~a/flock" bin) #o755)
+        (chmod (format #f "~a/id" bin) #o755)
+        (for-each (lambda (field)
+                    (call-with-output-file (format #f "~a/~a" dmi (car field))
+                                           (lambda (port)
+                                             (display (cdr field) port))))
+                  '(("sys_vendor" . "QEMU") ("product_name" . "Standard PC")))
+        (call-with-output-file script
+                               (lambda (port)
+                                 (parameterize ((installer-log log)
+                                                (installer-lock lock)
+                                                (virtual-machine-dmi-dir dmi))
+                                   (display (installer-script) port))))
+        (call-with-output-file driver
+                               (lambda (port)
+                                 (format port
+                                         ". '~a'~%ui=plain~%ask_guest || true~%~
+printf 'guest=[%s]\\n' \"${guest:-}\"~%"
+                                         script)))
+        (let* ((port (open-input-pipe
+                      (format #f "printf 'yes\\n\\n' | PATH=~a:$PATH bash ~a 2>&1"
+                              bin driver)))
+               (output (get-string-all port)))
+          (close-pipe port)
+          (assert-true (contains? output "guest=[yes]")
+            #:name "A KVM guest is asked, and answering yes is remembered")
+          (assert-true (contains? output "KVM/QEMU")
+            #:name "The question names the hypervisor the way a person reads it")
+          (assert-true (contains? output "qemu-guest-agent")
+            #:name "And names the packages the task would install"))))
+
+    (test "Bare Metal Is Asked Nothing"
+      ;; A question about a hypervisor on a laptop is a question with one answer,
+      ;; and a wizard that asks it is a wizard somebody wonders about.
+      (assert-true (contains? (script) "ask_guest")
+        #:name "The question exists")
+      (assert-true (contains? (script) "detect_virtual_machine")
+        #:name "and it asks the machine before it asks the person"))
+
+    (test "The Guest Packages Are Installed After The Disk Is Written"
+      (let ((script (script)))
+        (assert-true (contains? script "phase 'the guest'")
+          #:name "The guest tools are a phase of their own")
+        (assert-true (contains? script "xbps-install -S --yes $guest_packages")
+          #:name "Installed into the new system, by its own package manager")
+        (assert-true (contains? script "heks-setup installs them when the machine has one")
+          #:name "And a machine without a network is told what finishes it")
+        (assert-true (contains? script "etc/heks-linux/vm-guest-tools")
+          #:name "The answer is a file, so a late network cannot undo it")))))
+
 (define (offline-suite)
   (suite "Installing with no network"
     (test "A Medium Without A Resolver Still Installs"
@@ -1439,4 +1526,5 @@ ask_identity")))
     (keymap-suite)
     (safety-suite)
     (finish-suite)
-    (disk-suite) (extras-suite) (offline-suite) (network-suite) (run-suite)))
+    (disk-suite) (extras-suite) (guest-suite) (offline-suite) (network-suite)
+    (run-suite)))

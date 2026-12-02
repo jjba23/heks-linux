@@ -40,6 +40,7 @@
   #:use-module (heks-linux platform)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux user-settings)
+  #:use-module (heks-linux virtual-machine)
   #:use-module (ice-9 format)
   #:use-module (ice-9 string-fun)
   #:use-module (srfi srfi-1)
@@ -681,7 +682,8 @@ command -v dialog >/dev/null 2>&1 || ui=plain
 # wizard that answers \"how much longer\" before it is asked is one a person
 # finishes rather than one they abandon.  A question added without a line here is
 # a screen somebody notices, not a count that quietly lies.
-questions='layout mode disk partitions network passphrase swap timezone locale keymap identity admin rootpass extras summary'
+questions='layout mode disk partitions network passphrase swap timezone
+locale keymap identity admin rootpass extras guest summary'
 ask_total=0
 for asked in $questions; do
     ask_total=$((ask_total + 1))
@@ -817,6 +819,15 @@ run_as_user() {
     chroot \"$target\" runuser -u \"$user_name\" -- bash -lc \"$1\"
 }
 
+# The guest tools were asked for and not installed here: leave the answer where
+# the machine reads it at its first boot, so an answer of yes is not undone by a
+# network that was not up yet.  heks-setup runs the same task and takes the file
+# away.
+guest_tools_later() {
+    install -d \"$target/etc/heks-linux\"
+    : > \"$target/etc/heks-linux/vm-guest-tools\"
+}
+
 # Was EXTRA left on on the checklist?
 has_extra() {
     case \" $extras \" in
@@ -824,6 +835,13 @@ has_extra() {
     esac
     return 1
 }
+
+# --- the machine, when it is somebody's guest ---------------------------------
+# The hypervisor is read from the firmware's own strings, and both the question
+# and the check about it come from the same tables the task uses: a medium whose
+# wizard decided this by hand would be a second answer to a question this tree
+# already answers.  (heks-linux virtual-machine) renders both functions.
+<vm_detection>
 
 # Is this machine on the network?  The stores are the one phase that needs it,
 # so the question is asked once, before the disk is written, and answered in the
@@ -1094,6 +1112,9 @@ rootpass=\"\"
 # that is not this machine's /etc.
 nm_profile_dirs='/etc/NetworkManager/system-connections /run/NetworkManager/system-connections'
 extras=''
+# Whether the guest tools go in.  Empty until a hypervisor is detected, and the
+# question is not asked on a machine no hypervisor made: see ask_guest.
+guest=''
 home=''
 
 # The first screen is not a question: it says what this is, what it will do and
@@ -1110,7 +1131,9 @@ the partitions, the network when the machine has none, the disk passphrase and
 the swap file, the timezone, the language, the keyboard, the host name, the user
 and its password, whether that account administers the machine, and root's
 password - and defaults the rest, and then that disk holds one encrypted BTRFS
-system with this desktop on it.  The screen titles count them for you.
+system with this desktop on it.  On a virtual machine it also asks whether to
+install the guest tools the hypervisor wants.  The screen titles count them for
+you.
 
 The network is the only one you can skip: a cable, or a wireless
 network and its password, because the steps below that fetch are fetched over
@@ -1643,13 +1666,58 @@ account's password is asked again by sudo while they run.\" \\
         <extras_checklist>)\" || extras=''
 }
 
+# A guest is a desktop with three things missing - the clipboard and the display
+# size the host is told about, the clock, and a shutdown the host can ask for -
+# and every hypervisor ships a program for them.  The question is asked only on
+# a machine that is somebody's guest, and it is asked here rather than among the
+# extras because it is not an extra: it needs the network and nothing else, not
+# the stores the checklist above waits for.
+ask_guest() {
+    local kind name packages choice
+    screen 'The virtual machine'
+    kind=\"$(detect_virtual_machine)\"
+    [ -n \"$kind\" ] || return 0
+    name=\"$(virtual_machine_name \"$kind\")\"
+    packages=\"$(virtual_machine_packages \"$kind\")\"
+    if [ -z \"$packages\" ]; then
+        ui_msg \"This machine is a $name guest, and this tree knows no package
+that makes it a better one.
+
+The guest tools for this hypervisor are the vendor's own archive rather than a
+package, so there is nothing here to install.  Everything else about the install
+is the same.\"
+        return 0
+    fi
+    choice=\"$(ui_menu \"$screen_title\" \\
+        \"This machine is a $name guest.
+
+The guest tools are what makes a guest comfortable: the clipboard and the
+display size the host is told about, the clock kept in step with it, and a
+shutdown the host can ask for.  The packages are $packages, installed after the
+disk is written; without a network they are skipped, and:
+    maak install-vm-guest
+installs them later.\" \\
+        yes 'Yes: install them' \\
+        no 'No: leave this machine bare')\" || die 'cancelled'
+    guest=\"$choice\"
+    log \"this machine is a $name guest: guest tools $guest\"
+}
+
 ask_summary() {
-    local network_note='' target_line
+    local network_note='' target_line guest_line
     screen 'The plan'
     if ! network_ready; then
         network_note='
 No network here: the install finishes without it, and the stores and the desktop
 are set up after the first boot, with heks-setup.'
+    fi
+    # The guest tools are on the summary only when there is a hypervisor to want
+    # them: a line saying \"not a virtual machine\" on a laptop is a line that
+    # makes a person wonder what they answered.
+    guest_line=''
+    if [ \"$guest\" = yes ]; then
+        guest_line=\"
+Guest tools: $(virtual_machine_name \"$(detect_virtual_machine)\")\"
     fi
     # The target, named the way the menu named it: a disk with everything the
     # machine reports about it - this is the screen where noticing that it is the
@@ -1670,7 +1738,7 @@ Locale:      $locale
 Keyboard:    $keymap
 User:        $user_name
 Admin:       $admin
-Also:        ${extras:-nothing else}$network_note
+Also:        ${extras:-nothing else}$guest_line$network_note
 
 $(if [ \"$layout\" = existing ]; then
     printf 'Nothing is formatted and nothing is erased: the partitions are yours.'
@@ -2091,6 +2159,30 @@ else
 <extras_dispatch>
 fi
 
+phase 'the guest'
+# The guest tools are their own phase because they need the network and nothing
+# else: not the stores the extras wait for, and not the desktop.  A machine that
+# is not a virtual machine, or a guest whose tools were declined, says so and is
+# the machine it was going to be either way.
+if [ \"$guest\" != yes ]; then
+    log 'no guest packages are installed'
+elif ! network_ready; then
+    guest_tools_later
+    log 'no network: the guest packages are skipped'
+    log 'heks-setup installs them when the machine has one'
+else
+    guest_packages=\"$(virtual_machine_packages \"$(detect_virtual_machine)\")\"
+    if [ -z \"$guest_packages\" ]; then
+        log 'this hypervisor has no guest package this tree names'
+    elif step 'installing the guest packages the hypervisor wants' \\
+            chroot \"$target\" xbps-install -S --yes $guest_packages; then
+        log 'the guest tools are installed'
+    else
+        guest_tools_later
+        log 'the guest packages did not install: run maak install-vm-guest'
+    fi
+fi
+
 phase 'the update'
 # The payload is a rootfs built the day the medium was built, and the
 # repositories have moved since: the first boot should not be spent fetching the
@@ -2172,6 +2264,7 @@ ask_identity
 ask_admin
 ask_rootpass
 ask_extras
+ask_guest
 ask_summary
 work
 }
@@ -2251,6 +2344,9 @@ the layout names it prints are the plan's, not a sentence that says
           (list (cons 'mount_commands (installer-layout-case))
                 (cons 'extras_checklist (installer-extras-checklist))
                 (cons 'extras_dispatch (installer-extras-dispatch))
+                ;; The wizard reads the hypervisor the way the task does; both
+                ;; come from (heks-linux virtual-machine)'s tables.
+                (cons 'vm_detection (virtual-machine-shell-detection))
                 (cons 'clone_commands (installer-clone-commands))
                 (cons 'theme (format #f "~a/~a" (image-share-dir)
                                      (image-dialog-theme-filename)))

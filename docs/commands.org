@@ -106,6 +106,7 @@ do if it is interrupted.
 | ~maak install-zypper~  | Install the openSUSE system package set.                   |
 | ~maak update-zypper~   | Refresh zypper's repositories and upgrade.                   |
 | ~maak install-flatpak~ | Install the Flatpak application set.                       |
+| ~maak install-vm-guest~ | Install the guest tools the machine's hypervisor wants, if it is a virtual machine. |
 | ~maak install-collection~ | Install Bálkr, gagn, Gná, hittir, kveld, loka, Skýla and Lambdock from the packages built here. |
 | ~maak xbps-build~      | Build the collection's Void packages into ~dist/xbps~.      |
 | ~maak deb-build~       | Build the collection's Debian packages into ~dist/deb~ (Debian). |

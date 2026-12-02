@@ -206,6 +206,35 @@ Three things the list does not carry, and where they come from:
   this install does: a machine that would rather not have a second store removes
   it with ~sudo xbps-remove -R nix~ and keeps a working desktop.
 
+* The guest tools, when the machine is a virtual machine
+
+A virtual machine is a desktop with three things missing that no compositor can
+supply: the clipboard and the display size the host is told about, the clock kept
+in step with it, and a shutdown the host can ask for.  Every hypervisor ships a
+program that supplies them, and none of them is on the package list above,
+because a machine on a desk has no use for any of it.
+
+One task asks the firmware which hypervisor this is and installs what it wants:
+
+#+begin_src shell
+  maak install-vm-guest
+#+end_src
+
+| *Hypervisor* | *Void*                                |
+|--------------+---------------------------------------|
+| KVM/QEMU     | =qemu-guest-agent=, =spice-vdagent=    |
+| VMware       | =open-vm-tools=                        |
+| VirtualBox   | =virtualbox-guest-utils=               |
+
+The hypervisor is read from =/sys/class/dmi/id=, so the task is the same task on
+every machine and asks nobody a question it can answer itself.  A machine that is
+not a guest says so and installs nothing, which is not an error.
+
+The medium's own installer asks the same question while it runs, and installs the
+packages into the new system as one of its phases: a machine installed from it
+arrives with this already done.  A machine installed before that question existed
+- or one that answered no and changed its mind - runs the task.
+
 * 6. The collection's programs
 
 The bar, the cards, the notification daemon, the launcher, the night light, the
@@ -284,9 +313,15 @@ medium shows.  They need nothing but Guile, which step 5 installed:
 The sessions the prompt offers are this tree's, and the commands are the ones that
 work on runit: niri's own =niri.desktop= runs =niri-session=, which looks for a
 service manager to hand the session to and exits when it finds none - so the
-entries are rendered here and the package's entry is removed:
+entries are rendered here and the package's entry is removed.  Each entry starts
+the session through =heks-session=, which is what puts the account's own programs
+on the session's =PATH= and keeps the =PATH= the session was handed, so the
+wrapper is written first:
 
 #+begin_src shell
+  guile -L src -c '(display ((@ (heks-linux session) session-wrapper-script)))' \
+      | sudo tee /usr/local/bin/heks-session >/dev/null
+  sudo chmod 755 /usr/local/bin/heks-session
   for session in heks-niri.desktop heks-labwc.desktop; do
       guile -L src -c \
           "(display (cdr (assoc \"$session\" ((@ (heks-linux greeter) greeter-session-entries)))))" \
@@ -296,8 +331,9 @@ entries are rendered here and the package's entry is removed:
 #+end_src
 
 Check: ~grep Exec /usr/share/wayland-sessions/heks-*.desktop~ prints
-~niri --session~ and ~labwc~, and ~ls /usr/share/wayland-sessions/niri.desktop~
-finds nothing.
+~/usr/local/bin/heks-session niri --session~ and ~/usr/local/bin/heks-session
+labwc~, ~test -x /usr/local/bin/heks-session~ succeeds, and ~ls
+/usr/share/wayland-sessions/niri.desktop~ finds nothing.
 
 * 10. The services that have to be running
 

@@ -956,41 +956,48 @@ the session, the disk tools and the commands that finish the job - and
 `heks-setup' asks whether the desktop it rendered is actually there."
   (let ((config (image-config-script))
         (setup (image-setup-script)))
-    (list (assert-true (contains? config "is it ready?")
-            #:name "The build ends by asking whether it is finished")
-          (assert-true (contains? config "$missing thing(s) missing")
-            #:name "And refuses an image that is not")
-          (assert-true (contains? config
-                                  "check_path \"/etc/greetd/config.toml\" \"the login prompt\"")
-            #:name "The prompt's own file is checked too")
-          (assert-true (contains? config
-                                  "check_path \"/etc/tuigreet/config.toml\" \"the way the prompt looks\"")
-            #:name "And the file the prompt draws itself with")
-          ;; The phrase with the apostrophe is what used to end a single-quoted
-          ;; message early and swallow the checks written after it.  Both scripts
-          ;; name it now - the image carries the compositor's own file, and the
-          ;; setup checks the one it rendered - and both quote it as one
-          ;; double-quoted word, which is what makes the apostrophe harmless.
-          (assert-true (contains? config
-                                  (format #f "check_path ~s ~s"
-                                          (image-home-path ".config/niri/config.kdl")
-                                          "the compositor's configuration, before a store can render it"))
-            #:name "The compositor's file is expected by the build, in a message that cannot end a quote")
-          (for-each (lambda (command)
-                      (assert-true (contains? config (string-append "check_command " command))
-                        #:name (string-append command " is checked")))
-                    image-required-commands)
-          ;; The rendered files are the setup's promise, and the message with the
-          ;; apostrophe moved with them: "the compositor's configuration" inside
-          ;; single quotes ends the quote early and swallows the checks after it.
-          (assert-true (contains? setup "the compositor's configuration")
-            #:name "The setup checks the desktop it rendered")
-          (assert-true (contains? setup "check_path \"$home/")
-            #:name "In the home of the account it was given")
-          (for-each (lambda (command)
-                      (assert-true (contains? setup (string-append "check_command " command))
-                        #:name (string-append command " is checked after the setup")))
-                    image-rendered-commands))))
+    (list ;; The installer leaves the guest answer in a file rather than in a
+     ;; sentence; the setup is what reads it, and what takes it away once the
+     ;; packages are on the machine.
+     (assert-true (contains? setup "/etc/heks-linux/vm-guest-tools")
+       #:name "The setup honours the guest tools the installer was asked for")
+     (assert-true (contains? setup "maak install-vm-guest")
+       #:name "By running the task that installs them")
+     (assert-true (contains? config "is it ready?")
+       #:name "The build ends by asking whether it is finished")
+     (assert-true (contains? config "$missing thing(s) missing")
+       #:name "And refuses an image that is not")
+     (assert-true (contains? config
+                             "check_path \"/etc/greetd/config.toml\" \"the login prompt\"")
+       #:name "The prompt's own file is checked too")
+     (assert-true (contains? config
+                             "check_path \"/etc/tuigreet/config.toml\" \"the way the prompt looks\"")
+       #:name "And the file the prompt draws itself with")
+     ;; The phrase with the apostrophe is what used to end a single-quoted
+     ;; message early and swallow the checks written after it.  Both scripts
+     ;; name it now - the image carries the compositor's own file, and the
+     ;; setup checks the one it rendered - and both quote it as one
+     ;; double-quoted word, which is what makes the apostrophe harmless.
+     (assert-true (contains? config
+                             (format #f "check_path ~s ~s"
+                                     (image-home-path ".config/niri/config.kdl")
+                                     "the compositor's configuration, before a store can render it"))
+       #:name "The compositor's file is expected by the build, in a message that cannot end a quote")
+     (for-each (lambda (command)
+                 (assert-true (contains? config (string-append "check_command " command))
+                   #:name (string-append command " is checked")))
+               image-required-commands)
+     ;; The rendered files are the setup's promise, and the message with the
+     ;; apostrophe moved with them: "the compositor's configuration" inside
+     ;; single quotes ends the quote early and swallows the checks after it.
+     (assert-true (contains? setup "the compositor's configuration")
+       #:name "The setup checks the desktop it rendered")
+     (assert-true (contains? setup "check_path \"$home/")
+       #:name "In the home of the account it was given")
+     (for-each (lambda (command)
+                 (assert-true (contains? setup (string-append "check_command " command))
+                   #:name (string-append command " is checked after the setup")))
+               image-rendered-commands))))
 
 (define (installer-cases)
   "Return the cases for the installer the medium carries.

@@ -66,7 +66,8 @@ Debian's installer, Debian's packages, and ~heks-setup~ afterwards.
 
 The medium this project builds carries its own installed system and one command
 that puts it on a disk: ~heks-install~.  It is a wizard, not a script you edit:
-it asks fourteen things, every one of them a thing it cannot know, and defaults
+it asks fourteen things - and one more on a virtual machine, whether to install
+its hypervisor's guest tools - every one of them a thing it cannot know, and defaults
 the rest.  Every screen's title counts them, so the wizard says how far along it
 is before you ask.
 
@@ -234,7 +235,16 @@ package: enabling it installs nothing by itself.
    the machine is repaired where it stands instead of being installed again.
 7. *Runs the extras you left on*, after the stores are built and before the
    reboot.
-8. *Updates the new system*, when the machine is on a network: ~xbps-install
+8. *Installs the guest tools*, when the machine is a virtual machine and the
+   answer to that question was yes: the hypervisor's own program, into the new
+   system, with the target's package manager.  It is its own phase and not one of
+   the extras because it needs the network and nothing else - not the stores - so
+   a guest whose setup was skipped still gets its clipboard, its display size and
+   its clock.  Without a network the phase says so and leaves the answer in
+   =/etc/heks-linux/vm-guest-tools=: the first boot that reaches a network runs
+   =heks-setup=, which installs the same set and takes the file away, so an
+   answer of yes is not undone by a network that was not up yet.
+9. *Updates the new system*, when the machine is on a network: ~xbps-install
    -Suy~ inside the target, and GRUB's configuration written again afterwards,
    because an upgrade that replaced the kernel replaced the files the boot menu
    names.  The payload is a rootfs from the day the medium was built, so without
@@ -291,6 +301,14 @@ The desktop itself does not wait for the checklist: the render in step 6 is wher
 the shell, the dock, the keyboard reference and every configuration file come
 from, so a machine that finished =heks-setup= boots into the desktop rather than
 into a session with a bar and nothing else.
+
+A machine that is a virtual machine is asked one more question, and it is not on
+the checklist: the hypervisor is read from the firmware's own strings, and the
+answer is whether to install its guest tools - VMware's =open-vm-tools=,
+VirtualBox's additions, QEMU's and SPICE's agents.  It is a question rather than an
+extra because it is asked *only* where there is a guest, and it is installed by
+its own phase rather than by the extras because it does not need the stores.  The
+same install on a machine that is already running is ~maak install-vm-guest~.
 
 The extras run after =heks-setup=, because every one of them is a =maak= task
 and =maak= arrives with the Guix store it installs; if the setup did not finish
