@@ -1,7 +1,7 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: guile-lib
 Upstream-Contact: Andreas Rottmann <rotty@debian.org>
-Source: https://download.savannah.gnu.org/releases/guile-lib/
+Source: https://deb.debian.org/debian/pool/main/g/guile-lib/
 
 Files: *
 Copyright: 2003-2024 the Guile-Lib authors
