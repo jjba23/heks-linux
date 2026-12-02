@@ -1404,9 +1404,20 @@ done
 rm -f \"$out\"/*.xbps
 install -d \"$out\"
 for package in ~a; do
-    built=$(ls \"$source\"/hostdir/binpkgs/\"$package\"-*.xbps 2>/dev/null | tail -1 || true)
+    # The archive the template names, not the last one in the directory: a
+    # shell glob sorts by name, and `balkr-0.8.7' sorts after `balkr-0.12.0',
+    # so taking the last archive shipped the bar from an older release on every
+    # medium built after the bump.  The version and the revision are the ones
+    # the build above was asked for, and an archive of another one is not the
+    # package this task promised.
+    template=\"$templates/$package/template\"
+    version=$(sed -n 's/^version=//p' \"$template\")
+    revision=$(sed -n 's/^revision=//p' \"$template\")
+    built=$(ls \"$source\"/hostdir/binpkgs/\"$package-${version}_${revision:-1}\".*.xbps \
+        2>/dev/null | head -1 || true)
     if [ -z \"$built\" ]; then
-        echo \"FAILED: $package did not build: nothing in $source/hostdir/binpkgs\" >&2
+        echo \"FAILED: $package ${version}_${revision:-1}\" \
+             \"not built: nothing in $source/hostdir/binpkgs\" >&2
         echo 'the log above says why; the build directory is beside the checkout' >&2
         exit 1
     fi
