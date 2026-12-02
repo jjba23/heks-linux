@@ -231,7 +231,7 @@ package: enabling it installs nothing by itself.
    it boots, a console login on =Ctrl+Alt+F2= works, and =sudo heks-setup USER=
    finishes the job there.  The setup is a file on the machine, so a checkout
    that is newer than the medium is what runs: =maak install-image-tools= copies
-   the checkout's =heks-setup= and the three commands beside it into place, and
+   the checkout's =heks-setup= and the four commands beside it into place, and
    the machine is repaired where it stands instead of being installed again.
 7. *Runs the extras you left on*, after the stores are built and before the
    reboot.

@@ -1287,7 +1287,8 @@ echo 'both media: the artefacts are in dist/image and dist/image-debian'"
   "Install this tree's rendered heks commands onto the machine running them.
 
 `heks-setup', `heks-render', `heks-install' and `heks-snapshot' travel in the
-image's payload, so a machine receives them when a medium installs it - which
+image's payload, and `heks-session' - the program a session is started through -
+travels in it too, so a machine receives them when a medium installs it - which
 puts every fix to one of them behind a new ISO, a rebuild and a reinstall, while
 the machine that needs the fix is the one already installed and the one nobody
 wants to install again.  This renders the payload from the checkout and copies
@@ -1309,7 +1310,15 @@ from a medium carry the same files."
        (run (list "install" "-m" "755" rendered
                   (format #f "/usr/local/bin/~a" tool))
             #:sudo? #t)))
-   (list "heks-render" "heks-install" "heks-setup" "heks-snapshot")))
+   (list "heks-render" "heks-install" "heks-setup" "heks-snapshot"))
+  ;; And the program a session is started through, which the payload keeps where
+  ;; a program goes rather than beside the scripts: without it a machine this
+  ;; task has just updated keeps starting its sessions the old way, with a PATH
+  ;; that has none of the account's own programs on it.
+  (run (list "install" "-D" "-m" "755"
+             (format #f "~a/root/usr/local/bin/heks-session" image-description-dir)
+             "/usr/local/bin/heks-session")
+       #:sudo? #t))
 
 ;;; ====== The collection's Void packages ======
 ;;;
