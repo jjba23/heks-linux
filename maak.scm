@@ -2005,7 +2005,15 @@ which Emacs theme the palette maps to."
                            #:expand? #t)
   (delete-file-recursively "reports/html"
                            #:verbose? #f)
-  (time-machine-manifest-container-shell (list "guile"
+  ;; The scan is the tree's own `test' directory, not the whole checkout: the
+  ;; runner collects every folder named `unit' under the directory it is given,
+  ;; and `dist/' holds the sources a package build extracted - `maak xbps-build'
+  ;; leaves scriba's own log specs in `dist/void-packages', and the suite then
+  ;; ran them as if they were this tree's, twelve files of another project
+  ;; failing for having no `spec' to call.
+  (time-machine-manifest-container-shell (list "env"
+                                               "VERITAS_SCAN_DIR=./test"
+                                               "guile"
                                                "-L"
                                                "./src"
                                                "-L"
@@ -2208,9 +2216,13 @@ a new warning is a red pipeline rather than a number nobody watches."
   ;; in the shared cache by an earlier run then beats the `palette.scm' in the
   ;; tree, and the pipeline tests code nobody pushed.  A fresh directory for this
   ;; run is what makes the sources the only thing under test.
+  ;;
+  ;; `VERITAS_SCAN_DIR' is `./test' for `maak test''s reason: a folder named
+  ;; `unit' anywhere under the scan directory is collected, and `dist/' holds the
+  ;; package sources a build extracted.
   (time-machine-manifest-container-shell
    (list "sh" "-c"
-         "'cache=$(mktemp -d)\nXDG_CACHE_HOME=$cache GUILE_LOAD_COMPILED_PATH=$cache guile -L ./src -L ./test -L . -c \"((@ (veritas runner) run-tests))\"'")
+         "'cache=$(mktemp -d)\nVERITAS_SCAN_DIR=./test XDG_CACHE_HOME=$cache GUILE_LOAD_COMPILED_PATH=$cache guile -L ./src -L ./test -L . -c \"((@ (veritas runner) run-tests))\"'")
    #:container? #f
    #:verbose? #t)
   ;; Last, because it is the slowest answer and the least urgent: a tree that
