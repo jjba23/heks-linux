@@ -267,11 +267,12 @@ phase, with nobody watching."
           #:name "And make and mount the BTRFS inside it")
         (assert-true (packaged? "grub-x86_64-efi")
           #:name "The bootloader the encrypted layout uses is on the image")
-        ;; GRUB is split by target on Void, and the common package is neither:
-        ;; the BIOS modules are a package of their own, and a medium without
-        ;; them answers an MBR install with "modinfo.sh doesn't exist".
-        (assert-true (packaged? "grub-i386-pc")
-          #:name "And so is the one an MBR machine boots through")
+        ;; Void split GRUB by target until 2.12, when the i386-pc modules moved
+        ;; into `grub' itself and `grub-i386-pc' stopped being published: xbps
+        ;; answers the name with "not found in repository pool" and the install
+        ;; stops there.
+        (assert-true (not (packaged? "grub-i386-pc"))
+          #:name "And no package the repository has stopped publishing is named")
         (assert-true (packaged? "dosfstools")
           #:name "The EFI system partition can be formatted")
         (assert-true (packaged? "e2fsprogs")

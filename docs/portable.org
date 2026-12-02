@@ -288,9 +288,10 @@ around most, where it is a few seconds at boot:
   efibootmgr -c -d /dev/sdX -p 1 -L heks -l '\EFI\BOOT\BOOTX64.EFI'
 #+end_src
 
-Both GRUB targets are packages of their own on Void - =grub-x86_64-efi= and
-=grub-i386-pc= - and the medium carries both; a machine installed by hand needs
-both named.
+Both GRUB targets are packages of their own on Void - =grub-x86_64-efi= for the
+UEFI path and =grub= itself for the BIOS modules, which were =grub-i386-pc= until
+GRUB 2.12 - and the medium carries both; a machine installed by hand needs both
+named.
 
 ** On Debian
 

@@ -130,10 +130,11 @@ the build finishes, beside the path of the artefact it belongs to.
 - *Nothing left to guess*: the last phase of the build asks whether every path
   and every command the desktop needs is there, and fails the build with the
   list of what is missing.
-- *The disk tools*: =cryptsetup=, =btrfs-progs=, =grub-x86_64-efi=,
-  =dosfstools= and =efibootmgr=.  The install path the guide documents is a
-  LUKS2 volume with BTRFS inside it, so the rootfs can lay out and boot its own
-  disk.
+- *The disk tools*: =cryptsetup=, =btrfs-progs=, =grub=,
+  =grub-x86_64-efi=, =dosfstools= and =efibootmgr=.  =grub= is the package
+  the BIOS modules come from - they were =grub-i386-pc= until GRUB 2.12 merged
+  them into it.  The install path the guide documents is a LUKS2 volume with
+  BTRFS inside it, so the rootfs can lay out and boot its own disk.
 
 The live user is =anon=, password =voidlinux=, with passwordless =sudo= - it is
 the account a console or an =ssh= lands in on the medium, and the account

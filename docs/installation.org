@@ -558,8 +558,8 @@ mounted at all:
 
 Two things belong to this firmware and not to the other.  The boot loader goes
 in the disk's first block (=grub-install --target=i386-pc /dev/sdX=, which needs
-=grub-i386-pc= from the package list above), and a GPT disk *cannot* be booted by
-BIOS without a BIOS boot partition of its own - this layout makes none, so a
+the =i386-pc= modules =grub= itself carries), and a GPT disk *cannot* be booted
+by BIOS without a BIOS boot partition of its own - this layout makes none, so a
 BIOS machine wants the msdos table =cfdisk= writes by default.
 
 #+begin_quote
@@ -623,14 +623,17 @@ above.  Add the disk and boot tools to the same transaction:
   sudo mkdir -p /mnt/var/db/xbps/keys
   sudo cp /var/db/xbps/keys/* /mnt/var/db/xbps/keys/
   sudo xbps-install -Sy -r /mnt base-system cryptsetup btrfs-progs \
-      grub-x86_64-efi grub-i386-pc dosfstools efibootmgr
+      grub grub-x86_64-efi dosfstools efibootmgr
 #+end_src
 
-Void splits GRUB by target and the common package is neither of them:
-=grub-x86_64-efi= carries the modules the UEFI path reads, =grub-i386-pc= the
-ones the BIOS path reads.  A machine with only the first answers a BIOS install
-with =error: /usr/lib/grub/i386-pc/modinfo.sh doesn't exist=, so both are named
-here and the one that is not used costs a few megabytes.
+Void splits GRUB by target: =grub-x86_64-efi= carries the modules the UEFI path
+reads and =grub= the ones the BIOS path reads.  The =i386-pc= set was published
+as a package of its own, =grub-i386-pc=, until GRUB 2.12, and a list that still
+names it stops on
+=ERROR: Package 'grub-i386-pc' not found in repository pool.=  A machine with
+only the UEFI package answers a BIOS install with
+=error: /usr/lib/grub/i386-pc/modinfo.sh doesn't exist=, so both are named here
+and the one that is not used costs a few megabytes.
 
 Or unpack [[file:void-image.org][the Heks rootfs]] instead; it already carries those packages and the
 rendered desktop:

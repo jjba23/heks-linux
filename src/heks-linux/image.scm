@@ -802,15 +802,14 @@ the dock this desktop's shelf rather than lambdock's fallback."
         ;; The disk tools are here because the medium installs itself: it
         ;; partitions with parted, formats the boot partitions, opens a LUKS2
         ;; container, makes BTRFS inside it, and installs a boot loader for
-        ;; whichever firmware the machine has.  Void splits GRUB by target and
-        ;; the common package is neither of them: `grub-x86_64-efi' carries the
-        ;; modules `grub-install --target=x86_64-efi' reads, `grub-i386-pc' the
-        ;; ones the BIOS path reads, and a machine without the second answers an
-        ;; MBR install with
-        ;; "error: /usr/lib/grub/i386-pc/modinfo.sh doesn't exist" - which is
-        ;; every BIOS install this medium could make, until it was on this list.
+        ;; whichever firmware the machine has.  Void splits GRUB by target, and
+        ;; until 2.12 the BIOS modules were a package of their own: `grub-i386-pc'
+        ;; is not published any more, `grub' installs /usr/lib/grub/i386-pc
+        ;; itself, and naming the old subpackage stops the install at
+        ;; "ERROR: Package 'grub-i386-pc' not found in repository pool."
+        ;; `grub-x86_64-efi' still carries the modules the UEFI path reads.
         "cryptsetup" "btrfs-progs" "e2fsprogs" "parted" "dialog"
-        "grub" "grub-x86_64-efi" "grub-i386-pc" "dosfstools" "efibootmgr"
+        "grub" "grub-x86_64-efi" "dosfstools" "efibootmgr"
         ;; The locales.  Void's glibc carries C and POSIX and nothing else, so a
         ;; machine that answered "the language is nl_NL" without this package
         ;; has a LANG no program can resolve: the desktop falls back to C, and
