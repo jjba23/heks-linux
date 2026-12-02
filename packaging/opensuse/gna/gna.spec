@@ -16,7 +16,7 @@
 #
 
 Name:           gna
-Version:        0.8.0
+Version:        0.8.1
 Release:        0
 Summary:        Notification daemon and centre in Rust, GTK4 and GNU Guile Scheme
 License:        MIT
@@ -103,10 +103,54 @@ scripts/install.sh --prefix /usr --destdir %{buildroot} --no-build
 %{_datadir}/guile/site/3.0/gna
 
 %changelog
+* Wed Dec 02 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.8.1
+- Builds against Guix master at ecbebf72; nothing else changed.
 * Tue Dec 01 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.8.0
-- New upstream release 0.8.0: a HUD for the keys you press, not only for the notifications clients send; the package tests read the sounds the checkout ships
+- HUDs: the small square card macOS draws when brightness or volume moves, drawn
+  by Gna itself with an icon, a level and a name. `gna --hud brightness 40`,
+  `gna --hud volume 65 AirPods`, `gna --hud microphone mute` or ShowHud on the
+  control interface ask for one; #:hud-position, #:hud-size, #:hud-timeout and
+  #:no-hud? configure it. A HUD is not a notification: it is never stored, never
+  suppressed by do-not-disturb and never plays a sound. The daemon answers a
+  do-not-disturb change and an explicit reload with one as well.
+* Tue Dec 01 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.7.2
+- A package build's test no longer asserts the path a sound resolves to on the machine it runs on: a development build looks for its own assets/sounds before the system directories, and the test accepts any existing chime.wav.
 * Tue Dec 01 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.7.1
-- New upstream release 0.7.1, folded in from 0.4.0: a configurable layout (toast and panel width, margin, layer, output, centre positions), rules, a dunstctl-style control interface, and shipped or configurable notification sounds
+- `#:sound "~/coin.wav"` now expands the home directory, which is what the manual
+  has shown since 0.7.0 and what a settings file means by it; a `~` anywhere else
+  stays a character in a file name.
+* Tue Dec 01 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.7.0
+- Notification sounds, off by default, silent for low urgency, and never more
+  often than a configurable interval: a shipped chime and bell (generated, no
+  audio library), any file, the player the session already has, and per-rule
+  sound or mute. Identical notifications now fold into one inside a configurable
+  window, with a count badge, so five "hello world"s in a second are one card.
+  The README opens with a demo recorded from the daemon itself.
+* Tue Dec 01 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.6.0
+- The layout is configurable: #:toast-width, #:panel-width, #:margin, #:layer,
+  #:output (by connector) and top-center/bottom-center positions, all applied to
+  a running daemon on save. The tree is split along its seams: the settings value
+  tree is a plain enum in src/scheme.rs, the stylesheet is src/stylesheet.rs, and
+  Cargo features guile and layer-shell make libguile and gtk4-layer-shell
+  optional, each combination tested. The Debian package no longer recommends
+  dbus-user-session (which pulls systemd in) but a bus implementation, and
+  contrib/ carries session-start, dinit, runit, s6 and (also) a systemd unit as
+  documents: gna needs a session bus and a compositor, nothing else.
+* Tue Dec 01 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.5.0
+- Rules a settings file writes: criteria on application, desktop entry, summary,
+  body, category, urgency, transience and actionability, with shell-style globs,
+  deciding to ignore, re-time, stick, re-urge or make transient; a control
+  interface and CLI (--count, --list, --dnd, --dismiss, --close-all, --restore,
+  --reload) in the shape dunstctl and makoctl have; the resident, value and
+  x-dunst-stack-tag hints; and toast mouse buttons. The README now compares Gná
+  with mako and dunst honestly, including what they do that it does not.
+* Tue Dec 01 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.4.1
+- Paint each toast with the configured surface, so #:background, #:opacity,
+  #:border-color and #:radius reach the corner as well as the centre; round
+  cards, tiles and controls from #:radius; and remove the clipped drop shadow,
+  the theme's window fill and the one-sided borders that left hard rectangles
+  around the corners. Only the toast that arrives fades in, and a stylesheet of
+  your own now wins over the generated surfaces.
 * Mon Nov 30 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.4.0
 - New upstream release: a notification centre with persistent, private history,
   search, application chips, folding groups, read state, inline images and a

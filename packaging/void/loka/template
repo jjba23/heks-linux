@@ -15,12 +15,12 @@
 # /etc/pam.d/.  Without it loka borrows a session stack, writes a private
 # pam_unix service, or falls back to unix_chkpwd, in that order.
 #
-# Copied from loka's own tree at v0.7.0 by this repository,
+# Copied from loka's own tree at v0.7.1 by this repository,
 # so a build of the image and a build of its .deb read one checkout
 # instead of whatever upstream is at today.  The checksum is the one
-# `sha256sum` gives for the GitHub archive of v0.7.0.
+# `sha256sum` gives for the GitHub archive of v0.7.1.
 pkgname=loka
-version=0.7.0
+version=0.7.1
 revision=1
 build_style=cargo
 hostmakedepends="pkg-config"
@@ -35,7 +35,7 @@ license="MIT"
 homepage="https://github.com/jjba23/loka"
 changelog="https://raw.githubusercontent.com/jjba23/loka/trunk/NEWS.org"
 distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
-checksum=0feaf45cf20cd2f6a5b53a1b41e46228c1ab65db1e842975f17868752231a751
+checksum=9a0eff336ba3ced793a7792be84b2daab85abac1cd6969b8ac47dea4c351b3c9
 
 do_install() {
 	# scripts/install.sh stages the binary, the (loka config) and (loka theme)

@@ -16,7 +16,7 @@
 #
 
 Name:           gagn
-Version:        0.7.1
+Version:        0.7.2
 Release:        0
 Summary:        Floating desktop widget cards in Rust, GTK4 and GNU Guile Scheme
 License:        MIT
@@ -91,8 +91,32 @@ scripts/install.sh --prefix /usr --destdir %{buildroot} --no-build
 %{_datadir}/guile/site/3.0/gagn
 
 %changelog
+* Wed Dec 02 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.7.2
+- Builds against Guix master at ecbebf72; nothing else changed.
 * Tue Dec 01 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.7.1
-- New upstream release 0.7.1, folded in from 0.6.0: a focus timer, a command pad and a storage reading you can press, and the README rewritten as a front door with recipes and an FAQ
+- New upstream release: the README is the front door now
+- Reorganised around the first five seconds, with a real animated demo, an
+  install chooser, six recipes, an FAQ and an "if nothing appears" fallback
+- The installer and the Nix and Guix packages install docs/demo.gif
+- No runtime code changed
+
+* Tue Dec 01 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.7.0
+- New upstream release: cards you can press
+- Pomodoro (Start/Pause, Skip, Reset; focus, short and long breaks), Actions (a
+  grid of Label=command buttons) and Storage (mount usage bars from statvfs)
+- Photos gain previous/play/next controls and Reminders a Clear done button
+- A drag snaps flush to monitor edges within 16 px; double-clicking the grip
+  sends a card back to its configured place
+- The catalogue is nineteen kinds, with --check learning the new options
+
+* Tue Dec 01 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.6.1
+- New upstream release: rounded corners that stay round
+- Photos and media artwork are clipped to their radius, and a card's content is
+  clipped to the card's radius too
+- The window behind a card is cleared by a scoped id selector, background image
+  and CSD shadow included, so no theme can paint a rectangle behind the pane
+- README: the compositor's blur and shadow rectangle, and how to round it
+
 * Mon Nov 30 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.6.0
 - New upstream release: the widget catalogue, stable ids, per-widget control
   and placement validation

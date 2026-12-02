@@ -1,9 +1,8 @@
-skyla (0.6.1-1) unstable; urgency=medium
+skyla (0.6.2-1) unstable; urgency=medium
 
-  * New upstream release 0.6.1: the picker's card draws its soft shadow again
-    instead of a translucent square, and the README is a proper front page.
+  * Builds against Guix master at ecbebf72; nothing else changed.
 
- -- Josep Bigorra <jjbigorra@gmail.com>  Tue, 01 Dec 2026 14:00:00 +0100
+ -- Josep Bigorra <jjbigorra@gmail.com>  Wed, 02 Dec 2026 14:19:08 +0100
 
 skyla (0.6.0-1) unstable; urgency=medium
 

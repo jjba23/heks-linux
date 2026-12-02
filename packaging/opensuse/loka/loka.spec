@@ -16,7 +16,7 @@
 #
 
 Name:           loka
-Version:        0.7.0
+Version:        0.7.1
 Release:        0
 Summary:        Wayland lock screen and session authenticator in Rust and GNU Guile Scheme
 License:        MIT
@@ -109,8 +109,12 @@ scripts/install.sh --prefix /usr --destdir %{buildroot} --no-build
 %{_datadir}/guile/site/3.0/loka
 
 %changelog
+* Wed Dec 02 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.7.1
+- Builds against Guix master at ecbebf72; nothing else changed.
 * Tue Dec 01 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.7.0
-- New upstream release 0.7.0, folded in from 0.5.5: video and animated-GIF lock-screen backgrounds, frosted/solid/ghost surface presets, opt-in secure mini widgets, and a native --set-background command
+- Video and animated-GIF lock-screen backgrounds, frosted/solid/ghost surface presets, and a native --set-background setup command.
+* Tue Dec 01 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.6.0
+- Frosted glass, visual options and opt-in secure mini widgets: blurred wallpapers, translucent panels, MPRIS music, weather and battery cards, and a safe --preview.
 * Mon Nov 30 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.5.5
 - The release logic is one ritual, the same in every project: `maak release' writes the copies, the notes, the commit, the tag, the push and the release on the forge.
 * Mon Nov 30 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.5.4

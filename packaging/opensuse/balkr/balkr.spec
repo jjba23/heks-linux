@@ -16,7 +16,7 @@
 #
 
 Name:           balkr
-Version:        0.12.0
+Version:        0.12.1
 Release:        0
 Summary:        Status bar for Wayland, written in Rust, GTK4 and GNU Guile Scheme
 License:        MIT
@@ -94,12 +94,30 @@ scripts/install.sh --prefix /usr --destdir %{buildroot} --no-build
 %{_datadir}/guile/site/3.0/balkr
 
 %changelog
+* Wed Dec 02 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.12.1
+- Builds against Guix master at ecbebf72; nothing else changed.
 * Tue Dec 01 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.12.0
-- New upstream release 0.12.0: the menu bar is complete - the application's name, File, Edit, View, Window and Help - and the rows that do not need a keystroke work on a machine with no typing tool; the bar draws its own paper
+- New upstream release: the menu bar carries the application's name, File,
+  Edit, View, Window and Help, with View and Help available without a typing
+  tool; the menus paint the bar's own paper on the rounded popover contents, so
+  the dropdown's square corners and doubled edge are gone; an installer's id
+  suffix no longer hides an application's dictionary entry.
 * Tue Dec 01 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.11.2
-- New upstream release 0.11.2: the bundled mark set gains the palette, night-light, clipboard and capture icons
+- New upstream release: a custom reading wears the mark its configuration or
+  its command names, and the icon set gains the palette, night-light,
+  clipboard and capture marks
 * Tue Dec 01 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.11.1
-- New upstream release 0.11.1, folded in from 0.9.1 (0.10.0 and 0.11.0 included)
+- New upstream release: refresh the README screenshots from the current
+  build, add the start-menu image, and refold a layer surface on resize.
+* Tue Dec 01 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.11.0
+- New upstream release: quick Wi-Fi and Bluetooth panels, configurable bar,
+  module and menu radii with a square flush default, a working opacity knob,
+  and session fallbacks that do not require systemd.
+* Tue Dec 01 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.10.0
+- New upstream release: twelve sensor readings, a search-first system menu with
+  built-in desktop actions and an About page, a larger curated global-menu
+  corpus, and a redrawn icon set whose charging mark is a plug rather than a
+  second lightning bolt.
 * Mon Nov 30 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.9.1
 - Keep the bundled marks portable and the chrome legible: icon extraction falls back to the cache or a temporary directory, a missing mark no longer paints GTK's broken-image glyph, the start key and overflow controls take the bar's palette, the confirmation button keeps its contrast, five weak marks were redrawn, and the README now shows the bar and menu as they render.
 * Mon Nov 30 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.9.0

@@ -1,10 +1,58 @@
+gagn (0.7.2-1) unstable; urgency=medium
+
+  * Builds against Guix master at ecbebf72; nothing else changed.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Wed, 02 Dec 2026 13:59:57 +0100
+
 gagn (0.7.1-1) unstable; urgency=medium
 
-  * New upstream release 0.7.1, folded in from 0.6.0: a focus timer, a command
-    pad and a storage reading you can press, and the README rewritten as a
-    front door with recipes and an FAQ.
+  * New upstream release: the README is the front door now.
+  * README.org is reorganised around the first five seconds: banner, badges, a
+    real animated demo, the what/who/why/cost table, the reasons to try it and
+    a map of the manual before it starts.
+  * New sections: six complete recipes, an FAQ (GNOME/KDE, Scheme, blur, daemon,
+    updates), an install chooser table, and an "If nothing appears" fallback in
+    the quick start.
+  * docs/demo.gif is a real capture of seven cards (pomodoro, actions, storage,
+    photos, reminders, clock, calendar); the installer and the Nix and Guix
+    packages carry it with the other artwork.
+  * No runtime code changed.
 
- -- Josep Bigorra <jjbigorra@gmail.com>  Tue, 01 Dec 2026 14:00:00 +0100
+ -- Josep Bigorra <jjbigorra@gmail.com>  Tue, 01 Dec 2026 11:45:00 +0100
+
+gagn (0.7.0-1) unstable; urgency=medium
+
+  * New upstream release: cards you can press.
+  * Pomodoro: a focus timer with Start/Pause, Skip and Reset, work/short-break/
+    long-break phases, an auto-start option and a progress line; the state
+    machine is in widgets::Pomodoro and is tested without a display.
+  * Actions: a grid of buttons, one per "Label=command" entry, that spawn the
+    command; the command is the button's tooltip.
+  * Storage: a name, percentage, level bar and free-space line per configured
+    mount, read with statvfs, with a red bar past 90%.
+  * Photos gain previous, play/pause and next buttons; Reminders gain a Clear
+    done button that removes the ticked rows and saves the list.
+  * A dragged card snaps flush to a monitor edge or corner within 16 px, and a
+    double-click on the grip resets the card's position.
+  * The catalogue is nineteen kinds; --list-widgets, --describe-widget and
+    --check know the new options and warn about an actions card with no
+    buttons and a pomodoro that does not tick every second.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Tue, 01 Dec 2026 11:30:00 +0100
+
+gagn (0.6.1-1) unstable; urgency=medium
+
+  * New upstream release: rounded corners that stay round.
+  * A photo and the media artwork are clipped to their radius with a rounded
+    clip, so a GtkPicture no longer shows four hard square corners inside a
+    card, and a card's content is clipped the same way.
+  * The window behind a card is cleared by a scoped id selector that also
+    clears its background image, CSD shadow and border, so a theme can no
+    longer paint a rectangle behind the rounded pane.
+  * The README names the compositor's blur and shadow rectangle and the rule
+    that rounds it (geometry-corner-radius on niri, ignorealpha on Hyprland).
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Tue, 01 Dec 2026 10:30:00 +0100
 
 gagn (0.6.0-1) unstable; urgency=medium
 
