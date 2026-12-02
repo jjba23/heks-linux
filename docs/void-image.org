@@ -829,15 +829,20 @@ to *edit* rather than replace.  Then GRUB, and the initramfs:
   sudo chroot /mnt /bin/bash
   # /etc/fstab, /etc/default/grub and /etc/dracut.conf.d/10-crypt.conf here
   grub-install --target=x86_64-efi --efi-directory=/boot/efi \
-      --bootloader-id=void
+      --bootloader-id=heks
+  grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable
   grub-mkconfig -o /boot/grub/grub.cfg
   xbps-reconfigure -fa
   exit
 #+end_src
 
-The image carries =cryptsetup=, =btrfs-progs=, GRUB and the EFI tools, so the
-chroot needs no network for them; =xbps-reconfigure -fa= is what regenerates the
-initramfs with the crypt module in it.  The guide's layout asks for the
+The image carries =cryptsetup=, =btrfs-progs=, GRUB - both targets, the EFI
+modules and the BIOS ones - and =efibootmgr=, so the chroot needs no network for
+them; =xbps-reconfigure -fa= is what regenerates the initramfs with the crypt
+module in it.  The second =grub-install= writes
+=/EFI/BOOT/BOOTX64.EFI=, the path a firmware falls back to when it cannot use its
+own entry: a virtual machine's variables are often read-only, and a disk with
+both loaders boots on either.  The guide's layout asks for the
 passphrase once, in the initramfs, and keeps =/boot= on its own unencrypted
 partition because Void's GRUB 2.12 cannot read an Argon2 volume.
 

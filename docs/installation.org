@@ -464,6 +464,17 @@ thing as commands, for a machine where the wizard cannot run.
 | =/dev/sdX2= | 1 GiB | ext4           | =/boot=     |
 | =/dev/sdX3= | rest  | LUKS2 -> BTRFS | =/=         |
 
+and on a BIOS machine, where there is no ESP:
+
+| Partition   | Size  | Filesystem     | Mount   |
+|-------------+-------+----------------+---------|
+| =/dev/sdX1= | 1 GiB | ext4           | =/boot= |
+| =/dev/sdX2= | rest  | LUKS2 -> BTRFS | =/=     |
+
+Both tables start the first partition at 1 MiB, not at sector 0: a BIOS GRUB
+embeds its core image in the gap after the table, and the partition table itself
+lives in the first one.
+
 Inside the encrypted volume there are three BTRFS subvolumes: =@= for the root,
 =@home= for the home directories, and =@snapshots= for snapshots.  Mounting them
 separately keeps a snapshot of the root from carrying every home directory with
@@ -489,9 +500,12 @@ type and the second and third *Linux filesystem*:
   sudo mkfs.vfat -F32 /dev/sdX1
   sudo mkfs.ext4 -L boot /dev/sdX2
 
-  # 1 GiB of Argon2id memory.  Only the initramfs runs this KDF in this
-  # layout, so GRUB's early-boot heap is not the limit.  Lower it on a machine
-  # with less RAM.
+  # Argon2id's cost, in KiB.  Only the initramfs runs this KDF in this layout,
+  # so GRUB's early-boot heap is not the limit - the initramfs is, and it has to
+  # allocate this much on a machine with very little RAM.  The wizard reads
+  # MemTotal and picks the most the machine can afford: 1048576 (1 GiB) from 4
+  # GiB of RAM up, 524288 from 2 GiB, and 262144 below that.  Use the same rule
+  # by hand.
   sudo cryptsetup luksFormat --type luks2 --pbkdf argon2id \
       --pbkdf-memory 1048576 --pbkdf-parallel 4 /dev/sdX3
   sudo cryptsetup open /dev/sdX3 cryptroot
@@ -511,6 +525,53 @@ type and the second and third *Linux filesystem*:
       /dev/mapper/cryptroot /mnt/.snapshots
 #+end_src
 
+*On a machine with BIOS firmware* the table is msdos and there is no ESP to
+make: the first partition holds =/boot= and the second is the container.  The
+commands are the same after the two lines that differ, and =/boot/efi= is not
+mounted at all:
+
+#+begin_src shell
+  sudo cfdisk /dev/sdX          # dos label: sdX1 Linux filesystem, sdX2 Linux filesystem
+  sudo mkfs.ext4 -L boot /dev/sdX1
+  sudo cryptsetup luksFormat --type luks2 --pbkdf argon2id \
+      --pbkdf-memory 1048576 --pbkdf-parallel 4 /dev/sdX2
+  sudo cryptsetup open /dev/sdX2 cryptroot
+  sudo mkfs.btrfs -L heks /dev/mapper/cryptroot
+  sudo mount -o compress=zstd,noatime,subvol=@ /dev/mapper/cryptroot /mnt
+  sudo mkdir -p /mnt/boot /mnt/home /mnt/.snapshots
+  sudo mount /dev/sdX1 /mnt/boot
+  sudo mount -o compress=zstd,noatime,subvol=@home \
+      /dev/mapper/cryptroot /mnt/home
+  sudo mount -o compress=zstd,noatime,subvol=@snapshots \
+      /dev/mapper/cryptroot /mnt/.snapshots
+#+end_src
+
+Two things belong to this firmware and not to the other.  The boot loader goes
+in the disk's first block (=grub-install --target=i386-pc /dev/sdX=, which needs
+=grub-i386-pc= from the package list above), and a GPT disk *cannot* be booted by
+BIOS without a BIOS boot partition of its own - this layout makes none, so a
+BIOS machine wants the msdos table =cfdisk= writes by default.
+
+#+begin_quote
+*The swap file the wizard makes.*  =heks-install= puts a swap file on the root
+filesystem - 4 GiB by default, and =0= is an answer - and makes it the one way
+that works on BTRFS: an empty file with copy-on-write off *before* anything is
+written into it, then =fallocate= and =mkswap=, then the fstab row that starts it
+at boot.  By hand, inside the mounted root and before the chroot:
+
+#+begin_src shell
+  sudo touch /mnt/swap
+  sudo chattr +C /mnt/swap
+  sudo fallocate -l 4G /mnt/swap
+  sudo chmod 600 /mnt/swap
+  sudo mkswap /mnt/swap
+#+end_src
+
+and in =/etc/fstab=, =/swap  none  swap  defaults  0 0=.  It is not configured
+for hibernation: resuming from a swap file needs the file's own offset on the
+kernel command line, and that offset changes the day the file is made again.
+#+end_quote
+
 #+begin_quote
 *Back up the header.*  The LUKS header holds the keyslots; if it is destroyed,
 the data is gone even with the passphrase.  Mount a USB stick or another
@@ -521,6 +582,24 @@ it as a secret:
   sudo cryptsetup luksHeaderBackup /dev/sdX3 \
       --header-backup-file /path/to/backup/heks-luks-header.img
 #+end_src
+
+It is also the way back from a damaged header, and the only one: =luksHeaderRestore=
+puts the keyslots back as they were, so a passphrase changed after the backup is
+the *old* one again.
+#+end_quote
+
+#+begin_quote
+*Two keyslots rather than one.*  A second key is a second way in, and it is what
+makes a forgotten passphrase a lost key rather than a lost machine - give it to
+the person who would have to recover this disk, not to this machine:
+
+#+begin_src shell
+  sudo cryptsetup luksAddKey /dev/sdX3
+  sudo cryptsetup luksChangeKey /dev/sdX3    # passphrase, or a keyslot with -S
+  sudo cryptsetup luksDump /dev/sdX3         # which slots exist, and their KDF
+#+end_src
+
+=heks-install= makes one: the passphrase the wizard asks for.
 #+end_quote
 
 ** Install the base system
@@ -534,8 +613,14 @@ above.  Add the disk and boot tools to the same transaction:
   sudo mkdir -p /mnt/var/db/xbps/keys
   sudo cp /var/db/xbps/keys/* /mnt/var/db/xbps/keys/
   sudo xbps-install -Sy -r /mnt base-system cryptsetup btrfs-progs \
-      grub-x86_64-efi dosfstools efibootmgr
+      grub-x86_64-efi grub-i386-pc dosfstools efibootmgr
 #+end_src
+
+Void splits GRUB by target and the common package is neither of them:
+=grub-x86_64-efi= carries the modules the UEFI path reads, =grub-i386-pc= the
+ones the BIOS path reads.  A machine with only the first answers a BIOS install
+with =error: /usr/lib/grub/i386-pc/modinfo.sh doesn't exist=, so both are named
+here and the one that is not used costs a few megabytes.
 
 Or unpack [[file:void-image.org][the Heks rootfs]] instead; it already carries those packages and the
 rendered desktop:
@@ -580,8 +665,13 @@ mount.  In =/etc/default/grub=, replace the existing
 =rd.luks.uuid= is the LUKS container; =root= is the BTRFS filesystem inside it:
 
 #+begin_src conf
-  GRUB_CMDLINE_LINUX_DEFAULT="rd.luks.uuid=<luks-uuid> root=UUID=<btrfs-uuid> rootflags=subvol=@,compress=zstd,noatime rw"
+  GRUB_CMDLINE_LINUX_DEFAULT="rd.luks.uuid=<luks-uuid> root=UUID=<btrfs-uuid> rootflags=subvol=@,compress=zstd,noatime rw plymouth.enable=0"
 #+end_src
+
+=plymouth.enable=0= is the last word of the wizard's line too: the splash is
+off, so dracut asks for the passphrase on the console - a virtual machine whose
+graphics plymouth cannot draw on still asks it.  The boot menu carries an entry
+with =splash= and without this word, for the machine that wants the theme.
 
 Void generates the initramfs with dracut.  It needs the crypt module for the
 volume and the BTRFS driver for the filesystem, because neither is visible from
@@ -597,9 +687,34 @@ the build environment when it runs:
 
 #+begin_src shell
   grub-install --target=x86_64-efi --efi-directory=/boot/efi \
-      --bootloader-id=void
+      --bootloader-id=heks
+  grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable
   grub-mkconfig -o /boot/grub/grub.cfg
   xbps-reconfigure -fa
+#+end_src
+
+Two loaders, and the second is not decoration.  The first writes
+=/EFI/heks/grubx64.efi= and the firmware entry that names it;
+=/EFI/BOOT/BOOTX64.EFI= is the path the EFI specification falls back to when no
+entry can be used at all, and a virtual machine's variables are often read-only
+or still holding the entry of the system that used to be on this disk.  A disk
+with both boots on any firmware; a disk with only the named one boots on a
+firmware whose entry survived.
+
+=heks= is the id the wizard's disk carries, so a machine installed by hand and
+one installed from the medium have the same entry name - and a stale entry with
+that name is worth removing before the reboot:
+
+#+begin_src shell
+  efibootmgr                     # one line per entry, BootNNNN* heks ...
+  efibootmgr -b NNNN -B          # drop the one pointing at the old disk
+#+end_src
+
+On a BIOS machine the same step is one command, and it goes in the disk rather
+than the ESP:
+
+#+begin_src shell
+  grub-install --target=i386-pc /dev/sdX
 #+end_src
 
 On a machine whose firmware does not accept new EFI variables, mount
