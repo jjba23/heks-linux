@@ -495,6 +495,7 @@ reading order for the three kinds of reader.
 | [[file:docs/installation.org][Installation]] | Requirements, the ways in, the quick start, encryption, the live medium |
 | [[file:docs/install-void.org][Installing on Void]] | The Void install by hand, step by step, with what to check after each |
 | [[file:docs/install-debian.org][Installing on Debian]] | The same install in Debian's own words: apt, systemd, and what Debian does not carry |
+| [[file:docs/portable.org][A portable medium]] | The system on a USB disk: what travels, one stick that boots both firmwares, and what to change when it changes hands |
 | [[file:docs/commands.org][The command deck]] | Every Maak task, what it does and when to reach for it |
 | [[file:docs/how-it-works.org][How Heks works]] | The renderer, the surfaces, the task graph and the write path |
 | [[file:docs/configuration.org][Configuration and customization]] | Parameters, per-machine overrides, worked examples and font rendering |

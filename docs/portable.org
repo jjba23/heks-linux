@@ -1,0 +1,206 @@
+#+title: A portable medium
+#+options: toc:nil
+
+[[file:../README.org][← Back to the README]]
+
+[[file:installation.org][Installation]] ·
+[[file:install-void.org][Void, step by step]] ·
+[[file:install-debian.org][Debian, step by step]] ·
+[[file:troubleshooting.org][When it does not work]] ·
+[[file:index.org][The manual]]
+
+A stick you can carry: the system, its desktop and your home on a USB disk or an
+external SSD, booting on somebody else's machine. This page is what the tree
+already does for you, what it does not, and the two recipes - one from the
+medium's own installer, one for a stick that has to boot both firmwares.
+
+*It is not persistence on the ISO.*  The medium this project builds is an
+installer: a squashfs that runs the wizard and is gone at the next reboot.
+Nothing on it is saved except on the disk you install onto. A portable system is
+an *installed* system whose disk happens to be a stick.
+
+** What already makes this desktop portable
+
+The work is mostly done, and it is worth knowing which parts, because they are
+the parts a hand-built system gets wrong:
+
+| What | Why it matters on another machine |
+|------+-----------------------------------|
+| =/etc/fstab= is all UUIDs | the stick's partitions are not =/dev/sda= on every machine |
+| The kernel command line names the LUKS container by UUID | the same - and it is what lets the passphrase be asked on any hardware |
+| =/etc/dracut.conf.d/99-heks.conf= says =hostonly="no"= | the initramfs carries the drivers of *every* machine, not of the one that built it. This file travels in the payload, so the installed system keeps it |
+| =/EFI/BOOT/BOOTX64.EFI= is written beside the named loader | an unknown firmware has no entry for this disk; the specification's fallback path is the one it boots without asking |
+| The BIOS boot sector is written into the disk's first block | a BIOS machine needs nothing stored on the machine itself |
+| Every surface is rendered from a parameter | the desktop is a function of =~/.config/heks-linux/local-settings.scm=, so a keyboard, a clock or a host name that is wrong on the new machine is one file and =maak home-reconfigure= |
+| =linux-firmware= from Void's non-free repository | the new machine's wireless card and GPU are drivable without an install |
+
+What does *not* travel: nothing on the machine itself. A portable system built
+this way boots on a machine that has never seen it, which is the whole test.
+
+** The wizard onto a stick (Void)
+
+The medium's installer writes a disk, and a stick is a disk. Boot the medium,
+plug the stick in, and pick it:
+
+#+begin_src shell
+  sudo heks-install
+#+end_src
+
+- *Layout*: one disk, encrypted. The passphrase is the point of a portable
+  medium: a stick is the most losable disk a person owns, and the one most
+  likely to be plugged into a machine that is not theirs.
+- *Mode*: UEFI or MBR, whichever the machines you carry it to boot with. One
+  install carries one firmware's loader - see the next section if it has to be
+  both.
+- *Swap file*: *0*. A swap file is a USB stick writing itself to death, and the
+  stick will not be short of RAM in the machines it visits.
+- *Host name*: something neutral. The installer's answers land in
+  =~/.config/heks-linux/local-settings.scm=, and that file is what
+  =heks-render= re-reads when the stick changes hands.
+- *The extras*: the desktop arrives with the payload, so nothing here has to be
+  true of the network on the machine you install from. A stick installed with no
+  network at all boots the desktop it carries; =heks-setup= finishes the stores
+  the first time it is online.
+
+The installer refuses the disk the medium itself is running from, so the live
+stick cannot be the target by accident.
+
+Check what it wrote, which is also the answer to "will it boot elsewhere":
+
+#+begin_src shell
+  grep 'EFI loader' /var/log/heks-install.log          # UEFI: named loader and EFI/BOOT
+  grep 'boot sector and its core image' /var/log/heks-install.log   # MBR
+#+end_src
+
+** One stick, both firmwares
+
+The wizard writes one firmware's loader because it installs onto the machine it
+runs on, and a machine has one firmware. A stick that boots *both* needs a GPT
+table with an ESP for UEFI and a BIOS boot partition for BIOS, and two
+=grub-install= runs. Everything else is the guide's layout:
+
+| Partition   | Size  | Filesystem     | Mount       | What it is for                  |
+|-------------+-------+----------------+-------------+---------------------------------|
+| =/dev/sdX1= | 1 GiB | vfat (EFI)     | =/boot/efi= | UEFI: the loader and its entry  |
+| =/dev/sdX2= | 1 MiB | none           | -           | BIOS: GRUB's core image, unformatted |
+| =/dev/sdX3= | 1 GiB | ext4           | =/boot=     | the kernel, both firmwares      |
+| =/dev/sdX4= | rest  | LUKS2 -> BTRFS | =/=         | everything else                 |
+
+#+begin_src shell
+  sudo parted -s /dev/sdX mklabel gpt
+  sudo parted -s /dev/sdX unit MiB mkpart ESP fat32 1 1025
+  sudo parted -s /dev/sdX unit MiB mkpart bios 1025 1026
+  sudo parted -s /dev/sdX unit MiB mkpart boot 1026 2050
+  sudo parted -s /dev/sdX unit MiB mkpart root 2050 100%
+  sudo parted -s /dev/sdX set 1 esp on
+  sudo parted -s /dev/sdX set 2 bios_grub on
+#+end_src
+
+Then the encrypted volume, the subvolumes and the mounts as
+[[file:installation.org::#full-disk-encryption][the installation guide]] spells
+them - =mkfs.vfat -F32 /dev/sdX1=, =mkfs.ext4 -L boot /dev/sdX3=,
+=cryptsetup luksFormat= on =/dev/sdX4= - and the two loaders inside the chroot:
+
+#+begin_src shell
+  grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable
+  grub-install --target=i386-pc /dev/sdX
+  grub-mkconfig -o /boot/grub/grub.cfg
+  xbps-reconfigure -fa
+#+end_src
+
+=--removable= rather than =--bootloader-id=heks= is deliberate here: a machine
+the stick has never visited has no entry for it, and the firmware's fallback path
+is what it boots. The named entry is worth adding on the machine you carry it
+around most, where it is a few seconds at boot:
+
+#+begin_src shell
+  efibootmgr -c -d /dev/sdX -p 1 -L heks -l '\EFI\BOOT\BOOTX64.EFI'
+#+end_src
+
+Both GRUB targets are packages of their own on Void - =grub-x86_64-efi= and
+=grub-i386-pc= - and the medium carries both; a machine being installed by hand
+needs both named.
+
+** Debian
+
+Debian's installer writes a USB stick the same way it writes a disk, and it
+offers encrypted LVM on its first screens. Two things have to be true afterwards
+for the stick to boot elsewhere, and Debian's installer makes neither decision
+for you:
+
+#+begin_src shell
+  # inside the target, before the first reboot
+  grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable
+  grub-install --target=i386-pc /dev/sdX        # only if it has to boot BIOS too
+  update-grub
+#+end_src
+
+=grub-efi-amd64= and =grub-pc= are the two packages those commands need. Then the
+desktop is the Debian page's, unchanged: [[file:install-debian.org][the package
+set]], [[file:install-debian.org::#debian-niri][Niri]] if the machine you build on
+has none, the prompt and the render. The result is portable for the reasons in
+the table above - Debian's fstab is by UUID too, and the tree's own
+=/etc/dracut.conf.d/= is what keeps the initramfs generic.
+
+** When it is carried to another machine
+
+- *The firmware.* With both loaders on the stick, either firmware finds it
+  without an entry: UEFI falls back to =/EFI/BOOT/BOOTX64.EFI=, BIOS boots the
+  disk's first block. If the machine has its own boot menu, picking the stick
+  there is the same thing said in one keystroke.
+- *Secure Boot.* It has to be off: GRUB on this medium is not signed, and nothing
+  in this tree enrolls a key.
+- *The keyboard, the clock and the name.* They are the answers the stick was
+  installed with. To change them on the new machine, edit
+  =~/.config/heks-linux/local-settings.scm= (=heks-linux-keyboard-layout=,
+  =heks-linux-timezone=, =heks-linux-hostname=) and run ~maak home-reconfigure~;
+  the render writes every surface again, and a new login shows them.
+- *The hardware.* =mesa-dri= draws on whatever GPU the machine has, =llvmpipe=
+  on machines with none, and the non-free repository carries the firmware the
+  wireless card wants. A card that needs a *module* the running kernel has not
+  loaded is the one case that needs a reboot, which is free.
+- *The passphrase* is asked by the initramfs before anything else - on the
+  console, because =plymouth.enable=0= is on the stick's command line. That is
+  the right default for hardware you do not know.
+- *Nothing is saved on the machines it visits.* The stick holds the system and
+  the home directory; no other disk is touched, and no state lives outside it.
+
+** Encryption on a stick, and what it costs
+
+This is the layout to choose - a portable medium is the one disk where the
+attacker is assumed to be the person who finds it. Three things to do beside
+turning it on:
+
+#+begin_src shell
+  # keep a header backup somewhere that is not this stick
+  sudo cryptsetup luksHeaderBackup /dev/sdX4 \
+      --header-backup-file heks-luks-header.img
+  # a second passphrase, for the person who would have to recover it
+  sudo cryptsetup luksAddKey /dev/sdX4
+  # what the KDF cost is, after the fact
+  sudo cryptsetup luksDump /dev/sdX4 | grep -E 'PBKDF|Memory|Threads'
+#+end_src
+
+The costs are the ones a stick always has:
+
+- *Endurance.* Flash rewrites are finite, and a swap file is the fastest way to
+  spend them - answer 0 to the swap question and the desktop runs without one.
+- *Speed.* A USB 3 stick is a slow disk and a USB 2 one is slower than that. The
+  first boot of the desktop is the slowest minute the system has: the render
+  writes every configuration file once, and after that they are files on disk.
+- *=discard=.* It is not enabled, and most sticks ignore it: the controller
+  spreads writes over the whole device whether or not it is told to.
+- *A lost passphrase is a lost stick.* There is no recovery path in this layout
+  beyond a keyslot you added and the header backup you kept elsewhere.
+
+** The short version
+
+#+begin_src shell
+  # 1. from the medium, onto the stick
+  sudo heks-install            # the stick, encrypted, swap 0, a neutral host name
+  # 2. if it has to boot BIOS too, add the BIOS boot partition and:
+  #    grub-install --target=i386-pc /dev/sdX   (inside the chroot)
+  # 3. on another machine: pick the stick in the firmware's boot menu
+  # 4. and when its keyboard, clock or name is wrong:
+  $EDITOR ~/.config/heks-linux/local-settings.scm && maak home-reconfigure
+#+end_src
