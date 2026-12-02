@@ -105,10 +105,15 @@ steps before that one work.
 
 * 3. GNU Guix
 
+Guix's installer is a script from the project's own repository, fetched from the
+Codeberg mirror: Savannah publishes it, and has answered a run here with nothing
+at all.  ~bash -n~ is what says the download is a whole program, and the script
+verifies its own signature before it installs anything.
+
 #+begin_src shell
   cd /tmp
   curl -fsSL --connect-timeout 10 \
-      https://git.savannah.gnu.org/cgit/guix.git/plain/etc/guix-install.sh \
+      https://codeberg.org/guix/guix/raw/branch/master/etc/guix-install.sh \
       -o guix-install.sh
   bash -n guix-install.sh
   chmod +x guix-install.sh

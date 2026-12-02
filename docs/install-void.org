@@ -84,12 +84,15 @@ Check: ~command -v git curl gpg~ prints three paths, and
 * 2. GNU Guix, for the pin
 
 Guix's installer is a script from the project's own repository.  It verifies its
-own signature, and ~bash -n~ catches a truncated download before it runs as root:
+own signature, and ~bash -n~ catches a truncated download before it runs as root.
+The copy comes from Guix's Codeberg mirror rather than from Savannah, which is
+where the script is published but which has answered a run here with nothing at
+all; if the mirror is ever behind, the Savannah path under it is the same file:
 
 #+begin_src shell
   cd /tmp
   curl -fsSL --connect-timeout 10 \
-      https://git.savannah.gnu.org/cgit/guix.git/plain/etc/guix-install.sh \
+      https://codeberg.org/guix/guix/raw/branch/master/etc/guix-install.sh \
       -o guix-install.sh
   bash -n guix-install.sh
   chmod +x guix-install.sh

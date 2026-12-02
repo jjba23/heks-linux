@@ -944,17 +944,19 @@ after the first reboot is one that worked once, on the day it was installed."
      (assert-true (contains? setup
                              ".config/guix/trusted-channels.scm")
        #:name "And the account trusts the collection before it pulls it")
-     ;; The installer is one shell script served by one host, and that host was
-     ;; the whole failure: git.savannah.gnu.org answered nothing at all on a
-     ;; machine with a working network, and the run died on it after a minute of
-     ;; waiting.  So both hosts are tried, Savannah's first because it publishes
-     ;; the script, and a dead one costs seconds rather than a timeout.
+     ;; The installer is one shell script fetched from one of two hosts, and the
+     ;; host that publishes it is not the host to fetch it from: Savannah
+     ;; answered nothing at all on a machine with a working network, and a run
+     ;; died on it after a minute of waiting.  So the mirror is tried first and
+     ;; Savannah second - it is where the script is published, which makes it the
+     ;; fallback when a mirror lags - and a dead host costs seconds, not a
+     ;; timeout.
      (assert-true (contains? setup
-                             "https://git.savannah.gnu.org/cgit/guix.git/plain/etc/guix-install.sh")
-       #:name "The Guix installer comes from the script Savannah publishes")
-     (assert-true (< (string-contains setup "https://git.savannah.gnu.org/cgit/guix.git/plain")
-                     (string-contains setup "https://codeberg.org/guix/guix/raw"))
-       #:name "Before the Codeberg mirror, which is the fallback and not the first try")
+                             "https://codeberg.org/guix/guix/raw/branch/master/etc/guix-install.sh")
+       #:name "The Guix installer comes from the mirror Guix pushes to")
+     (assert-true (< (string-contains setup "https://codeberg.org/guix/guix/raw")
+                     (string-contains setup "https://git.savannah.gnu.org/cgit/guix.git/plain"))
+       #:name "Before Savannah, which publishes the script and is the fallback")
      (assert-true (contains? setup "--connect-timeout 10")
        #:name "A host that does not answer is given ten seconds, not eighty")
      ;; A download that stopped halfway is a script that runs half of itself: the

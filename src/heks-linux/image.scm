@@ -2616,16 +2616,17 @@ phase 'the stores'
 if [ -x /var/guix/profiles/per-user/root/current-guix/bin/guix ]; then
     log 'guix is already installed'
 else
-    # The installer is one shell script served by one host, and that host was the
-    # whole failure: git.savannah.gnu.org answered nothing at all on a machine
-    # whose network worked, and this run died on it after a minute of waiting.
-    # Both hosts are tried, Savannah's first because it publishes the script, and
+    # The installer is one shell script, and the host that publishes it is not
+    # the host to fetch it from: git.savannah.gnu.org answered nothing at all on
+    # a machine whose network worked, and a run died on it after a minute of
+    # waiting.  The mirror comes first and Savannah second - it is where the
+    # script is published, so it is the fallback when the mirror is behind - and
     # each one is given ten seconds to connect rather than the kernel's eighty.
     guix_installer=/tmp/guix-install.sh
     rm -f \"$guix_installer\"
     for url in \\
-        \"https://git.savannah.gnu.org/cgit/guix.git/plain/etc/guix-install.sh\" \\
-        \"https://codeberg.org/guix/guix/raw/branch/master/etc/guix-install.sh\"
+        \"https://codeberg.org/guix/guix/raw/branch/master/etc/guix-install.sh\" \\
+        \"https://git.savannah.gnu.org/cgit/guix.git/plain/etc/guix-install.sh\"
     do
         log \"fetching the guix installer from $url\"
         # `bash -n' is what says the download is a whole program: the last line of
