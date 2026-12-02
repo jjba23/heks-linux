@@ -148,6 +148,16 @@ scratch directory, so nothing outside it is written to."
            (status (close-pipe port)))
       (cons (status:exit-val status) output))))
 
+(define (firmware-entries-of mode)
+  "Return the firmware entries the fake machine would keep after MODE's install.
+
+The harness writes them beside the disk it pretends to have, which is the only
+place a spec can ask what the machine would boot from."
+  (let ((path (format #f "~a/efi-entries" (scratch-of mode))))
+    (if (file-exists? path)
+      (call-with-input-file path get-string-all)
+      "")))
+
 (define install-runs (make-hash-table))
 
 (define* (install-result mode #:key (admin "yes") (layout "luks-btrfs") (swap "4")
@@ -1044,6 +1054,75 @@ ask_identity")))
       (assert-equal #:expect #f
         #:got (line-position 'mbr "/boot/efi")
         #:name "An MBR disk mounts no ESP at all"))
+
+    (test "The Disk That Is Left Boots: The Loader Is Where The Firmware Looks"
+      ;; What the firmware reported at the first boot of a machine installed this
+      ;; way: an entry named after this tree, pointing at
+      ;; \EFI\heks\grubx64.efi, and no such file on the ESP - so it stopped at
+      ;; its own menu with a working system on the disk.  A disk is bootable when
+      ;; the loader is on the ESP the entry names, and when the path the
+      ;; specification falls back to is there as well, because a virtual machine
+      ;; whose variables cannot be written boots through that one and nowhere
+      ;; else.  Assertions are direct arguments here: one inside a `let' body is
+      ;; a call the optimizer deletes, and an assertion that never runs passes.
+      (assert-true (file-exists?
+                    (format #f "~a/target/boot/efi/EFI/heks/grubx64.efi"
+                            (scratch-of 'uefi)))
+        #:name "The loader the firmware's own entry names is on the ESP")
+      (assert-true (file-exists?
+                    (format #f "~a/target/boot/efi/EFI/BOOT/BOOTX64.EFI"
+                            (scratch-of 'uefi)))
+        #:name "And so is the one a firmware with no usable entry falls back to")
+      (assert-true (contains? (output-of 'uefi)
+                              "the EFI loader is at EFI/heks/grubx64.efi")
+        #:name "The log says which loader the disk boots with")
+      (assert-equal #:expect 1
+        #:got (length (filter (lambda (line)
+                                (not (eq? #f (string-contains line " heks "))))
+                              (string-split (firmware-entries-of 'uefi) #\newline)))
+        #:name "One entry is named after this tree, not two")
+      (assert-equal #:expect #f
+        #:got (string-contains (firmware-entries-of 'uefi) "Boot0002")
+        #:name "The stale one, from the disk that used to be here, is gone")
+      (assert-true (not (eq? #f (string-contains (firmware-entries-of 'uefi)
+                                                 "\\EFI\\heks\\grubx64.efi")))
+        #:name "And the entry that is left names the loader that is there"))
+
+    (test "An MBR Disk Is Booted By Its Own First Block"
+      ;; The other half of the same question: no ESP to look at, and the boot
+      ;; sector plus the core image the firmware jumps to.
+      (assert-true (file-exists? (format #f "~a/devs/-dev-vda/boot-sector"
+                                         (scratch-of 'mbr)))
+        #:name "The boot sector is written into the disk's own first block")
+      (assert-true (file-exists? (format #f "~a/target/boot/grub/i386-pc/core.img"
+                                         (scratch-of 'mbr)))
+        #:name "And the core image the boot sector reads is on the boot partition")
+      (assert-true (contains? (output-of 'mbr)
+                              "the boot sector and its core image are written")
+        #:name "The log says both are there")
+      (assert-equal #:expect #f
+        #:got (file-exists? (format #f "~a/target/boot/efi/EFI" (scratch-of 'mbr)))
+        #:name "And an MBR install writes no EFI loader at all"))
+
+    (test "A BIOS Disk Made Of Partitions Knows Which Disk To Boot From"
+      ;; The `existing' layout is given partitions and no disk, and the BIOS code
+      ;; goes in a disk's first block: the installer asks `lsblk' for the parent
+      ;; of the root partition.  Without it an MBR install on that layout dies on
+      ;; an empty device name - after the disk has been written.
+      (assert-equal #:expect 0
+        #:got (exit-status 'mbr #:layout "existing")
+        #:name "An MBR install onto partitions you made runs through")
+      (assert-true (file-exists? (format #f "~a/devs/-dev-vda/boot-sector"
+                                         (scratch-of 'mbr #:layout "existing")))
+        #:name "And the boot sector lands on the disk that holds them")
+      (assert-true (contains? (output-of 'mbr #:layout "existing")
+                              "the BIOS boot code goes on /dev/vda")
+        #:name "The log names the disk it wrote to"))
+
+    (test "The Loader Is Written Before The Boot Menu Names It"
+      (assert-true (< (line-position 'uefi "chroot grub-install")
+                      (line-position 'uefi "grub-mkconfig"))
+        #:name "A menu built before the loader is a menu nothing reads"))
 
     (test "The Partitions Are Probed Before Anything Formats Them"
       ;; `parted' writes a table the kernel has not read: /dev/vda1 does not

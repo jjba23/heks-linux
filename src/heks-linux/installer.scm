@@ -1985,14 +1985,93 @@ else
     log 'the payload carries no NetworkManager service: the new system has no network manager'
 fi
 if [ \"$mode\" = uefi ]; then
+    # Two loaders, because a virtual machine's firmware is the least reliable
+    # thing in this install: an entry it cannot write, or one left behind by the
+    # system that used to be on this disk, is a machine that answers Not Found at
+    # its first boot however right everything else is.  The named entry is what a
+    # working firmware uses; EFI/BOOT/BOOTX64.EFI is the path the specification
+    # says to try when no entry can be used at all, and every firmware
+    # implements that one.  A failure of either is said and not fatal: what
+    # decides is whether a loader is on the ESP.
     step 'writing the EFI boot loader' \\
         chroot \"$target\" grub-install --target=x86_64-efi --efi-directory=/boot/efi \\
         --bootloader-id=<bootloader_id> \\
-        || die 'grub-install could not write the EFI binary: check that this machine booted from EFI firmware'
+        || log 'grub-install could not write the named loader: the fallback below decides'
+    step 'writing the loader the firmware falls back to' \\
+        chroot \"$target\" grub-install --target=x86_64-efi --efi-directory=/boot/efi \\
+        --removable \\
+        || log 'the fallback loader did not install'
+    esp_loader=''
+    for candidate in 'EFI/<bootloader_id>/grubx64.efi' 'EFI/BOOT/BOOTX64.EFI'; do
+        if [ -f \"$target/boot/efi/$candidate\" ]; then
+            esp_loader=\"$candidate\"
+            break
+        fi
+    done
+    if [ -z \"$esp_loader\" ]; then
+        die 'no EFI loader is on the ESP: this disk would not boot (the lines above say why)'
+    fi
+    log \"the EFI loader is at $esp_loader on the ESP\"
+    # The entry names the loader that is actually there, so a firmware that takes
+    # the named one and a disk whose named one failed cannot disagree.
+    case \"$esp_loader\" in
+        'EFI/BOOT/BOOTX64.EFI') entry_path='\\EFI\\BOOT\\BOOTX64.EFI' ;;
+        *) entry_path='\\EFI\\<bootloader_id>\\grubx64.efi' ;;
+    esac
+    # A machine that was installed before keeps entries with this name pointing
+    # at the disk it used to have, and a firmware tries its entries in order: the
+    # first one fails on the file it cannot find and the machine stops at the
+    # firmware menu with a working system on the disk.  So the entries are
+    # rebuilt - one, for this ESP, named this tree's name - and a firmware whose
+    # variables are read-only is told which loader this disk boots through.
+    if chroot \"$target\" efibootmgr >/dev/null 2>&1; then
+        for stale in $(chroot \"$target\" efibootmgr \\
+            | awk -v name=<bootloader_id> \\
+                '$2 == name { sub(/[*]$/, \"\", $1); sub(/^Boot/, \"\", $1); print $1 }'); do
+            chroot \"$target\" efibootmgr -b \"$stale\" -B >/dev/null 2>&1 \\
+                || log \"could not remove the entry $stale\"
+        done
+        chroot \"$target\" efibootmgr -c -d \"$disk\" -p 1 -L <bootloader_id> \\
+            -l \"$entry_path\" >/dev/null 2>&1 \\
+            || log 'the firmware variables are read-only: this disk boots through EFI/BOOT'
+        chroot \"$target\" efibootmgr -v 2>/dev/null | sed 's/^/  /' || true
+    else
+        log 'the firmware variables cannot be read here: this disk boots through EFI/BOOT'
+    fi
 else
+    # The BIOS code goes into a *disk*'s first block, and the two layouts differ
+    # in what they know: a whole-disk layout names the disk, and one built from
+    # partitions somebody made knew only the partitions - so the disk is the one
+    # the root partition sits on, which `lsblk' names as its parent.
+    boot_disk=\"$disk\"
+    if [ -z \"$boot_disk\" ]; then
+        boot_disk=\"$(lsblk -no PKNAME \"$root_part\" 2>/dev/null | head -1)\"
+        case \"$boot_disk\" in
+            '') die \
+                'the BIOS boot code needs the disk the root partition is on: nothing names it' ;;
+            /*) : ;;
+            *) boot_disk=\"/dev/$boot_disk\" ;;
+        esac
+    fi
+    log \"the BIOS boot code goes on $boot_disk\"
+    # A BIOS machine can boot from a GPT disk only through a BIOS boot partition
+    # of its own, and this wizard makes one for neither layout: an msdos table is
+    # what the MBR mode writes, and partitions somebody made are theirs.  Saying
+    # so here is the difference between a machine that boots and a person
+    # wondering why the BIOS finds nothing.
+    if [ \"$(lsblk -dno PTTYPE \"$boot_disk\" 2>/dev/null | tr -d '[:space:]')\" = gpt ]; then
+        log 'this disk is GPT: a BIOS boot from it needs a BIOS boot partition,'
+        log 'which this wizard makes for no layout - use the firmware other mode, or an msdos table'
+    fi
     step 'writing the boot sector' \\
-        chroot \"$target\" grub-install --target=i386-pc \"$disk\" \\
+        chroot \"$target\" grub-install --target=i386-pc \"$boot_disk\" \\
         || die 'grub-install could not write the boot sector'
+    # The boot sector is one block and the rest of the loader lives in the disk's
+    # own gap: a grub-install that wrote the first and not the second is a
+    # machine whose firmware says nothing and whose screen stays dark.
+    [ -f \"$target/boot/grub/i386-pc/core.img\" ] \\
+        || die 'the boot sector is written but its core image is not: this disk would not boot'
+    log 'the boot sector and its core image are written'
 fi
 step 'building the boot menu' chroot \"$target\" grub-mkconfig -o /boot/grub/grub.cfg \\
     || die 'grub-mkconfig could not write the boot menu'

@@ -235,7 +235,15 @@ package: enabling it installs nothing by itself.
    the machine is repaired where it stands instead of being installed again.
 7. *Runs the extras you left on*, after the stores are built and before the
    reboot.
-8. *Installs the guest tools*, when the machine is a virtual machine and the
+8. *Writes the boot loader*, and checks that it is where the firmware looks:
+   on UEFI both the loader the firmware's own entry names
+   (=/EFI/heks/grubx64.efi=) and the path the specification falls back to
+   (=/EFI/BOOT/BOOTX64.EFI=), because a virtual machine's variables are often
+   read-only or stale; on MBR the boot sector in the disk's first block and the
+   core image on the boot partition.  The installer refuses to finish without
+   one, so a disk that would stop at the firmware menu is a failed install
+   instead of a reboot into nothing.
+9. *Installs the guest tools*, when the machine is a virtual machine and the
    answer to that question was yes: the hypervisor's own program, into the new
    system, with the target's package manager.  It is its own phase and not one of
    the extras because it needs the network and nothing else - not the stores - so
@@ -244,7 +252,7 @@ package: enabling it installs nothing by itself.
    =/etc/heks-linux/vm-guest-tools=: the first boot that reaches a network runs
    =heks-setup=, which installs the same set and takes the file away, so an
    answer of yes is not undone by a network that was not up yet.
-9. *Updates the new system*, when the machine is on a network: ~xbps-install
+10. *Updates the new system*, when the machine is on a network: ~xbps-install
    -Suy~ inside the target, and GRUB's configuration written again afterwards,
    because an upgrade that replaced the kernel replaced the files the boot menu
    names.  The payload is a rootfs from the day the medium was built, so without

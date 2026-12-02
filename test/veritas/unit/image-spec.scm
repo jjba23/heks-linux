@@ -266,6 +266,11 @@ phase, with nobody watching."
           #:name "And make and mount the BTRFS inside it")
         (assert-true (packaged? "grub-x86_64-efi")
           #:name "The bootloader the encrypted layout uses is on the image")
+        ;; GRUB is split by target on Void, and the common package is neither:
+        ;; the BIOS modules are a package of their own, and a medium without
+        ;; them answers an MBR install with "modinfo.sh doesn't exist".
+        (assert-true (packaged? "grub-i386-pc")
+          #:name "And so is the one an MBR machine boots through")
         (assert-true (packaged? "dosfstools")
           #:name "The EFI system partition can be formatted")
         (assert-true (packaged? "e2fsprogs")

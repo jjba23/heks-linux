@@ -63,6 +63,57 @@ answer - tries again at the next boot, and =sudo heks-setup <user>= runs it now.
 A machine whose install finished the desktop has no such file and nothing is
 running.
 
+** The machine does not boot after installing
+
+The install finished, the disk has a system on it, and the firmware answers with
+a line about a file it could not find:
+
+#+begin_src
+BdsDxe: failed to load Boot0003 "heks" from HD(1,GPT,…)/\EFI\heks\grubx64.efi: Not Found
+BdsDxe: No bootable option or device was found.
+#+end_src
+
+That is the firmware looking for the boot loader on the EFI System Partition and
+not finding it, and it has two causes worth telling apart:
+
+- *The entry is stale.* A machine that has been installed before - or that used
+  to run another system - keeps firmware entries, and a firmware tries them in
+  order. An entry named after this tree pointing at the disk that used to be
+  here is tried first, fails on a file that is not on the new ESP, and the
+  machine stops there with a perfectly good system on the disk. The installer
+  rebuilds the entry it owns and prunes the ones carrying its name, so this is
+  the cause a medium built from this tree cannot hit.
+- *The firmware could not save an entry at all.* A virtual machine's variables
+  are often read-only, and nothing on the disk can change that. This is why the
+  installer also writes =/EFI/BOOT/BOOTX64.EFI=, the path the specification says
+  to fall back to when no entry can be used: a firmware that cannot use the
+  named entry boots that one, and the disk works.
+
+Both are checked before the install finishes, and the log says which loader the
+disk boots with:
+
+#+begin_src shell
+grep 'EFI loader' /var/log/heks-install.log
+grep 'boot sector and its core image' /var/log/heks-install.log
+#+end_src
+
+A UEFI machine says =the EFI loader is at EFI/heks/grubx64.efi on the ESP= - or at
+=EFI/BOOT/BOOTX64.EFI= when the named one could not be written - and an MBR
+machine says the boot sector and its core image are written. The installer
+refuses to finish with neither, which is the failure it used to leave to the
+firmware.
+
+An MBR install has one trap of its own that no list of packages can fix: a
+*BIOS* machine booting from a *GPT* disk needs a BIOS boot partition of its own,
+and the wizard makes one for neither layout. The installer says so in its log
+when it sees a GPT table under an MBR install; the fix is the firmware's other
+mode, or a partition table written as msdos.
+
+If the firmware menu is on screen, the session can still be reached by booting
+the disk by hand - most firmwares offer *Boot from file* or a one-time boot menu,
+and =/EFI/heks/grubx64.efi= is the file to pick - which is also the fastest way
+to tell a stale entry from a missing loader.
+
 ** The session does not come up
 
 The prompt takes the account's name and password and then nothing appears, or

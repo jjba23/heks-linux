@@ -101,6 +101,17 @@ fresh() {
     mkdir -p "$(tree_of "$1")"
 }
 
+# Where the entries the firmware would keep are recorded, and what a machine that
+# has been installed before already has: one entry for the system that used to be
+# on this disk, and one named after this tree pointing at the disk before it.
+firmware_entries() { printf '%s/efi-entries' "$scratch"; }
+seed_firmware() {
+    mkdir -p "$scratch"
+    printf 'Boot0001* ubuntu\nBoot0002* heks \\EFI\\heks\\grubx64.efi\n' \
+        > "$(firmware_entries)"
+}
+
+seed_firmware
 mkdir -p "$(tree_of "$fake_disk")"
 pending=$scratch/partitions
 : > "$pending"
@@ -283,6 +294,10 @@ chown() {
 lsblk() {
     case "$*" in
         "-dpno NAME") printf '%s\n' "$fake_disk" ;;
+        # A partition's parent: the disk the BIOS boot code has to go on, which
+        # is the one question a layout built from somebody else's partitions
+        # cannot answer from its answers.
+        *PKNAME*) printf '%s\n' "$(basename "$fake_disk")" ;;
         *SIZE*) printf '%s\n' "$fake_size" ;;
         *) : ;;
     esac
@@ -311,6 +326,53 @@ chroot() {
         # writer only loses the race when it is scheduled after this exits.
         chpasswd)
             cat > /dev/null ;;
+        # `grub-install' is the one command here whose *effect* the boot tests
+        # are about: the loader it writes is the file the firmware looks for, so
+        # the stub writes it into the tree the installer mounted - a loader
+        # written before the ESP was mounted lands in the stash the mount model
+        # keeps, which is the bug that model exists for.  The firmware's own
+        # entries are recorded beside the disk, with a stale one seeded, because
+        # that is what a machine that has been installed before has.
+        grub-install)
+            local efi_dir='' entry_id=heks removable=0 word
+            for word in "$@"; do
+                case "$word" in
+                    --efi-directory=*) efi_dir=${word#--efi-directory=} ;;
+                    --bootloader-id=*) entry_id=${word#--bootloader-id=} ;;
+                    --removable) removable=1 ;;
+                esac
+            done
+            if printf '%s\n' "$*" | grep -q -- '--target=i386-pc'; then
+                mkdir -p "$root/boot/grub/i386-pc"
+                printf 'core image\n' > "$root/boot/grub/i386-pc/core.img"
+                printf 'GRUB\n' > "$(tree_of "$disk")/boot-sector"
+            elif [ "$removable" = 1 ]; then
+                mkdir -p "$root${efi_dir:-/boot/efi}/EFI/BOOT"
+                : > "$root${efi_dir:-/boot/efi}/EFI/BOOT/BOOTX64.EFI"
+            else
+                mkdir -p "$root${efi_dir:-/boot/efi}/EFI/$entry_id"
+                : > "$root${efi_dir:-/boot/efi}/EFI/$entry_id/grubx64.efi"
+            fi
+            printf 'chroot %s\n' "$*"
+            return 0 ;;
+        # The firmware's variables: `-c' adds an entry, `-b ID -B' removes one,
+        # and anything else prints the list - which is all the installer asks of
+        # it, and enough for a spec to say what the machine would boot.
+        efibootmgr)
+            # `$1' is the program itself here: the option is the word after it,
+            # and a case over `$1' would answer the list for every question.
+            local command=$*
+            shift
+            case "${1:-}" in
+                -c) printf 'Boot0003* heks \\EFI\\heks\\grubx64.efi\n' \
+                        >> "$(firmware_entries)" ;;
+                -b) grep -v "^Boot${2:-none}" "$(firmware_entries)" \
+                        > "$(firmware_entries).new" 2>/dev/null || true
+                    mv "$(firmware_entries).new" "$(firmware_entries)" 2>/dev/null || true ;;
+                *) cat "$(firmware_entries)" 2>/dev/null || true ;;
+            esac
+            printf 'chroot %s\n' "$command"
+            return 0 ;;
     esac
     printf 'chroot %s\n' "$*"
 }
