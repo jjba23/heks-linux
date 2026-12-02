@@ -40,6 +40,7 @@
   #:declarative? #t
   #:use-module (heks-linux greeter)
   #:use-module (heks-linux boot)
+  #:use-module (heks-linux bridges)
   #:use-module (heks-linux dconf)
   #:use-module (heks-linux grub)
   #:use-module (heks-linux emacs)
@@ -53,14 +54,17 @@
   #:use-module (heks-linux niri)
   #:use-module (heks-linux packages)
   #:use-module (heks-linux packages xbps)
+  #:use-module (heks-linux palette-picker)
   #:use-module (heks-linux platform)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux rofi)
   #:use-module (heks-linux services)
   #:use-module (heks-linux session)
+  #:use-module (heks-linux ssh)
   #:use-module (heks-linux user-settings)
   #:use-module (heks-linux waybar)
   #:use-module (heks-linux balkr)
+  #:use-module (heks-linux capture)
   #:use-module (heks-linux gagn)
   #:use-module (heks-linux gna)
   #:use-module (heks-linux hittir)
@@ -465,6 +469,29 @@ parameter is what the reader asks, rather than the environment: a render runs
 beside other threads, and the environment is one value they all share."
   (parameterize ((local-overrides? #f)) (thunk)))
 
+(define (with-image-home thunk)
+  "Call @var{thunk} with @env{HOME} set to the home the medium installs into.
+
+Every module that writes a path into a file expands a leading @file{~/} with
+@env{HOME} at the moment it renders, and this render runs on the machine that
+builds the medium: without this line the bar's palette glyph, the compositor's
+palette key, the picker's clone directory and the capture script all named the
+*builder's* home - a path the installed machine does not have, and a key that
+opens nothing.  The directories the render writes are parameters and are
+unchanged; this is the home the paths inside the files name.
+
+The environment is the right place for it rather than a parameter per module
+because the value is a *path inside other people's files* - the clone the picker
+runs in, the folder the capture stack writes to - and every module that expands
+@file{~/} asks @env{HOME} for it at render time.  Renders are one at a time (see
+@code{render-surfaces!}), so the variable is this render's for as long as it
+takes, and it is put back the way it was found."
+  (let ((previous (getenv "HOME")))
+    (dynamic-wind
+      (lambda () (setenv "HOME" (image-user-home)))
+      thunk
+      (lambda () (setenv "HOME" (or previous "/tmp"))))))
+
 (define* (install-image-home! #:key dir)
   "Render the home the image carries into @var{dir}.
 
@@ -477,70 +504,102 @@ keybindings, mako's is where a notification is drawn, the toolkit's two files
 are the palette every GTK window is painted with, the session runs the two dconf
 writers it finds in @file{~/.local/bin}, and the dock's definition is what makes
 the dock this desktop's shelf rather than lambdock's fallback."
-  (without-local-overrides
+  (with-image-home
    (lambda ()
-     (parameterize ((niri-config-dir (format #f "~a/.config/niri" dir))
-                    (niri-script-dir (format #f "~a/.local/bin" dir))
-                    (kitty-config-dir (format #f "~a/.config/kitty" dir))
-                    (balkr-config-dir (format #f "~a/.config/balkr" dir))
-                    (gagn-config-dir (format #f "~a/.config/gagn" dir))
-                    (gna-config-dir (format #f "~a/.config/gna" dir))
-                    (hittir-config-dir (format #f "~a/.config/hittir" dir))
-                    (kveld-config-dir (format #f "~a/.config/kveld" dir))
-                    (loka-config-dir (format #f "~a/.config/loka" dir))
-                    (skyla-config-dir (format #f "~a/.config/skyla" dir))
-                    ;; The wallpaper set is a path the installed account will
-                    ;; use, not a path on the build machine: the catalogue is
-                    ;; the target home's.  The current picture is not rendered
-                    ;; at all - it is Skýla's own state file, written by its
-                    ;; control verbs on the machine that runs them.
-                    (wallpaper-catalog-dir
-                     (format #f "~a/.config/digital-art-dreams"
-                             (image-user-home)))
-                    ;; The bar and the launcher a machine without the
-                    ;; collection draws with, and the two session files both
-                    ;; shells read.
-                    (waybar-config-dir (format #f "~a/.config/waybar" dir))
-                    (waybar-system-menu-dir (format #f "~a/.local/bin" dir))
-                    (waybar-media-menu-dir (format #f "~a/.local/bin" dir))
-                    (waybar-language-script-dir (format #f "~a/.local/bin" dir))
-                    (rofi-config-dir (format #f "~a/.config/rofi" dir))
-                    (rofi-power-menu-dir (format #f "~a/.local/bin" dir))
-                    (rofi-theme-menu-dir (format #f "~a/.local/bin" dir))
-                    ;; The second session, the notifications, the toolkit and
-                    ;; the dock: the prompt offers labwc beside niri, a session
-                    ;; with no notification daemon drops every message a
-                    ;; program sends, and a toolkit or a dock without a file of
-                    ;; its own wears its defaults rather than this palette.
-                    (labwc-config-dir (format #f "~a/.config/labwc" dir))
-                    (mako-config-dir (format #f "~a/.config/mako" dir))
-                    (gtk3-config-dir (format #f "~a/.config/gtk-3.0" dir))
-                    (gtk4-config-dir (format #f "~a/.config/gtk-4.0" dir))
-                    (gtk-dconf-script-dir (format #f "~a/.local/bin" dir))
-                    (dconf-config-dir (format #f "~a/.local/bin" dir))
-                    (lambdock-config-dir (format #f "~a/.config/lambdock" dir))
-                    (session-portals-dir
-                     (format #f "~a/.config/xdg-desktop-portal" dir))
-                    (session-path-dir (format #f "~a/.config/environment.d" dir)))
-       (install-niri-config)
-       (install-kitty-config)
-       (install-balkr-config)
-       (install-gagn-config)
-       (install-gna-config)
-       (install-hittir-config)
-       (install-kveld-config)
-       (install-loka-config)
-       (install-skyla-config)
-       (install-wallpaper-config)
-       (install-waybar-config)
-       (install-rofi-config)
-       (install-labwc-config)
-       (install-mako-config)
-       (install-gtk3-config)
-       (install-gtk4-config)
-       (install-dconf-config)
-       (install-lambdock-config)
-       (install-session-config)))))
+     (without-local-overrides
+      (lambda ()
+        (parameterize ((niri-config-dir (format #f "~a/.config/niri" dir))
+                       (niri-script-dir (format #f "~a/.local/bin" dir))
+                       (kitty-config-dir (format #f "~a/.config/kitty" dir))
+                       (balkr-config-dir (format #f "~a/.config/balkr" dir))
+                       (gagn-config-dir (format #f "~a/.config/gagn" dir))
+                       (gna-config-dir (format #f "~a/.config/gna" dir))
+                       (hittir-config-dir (format #f "~a/.config/hittir" dir))
+                       (kveld-config-dir (format #f "~a/.config/kveld" dir))
+                       (loka-config-dir (format #f "~a/.config/loka" dir))
+                       (skyla-config-dir (format #f "~a/.config/skyla" dir))
+                       ;; The wallpaper set is a path the installed account will
+                       ;; use, not a path on the build machine: the catalogue is
+                       ;; the target home's.  The current picture is not rendered
+                       ;; at all - it is Skýla's own state file, written by its
+                       ;; control verbs on the machine that runs them.
+                       (wallpaper-catalog-dir
+                        (format #f "~a/.config/digital-art-dreams"
+                                (image-user-home)))
+                       ;; The bar and the launcher a machine without the
+                       ;; collection draws with, and the two session files both
+                       ;; shells read.
+                       (waybar-config-dir (format #f "~a/.config/waybar" dir))
+                       (waybar-system-menu-dir (format #f "~a/.local/bin" dir))
+                       (waybar-media-menu-dir (format #f "~a/.local/bin" dir))
+                       (waybar-language-script-dir (format #f "~a/.local/bin" dir))
+                       (rofi-config-dir (format #f "~a/.config/rofi" dir))
+                       (rofi-power-menu-dir (format #f "~a/.local/bin" dir))
+                       (rofi-theme-menu-dir (format #f "~a/.local/bin" dir))
+                       ;; The second session, the notifications, the toolkit and
+                       ;; the dock: the prompt offers labwc beside niri, a session
+                       ;; with no notification daemon drops every message a
+                       ;; program sends, and a toolkit or a dock without a file of
+                       ;; its own wears its defaults rather than this palette.
+                       (labwc-config-dir (format #f "~a/.config/labwc" dir))
+                       (mako-config-dir (format #f "~a/.config/mako" dir))
+                       (gtk3-config-dir (format #f "~a/.config/gtk-3.0" dir))
+                       (gtk4-config-dir (format #f "~a/.config/gtk-4.0" dir))
+                       (gtk-dconf-script-dir (format #f "~a/.local/bin" dir))
+                       (dconf-config-dir (format #f "~a/.local/bin" dir))
+                       (lambdock-config-dir (format #f "~a/.config/lambdock" dir))
+                       (session-portals-dir
+                        (format #f "~a/.config/xdg-desktop-portal" dir))
+                       (session-path-dir (format #f "~a/.config/environment.d" dir))
+                       ;; Where the capture stack writes: the script embeds the
+                       ;; directories, and they are the payload's, not the building
+                       ;; account's - the home it renders against is set below.
+                       (capture-script-dir (format #f "~a/.local/bin" dir))
+                       (capture-videos-dir
+                        (format #f "~a/Videos" (image-user-home)))
+                       ;; The bridge file the palette picker opens in Emacs, and
+                       ;; the directory the session's ssh agent listens in: both
+                       ;; defaults are computed when their module loads, so a
+                       ;; render on the building machine has to be told whose
+                       ;; home it is writing about.
+                       (emacs-bridge-dir
+                        (format #f "~a/.emacs.d" (image-user-home)))
+                       (ssh-config-dir (format #f "~a/.ssh" (image-user-home)))
+                       (theme-picker-dir (format #f "~a/.local/bin" dir)))
+          (install-niri-config)
+          (install-kitty-config)
+          (install-balkr-config)
+          (install-gagn-config)
+          (install-gna-config)
+          (install-hittir-config)
+          (install-kveld-config)
+          (install-loka-config)
+          (install-skyla-config)
+          (install-wallpaper-config)
+          (install-waybar-config)
+          (install-rofi-config)
+          (install-labwc-config)
+          (install-mako-config)
+          (install-gtk3-config)
+          (install-gtk4-config)
+          (install-dconf-config)
+          ;; The dock's settings name the folder its Downloads stack shows, and
+          ;; its installer makes every folder it names: on this machine that is
+          ;; the building account's, so it is the one path in the payload that
+          ;; stays the builder's until a render on the machine writes the real
+          ;; one.  The stack is an empty folder rather than a broken dock.
+          (install-lambdock-config)
+          (install-session-config)
+          ;; The two scripts no surface writes for itself: the capture stack and
+          ;; the palette picker.  They are written here rather than by their own
+          ;; installers because those installers also make the directories the
+          ;; programs write into, and on this machine those are the building
+          ;; account's, not the account the medium will have.
+          (install-config-file! #:name (capture-script-filename)
+                                #:dir (capture-script-dir)
+                                #:contents (capture-script)
+                                #:perms 493)
+          (install-palette-picker-config)))))))
 
 ;; What the packed image must contain, as absolute paths and why.  These are the
 ;; files the *build* writes: the desktop's own files are not here, because the
@@ -552,6 +611,7 @@ the dock this desktop's shelf rather than lambdock's fallback."
      ("/usr/local/bin/heks-render" . "the renderer")
      ("/usr/local/bin/heks-snapshot" . "the snapshots")
      ("/usr/local/bin/heks-help" . "the quickstart")
+     ("/usr/local/bin/heks-session" . "the program a session starts through")
      ("/usr/local/lib/heks-linux/heks-install" . "the installer the medium runs")
      ("/usr/local/share/heks-linux/quickstart.txt" . "the quickstart page")
      ("/etc/greetd/config.toml" . "the login prompt")
@@ -672,6 +732,7 @@ the dock this desktop's shelf rather than lambdock's fallback."
 (define image-rendered-paths
   '((".config/niri/config.kdl" . "the compositor's configuration")
     (".config/balkr/settings.scm" . "the bar's configuration")
+    (".config/balkr/labwc-settings.scm" . "the floating session's bar")
     (".config/gagn/settings.scm" . "the desktop cards' configuration")
     (".config/gna/settings.scm" . "the notification daemon's configuration")
     (".config/hittir/settings.scm" . "the launcher's configuration")
@@ -686,6 +747,10 @@ the dock this desktop's shelf rather than lambdock's fallback."
     (".config/mako/config" . "where a notification is drawn")
     (".config/gtk-3.0/settings.ini" . "the toolkit's palette")
     (".config/lambdock/settings.scm" . "the dock's definition")
+    ;; The two programs the menus and the keys name by their bare name: a
+    ;; session whose keys open nothing is a render that stopped before these.
+    (".local/bin/heks-capture" . "the capture stack")
+    (".local/bin/heks-theme-menu" . "the palette picker")
     (".bashrc" . "the shell")
     (".emacs.d/init.el" . "the editor")
     (".local/share/icons/Tela" . "the icon themes")))
@@ -2032,7 +2097,8 @@ The wizard asks fourteen things - the layout, the firmware, the disk or the
 partitions you made, the network, the disk passphrase, the swap file, the clock,
 the language, the keyboard, the host name, the user with its password, whether
 that account administers the machine, root's password and what else to leave it
-ready with - and then shows you the plan.  It offers three layouts: one disk
+ready with - and one more on a virtual machine: whether to install its
+hypervisor's guest tools.  Then it shows you the plan.  It offers three layouts: one disk
 encrypted (the default), one disk without the container, and the partitions you
 made yourself, which it mounts and never writes.  The main menu's fourth choice
 is a fully manual install: it opens a shell and prints the four steps, for a
@@ -2949,8 +3015,16 @@ build fails at the render and not an hour into mkrootfs.sh."
                         #:perms 288)
   ;; And the first login's own files, at the path the configuration phase copies
   ;; them from: see install-image-home!.
-  (install-image-home! #:dir (format #f "~a/~a/~a"
-                                     dir (image-payload-dir) (image-home-dir)))
+  ;;
+  ;; They are rendered for Void's init system rather than the building machine's:
+  ;; what the session's own file carries is the init system's business - the
+  ;; agent's socket and the PATH that makes the account's programs reachable are
+  ;; there because runit has no user manager to read the environment file - and a
+  ;; medium installed with no network keeps this render until it has one.
+  (as-void-target
+   (lambda ()
+     (install-image-home! #:dir (format #f "~a/~a/~a"
+                                        dir (image-payload-dir) (image-home-dir)))))
   ;; The store's own settings, beside the package's: Void ships the build users
   ;; group and nothing else, and the two features every task that installs the
   ;; desktop's packages needs are off until a file names them.  Written here
@@ -3102,6 +3176,15 @@ exec /usr/local/lib/heks-linux/~a \"$@\"
 exec less ~a/quickstart.txt
 "
                                            (image-share-dir))
+                        #:perms 493)
+  ;; The program the prompt starts a session through.  It is placed by its
+  ;; absolute path, so a session entry works whatever PATH greetd was given, and
+  ;; it is what puts the account's own programs on the session's PATH without
+  ;; replacing the one the session inherited - see (heks-linux session)'s
+  ;; session-wrapper-script.
+  (install-config-file! #:name (session-wrapper-filename)
+                        #:dir (format #f "~a/root/usr/local/bin" dir)
+                        #:contents (session-wrapper-script)
                         #:perms 493)
   ;; The boot menu: the theme, the picture behind it, the defaults, and the
   ;; entries grub-mkconfig does not generate.  They live in the payload's

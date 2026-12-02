@@ -39,7 +39,9 @@
                          balkr-bar-neutral-dark balkr-bar-base balkr-bar-ink
                          balkr-icon-font balkr-extra-css
                          balkr-tasks
-                         balkr-rows balkr-overflow-rows balkr-settings))
+                         balkr-rows balkr-overflow-rows balkr-settings
+                         balkr-stacking-config-filename
+                         balkr-stacking-command))
 
 (define s
   (scriba-auto-logger))
@@ -285,12 +287,19 @@ Click: brighter · Right-click: full · Scroll: adjust"
 ;; --- The settings file ---
 
 (define* (balkr-settings #:key (palette (heks-linux-palette))
-                         (sans-font (heks-linux-sans-font)))
+                         (sans-font (heks-linux-sans-font))
+                         (tasks? #f))
   "Return the Bálkr settings file as one S-expression.
 
 @var{palette} names the palette the bar's colours come from and
 @var{sans-font} the face its text is set in; both default to what the desktop
-wears."
+wears.
+
+@var{tasks?} is the one row that depends on which session drew the bar: the
+window list belongs to the floating session, whose bar *is* the taskbar, and not
+to the tiling one, where the dock already lists the same windows and a second
+list in the middle of the screen is the same information twice.  So the two
+sessions read two files, and the difference between them is this one word."
   `(balkr!
     #:bars
     (list (bar #:name 'main
@@ -328,15 +337,24 @@ wears."
                             (menu #:shortcuts? #t
                                   #:app-name? #t
                                   #:accelerator-style 'emacs))
-               ;; #:center (list ,(balkr-tasks))
-               #:center '()
+               ;; The middle of the bar: the window list where the session has no
+               ;; dock to hold one, and nothing at all under Niri.  The empty
+               ;; case is written quoted, because a bare `()' is not something
+               ;; the settings language can read.
+               #:center ,(if tasks?
+                           `(list ,(balkr-tasks))
+                           ''())
                #:right (list ,@(balkr-rows))
                #:overflow (list ,@(balkr-overflow-rows))
                #:overflow-expanded? #f))))
 
 (define* (balkr-config #:key (palette (heks-linux-palette))
-                       (sans-font (heks-linux-sans-font)))
-  "Render the Bálkr @file{settings.scm} file as text."
+                       (sans-font (heks-linux-sans-font))
+                       (tasks? #f))
+  "Render the Bálkr @file{settings.scm} file as text.
+
+@var{tasks?} says whether this file is the floating session's, whose bar carries
+the window list; see @code{balkr-settings}."
   (call-with-output-string
     (lambda (port)
       (format port
@@ -361,19 +379,44 @@ wears."
                         (format #f "~a/.config"
                                 (or (getenv "HOME") "/tmp")))))
       (display "(use-modules (balkr config))\n\n" port)
-      (pretty-print (balkr-settings #:palette palette #:sans-font sans-font)
+      (pretty-print (balkr-settings #:palette palette
+                                    #:sans-font sans-font
+                                    #:tasks? tasks?)
                     port)
       (newline port))))
 
 (define balkr-config-filename
   (make-parameter "settings.scm"))
 
+;; The floating session's own file, beside the tiling session's: LabWC's bar
+;; carries the window list because that session has no dock, and a bar that
+;; changed shape with the compositor is one file, not one parameter a running
+;; bar cannot re-read.  Bálkr is started with @code{--config} for this one and
+;; with its default for the other, so neither session can be the wrong bar.
+(define balkr-stacking-config-filename
+  (make-parameter "labwc-settings.scm"))
+
 (define balkr-config-dir
   (make-parameter (format #f "~a/.config/balkr"
                           (or (getenv "HOME") "/tmp"))))
 
+(define (balkr-stacking-command)
+  "Return the command that starts the bar of the floating session.
+
+The path is written with @env{HOME} rather than expanded here: the line is
+rendered into the session's autostart on the machine that builds the medium, and
+the account that runs it reads its own home.  Every startup line goes through
+@code{sh -c}, so the variable is the shell's to expand."
+  (format #f "balkr --config \"$HOME/.config/balkr/~a\""
+          (balkr-stacking-config-filename)))
+
 (define* (install-balkr-config)
-  "Write the Bálkr settings file to @code{balkr-config-dir}.
+  "Write both Bálkr settings files to @code{balkr-config-dir}.
+
+@file{settings.scm} is the tiling session's bar - no window list in the middle,
+because the dock has one - and @file{labwc-settings.scm} is the floating
+session's, where the bar is the taskbar.  One task writes both so a session
+cannot be left pointing at a file the other one wrote.
 
 Local overrides are read from
 @code{$XDG_CONFIG_HOME/heks-linux/balkr-settings.scm} first.  A running bar
@@ -385,6 +428,11 @@ picks the settings up on its own, so nothing here has to signal it."
                         #:dir (balkr-config-dir)
                         #:contents (balkr-config #:palette (heks-linux-palette)
                                                  #:sans-font (heks-linux-sans-font)))
+  (install-config-file! #:name (balkr-stacking-config-filename)
+                        #:dir (balkr-config-dir)
+                        #:contents (balkr-config #:palette (heks-linux-palette)
+                                                 #:sans-font (heks-linux-sans-font)
+                                                 #:tasks? #t))
   (log-success s "Installed balkr configuration"))
 
 ;;; balkr.scm ends here

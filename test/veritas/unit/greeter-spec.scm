@@ -33,7 +33,8 @@
         #:got greeter-packages
         #:name "No compositor and no toolkit: a machine without a GPU can still be logged into"))
     (test "Greetd Starts The Terminal Prompt On The Session"
-      (assert-equal #:expect "tuigreet --cmd \"niri --session\""
+      (assert-equal #:expect (format #f "tuigreet --cmd \"~a niri --session\""
+                                     greeter-session-wrapper)
         #:got (greeter-command)
         #:name "The session is passed as one argument, so a name with a space stays one name"))))
 
@@ -147,9 +148,10 @@
       ;; tuigreet passes the session to itself as one argument, and the inner
       ;; quotes have to survive TOML's own escaping or greetd runs a different
       ;; command from the one this module rendered.
-      (assert-true (contains? (greetd-config)
-                              "command = \"tuigreet --cmd \\\"niri --session\\\"\"")
-        #:name "The escaped quotes are in the file greetd reads"))))
+      (let ((expected (format #f "command = \"tuigreet --cmd \\\"~a niri --session\\\"\""
+                              greeter-session-wrapper)))
+        (assert-true (contains? (greetd-config) expected)
+          #:name "The escaped quotes are in the file greetd reads")))))
 
 (define (session-list-cases)
   (suite "The Session List"
@@ -184,11 +186,13 @@
                       #:name (format #f "~a can be greyed out when its compositor is missing" (car entry))))
                   entries)
         (assert-true (contains? (assoc-ref entries "heks-niri.desktop")
-                                "Exec=niri --session")
-          #:name "Niri is started with the flag that imports the environment itself")
+                                (format #f "Exec=~a niri --session"
+                                        greeter-session-wrapper))
+          #:name "Niri is started through the wrapper, and imports the environment")
         (assert-true (contains? (assoc-ref entries "heks-labwc.desktop")
-                                "Exec=labwc")
-          #:name "LabWC is the compositor itself")))
+                                (format #f "Exec=~a labwc"
+                                        greeter-session-wrapper))
+          #:name "LabWC is the compositor itself, behind the same wrapper")))
     (test "The Entry Lives Where A Prompt Reads It"
       ;; tuigreet runs as the greeter's account, with a home under /var/lib, so
       ;; an entry in a person's ~/.local/share is an entry no prompt can see.

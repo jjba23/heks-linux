@@ -44,6 +44,7 @@
   #:use-module (heks-linux platform)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux services)
+  #:use-module (heks-linux session)
   #:export (debian-suite
             debian-mirror
             debian-archive-areas
@@ -615,6 +616,11 @@ live root - and the script that builds it.
                (debian-render-wrapper))
          (cons "config/includes.chroot/usr/local/bin/heks-help"
                (debian-help-wrapper))
+         ;; The program the prompt starts a session through: the account's own
+         ;; programs on the PATH, and the PATH it inherited kept.
+         (cons (format #f "config/includes.chroot/usr/local/bin/~a"
+                       (session-wrapper-filename))
+               (session-wrapper-script))
          (cons (format #f "config/includes.chroot~a/quickstart.txt"
                        (debian-share-dir))
                (debian-quickstart))
@@ -700,10 +706,14 @@ until Guix answers, which is the gap the Void medium closed at its own build."
   ;; The first login's own files, at the path the Void payload carries them and
   ;; the same modules render them: this medium has no configuration phase to
   ;; copy them into the account, so `heks-setup' does it, and this is what makes
-  ;; a Debian installed from here a desktop before a store has answered.
-  (install-image-home!
-   #:dir (format #f "~a/config/includes.chroot/usr/local/lib/heks-linux/~a"
-                 dir (image-home-dir)))
+  ;; a Debian installed from here a desktop before a store has answered.  The
+  ;; init system is this medium's, not the building machine's: it is what decides
+  ;; whether the session's environment file or the session itself names the
+  ;; account's PATH.
+  (parameterize ((init-system 'systemd))
+    (install-image-home!
+     #:dir (format #f "~a/config/includes.chroot/usr/local/lib/heks-linux/~a"
+                   dir (image-home-dir))))
   (copy-built-debs! dir)
   dir)
 

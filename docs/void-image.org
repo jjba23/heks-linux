@@ -200,7 +200,8 @@ before anything is downloaded:
 | =root/etc/grub.d/40_custom= | the entries grub-mkconfig does not make: verbose, splash, rescue, firmware, the matrix screen |
 | =root/etc/pam.d/chpasswd= | shadow's password stack, in place of Void's silent one |
 | =root/etc/sudoers.d/10-heks-wheel= | the rule that makes the account's =wheel= group mean administration |
-| =root/usr/local/lib/heks-linux/home/= | the first login's own files: the compositor's configuration, the shell's, the bar's, the second session's, the notifications', the toolkit's and the dock's |
+| =root/usr/local/lib/heks-linux/home/= | the first login's own files: the compositor's configuration, the shell's, the bar's, the second session's, the notifications', the toolkit's and the dock's, and the two programs the session's keys run by name - the capture stack and the palette picker |
+| =root/usr/local/bin/heks-session= | the program the prompt starts a session through: the account's own programs on the =PATH=, the =PATH= it was handed kept |
 | =root/usr/local/lib/heks-linux/heks-emacs-build= | the recipe that builds GNU Emacs from master, which the configuration phase runs and the installed system keeps |
 | =root/etc/sv/heks-snapshot/log/run= | the snapshot's own log, so its news is not on the prompt |
 | =root/etc/runit/core-services/11-heks-elogind.sh= | leaves elogind one starter   |

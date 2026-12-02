@@ -31,6 +31,8 @@
   #:use-module (srfi srfi-13)
   #:export (session-startup-programs
             session-environment
+            session-wrapper-filename
+            session-wrapper-script
             session-password-startup
             session-clipboard-startup
             session-dock-command
@@ -123,21 +125,34 @@ exit 0'"))
 ;; desktop's programs and the editor daemon are on this list, and a second
 ;; session with the same chords needs the same two commands rather than a copy
 ;; of them.
-(define (desktop-restart-command)
+(define* (desktop-restart-command #:key (bar "balkr"))
   "Return the shell command that restarts the desktop's own programs.
 
 Each program is a separate process now - the bar, the notification daemon, the
 wallpaper engine, the cards and the night light - so a restart is one loop that
 stops each and one that starts the ones this machine has.  A program that is
 missing is skipped rather than reported: a machine without the night light
-should not read an error every time the shell is restarted."
-  (let ((programs (string-join (session-desktop-commands) " ")))
+should not read an error every time the shell is restarted.
+
+@var{bar} is the command line the session started the bar with: a bar brought
+back with the other session's settings file would change shape under a hand that
+only asked for a restart - the floating session would lose its window list."
+  (let* ((bar-program (car (string-tokenize bar)))
+         (others (cdr (session-desktop-commands)))
+         (starts (string-join
+                  (append
+                   (map (lambda (program)
+                          (format #f
+                                  "command -v ~a >/dev/null 2>&1 && ~a >/dev/null 2>&1 &"
+                                  program program))
+                        others)
+                   (list (format #f
+                                 "command -v ~a >/dev/null 2>&1 && ~a >/dev/null 2>&1 &"
+                                 bar-program bar)))
+                  " ")))
     (format #f
-            (string-append
-             "sh -c 'for p in ~a; do pkill -x \"$p\" >/dev/null 2>&1 || true; done; "
-             "sleep 0.3; "
-             "for p in ~a; do command -v \"$p\" >/dev/null 2>&1 && \"$p\" >/dev/null 2>&1 & done'")
-            programs programs)))
+            "sh -c 'for p in ~a ~a; do pkill -x \"$p\" >/dev/null 2>&1 || true; done; sleep 0.3; ~a'"
+            bar-program (string-join others " ") starts)))
 
 (define (emacs-daemon-restart-command)
   "Return the shell command that (re)starts the editor daemon.
@@ -294,7 +309,7 @@ bar item and a terminal alike."
                         #:contents (session-path-conf))
   (log-success s "Installed the session's portal and PATH configuration"))
 
-(define* (session-startup-programs #:key (dock? #t))
+(define* (session-startup-programs #:key (dock? #t) (bar "balkr"))
   "Return the commands every Heks session starts.
 
 The order is the desktop's: the programs that draw its own surfaces - the bar,
@@ -312,9 +327,16 @@ and says nothing about any of them at login.
 
 @var{dock?} is the one part of the list a session leaves out: the floating
 session's bar is a taskbar with the desktop's windows on it, and a dock beside it
-is a second place to click the same window."
+is a second place to click the same window.
+
+@var{bar} is how that bar is started, and the two sessions start the same
+program with two files: the tiling session's bar has no window list in the middle
+(the dock holds one), and the floating session's has it - see
+@code{balkr-stacking-command}.  It is a command line, not a program name, so the
+presence check looks at its first word."
   (append
-   (map session-installed-command (session-desktop-commands))
+   (map session-installed-command
+        (cons bar (cdr (session-desktop-commands))))
    ;; A machine without Bálkr still gets a bar; one with it draws nothing here.
    (list (session-shell-fallback-command))
    (if dock? (list (session-dock-command)) '())
@@ -333,12 +355,57 @@ is a second place to click the same window."
      (list (ssh-agent-session-command))
      '())))
 
+(define (session-wrapper-filename)
+  "Return the name of the program the login prompt starts a session through."
+  "heks-session")
+
+(define (session-wrapper-script)
+  "Return the wrapper a session is started through.
+
+It exists for one line: the @env{PATH}.  Every program this tree generates for
+the account lives in @file{~/.local/bin} - the capture stack, the palette picker,
+the dconf writers, the bar's menus, the window watcher - and the bindings, the
+menus and the bar name them by the bare name.  @file{~/.config/environment.d}
+puts that directory on the @env{PATH} where a user manager reads it, and Void has
+none, so the session itself has to.
+
+The wrapper rather than a value in the compositor's own environment block,
+because a compositor's @code{environment} is a list of literals: writing the
+whole @env{PATH} there would replace the one the session was handed, and a
+machine whose store puts its own tools on the @env{PATH} - a guix or nix profile,
+a toolchain somebody exported - would lose them the moment they logged in.  This
+prepends two directories to whatever @env{PATH} it inherited and leaves the rest
+alone, and it is a shell, where @code{$PATH} is still a variable rather than a
+string somebody typed.
+
+@code{~/.cargo/bin} is beside @file{.local/bin} because a program installed with
+@command{cargo install} lands in the second directory, which is the same pairing
+@code{session-path-conf} makes for the machines that have a user manager."
+  "#!/bin/sh
+# ====== Heks-Linux session ======
+#
+# auto-generated file, DO NOT EDIT!
+#
+# The login prompt starts a session through this program: it puts the account's
+# own programs on the PATH and hands the compositor the arguments it was given.
+# It prepends and does not replace, so a PATH the session already had - a store's
+# profile, a toolchain somebody exported - is still there inside the session.
+
+PATH=\"$HOME/.local/bin:$HOME/.cargo/bin:$PATH\"
+export PATH
+
+exec \"$@\"
+")
+
 (define (session-environment)
   "Return the environment variables a Heks session exports.
 
 The agent's socket is the one variable the session has to name: a user manager
 expands the environment file on systemd, and a session that starts the agent
-itself (runit) has to tell its programs where it listens.
+itself (runit) has to tell its programs where it listens.  The @env{PATH} is
+not here: it is the wrapper's, @code{session-wrapper-script}, because a
+compositor's environment block can only replace it and the session was handed
+one already.
 
 The other three are hittir's companion lookup: its session menu, its
 notification toggle and its night-light toggle resolve the program they need as

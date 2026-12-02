@@ -41,11 +41,20 @@ and then the magnifier and the clock at the far right where a menu bar puts them
 
 ** The window list
 
-The centre of the bar is the session's windows: Bálkr's ~tasks~ reading, one
-button per open window, grouped by workspace.  A click focuses the window and
-the middle button closes it, so the list is a control and not a picture.  It is
-the reading that replaces a dock: the floating session starts Lambdock nowhere,
-and the bar's list is the one place a window is clicked.
+The centre of the bar is the *floating* session's windows: Bálkr's ~tasks~
+reading, one button per open window, grouped by workspace.  A click focuses the
+window and the middle button closes it, so the list is a control and not a
+picture.  It is the reading that replaces a dock: the floating session starts
+Lambdock nowhere, and the bar's list is the one place a window is clicked.
+
+The tiling session has no list there, because it has a dock: the same windows in
+the middle of the bar would be the same windows twice.  So the bar is one program
+reading two files - ~~/.config/balkr/settings.scm~, whose centre is empty, and
+~labwc-settings.scm~ beside it, whose centre is the list - and each session
+starts it with the one it wears: Niri with a bare ~balkr~, LabWC through
+~(balkr-stacking-command)~, which is ~balkr --config~ and the second file.  One
+task writes both, so a session cannot be left pointing at a file the other one
+rendered.
 
 Bálkr asks the session for the list, so the two sessions share the row without
 sharing a command.  Niri has ~niri msg -j windows~; LabWC publishes every

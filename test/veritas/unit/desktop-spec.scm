@@ -101,10 +101,15 @@
         (assert-true (eq? #f (memq 'notifications kinds))
           #:name "Notifications are Gná's, not a bar reading")))
     (test "The bar tracks the session's windows"
+      ;; One program, two files: the tiling session has a dock, so its bar's
+      ;; middle is empty; the floating session has no dock, so its bar is the
+      ;; taskbar.  The row is rendered where it is shown and nowhere else.
       (assert-true (eq? 'tasks (car (balkr-tasks)))
         #:name "The window reading is a tasks module")
-      (assert-true (mentions? (balkr-config) "(tasks")
-        #:name "And the rendered bar carries it"))
+      (assert-true (mentions? (balkr-config #:tasks? #t) "(tasks")
+        #:name "And the floating session's bar carries it")
+      (assert-true (not (mentions? (balkr-config) "(tasks"))
+        #:name "While the tiling session's bar leaves the middle to the dock"))
     (test "The launcher and the session menu are hittir's verbs"
       (let ((text (balkr-config)))
         (assert-true (mentions? text "hittir --launcher")

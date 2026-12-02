@@ -384,7 +384,13 @@ be the thing that depends on it."
       ;; the vibrancy: the backdrop is saturated under the bar's thin veil.
       (assert-true (niri-conf-occurs? "match namespace=\"^balkr$\"")
         #:name "The bar should be matched by its layer namespace")
-      (assert-true (niri-rule-occurs? "balkr" "geometry-corner-radius 10")
+      ;; The radius is the bar's own - `balkr-bar-radius' - because the blur
+      ;; and the shadow stop where the surface stops: a rule at another number
+      ;; is a square halo behind a rounded corner, and a bar that went square
+      ;; would keep a rounded blur.
+      (assert-true (niri-rule-occurs?
+                    "balkr"
+                    (format #f "geometry-corner-radius ~a" (balkr-bar-radius)))
         #:name
         "The blur behind the bar should stop at the bar's own corners")
       (assert-true (parameterize ((balkr-bar-radius 8))

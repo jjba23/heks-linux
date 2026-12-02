@@ -39,6 +39,7 @@
   #:use-module (ice-9 format)
   #:use-module (srfi srfi-1)
   #:use-module (sxml simple)
+  #:use-module (heks-linux balkr)
   #:use-module (heks-linux palette)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux session)
@@ -294,7 +295,7 @@ terminal, lock the screen or take a screenshot."
          ;; running copy has already loaded.  No dock chord: this session starts
          ;; the desktop's programs alone, so there is no dock to restart.
          (list (cons 'key "W-C-w")
-               (cons 'cmd (desktop-restart-command))
+               (cons 'cmd (desktop-restart-command #:bar (balkr-stacking-command)))
                (cons 'desc "Restart the desktop"))
          (list (cons 'key "W-C-e")
                (cons 'cmd (emacs-daemon-restart-command))
@@ -743,10 +744,13 @@ The list is @code{(heks-linux session)}'s, so LabWC starts the same bar,
 notification daemon, wallpaper, cards, night light, editor daemon, container
 service, password manager and agent as Niri - and not the dock: the bar keeps the
 window list here, and one bar with the windows on it is the whole point of the
-arrangement.  @code{labwc-extra-startups} comes first, so a machine's additions
-run before the desktop starts.  Everything runs in the background because LabWC
-runs the script again on a reconfigure, and the script waits so the session has
-one autostart process for as long as it lives."
+arrangement.  That is also why the bar is started with
+@code{balkr-stacking-command}: the same program, reading the file whose middle is
+the window list, where the tiling session's bar leaves it empty beside the dock.
+@code{labwc-extra-startups} comes first, so a machine's additions run before the
+desktop starts.  Everything runs in the background because LabWC runs the script
+again on a reconfigure, and the script waits so the session has one autostart
+process for as long as it lives."
   (string-join
    (append (list "#!/usr/bin/env bash"
                  "# ====== Heks-Linux LabWC session autostart ======"
@@ -756,7 +760,9 @@ one autostart process for as long as it lives."
                  "")
            (map (lambda (command) (format #f "~a &" command))
                 (append (labwc-extra-startups)
-                        (session-startup-programs #:dock? #f)))
+                        (session-startup-programs
+                         #:dock? #f
+                         #:bar (balkr-stacking-command))))
            (list "wait"))
    "\n"))
 

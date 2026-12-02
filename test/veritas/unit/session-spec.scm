@@ -18,6 +18,7 @@
   #:use-module (heks-linux session)
   #:use-module (heks-linux services)
   #:use-module (heks-linux ssh)
+  #:use-module (heks-linux labwc)
   #:use-module (heks-linux user-settings)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-13)
@@ -217,6 +218,38 @@ login that prints a shell error instead of a greeting."
         #:got (parameterize ((init-system 'systemd))
                 (assoc-ref (session-environment) "SSH_AUTH_SOCK"))
         #:name "and environment.d exports the socket"))
+
+    (test "The Session Puts Its Own Programs On The PATH"
+      ;; Every program this tree generates for the account lives in
+      ;; ~/.local/bin and the keys and the menus name them by the bare name, so
+      ;; what starts the session has to say where they are - and it has to keep
+      ;; the PATH it was handed, or a store's profile disappears at login.
+      (let ((wrapper (session-wrapper-script)))
+        (assert-true (not (eq? #f (string-contains wrapper "/.local/bin")))
+          #:name "The wrapper names the account's own programs")
+        (assert-true (not (eq? #f (string-contains wrapper ":$PATH")))
+          #:name "and keeps the PATH the session was handed after them")
+        (assert-true (not (eq? #f (string-contains wrapper "exec \"$@\"")))
+          #:name "The compositor is what it was asked to start")
+        (assert-equal #:expect #f
+          #:got (assoc-ref (session-environment) "PATH")
+          #:name "The compositor's own environment does not replace that PATH")))
+
+    (test "The Floating Session's Bar Carries The Window List"
+      ;; The bar is one program and two files: the tiling session has a dock, so
+      ;; a window list in the middle of its bar is the same windows twice.
+      (assert-true (not (eq? #f
+                             (string-contains (labwc-autostart)
+                                              "balkr --config")))
+        #:name "LabWC's autostart starts the bar with the stacking file")
+      (assert-true (not (eq? #f (command-containing "exec balkr")))
+        #:name "Niri's list starts the same program with its default file")
+      (assert-equal #:expect 0
+        #:got (count (lambda (command)
+                       (and (string? command)
+                         (not (eq? #f (string-contains command "--config")))))
+                     (session-startup-programs))
+        #:name "And the tiling session's bar is started with no arguments at all"))
 
     (test "A Compositor's Own Programs Stay With It"
       (assert-equal #:expect 0

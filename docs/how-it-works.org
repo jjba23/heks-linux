@@ -112,8 +112,11 @@ What that looks like in practice, and every parameter a machine can set, is
 
 ** The settings / overrides / task triple
 
-Every module named ~foo.scm~ participates in a naming convention that you must
-follow, because the convention *is* the extension mechanism:
+Every module named ~foo.scm~ that renders a file participates in a naming
+convention that you must follow, because the convention *is* the extension
+mechanism.  A module that renders nothing - ~virtual-machine.scm~ asks the
+firmware a question and installs packages - is a task and no surface, and has no
+row there:
 
 | Thing                 | Where it lives                               | Example                               |
 |-----------------------+----------------------------------------------+---------------------------------------|

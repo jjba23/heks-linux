@@ -48,7 +48,7 @@ The desktop is seven programs now, each with one job and its own settings file:
 
 | *Program* | *What it draws*                              | *Module*      | *Settings*                   |
 |-----------+----------------------------------------------+---------------+------------------------------|
-| Bálkr     | the bar                                      | ~balkr.scm~   | ~.config/balkr/settings.scm~  |
+| Bálkr     | the bar                                      | ~balkr.scm~   | ~.config/balkr/settings.scm~, ~labwc-settings.scm~ |
 | gagn      | the desktop cards                            | ~gagn.scm~    | ~.config/gagn/settings.scm~   |
 | Gná       | notifications and the notification centre    | ~gna.scm~     | ~.config/gna/settings.scm~    |
 | hittir    | the launcher, the window switcher, clipboard | ~hittir.scm~  | ~.config/hittir/settings.scm~ |
@@ -372,10 +372,12 @@ was a ~<windowSwitcher>~ in ~<core>~, where LabWC does not look for it, and a
 one test this page cannot do for you.
 
 *The bar is Bálkr here, and it is the only bar.*  The floating session wears the
-same top bar as Niri: the readings and the window list come from
-~src/heks-linux/balkr.scm~, so a change made there reaches both sessions.  There
-is no session-specific preset variable any more; the bar is configured by its own
-settings file, and ~labwc.scm~ does not second-guess it.
+same top bar as Niri: the readings come from ~src/heks-linux/balkr.scm~, so a
+change made there reaches both sessions.  What differs is one file: this session
+starts the bar with ~--config~ and ~labwc-settings.scm~, whose middle is the
+window list, and Niri starts the same program with its default file, whose middle
+is empty because the dock holds that list.  There is no session-specific preset
+variable any more; ~labwc.scm~ names the file and does not second-guess the bar.
 
 The dock is not started here.  The bar keeps the window list, so a dock beside it
 would be a second place to click the same thing - ~maak install-labwc~ and the

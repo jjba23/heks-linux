@@ -174,9 +174,16 @@
       (let* ((dir (format #f "config/includes.chroot~a" greeter-session-dir))
              (labwc (format #f "~a/heks-labwc.desktop" dir))
              (niri (format #f "~a/heks-niri.desktop" dir)))
-        (assert-true (contains? (described labwc) "Exec=labwc")
+        ;; Both commands go through the session wrapper, which puts the
+        ;; account's own programs on the PATH and keeps the PATH it was handed;
+        ;; see (heks-linux session)'s session-wrapper-script.
+        (assert-true (contains? (described labwc)
+                                (format #f "Exec=~a labwc"
+                                        greeter-session-wrapper))
           #:name "The session list is the tree's, on a system path")
-        (assert-true (contains? (described niri) "Exec=niri --session")
+        (assert-true (contains? (described niri)
+                                (format #f "Exec=~a niri --session"
+                                        greeter-session-wrapper))
           #:name "Niri is offered, greyed out until a machine builds it")))
     (test "The Quickstart Says What To Do Next"
       (let ((quickstart (described (format #f "config/includes.chroot~a/quickstart.txt"

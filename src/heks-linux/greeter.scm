@@ -54,6 +54,7 @@
             greeter-autologin-user
             greeter-sessions
             greeter-session
+            greeter-session-wrapper
             greeter-session-dir
             greeter-session-filename
             greeter-session-entry
@@ -96,9 +97,19 @@
 ;; prompt would end where it started.  @code{niri --session} is niri's own flag
 ;; for exactly this case: it imports the environment and starts niri's D-Bus
 ;; services itself.
+;;
+;; Both commands are this tree's session wrapper: it puts the account's own
+;; programs on the PATH and then hands the compositor its arguments, which is the
+;; one thing a compositor's own environment block cannot do - it can only replace
+;; the PATH the session was handed.  See `session-wrapper-script'.
+(define greeter-session-wrapper
+  "/usr/local/bin/heks-session")
+
 (define greeter-sessions
-  '(("Heks Niri" "niri --session" "niri" "The scrollable tiling session")
-    ("Heks LabWC" "labwc" "labwc" "The floating session")))
+  `(("Heks Niri" ,(format #f "~a niri --session" greeter-session-wrapper)
+     "niri" "The scrollable tiling session")
+    ("Heks LabWC" ,(format #f "~a labwc" greeter-session-wrapper)
+     "labwc" "The floating session")))
 
 ;; The session behind the prompt when nobody picks another one: the first row,
 ;; so the default and the list cannot disagree.
