@@ -68,5 +68,6 @@ do_install() {
 	vinstall README.org 644 usr/share/doc/guile-dokgen
 	vinstall CHANGELOG.org 644 usr/share/doc/guile-dokgen
 	# The manual is what the program generates, kept as the example it is.
+	vmkdir usr/share/doc/guile-dokgen
 	vcopy manual usr/share/doc/guile-dokgen
 }

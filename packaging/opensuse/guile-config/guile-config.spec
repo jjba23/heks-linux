@@ -55,9 +55,9 @@ make %{?_smp_mflags}
 %doc README README.org HACKING NEWS AUTHORS
 %{_datadir}/guile/site/3.0/*
 %{_libdir}/guile/3.0/site-ccache/*
-%{_infodir}/config.info*
+%{_infodir}/guile-config.info*
 
 %changelog
-* Mon Dec 01 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.5.1
+* Tue Dec 01 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.5.1
 - Initial package: the config modules under Guile's site directory, their
   compiled copies and the manual.

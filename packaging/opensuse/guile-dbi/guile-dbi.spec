@@ -77,8 +77,12 @@ cd %{_builddir}/%{buildsubdir}/guile-dbd-sqlite3
 %make_install
 
 # src/test builds a dummy backend to exercise the front end with and installs it
-# like a real driver: a package must not ship it.
-rm -f %{buildroot}%{_libdir}/libguile-dbd-test.*
+# like a real driver: a package must not ship it.  The static archives and the
+# libtool wrappers beside the two shared objects are build leftovers: nothing
+# here is linked statically, and libtool's .la files name a build directory.
+rm -f %{buildroot}%{_libdir}/libguile-dbd-test.* \
+      %{buildroot}%{_libdir}/libguile-dbi.{a,la} \
+      %{buildroot}%{_libdir}/libguile-dbd-sqlite3.{a,la}
 
 # dbi.scm is the Scheme half of the front end, and its compiled copy saves the
 # first import a compile.
@@ -97,6 +101,6 @@ guild compile -o %{buildroot}%{_libdir}/guile/3.0/site-ccache/dbi/dbi.go \
 %{_libdir}/guile/3.0/site-ccache/dbi
 
 %changelog
-* Mon Dec 01 2026 Josep Bigorra <jjbigorra@gmail.com> - 2.1.8
+* Tue Dec 01 2026 Josep Bigorra <jjbigorra@gmail.com> - 2.1.8
 - Initial package: the DBI front end and its SQLite3 driver, with the compiled
   copy of (dbi dbi)

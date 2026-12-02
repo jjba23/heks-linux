@@ -55,6 +55,7 @@ do_install() {
 	# own prefix - the layout Guix and Nix install - so it needs no rewrite, and
 	# the logo the gallery inlines sits beside the logos it lists.
 	vinstall scripts/ggg 755 usr/bin
+	vmkdir usr/share/ggg
 	vcopy resources usr/share/ggg
 
 	vmkdir "$site_dir"
@@ -64,6 +65,7 @@ do_install() {
 
 	# The example glyph files are what a reader starts from and nothing loads
 	# them at run time.
+	vmkdir usr/share/doc/ggg/examples
 	vcopy glyphs usr/share/doc/ggg/examples
 
 	vlicense LICENSE

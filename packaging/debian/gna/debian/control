@@ -2,6 +2,8 @@ Source: gna
 Section: x11
 Priority: optional
 Maintainer: Josep Bigorra <jjbigorra@gmail.com>
+# Upstream's suite asks a sound player's resolved argv zero of pw-play, so the
+# program it names has to be there when the suite runs.
 Build-Depends: debhelper-compat (= 13),
                cargo,
                rustc,
@@ -10,7 +12,8 @@ Build-Depends: debhelper-compat (= 13),
                libgtk4-layer-shell-dev,
                guile-3.0-dev,
                libwayland-dev,
-               libglib2.0-dev
+               libglib2.0-dev,
+               pipewire-bin
 Standards-Version: 4.6.2
 Homepage: https://github.com/jjba23/gna
 Rules-Requires-Root: no

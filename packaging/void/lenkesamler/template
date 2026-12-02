@@ -63,6 +63,7 @@ do_install() {
 	vmkdir "$ccache_dir"
 	vcopy ccache/lenkesamler "$ccache_dir"
 
+	vmkdir usr/share/lenkesamler
 	vcopy resources usr/share/lenkesamler
 	vinstall scripts/log.bash 644 usr/share/lenkesamler/scripts
 

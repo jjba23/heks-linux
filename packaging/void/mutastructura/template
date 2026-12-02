@@ -63,6 +63,7 @@ do_install() {
 
 	# The migrations directory travels inside resources/, which is where the
 	# runner looks for them.
+	vmkdir usr/share/mutastructura
 	vcopy resources usr/share/mutastructura
 
 	vlicense LICENSE

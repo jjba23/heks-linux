@@ -24,6 +24,9 @@ URL:            https://github.com/jjba23/gna
 Source0:        %{name}-%{version}.tar.gz
 BuildRequires:  cargo
 BuildRequires:  gcc
+# One unit test looks pw-play up on PATH, so the check needs a PipeWire tool
+# installed: without one it fails on a machine that has no sound server.
+BuildRequires:  pipewire-tools
 BuildRequires:  pkgconfig
 BuildRequires:  pkgconfig(glib-2.0)
 BuildRequires:  pkgconfig(gtk4)

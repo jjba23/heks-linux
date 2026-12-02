@@ -84,7 +84,6 @@ install -D -m 0644 man/maak.1 %{buildroot}%{_mandir}/man1/maak.1
 %dir %{_datadir}/guile
 %dir %{_datadir}/guile/site
 %{_datadir}/guile/site/3.0/
-%dir %{_datadir}/guile/site/3.0/maak
 
 %dir %{_libdir}/guile
 %dir %{_libdir}/guile/3.0

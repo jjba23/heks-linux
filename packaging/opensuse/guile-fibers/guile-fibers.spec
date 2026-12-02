@@ -62,6 +62,6 @@ make %{?_smp_mflags}
 %{_infodir}/fibers.info*
 
 %changelog
-* Mon Dec 01 2026 Josep Bigorra <jjbigorra@gmail.com> - 2.0.0
+* Tue Dec 01 2026 Josep Bigorra <jjbigorra@gmail.com> - 2.0.0
 - Initial package: the fibers modules, their compiled copies and the C extension
   Guile loads from its extensions directory.

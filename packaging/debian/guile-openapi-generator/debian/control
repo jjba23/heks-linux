@@ -3,13 +3,15 @@ Section: devel
 Priority: optional
 Maintainer: Josep Bigorra <jjbigorra@gmail.com>
 # veritas is produced by the same packaging batch; build it first.
+# guile-curl is the optional libcurl transport and Debian carries no package for
+# it: the transport test in the suite skips itself without it, so it is
+# suggested to the program rather than required to build it.
 Build-Depends:
  debhelper-compat (= 13),
  guile-3.0,
  guile-3.0-dev,
  pkg-config,
  guile-json,
- guile-curl,
  veritas
 Standards-Version: 4.6.2
 Homepage: https://codeberg.org/jjba23/guile-openapi-generator

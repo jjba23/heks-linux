@@ -61,6 +61,7 @@ do_install() {
 	vmkdir "$ccache_dir"
 	vcopy ccache/iter-vitae "$ccache_dir"
 
+	vmkdir usr/share/iter-vitae
 	vcopy resources usr/share/iter-vitae
 
 	vlicense LICENSE

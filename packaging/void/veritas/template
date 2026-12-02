@@ -65,6 +65,7 @@ do_install() {
 	vlicense LICENSE
 	vinstall README.org 644 usr/share/doc/veritas
 	vinstall NEWS.org 644 usr/share/doc/veritas
+	vmkdir usr/share/doc/veritas
 	vcopy docs usr/share/doc/veritas
 	vcopy resources usr/share/doc/veritas
 }

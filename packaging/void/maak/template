@@ -81,5 +81,6 @@ do_install() {
 	vlicense LICENSE
 	vinstall README.org 644 usr/share/doc/maak
 	vinstall NEWS.org 644 usr/share/doc/maak
+	vmkdir usr/share/doc/maak
 	vcopy docs usr/share/doc/maak
 }

@@ -59,5 +59,6 @@ do_install() {
 	vlicense LICENSE
 	vinstall README.org 644 usr/share/doc/scriba
 	vinstall CHANGELOG.org 644 usr/share/doc/scriba
+	vmkdir usr/share/doc/scriba
 	vcopy docs usr/share/doc/scriba
 }

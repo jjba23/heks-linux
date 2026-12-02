@@ -61,6 +61,7 @@ do_install() {
 
 	# templates/ and licenses/ are what the wizard copies into a new project,
 	# so they are the package's payload rather than documentation.
+	vmkdir usr/share/skapa
 	vcopy resources usr/share/skapa
 
 	vlicense LICENSE

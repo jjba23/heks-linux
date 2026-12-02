@@ -63,5 +63,6 @@ do_install() {
 
 	vlicense LICENSE
 	vinstall README.org 644 usr/share/doc/guile-openapi-generator
+	vmkdir usr/share/doc/guile-openapi-generator
 	vcopy docs usr/share/doc/guile-openapi-generator
 }

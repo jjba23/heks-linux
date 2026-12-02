@@ -58,13 +58,16 @@ make %{?_smp_mflags}
 %doc AUTHORS NEWS README
 # The modules the package owns, in the directories the guile package owns: a
 # glob because every (sxml ...), (texinfo ...) and helper subdirectory is its own
-# directory, and listing each one would go stale with the next release.
-%{_datadir}/guile/site/3.0/*
+# directory, and listing each one would go stale with the next release.  The site
+# directory carries no interpreter version, which is where this release's
+# configure puts the modules and which Guile 3.0 still searches: its load path
+# names that directory beside the versioned one.
+%{_datadir}/guile/site/*
 %{_libdir}/guile/3.0/site-ccache/*
-%{_infodir}/guile-lib.info*
+%{_infodir}/guile-library.info*
 %{_libdir}/pkgconfig/guile-lib-1.0.pc
 
 %changelog
-* Mon Dec 01 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.2.8.1
+* Tue Dec 01 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.2.8.1
 - Initial package: the Guile-Lib modules under Guile's site directory, their
   compiled copies and the manual.

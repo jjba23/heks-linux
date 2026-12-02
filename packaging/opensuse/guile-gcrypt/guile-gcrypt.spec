@@ -33,7 +33,9 @@ BuildRequires:  make
 BuildRequires:  pkgconfig(guile-3.0)
 BuildRequires:  texinfo
 Requires:       guile
-Requires:       libgcrypt
+# Nothing is linked, so the ELF generator names no library: the package that
+# installs libgcrypt.so.20 is spelled out instead.
+Requires:       libgcrypt20
 
 %description
 Guile-Gcrypt binds GNU libgcrypt for Guile: hash functions, message
@@ -65,6 +67,6 @@ make %{?_smp_mflags}
 %{_infodir}/guile-gcrypt.info*
 
 %changelog
-* Mon Dec 01 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.5.0
+* Tue Dec 01 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.5.0
 - Initial package: the gcrypt modules under Guile's site directory and their
   compiled copies.

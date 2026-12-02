@@ -64,6 +64,7 @@ do_install() {
 
 	# The help screen and the diagrams are what the program prints and points
 	# at, so they are installed rather than left in the source.
+	vmkdir usr/share/araneola
 	vcopy resources usr/share/araneola
 	vinstall scripts/log.bash 644 usr/share/araneola/scripts
 
