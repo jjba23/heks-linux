@@ -42,6 +42,11 @@ that already had Debian runs the eleven steps of
 [[file:install-debian.org][the Debian page]]; both end in the same render, and
 the page says which of its steps ~heks-setup~ would have done.
 
+A stick that keeps what a live session writes, rather than installing Debian, is
+[[file:portable.org::#debian-persistence][the persistence recipe]]: a partition
+labelled =persistence= with a =persistence.conf= in it, and one word added to
+this medium's command line.
+
 * Building it
 
 The build is Debian's tooling, which Debian provides and any system can run.  On

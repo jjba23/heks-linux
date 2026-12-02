@@ -863,6 +863,10 @@ Everything that describes the image is in =src/heks-linux/image.scm=:
   =linux-mainline=, the metapackage void-packages points at the newest mainline
   kernel, rather than a versioned package that stops installing the day the
   repository drops it.
+- =image-kernel-arguments= - what the medium appends to the kernel command line:
+  =plymouth.enable=0= (the console asks for the passphrase), and whatever a medium
+  of your own needs - ~rd.overlay=LABEL=heks-overlay~ for one that keeps its
+  changes, ~nomodeset~ for one whose graphics the medium does not know.
 - =image-dracut-hostonly?= - =#f=, so the initramfs the medium carries is
   generic and boots on any machine: the answer is written into
   =/etc/dracut.conf.d/99-heks.conf=, which the kernel's hook reads during the
@@ -924,3 +928,69 @@ and a musl target is refused before a write.
 
 What the suite cannot do is build the image: the shell scripts are parsed with
 =bash -n=, not run.  The first real check of this build is a VM that boots it.
+
+* Customizing the medium
+:PROPERTIES:
+:CUSTOM_ID: customizing-the-medium
+:END:
+
+Everything the medium is, is rendered before it is built: ~maak image-render~
+writes =dist/image/= - =packages.txt=, =config.sh=, =build-rootfs.sh=,
+=build-iso.sh=, the =root/= overlay that becomes the payload, and the =live/=
+half only a medium carries - and ~maak image-check~ parses every script with
+=bash -n= before ~maak image~ spends two hours on them.  So customizing is one
+of three moves, in increasing order of effort:
+
+1. *a parameter*, changed in a checkout - the table below;
+2. *an environment variable*, for a single build of an unchanged tree - the two
+   compressions;
+3. *the rendered script itself*, when what you want is one medium and not a
+   fork: =dist/image/build-iso.sh= is ordinary shell, and running it (or copying
+   its =mklive.sh= invocation) builds exactly what it says.
+
+| What you want to change            | Where it is                                                  |
+|------------------------------------+--------------------------------------------------------------|
+| the packages on the medium         | =image-base-packages=, =image-toolchain-packages=, =image-network-packages= in =src/heks-linux/image.scm=; the session, desktop, command line and font lists come from =packages/xbps.scm= |
+| the kernel                         | =image-kernel= - a Void kernel *metapackage* (~linux-mainline~), not a versioned package that stops installing when the repository drops it |
+| the kernel command line            | =image-kernel-arguments= - one string, rendered into mklive's =--cmdline=; the splash switch lives there, and so does ~rd.overlay=LABEL=heks-overlay~ when the medium should keep its changes ([[file:portable.org::#live-persistence][a live stick that remembers]]) |
+| the title the boot menu shows      | mklive's =-T=, rendered as =Heks GNU/Linux <version>=; the version is =git describe= of the checkout - =9.7.3= on the tag, =9.7.3-4-gabc1234= four commits after it, =-dirty= with uncommitted changes - so a medium says which tree made it |
+| the keymap and the locale          | =heks-linux-keyboard-layout= and =heks-linux-language=, which are the machine's settings file, not the image's: the medium boots with what the person who built it uses |
+| the services it starts             | =image-live-services= minus =image-live-excluded-services=: the medium's console belongs to one service of its own, and greetd owns the first tty |
+| extra files on the medium          | the =root/= overlay, which is what =install-image-config= renders, or the =live/= directory for files that must never reach an installed disk |
+| the compression, for one build     | =HEKS_IMAGE_SQUASHFS_COMPRESSION= and =HEKS_IMAGE_INITRAMFS_COMPRESSION=: ~gzip~ and ~lz4~ are a bigger ISO sooner, ~xz~ the smaller one later |
+| the live user, host name, checkouts | =image-user=, =image-upstream=, =image-checkouts= - the account the medium logs in as and the repositories it pre-loads |
+| the artwork of both boots          | =SPLASH_IMAGE=, rendered from the installed system's own theme, so the medium and the system it writes show the same picture |
+
+Two rules that are not preferences:
+
+- *The installer needs the rootfs tarball.* The medium is the ISO *and*
+  =heks-linux-<version>-rootfs.<arch>.tar.xz= beside it: ~heks-install~ unpacks
+  that file, so a medium built without one is a look at the desktop, not an
+  installer. ~maak image~ builds both; ~dist/image/build-iso.sh~ refuses to run
+  without the tarball rather than produce a medium that cannot install.
+- *A package that is not in Void's repositories fails the whole install*, at the
+  end of a build that already cost the hours. ~maak image-check~ cannot know
+  one - only the install can - which is why a new name in a package list is
+  worth trying in a VM first.
+
+A medium of one's own, by hand, from the tree's own payload, is mklive with five
+arguments - and it is worth reading =dist/image/build-iso.sh= once, because it is
+the same command with the caching, the low priority and the checksum the tree
+adds:
+
+#+begin_src shell
+  cd void-mklive
+  ./mklive.sh -a x86_64 -b base-system \
+      -p "$(tr '\n' ' ' < ../heks-linux/dist/image/packages.txt)" \
+      -I ../heks-linux/dist/image/payload-iso \
+      -T "Heks GNU/Linux, mine" \
+      -C "plymouth.enable=0 rd.overlay=LABEL=heks-overlay" \
+      -k us -l en_US.UTF-8 \
+      -o mine.iso
+#+end_src
+
+The last two knobs mklive has and this tree does not use are worth knowing: =-x
+script= runs a post-setup script inside the image before the initramfs is made -
+where a medium-specific file, a first-boot service or an unmasking goes - and
+=-g "pkg ..."= drops packages the base pulls in, which is how a smaller medium is
+made when the session does not need them.

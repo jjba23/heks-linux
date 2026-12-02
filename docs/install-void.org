@@ -48,15 +48,16 @@ Three layers, and a first install is easiest when they are kept apart:
 | *Layer*                       | *What it is*                                                  | *Installed by* |
 |-------------------------------+---------------------------------------------------------------+----------------|
 | Void's own packages           | the session, the compositors, the login prompt, the toolchain, the fonts Void carries | ~xbps~, through ~maak install-xbps~ |
-| This repository's packages    | Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, Lambdock and maak - built here, from =packaging/void/~ | ~xbps~, through ~maak xbps-build~ and ~maak install-collection~ |
+| This repository's packages    | Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, Lambdock and maak, with the command line tools and the Guile libraries they need - built here, from =packaging/void/~ | ~xbps~, through ~maak xbps-build~ and ~maak install-collection~ |
 | The editor                    | GNU Emacs from master, compiled into =/usr/local=             | ~maak install-emacs~ |
-| The pinned Guile environment  | ~guile-scriba~, ~guile-json~, ~guile-gcrypt~ and the pinned ~maak~, which nothing else packages | Guix, once, for the reasons below |
+| The pinned Guile environment  | ~guile-scriba~, ~guile-json~, ~guile-gcrypt~ and ~maak~ at the versions this tree is tested against | Guix, once, for the reasons below |
 
 Guix is *not* how the desktop is installed: no program of the session comes from
 a store.  It is what this tree's own code runs in - every render and every task
 reads the modules =channels.scm= pins, and a render that ran on a distribution's
-Guile instead would be a render of a different program - so a machine installs
-Guix once and the ~maak~ from it, and that is the whole of Guix's job.
+Guile instead would be a render of a different program - so Guix is installed
+once for that, and it is the whole of its job here.  The runner is the machine's
+own package (step 4), not the store's.
 
 Nix is *not* part of this install.  It is a second store for the development
 tooling ([[file:guides.org][the guides]] cover it), the desktop does not need it,
@@ -156,14 +157,26 @@ Check: ~guix describe~ names the channels =channels.scm= pins.
 
 * 4. Maak, the runner
 
-One Guix package, because it is the program that knows where the pin is:
+The runner is a Void package like the others, and this tree is where its recipe
+is: ~packaging/void/maak/template~.  ~xbps-src~ builds it, and a repository of
+one's own is how xbps installs a package no remote carries yet:
 
 #+begin_src shell
-  guix install maak
+  git clone --depth 1 https://github.com/void-linux/void-packages ~/void-packages
+  mkdir -p ~/void-packages/srcpkgs/maak
+  cp packaging/void/maak/template ~/void-packages/srcpkgs/maak/
+  cd ~/void-packages && ./xbps-src pkg maak
+  sudo xbps-install --repository="$HOME/void-packages/hostdir/binpkgs" maak
 #+end_src
 
-Nothing else is installed from the store.  The =guile= the next steps use comes
-from Void, in step 5, and it is the distribution's own 3.0.
+The first ~./xbps-src pkg~ bootstraps the masterdir, which is the part that takes
+the minutes; the recipe is a few seconds after it.
+
+Two stores carry the same release and either is one command if you would rather
+not build it: ~guix install maak~, from the channel set step 3 pulls, or
+~nix profile install github:jjba23/nix-jointhefreeworld#maak~.  Nothing else is
+installed from either.  The =guile= the next steps use comes from Void, in step
+5, and it is the distribution's own 3.0.
 
 Check: ~maak --list | head~ prints tasks.
 

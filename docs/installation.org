@@ -34,8 +34,8 @@ palettes, the task deck - is the same on both.
 |----------------------------+----------------------------------------------------------------+------------------------------------------------------|
 | A GNU/Linux distribution   | Heks configures a running system; it is not a distro.          | Void Linux (glibc) is the official target; Debian 13 or newer is the second. |
 | Guile 3.0                  | The language the renderer is written in, and the one the guide's one-liners run. | your package manager (~guile~ on Void, ~guile-3.0~ on Debian); ~maak install-xbps~ installs it |
-| GNU Guix                   | The pinned environment the renderer and every task run in: it supplies ~guile-scriba~, ~guile-json~, ~guile-gcrypt~ and ~maak~, which no distribution packages.  It is not where the desktop's programs come from. | [[https://guix.gnu.org/][guix.gnu.org]], once |
-| Maak                       | The task runner that drives every install.                     | ~guix install maak~                                   |
+| GNU Guix                   | The pinned environment the renderer and every task run in: it supplies ~guile-scriba~, ~guile-json~, ~guile-gcrypt~ and ~maak~ at the versions the tree is tested against.  It is not where the desktop's programs or their tools come from - those are packages now, see ~packaging/~. | [[https://guix.gnu.org/][guix.gnu.org]], once |
+| Maak                       | The task runner that drives every install.                     | your distribution's manager first: ~packaging/void/maak/template~ on Void, ~packaging/debian/maak/~ on Debian, ~packaging/opensuse/maak/~ on openSUSE - the "Where the runner comes from" table below has the commands.  ~guix install maak~ (the pinned channel) and ~nix profile install github:jjba23/nix-jointhefreeworld#maak~ are the two alternatives. |
 | Niri and Kitty             | The core Wayland session Heks targets.                         | ~maak install-xbps~ on Void, ~maak install-apt~ on Debian, or your package manager. |
 | Bálkr                      | The bar: readings, the overflow shelf and its clicks.          | ~maak install-collection~ for the program, then ~maak install-balkr~ for its settings; [[https://github.com/jjba23/balkr][its project page]] otherwise. |
 | gagn                       | The desktop cards: clock, calendar, weather, notes, stocks.    | ~maak install-collection~, then ~maak install-gagn~.          |
@@ -45,6 +45,7 @@ palettes, the task deck - is the same on both.
 | loka                       | The lock screen and PAM authentication.                        | ~maak install-collection~, then ~maak install-loka~.          |
 | Skýla                      | The wallpaper engine.                                          | ~maak install-collection~, then ~maak install-skyla~.         |
 | Lambdock                   | The application dock.                                          | ~maak install-collection~ (the same packages; no distribution repository carries it). |
+| The command line tools     | ggg, sift, veritas, skapa, araneola, iter-vitae, lenkesamler, mutastructura, guile-dokgen, guile-openapi-generator and mimir: badges, formatting and linting, the test framework, scaffolding, crawling, CVs, bookmarks, migrations, API docs and the project atlas. | ~maak install-collection~, which installs the Guile libraries they need with them; ~packaging/README.org~ says which library each one asks for. |
 | Fonts and icons            | The intended look: JuliaMono, Work Sans, Source Serif 4, Tela icons. | ~maak install-xbps~ for the fonts Void carries (Source Serif 4 is =font-adobe-source-serif-pro=), ~maak install-apt~ for the ones Debian carries, ~maak install-icon-files~ for the icons; JuliaMono and Work Sans have no package on either and are installed by hand. |
 | Optional: Emacs 30 PGTK    | The full Emacs-integrated experience.                          | Build from source or use your distro package.         |
 | Optional: Flatpak, Podman, Nix | Extra applications and development workflows.  The desktop needs none of the three: Nix is the development tooling's second store and skipping it costs a first install nothing. | See the sections below. |
@@ -70,6 +71,11 @@ it asks fourteen things - and one more on a virtual machine, whether to install
 its hypervisor's guest tools - every one of them a thing it cannot know, and defaults
 the rest.  Every screen's title counts them, so the wizard says how far along it
 is before you ask.
+
+Two shapes of "on a stick" are not this: a live stick that keeps its changes
+without installing anything, and the medium itself, which forgets.  Both are
+[[file:portable.org][a page of their own]], with the same wizard's answers written
+down for the case where the disk is a thing you carry.
 
 The first of those answers is the *layout*, because the question after it
 depends on it:
@@ -318,9 +324,13 @@ extra because it is asked *only* where there is a guest, and it is installed by
 its own phase rather than by the extras because it does not need the stores.  The
 same install on a machine that is already running is ~maak install-vm-guest~.
 
-The extras run after =heks-setup=, because every one of them is a =maak= task
-and =maak= arrives with the Guix store it installs; if the setup did not finish
-they are skipped, with a line saying why.  The package sets and the editor ask
+The extras run after =heks-setup=, because every one of them is a =maak= task.
+A machine installed from this medium has the runner already: the medium carries
+the ~maak~ package and installs it with the rest.  If the setup did not finish -
+or the medium was built without ~maak xbps-build~ and so had no runner to give -
+they are skipped, with a line saying why.  On such a machine the runner comes
+from the recipe the checkout carries, ~packaging/void/maak/template~, or from
+Guix; [[file:installation.org][the installation page]] has both.  The package sets and the editor ask
 for the account's password again while they run, because =xbps-install= and
 =make install= both need it; the Flatpak applications install into the user
 installation and ask for nothing.  A lost person has one command: ~heks-help~
@@ -870,9 +880,37 @@ SCRIBA_LOG_LEVEL=error guix time-machine --channels=channels.scm -- shell -m man
   guile -L ./src -c '(begin (use-modules (heks-linux niri)) (display (string-join (serialize-kdl (niri-config)) "\n")))'
 #+end_src
 
+** Where the runner comes from
+
+Maak is the one program to install before this repository can do anything, and
+the machine's own manager is where it comes from: the recipe is here, one per
+target, under ~packaging/~.  Guix and Nix carry it too, and either is one
+command - they are the alternative, not the first answer, because a machine whose
+runner comes from a store is a machine whose tasks stop when the store does.
+
+| *Target*          | *Command*                                                     |
+|-------------------+---------------------------------------------------------------|
+| Void              | copy ~packaging/void/maak/template~ to ~void-packages/srcpkgs/maak/template~, then ~./xbps-src pkg maak~ in that checkout and ~sudo xbps-install --repository=hostdir/binpkgs maak~ |
+| Debian            | drop ~packaging/debian/maak/debian/~ into the release ~packaging/void/maak/template~ names, then ~dpkg-buildpackage -b -us -uc -rfakeroot~ and install the .deb it leaves |
+| openSUSE          | ~rpmbuild -bb packaging/opensuse/maak/maak.spec~, with that release's archive in ~SOURCES/~ under the name the spec's ~Source0~ gives it |
+| Guix, alternative | ~guix pull --channels=channels.scm~ then ~guix install maak~  |
+| Nix, alternative  | ~nix profile install github:jjba23/nix-jointhefreeworld#maak~ |
+
+The release every one of them builds is one file's two fields: the ~version~ and
+~checksum~ of ~packaging/void/maak/template~, and
+[[file:../packaging/README.org][the packaging page]] is what says how the
+three recipes are kept in step.  The Nix line is also the one that runs on macOS,
+where the runner and the command line tools work and the Wayland programs in this
+tree do not.
+
+What none of them is, is ~maak install-collection~: the runner is the program
+running that task, so a second copy from a package it just built would be two
+versions to keep in step.
+
 ** Install the whole thing
 
-If you already have Guix installed, the short version is:
+With the runner on the ~PATH~ and Guix for the pinned environment, the short
+version is:
 
 #+begin_src shell
 git clone https://github.com/jjba23/heks-linux.git
@@ -880,7 +918,6 @@ cd heks-linux
 
 guix pull --channels=channels.scm
 hash guix
-guix install maak
 
 # the distribution's set: Niri, Kitty, the fonts and the tools
 maak install-xbps        # on Void
@@ -910,14 +947,24 @@ a step on Void: ~uidmap~ for Guix's installer, and Niri and
 carries none of the three.  [[file:install-debian.org][The Debian page]] is the
 same install in that order, and its first step is the apt line for ~uidmap~.
 
-Bálkr, gagn, Gná, hittir, kveld, loka, Skýla and Lambdock arrive in one step too, and from this repository
+Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, Lambdock and the command line
+tools - ggg, sift, veritas, skapa, araneola, iter-vitae, lenkesamler,
+mutastructura, guile-dokgen, guile-openapi-generator and mimir - arrive in one
+step too, and from this repository
 rather than from a store: ~maak xbps-build~ (Void), ~maak deb-build~ (Debian) or
-~maak rpm-build~ (openSUSE) builds the three packages from ~packaging/~, ~maak
+~maak rpm-build~ (openSUSE) builds their packages from ~packaging/~, ~maak
 install-collection~ installs
 them with the machine's own manager, and ~maak install-lambdock~ is the same
 install plus the dock's configuration.  Heks renders their configuration; it does
 not replace their binaries, and no store has to be running for a session to
-start.
+start, or for ~sift~ to format a file.
+
+The Guile libraries those tools import - ~guile-lib~, ~guile-json~,
+~guile-fibers~, ~guile-dbi~, ~guile-gcrypt~, ~guile-config~, ~scriba~ and
+~kracht~ - are built from ~packaging/~ as well, because Void carries none of
+them.  ~maak install-collection~ asks for the ones the machine has no package of
+its own for, and leaves the rest to the distribution: two packages owning the
+same Guile module is a file conflict, not a dependency.
 
 A machine installed from the Void medium this project builds needs no separate
 step at all: the medium carries the three as packages and installs them, so the
@@ -989,11 +1036,10 @@ What is identical on both, and is most of the work:
 git clone https://github.com/jjba23/heks-linux.git
 cd heks-linux
 guix pull --channels=channels.scm          # the pin, not "latest"
-guix install maak
 maak install-xbps                          # on Void: what the distribution carries
 maak install-apt                           # on Debian: the same, in Debian's names
 maak install-zypper                        # on openSUSE: the same, in zypper's names
-maak xbps-build && maak install-collection # on Void: the collection's nine programs
+maak xbps-build && maak install-collection # on Void: the collection's programs
 maak home-reconfigure                      # every file, in one render
 #+end_src
 

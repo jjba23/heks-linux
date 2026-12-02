@@ -1,90 +1,261 @@
-#+title: A portable medium
+#+title: A medium, a stick, and a vault
 #+options: toc:nil
 
 [[file:../README.org][← Back to the README]]
 
 [[file:installation.org][Installation]] ·
-[[file:install-void.org][Void, step by step]] ·
-[[file:install-debian.org][Debian, step by step]] ·
+[[file:void-image.org][The Void medium, built]] ·
+[[file:debian-image.org][The Debian medium, built]] ·
 [[file:troubleshooting.org][When it does not work]] ·
 [[file:index.org][The manual]]
 
-A stick you can carry: the system, its desktop and your home on a USB disk or an
-external SSD, booting on somebody else's machine. This page is what the tree
-already does for you, what it does not, and the two recipes - one from the
-medium's own installer, one for a stick that has to boot both firmwares.
+Four things in this tree look like "portable", and they are not the same thing.
+Which one you want decides which recipe below you need, because they survive
+different things:
 
-*It is not persistence on the ISO.*  The medium this project builds is an
-installer: a squashfs that runs the wizard and is gone at the next reboot.
-Nothing on it is saved except on the disk you install onto. A portable system is
-an *installed* system whose disk happens to be a stick.
+| Shape                     | What it is                                              | Survives a reboot                        | Encrypted          | Made by                                    |
+|---------------------------+---------------------------------------------------------+------------------------------------------+--------------------+--------------------------------------------|
+| The medium                | a read-only squashfs of an installed system, plus the installer that writes it to a disk | nothing                    | no                 | ~maak image~                               |
+| A live stick with an overlay | the medium, plus a partition dracut keeps its changes in | the changes to the running system, nowhere else | no on Void; a LUKS partition on the Debian medium | ~rd.overlay=~ / ~persistence~ |
+| An installed system on a stick | a real Void or Debian disk that happens to be USB  | everything: packages, home, settings     | LUKS2              | ~heks-install~, or by hand                 |
+| A vault                   | one encrypted file, carried between machines and mounted where it is needed | the files inside it      | LUKS2              | ~cryptsetup~                               |
 
-** What already makes this desktop portable
+The rules that hold for all four:
 
-The work is mostly done, and it is worth knowing which parts, because they are
-the parts a hand-built system gets wrong:
+- *A stick is the most losable disk a person owns.* If it leaves the house,
+  encrypt it: the three shapes that can be encrypted all are, below.
+- *The desktop is a function of one file.* ~/.config/heks-linux/local-settings.scm~
+  names the keyboard, the clock, the host name and the palette, so a machine
+  that is wrong on the new hardware is one file and ~maak home-reconfigure~ -
+  on an installed system, on a persistent live stick, and on a vault that
+  carries that file.
+- *Booting on hardware it has never seen is a property of the build, not of the
+  stick.* The initramfs is generic (~/etc/dracut.conf.d/99-heks.conf~ says
+  ~hostonly="no"~), every filesystem is named by UUID, both firmwares are
+  written, and the firmware's own fallback path =/EFI/BOOT/BOOTX64.EFI= is what
+  a machine with no entry for this disk boots. That is
+  [[file:void-image.org][the medium's]] business and it is already done.
 
-| What | Why it matters on another machine |
-|------+-----------------------------------|
-| =/etc/fstab= is all UUIDs | the stick's partitions are not =/dev/sda= on every machine |
-| The kernel command line names the LUKS container by UUID | the same - and it is what lets the passphrase be asked on any hardware |
-| =/etc/dracut.conf.d/99-heks.conf= says =hostonly="no"= | the initramfs carries the drivers of *every* machine, not of the one that built it. This file travels in the payload, so the installed system keeps it |
-| =/EFI/BOOT/BOOTX64.EFI= is written beside the named loader | an unknown firmware has no entry for this disk; the specification's fallback path is the one it boots without asking |
-| The BIOS boot sector is written into the disk's first block | a BIOS machine needs nothing stored on the machine itself |
-| Every surface is rendered from a parameter | the desktop is a function of =~/.config/heks-linux/local-settings.scm=, so a keyboard, a clock or a host name that is wrong on the new machine is one file and =maak home-reconfigure= |
-| =linux-firmware= from Void's non-free repository | the new machine's wireless card and GPU are drivable without an install |
+* The medium is a view, not a home
 
-What does *not* travel: nothing on the machine itself. A portable system built
-this way boots on a machine that has never seen it, which is the whole test.
+The ISO this project builds is an *installer with a desktop on it*. It boots a
+squashfs, runs the wizard, and forgets everything at the next reboot - which is
+the right default: a medium that silently accumulates state is a medium that
+behaves differently the second time it is handed to somebody.
 
-** The wizard onto a stick (Void)
+What it is good for: looking at the desktop before installing it, installing it
+onto a disk (or a stick), and repairing a machine whose own system does not
+start. What it is not good for: carrying your work around. The recipes below are
+what to use instead.
 
-The medium's installer writes a disk, and a stick is a disk. Boot the medium,
-plug the stick in, and pick it:
+If a change to the running medium is worth keeping, the smallest answer is the
+overlay below - it keeps the changes without turning the medium into a machine
+you have to update.
+
+* Making the medium yours
+
+The medium is data rendered into shell: three scripts, a package list and a
+payload directory, all written to =dist/image/= by ~maak image-render~ before
+anything is built. A medium of your own is one of those five changed, and
+[[file:void-image.org::#customizing-the-medium][Customizing the medium]] is
+where each of them is named - the packages the image carries, the kernel, the
+files the payload writes, the title the boot menu shows, the keymap and locale,
+the compression, and the kernel command line the medium boots with.
+
+Two of those are what this page needs:
+
+#+begin_src shell
+  # a medium that keeps its changes, so a boot does not start with a menu edit
+  # (in a checkout: the parameter is `image-kernel-arguments' in
+  # src/heks-linux/image.scm, and this is what it renders)
+  -C "plymouth.enable=0 rd.overlay=LABEL=heks-overlay"
+
+  # a smaller medium sooner: the squashfs and the initramfs dominate the build
+  HEKS_IMAGE_SQUASHFS_COMPRESSION=gzip HEKS_IMAGE_INITRAMFS_COMPRESSION=lz4 maak image
+#+end_src
+
+Everything else on this page works on the medium as it is built - no edit, no
+rebuild.
+
+* A live stick that remembers
+:PROPERTIES:
+:CUSTOM_ID: live-persistence
+:END:
+
+The Void medium boots through dracut's =dmsquash-live=, and dracut has one switch
+for a persistent overlay: ~rd.overlay=~ - spelled ~rd.live.overlay=~ in dracut
+older than 110, which is the spelling most documentation still uses. Void ships
+dracut 112, so both work; this page writes the current one.
+
+The overlay is a *filesystem* dracut finds, and keeps whatever the running root
+filesystem changes inside. Two steps:
+
+#+begin_src shell
+  # 1. the medium onto the stick, the way it is written - it is a hybrid image,
+  #    so the same file boots BIOS and UEFI machines
+  sudo dd if=dist/image/heks-linux-<version>-live.x86_64.iso \
+          of=/dev/sdX bs=4M status=progress conv=fsync
+
+  # 2. a partition in what the ISO left free, labelled for dracut to find
+  sudo parted -s /dev/sdX unit MiB print free      # the ISO's own partition, then the gap
+  sudo parted -s /dev/sdX mkpart overlay ext4 <start> 100%
+  sudo mkfs.ext4 -L heks-overlay /dev/sdX2
+#+end_src
+
+Then boot the stick, and say where the overlay is. At the GRUB menu press ~e~ on
+the entry, append the argument to the line that starts with =linux=, and boot:
+
+#+begin_src shell
+  rd.overlay=LABEL=heks-overlay
+#+end_src
+
+From the second boot on, everything the live system writes - packages installed
+on it, files in =/etc=, the home directory of the live user - is inside that
+partition, and the squashfs stays read-only underneath. To make it the medium's
+default instead of a menu edit, build the medium with the argument baked in (see
+[[file:void-image.org::#customizing-the-medium][Customizing the medium]]).
+
+What the same switch can also say:
+
+| Argument                            | What it does                                                              |
+|-------------------------------------+---------------------------------------------------------------------------|
+| ~rd.overlay=LABEL=heks-overlay~     | the overlay is a filesystem whose label is =heks-overlay=                  |
+| ~rd.overlay=/dev/sdb2~              | the same, named by device - correct on this machine, wrong on the next one |
+| ~rd.overlay=LABEL=heks-overlay:auto~ | an overlayfs *directory* instead of a device-mapper file: the changes are plain files in the partition, which is what a person can read and copy out |
+| ~rd.overlay.reset=1~                | boot with the overlay emptied: the last resort for a live system that has been broken by its own changes, and what makes the medium new again |
+| ~rd.live.overlay.readonly=1~        | boot the state in the overlay read-only, with a temporary writable layer over it |
+| ~rd.live.ram=1~                     | copy the whole image into RAM and run from there - the stick can be removed, which is what a borrowed machine wants |
+
+Two honest limits. The overlay is *not encrypted*: dracut mounts that filesystem
+itself, and a LUKS container is not one of the things ~rd.overlay= accepts. And
+it is not an install: the medium still runs the medium's system, with its own
+live user, and no kernel upgrade of the *stick* - the running kernel is the
+ISO's. For a real system with a passphrase, see
+[[file:portable.org::#installed-on-a-stick][an installed system on a stick]].
+
+A full overlay partition does not fail gracefully - the running system starts
+refusing writes - so size it for what you install, and keep the changes you care
+about in the vault below.
+
+* The same, on the Debian medium
+:PROPERTIES:
+:CUSTOM_ID: debian-persistence
+:END:
+
+The Debian medium is a live-build image, and live-boot has its own persistence,
+older and with one thing dracut's does not have: it takes an encrypted partition.
+
+#+begin_src shell
+  # 1. the ISO onto the stick, Debian's hybrid way
+  sudo dd if=dist/image-debian/heks-linux-debian-<version>-amd64.iso \
+          of=/dev/sdX bs=4M status=progress conv=fsync
+
+  # 2. a partition labelled `persistence' after it, with live-boot's own file
+  sudo parted -s /dev/sdX unit MiB print free
+  sudo parted -s /dev/sdX mkpart persistence ext4 <start> 100%
+  sudo mkfs.ext4 -L persistence /dev/sdX2
+  sudo mount /dev/sdX2 /mnt
+  echo '/ union' | sudo tee /mnt/persistence.conf
+  sudo umount /mnt
+#+end_src
+
+=/ union= is the whole root filesystem, and the line a stick that keeps its
+packages wants; ~/home= instead keeps only the home directory, which is smaller
+and survives a system that breaks itself. Then add the word that turns it on to
+the kernel command line - the boot menu's edit key, or
+=--bootappend-live= in [[file:debian-image.org][the Debian medium's own
+configuration]] so every boot has it:
+
+#+begin_src shell
+  persistence
+#+end_src
+
+For an *encrypted* overlay, format that partition with LUKS instead - no
+filesystem on the outside - and let live-boot open it, which is what
+~persistence-encryption~ is for. The passphrase is asked at boot, before the
+system is up, and a wrong one falls back to a live session with no persistence
+rather than a machine that does not start:
+
+#+begin_src shell
+  sudo cryptsetup luksFormat /dev/sdX2          # labelled `persistence' in the partition table
+  sudo cryptsetup open /dev/sdX2 persistence
+  sudo mkfs.ext4 -L persistence /dev/mapper/persistence
+  sudo mount /dev/mapper/persistence /mnt
+  echo '/ union' | sudo tee /mnt/persistence.conf
+  sudo umount /mnt && sudo cryptsetup close persistence
+#+end_src
+
+and in the command line:
+
+#+begin_src shell
+  persistence persistence-encryption=luks
+#+end_src
+
+The rest of live-boot's switches are in =live-boot(7)=: ~persistence-read-only~
+for a stick that must not be written, ~persistence-media=removable~ so a
+persistence partition on an internal disk is ignored, ~persistence-label=~ when
+the label is yours rather than =persistence=, and ~nopersistence~ to boot a
+persistent stick for one session without its changes - which is the safe way to
+hand it to somebody else.
+
+* An installed system on a stick
+:PROPERTIES:
+:CUSTOM_ID: installed-on-a-stick
+:END:
+
+This is the shape to carry if the stick is a computer: a real installed system,
+encrypted, that boots anywhere and upgrades with ~xbps~ (or ~apt~) like a laptop.
+
+** From the medium's wizard
+
+Boot the medium, plug the stick in, and pick it - the wizard installs onto any
+disk, and a stick is a disk:
 
 #+begin_src shell
   sudo heks-install
 #+end_src
 
 - *Layout*: one disk, encrypted. The passphrase is the point of a portable
-  medium: a stick is the most losable disk a person owns, and the one most
-  likely to be plugged into a machine that is not theirs.
+  system: a stick is the disk most likely to be plugged into a machine that is
+  not yours.
 - *Mode*: UEFI or MBR, whichever the machines you carry it to boot with. One
-  install carries one firmware's loader - see the next section if it has to be
-  both.
+  install writes one firmware's loader; the next subsection is what to do when
+  it has to be both.
 - *Swap file*: *0*. A swap file is a USB stick writing itself to death, and the
-  stick will not be short of RAM in the machines it visits.
-- *Host name*: something neutral. The installer's answers land in
+  machines it visits are not short of RAM.
+- *Host name*: something neutral. The answers land in
   =~/.config/heks-linux/local-settings.scm=, and that file is what
-  =heks-render= re-reads when the stick changes hands.
+  ~heks-render~ re-reads when the stick changes hands.
 - *The extras*: the desktop arrives with the payload, so nothing here has to be
-  true of the network on the machine you install from. A stick installed with no
-  network at all boots the desktop it carries; =heks-setup= finishes the stores
-  the first time it is online.
+  true of the network you install from. The stores and the render are
+  ~heks-setup~'s, and they wait for the first network the stick meets.
 
-The installer refuses the disk the medium itself is running from, so the live
-stick cannot be the target by accident.
+The installer refuses the disk the medium is running from, so the live stick
+cannot become the target by accident - which is the mistake this layout exists
+to survive. It also means an install needs two sticks (or a VM): one medium, one
+target.
 
 Check what it wrote, which is also the answer to "will it boot elsewhere":
 
 #+begin_src shell
-  grep 'EFI loader' /var/log/heks-install.log          # UEFI: named loader and EFI/BOOT
-  grep 'boot sector and its core image' /var/log/heks-install.log   # MBR
+  grep 'EFI loader' /var/log/heks-install.log                     # UEFI: named loader and EFI/BOOT
+  grep 'boot sector and its core image' /var/log/heks-install.log # MBR
 #+end_src
 
 ** One stick, both firmwares
 
-The wizard writes one firmware's loader because it installs onto the machine it
+The wizard writes one firmware's loader because it installs for the machine it
 runs on, and a machine has one firmware. A stick that boots *both* needs a GPT
 table with an ESP for UEFI and a BIOS boot partition for BIOS, and two
-=grub-install= runs. Everything else is the guide's layout:
+~grub-install~ runs. Everything else is
+[[file:installation.org::#full-disk-encryption][the guide's layout]]:
 
-| Partition   | Size  | Filesystem     | Mount       | What it is for                  |
-|-------------+-------+----------------+-------------+---------------------------------|
-| =/dev/sdX1= | 1 GiB | vfat (EFI)     | =/boot/efi= | UEFI: the loader and its entry  |
+| Partition   | Size  | Filesystem     | Mount       | What it is for                      |
+|-------------+-------+----------------+-------------+-------------------------------------|
+| =/dev/sdX1= | 1 GiB | vfat (EFI)     | =/boot/efi= | UEFI: the loader and its entry      |
 | =/dev/sdX2= | 1 MiB | none           | -           | BIOS: GRUB's core image, unformatted |
-| =/dev/sdX3= | 1 GiB | ext4           | =/boot=     | the kernel, both firmwares      |
-| =/dev/sdX4= | rest  | LUKS2 -> BTRFS | =/=         | everything else                 |
+| =/dev/sdX3= | 1 GiB | ext4           | =/boot=     | the kernel, both firmwares          |
+| =/dev/sdX4= | rest  | LUKS2 -> BTRFS | =/=         | everything else                     |
 
 #+begin_src shell
   sudo parted -s /dev/sdX mklabel gpt
@@ -118,15 +289,14 @@ around most, where it is a few seconds at boot:
 #+end_src
 
 Both GRUB targets are packages of their own on Void - =grub-x86_64-efi= and
-=grub-i386-pc= - and the medium carries both; a machine being installed by hand
-needs both named.
+=grub-i386-pc= - and the medium carries both; a machine installed by hand needs
+both named.
 
-** Debian
+** On Debian
 
 Debian's installer writes a USB stick the same way it writes a disk, and it
 offers encrypted LVM on its first screens. Two things have to be true afterwards
-for the stick to boot elsewhere, and Debian's installer makes neither decision
-for you:
+for the stick to boot elsewhere, and Debian's installer decides neither:
 
 #+begin_src shell
   # inside the target, before the first reboot
@@ -136,71 +306,119 @@ for you:
 #+end_src
 
 =grub-efi-amd64= and =grub-pc= are the two packages those commands need. Then the
-desktop is the Debian page's, unchanged: [[file:install-debian.org][the package
-set]], [[file:install-debian.org::#debian-niri][Niri]] if the machine you build on
-has none, the prompt and the render. The result is portable for the reasons in
-the table above - Debian's fstab is by UUID too, and the tree's own
-=/etc/dracut.conf.d/= is what keeps the initramfs generic.
+desktop is [[file:install-debian.org][the Debian page's]], unchanged, and the result is portable for
+the reasons in the first table.
 
-** When it is carried to another machine
+* A vault you carry
+:PROPERTIES:
+:CUSTOM_ID: vault
+:END:
 
-- *The firmware.* With both loaders on the stick, either firmware finds it
-  without an entry: UEFI falls back to =/EFI/BOOT/BOOTX64.EFI=, BIOS boots the
-  disk's first block. If the machine has its own boot menu, picking the stick
-  there is the same thing said in one keystroke.
-- *Secure Boot.* It has to be off: GRUB on this medium is not signed, and nothing
-  in this tree enrolls a key.
-- *The keyboard, the clock and the name.* They are the answers the stick was
-  installed with. To change them on the new machine, edit
-  =~/.config/heks-linux/local-settings.scm= (=heks-linux-keyboard-layout=,
-  =heks-linux-timezone=, =heks-linux-hostname=) and run ~maak home-reconfigure~;
-  the render writes every surface again, and a new login shows them.
-- *The hardware.* =mesa-dri= draws on whatever GPU the machine has, =llvmpipe=
-  on machines with none, and the non-free repository carries the firmware the
-  wireless card wants. A card that needs a *module* the running kernel has not
-  loaded is the one case that needs a reboot, which is free.
-- *The passphrase* is asked by the initramfs before anything else - on the
-  console, because =plymouth.enable=0= is on the stick's command line. That is
-  the right default for hardware you do not know.
-- *Nothing is saved on the machines it visits.* The stick holds the system and
-  the home directory; no other disk is touched, and no state lives outside it.
-
-** Encryption on a stick, and what it costs
-
-This is the layout to choose - a portable medium is the one disk where the
-attacker is assumed to be the person who finds it. Three things to do beside
-turning it on:
+The other half of a portable setup is the one that does not want to be a system:
+one encrypted file holding the files that must travel - the repositories, the
+keys, the settings file, the notes - mounted on whatever machine you are in
+front of and unmounted when you leave. It works under the medium, under a
+persistent live stick, under an installed stick, and under somebody else's
+distribution, which is the case it exists for.
 
 #+begin_src shell
-  # keep a header backup somewhere that is not this stick
-  sudo cryptsetup luksHeaderBackup /dev/sdX4 \
-      --header-backup-file heks-luks-header.img
-  # a second passphrase, for the person who would have to recover it
-  sudo cryptsetup luksAddKey /dev/sdX4
-  # what the KDF cost is, after the fact
-  sudo cryptsetup luksDump /dev/sdX4 | grep -E 'PBKDF|Memory|Threads'
+  # 1. once: a sparse file of the size you want, formatted with LUKS2
+  truncate -s 8G ~/heks-vault.img
+  sudo cryptsetup luksFormat --type luks2 ~/heks-vault.img
+  sudo cryptsetup open ~/heks-vault.img heks-vault
+  sudo mkfs.ext4 -L heks-vault /dev/mapper/heks-vault
+  sudo cryptsetup close heks-vault
+
+  # 2. every time: open it, work in it, close it
+  sudo cryptsetup open ~/heks-vault.img heks-vault
+  sudo mount -o noatime /dev/mapper/heks-vault ~/Vault
+  # ... work ...
+  sudo umount ~/Vault && sudo cryptsetup close heks-vault
 #+end_src
 
-The costs are the ones a stick always has:
+A file is the shape to choose over a partition: it is copied, backed up and
+carried like any other file, it grows with ~truncate~ and ~resize2fs~, and on a
+stick it is one more file in a filesystem you already trusted. What it cannot do
+is be mounted by a user without root - so the machine you carry it to has to let
+you run ~sudo~, which is the assumption the rest of this page makes too.
 
-- *Endurance.* Flash rewrites are finite, and a swap file is the fastest way to
-  spend them - answer 0 to the swap question and the desktop runs without one.
-- *Speed.* A USB 3 stick is a slow disk and a USB 2 one is slower than that. The
-  first boot of the desktop is the slowest minute the system has: the render
-  writes every configuration file once, and after that they are files on disk.
-- *=discard=.* It is not enabled, and most sticks ignore it: the controller
-  spreads writes over the whole device whether or not it is told to.
-- *A lost passphrase is a lost stick.* There is no recovery path in this layout
-  beyond a keyslot you added and the header backup you kept elsewhere.
-
-** The short version
+Two things to do beside it, once:
 
 #+begin_src shell
-  # 1. from the medium, onto the stick
-  sudo heks-install            # the stick, encrypted, swap 0, a neutral host name
-  # 2. if it has to boot BIOS too, add the BIOS boot partition and:
-  #    grub-install --target=i386-pc /dev/sdX   (inside the chroot)
-  # 3. on another machine: pick the stick in the firmware's boot menu
-  # 4. and when its keyboard, clock or name is wrong:
+  # the header is the part that can be lost: keep a copy off this stick
+  sudo cryptsetup luksHeaderBackup ~/heks-vault.img \
+      --header-backup-file heks-vault-header.img
+  # a second passphrase, for the person who would have to open it without you
+  sudo cryptsetup luksAddKey ~/heks-vault.img
+#+end_src
+
+A vault that holds the settings file is what makes a machine *yours* in one
+mount: =~/.config/heks-linux/local-settings.scm= in it, symlinked into place on
+the machine you are visiting, and ~maak home-reconfigure~ renders that machine's
+desktop with your keyboard, clock and palette.
+
+* When it is carried to another machine
+
+- *The firmware.* With both loaders on the stick, either firmware finds it with
+  no entry: UEFI falls back to =/EFI/BOOT/BOOTX64.EFI=, BIOS boots the disk's
+  first block. If the machine has its own boot menu, picking the stick there is
+  the same thing in one keystroke.
+- *Secure Boot.* It has to be off: GRUB here is not signed, and nothing in this
+  tree enrolls a key.
+- *The keyboard, the clock and the name.* They are the answers the stick was
+  installed with. Edit =~/.config/heks-linux/local-settings.scm=
+  (=heks-linux-keyboard-layout=, =heks-linux-timezone=, =heks-linux-hostname=)
+  and run ~maak home-reconfigure~; the render writes every surface again, and the
+  next login shows them.
+- *The hardware.* =mesa-dri= draws on whatever GPU the machine has, =llvmpipe= on
+  machines with none, and the non-free repository carries the firmware a wireless
+  card wants. A card that needs a *module* the running kernel has not loaded is
+  the one case that needs a reboot, which is free.
+- *The passphrase* is asked by the initramfs before anything else - on the
+  console, because =plymouth.enable=0= is on the command line. That is the right
+  default for hardware you do not know; a machine you trust gets
+  =splash= and the theme back instead.
+- *Nothing is written outside the stick.* No other disk is touched, and no state
+  lives anywhere else - which is also true of the live stick with its overlay,
+  and of the vault.
+
+* What a stick costs
+:PROPERTIES:
+:CUSTOM_ID: stick-costs
+:END:
+
+The costs are the ones a stick always has, and they are worth knowing before it
+is the only copy of anything:
+
+- *Endurance.* Flash rewrites are finite. A swap file and a persistent overlay
+  are the two fastest ways to spend them; the overlay is the one that earns it.
+- *Speed.* A USB 3 stick is a slow disk and a USB 2 one is slower than that. The
+  slowest minute an installed stick has is its first boot - the render writes
+  every configuration file once - and after that they are files.
+- *=discard=.* Not enabled, and most sticks ignore it: the controller spreads
+  writes whether or not it is told to.
+- *A full overlay* on a live stick does not fail gracefully; on an installed
+  system a full disk is a full disk, with the warning that comes with it.
+- *A lost passphrase is a lost stick.* There is no recovery path beyond a keyslot
+  you added and a header backup you kept elsewhere.
+
+* The short version
+
+#+begin_src shell
+  # the medium, built and written to a stick
+  maak image
+  sudo dd if=dist/image/heks-linux-<version>-live.x86_64.iso of=/dev/sdX bs=4M status=progress conv=fsync
+
+  # ... and made to remember, if that is what you want from it
+  sudo parted -s /dev/sdX mkpart overlay ext4 <start> 100% && sudo mkfs.ext4 -L heks-overlay /dev/sdX2
+  #   at the boot menu: rd.overlay=LABEL=heks-overlay   (or bake it in, see void-image.org)
+
+  # ... or installed onto a second stick, encrypted, booting both firmwares
+  sudo heks-install            # the stick; layout encrypted, swap 0, a neutral host name
+
+  # ... and a vault for the files that have to travel anyway
+  sudo cryptsetup open ~/heks-vault.img heks-vault && sudo mount /dev/mapper/heks-vault ~/Vault
+
+  # on the machine it visits: the stick in the boot menu, and for what is wrong
   $EDITOR ~/.config/heks-linux/local-settings.scm && maak home-reconfigure
 #+end_src

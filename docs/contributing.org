@@ -31,17 +31,22 @@ The repository is self-contained: everything needed to build, test, and
 document is in ~manifest.scm~.
 
 #+begin_src shell
-# 1. clone
+# 1. the task runner and Guile - the machine's own manager first: the recipes are in
+#    packaging/, one per target (xbps-src pkg maak, dpkg-buildpackage, rpmbuild), and
+#    Guile is the distribution's (guile on Void, guile-3.0 on Debian).  Two stores
+#    carry the runner too, which is one command - and the Nix one is also how a
+#    macOS contributor gets it:
+guix install maak guile     # Guix, after step 3 pulled its channels
+# nix profile install github:jjba23/nix-jointhefreeworld#maak   # Nix, Linux and macOS
+
+# 2. clone
 git clone https://github.com/jjba23/heks-linux.git
 cd heks-linux
 
-# 2. load the pinned channel set (this is the lock file)
+# 3. load the pinned channel set (this is the lock file)
 guix pull --channels=channels.scm
 hash guix
 sudo sv restart guix-daemon
-
-# 3. the task runner and Guile
-guix install maak guile
 
 # 4. enter the project environment
 guix shell -m manifest.scm

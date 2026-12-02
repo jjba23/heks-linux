@@ -89,21 +89,32 @@ manifest and the audit inspect — and the surface table below draws it.
 
 ** Ten minutes to a desk
 
-Heks provisions a session on a machine you already run. On
-[[https://voidlinux.org/][Void]] with [[https://guix.gnu.org/][Guix]] installed,
-the whole path is seven lines:
+Heks provisions a session on a machine you already run.  One program is needed
+before the repository can do anything, and it is the runner: Maak.  It comes from
+the machine's own manager like everything else - the recipe is in this
+repository, ~packaging/void/maak/template~ on Void, ~packaging/debian/maak/~ on
+Debian, ~packaging/opensuse/maak/~ on openSUSE - and
+[[file:docs/installation.org][the installation page]] has the command for each
+target.  Two stores carry it as well, for a machine that would rather not build
+it: [[https://guix.gnu.org/][Guix]] (~guix install maak~, from the pinned
+channel) and [[https://nixos.org/][Nix]]
+(~nix profile install github:jjba23/nix-jointhefreeworld#maak~, which is also how
+the runner and the command line tools reach macOS - the Wayland programs in this
+tree are Linux's).
+
+With the runner on the ~PATH~, on [[https://voidlinux.org/][Void]] with
+[[https://guix.gnu.org/][Guix]] installed, the whole path is six lines:
 
 #+begin_src shell
 git clone https://github.com/jjba23/heks-linux.git
 cd heks-linux
 guix pull --channels=channels.scm          # the pin, not "latest"
-guix install maak
 maak install-xbps                          # what the distribution carries
-maak xbps-build && maak install-collection # shell, dock, reference - from packages
+maak xbps-build && maak install-collection # shell, dock, tools - from packages
 maak home-reconfigure                      # render every file, start what is idle
 #+end_src
 
-On [[https://www.debian.org/][Debian]] the same seven lines carry two words: the
+On [[https://www.debian.org/][Debian]] the same six lines carry two words: the
 package step is ~maak install-apt~ and the programs step is ~maak deb-build~,
 and everything under them - the channels, the shell, the dock, the render - is
 the file it is on Void.  Debian spells a few names differently (~fd-find~ for
@@ -133,9 +144,12 @@ install uidmap~ has run.  Neither is a step on Void.
 
 Nix appears nowhere in those lines, and that is the point: the desktop's
 programs are packages this repository builds from the recipes under
-~packaging/~, so a session that draws with them needs no store running.
-[[https://nixos.org/][Nix]] is what the development tooling comes from, when you
-want it.
+~packaging/~, so a session that draws with them needs no store running.  The
+runner is the one program the lines do not install, because it is the one you
+installed first - from the machine's own manager where the recipe fits, from Guix
+or from Nix where it does not -
+[[https://nixos.org/][Nix]] is otherwise what the development tooling comes from,
+when you want it.
 
 Log out, pick the Heks session from the prompt, log back in. Nothing else is
 required: every surface that was written watches its own file and reloads
@@ -495,7 +509,7 @@ reading order for the three kinds of reader.
 | [[file:docs/installation.org][Installation]] | Requirements, the ways in, the quick start, encryption, the live medium |
 | [[file:docs/install-void.org][Installing on Void]] | The Void install by hand, step by step, with what to check after each |
 | [[file:docs/install-debian.org][Installing on Debian]] | The same install in Debian's own words: apt, systemd, and what Debian does not carry |
-| [[file:docs/portable.org][A portable medium]] | The system on a USB disk: what travels, one stick that boots both firmwares, and what to change when it changes hands |
+| [[file:docs/portable.org][A medium, a stick, and a vault]] | What travels and what does not: a live stick that keeps its changes, an encrypted system on a USB disk, a vault of files, and the recipes for each |
 | [[file:docs/commands.org][The command deck]] | Every Maak task, what it does and when to reach for it |
 | [[file:docs/how-it-works.org][How Heks works]] | The renderer, the surfaces, the task graph and the write path |
 | [[file:docs/configuration.org][Configuration and customization]] | Parameters, per-machine overrides, worked examples and font rendering |

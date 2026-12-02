@@ -6,13 +6,13 @@
 * The manual
 
 The [[file:../README.org][README]] is the front door: what Heks is, what it looks
-like, and the seven lines that install it. These pages are everything after
+like, and the short path that installs it. These pages are everything after
 that. Each one owns a subject and is written to be read alone — no page assumes
 you have read its neighbour — so the table below is a map rather than a reading
 order, and the three routes under it are the orders that do exist.
 
 *Start here:* [[file:installation.org][Installation]] is the whole path — the
-requirements, the seven lines, full-disk encryption and the live medium — and
+requirements, the short path, full-disk encryption and the live medium — and
 the step-by-step pages are [[file:install-void.org][Void]] and
 [[file:install-debian.org][Debian]].
 
@@ -30,7 +30,7 @@ with ~maak deploy~.
 | [[file:installation.org][Installation]] | What it needs, the ways in, the quick start, full-disk encryption, the live medium and its questions |
 | [[file:install-void.org][Installing on Void]] | The Void install by hand, step by step: xbps, runit, greetd, the logs |
 | [[file:install-debian.org][Installing on Debian]] | The same install in Debian's own words: apt, systemd, and what Debian does not carry |
-| [[file:portable.org][A portable medium]] | The system on a USB disk: what already travels, the wizard onto a stick, one stick that boots both firmwares, and what to change on the machine it visits |
+| [[file:portable.org][A medium, a stick, and a vault]] | The four portable shapes and what each survives: a live stick that keeps its changes, an encrypted system on a USB disk, a vault of files, and the recipe for each |
 | [[file:commands.org][The command deck]] | Every Maak task, grouped by the moment you reach for it |
 | [[file:how-it-works.org][How Heks works]] | How a parameter becomes a file: the renderer, the write path, the overrides, the task graph |
 | [[file:configuration.org][Configuration and customization]] | The parameters, per-machine overrides, profiles, and worked examples for each surface |
@@ -73,7 +73,7 @@ with ~maak deploy~.
 ** Three reading orders
 
 *The first hour.* Read [[file:installation.org][Installation]]'s quick start,
-run the seven lines, then keep [[file:commands.org][The command deck]] open
+run the lines, then keep [[file:commands.org][The command deck]] open
 beside the machine. When a chord surprises you,
 [[file:keybindings.org][Keybindings]] is the table it came from. Do not read the
 rest first: the manual is long, and the desktop is faster to understand by

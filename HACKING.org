@@ -265,8 +265,12 @@ The repository is self-contained: everything needed to build, test and document
 is in ~manifest.scm~.
 
 #+begin_src shell
-# 1. the task runner itself
-guix install maak guile
+# 1. the task runner itself - the machine's own manager first: the recipes are in
+#    packaging/, one per target (xbps-src pkg maak, dpkg-buildpackage, rpmbuild), and
+#    Guile is the distribution's.  Two stores carry it too, and one of them is the way
+#    onto macOS:
+guix install maak guile     # Guix, after step 3 pulled its channels
+# nix profile install github:jjba23/nix-jointhefreeworld#maak   # Nix, Linux and macOS
 
 # 2. clone
 git clone https://github.com/jjba23/heks-linux.git
