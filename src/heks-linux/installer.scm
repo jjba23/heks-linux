@@ -693,7 +693,7 @@ command -v dialog >/dev/null 2>&1 || ui=plain
 # wizard that answers \"how much longer\" before it is asked is one a person
 # finishes rather than one they abandon.  A question added without a line here is
 # a screen somebody notices, not a count that quietly lies.
-questions='layout mode disk partitions network passphrase swap timezone
+questions='accessibility layout mode disk partitions network passphrase swap timezone
 locale keymap identity admin rootpass extras guest summary'
 ask_total=0
 for asked in $questions; do
@@ -720,9 +720,14 @@ if [ -r <theme> ]; then
     export DIALOGRC
 fi
 
+# One line at the foot of every boxed screen: the buttons are dialog's, and what
+# a person cannot see is that Tab moves and Escape leaves.
+keys_hint='Tab = move   Enter = take it   Esc = leave'
+
 ui_msg() {
     if [ \"$ui\" = dialog ]; then
-        dialog --stdout --backtitle \"$backtitle\" --title 'Heks GNU/Linux' --msgbox \"$1\" 0 0
+        dialog --stdout --backtitle \"$backtitle\" --title 'Heks GNU/Linux' \\
+            --hline \"$keys_hint\" --msgbox \"$1\" 0 0
     else
         printf '\\n%s\\n\\n' \"$1\"
         read -r -p 'press enter to continue ' _ || true
@@ -733,7 +738,8 @@ ui_msg() {
 ui_yesno() {
     local prompt=\"$1\" title=\"${2:-Heks GNU/Linux}\"
     if [ \"$ui\" = dialog ]; then
-        dialog --backtitle \"$backtitle\" --title \"$title\" --yesno \"$prompt\" 0 0
+        dialog --backtitle \"$backtitle\" --title \"$title\" \\
+            --hline \"$keys_hint\" --yesno \"$prompt\" 0 0
     else
         local answer
         read -r -p \"$prompt [y/N] \" answer || return 1
@@ -754,7 +760,8 @@ ui_menu() {
     # scrolls.
     rows=$(( $# / 2 ))
     if [ \"$ui\" = dialog ]; then
-        dialog --stdout --backtitle \"$backtitle\" --title \"$title\" --menu \"$prompt\" 0 0 \"$rows\" \"$@\"
+        dialog --stdout --backtitle \"$backtitle\" --title \"$title\" \\
+            --hline \"$keys_hint\" --menu \"$prompt\" 0 0 \"$rows\" \"$@\"
     else
         local tag label choice
         # The questions go to stderr and only the answer to stdout: this is
@@ -778,7 +785,8 @@ ui_checklist() {
     shift 2
     lines=$(( $# / 3 ))
     if [ \"$ui\" = dialog ]; then
-        dialog --stdout --backtitle \"$backtitle\" --title \"$title\" --checklist \"$prompt\" 0 0 \"$lines\" \"$@\"
+        dialog --stdout --backtitle \"$backtitle\" --title \"$title\" \\
+            --hline \"$keys_hint\" --checklist \"$prompt\" 0 0 \"$lines\" \"$@\"
     else
         local tag label state defaults='' chosen=''
         printf '\\n%s\\n%s\\n\\n' \"$title\" \"$prompt\" >&2
@@ -799,14 +807,17 @@ ui_checklist() {
 # input TITLE PROMPT DEFAULT: the answer on stdout.
 ui_input() {
     if [ \"$ui\" = dialog ]; then
-        dialog --stdout --backtitle \"$backtitle\" --title \"$1\" --inputbox \"$2\" 0 0 \"$3\"
+        dialog --stdout --backtitle \"$backtitle\" --title \"$1\" \\
+            --hline \"$keys_hint\" --inputbox \"$2\" 0 0 \"$3\"
     else
         local answer
         # The title first, as dialog draws it: a medium without dialog still says
-        # which question this is and how many are left.
+        # which question this is and how many are left.  An empty line is the
+        # default, and it says so: a plain screen has no button to read that from.
         printf '\\n%s\\n' \"$1\" >&2
         printf '\\n%s\\n' \"$2\" >&2
-        read -r -p \"[$3] \" answer || return 1
+        printf '(empty line keeps it: %s)\\n' \"$3\" >&2
+        read -r -p '> ' answer || return 1
         printf '%s\\n' \"${answer:-$3}\"
     fi
 }
@@ -814,7 +825,8 @@ ui_input() {
 # password TITLE PROMPT: the answer on stdout, never echoed.
 ui_password() {
     if [ \"$ui\" = dialog ]; then
-        dialog --stdout --insecure --backtitle \"$backtitle\" --title \"$1\" --passwordbox \"$2\" 0 0
+        dialog --stdout --insecure --backtitle \"$backtitle\" --title \"$1\" \\
+            --hline \"$keys_hint\" --passwordbox \"$2\" 0 0
     else
         local answer
         read -r -s -p \"$2 \" answer || return 1
@@ -1130,6 +1142,61 @@ home=''
 
 # The first screen is not a question: it says what this is, what it will do and
 # what it cannot undo.
+# --- how the screens are drawn ------------------------------------------------
+# A wizard is read before it is answered, and a frame of coloured glyphs is not
+# what everybody reads best: a screen reader reads a line of text with nothing
+# drawn around it, and a low-vision reader reads white on black better than green.
+# Both answers are asked before anything else, neither changes what is installed,
+# and the answer is kept beside the log so an install that stopped and is started
+# again is read the same way.
+ui_prefs=\"${LOG%/*}/heks-install-ui\"
+plain_screens=0
+contrast_screens=0
+on_off() {
+    if [ \"$1\" = 1 ]; then printf 'on'; else printf 'off'; fi
+}
+read_ui_prefs() {
+    [ -r \"$ui_prefs\" ] || return 0
+    if grep -qx plain \"$ui_prefs\" 2>/dev/null; then plain_screens=1; fi
+    if grep -qx contrast \"$ui_prefs\" 2>/dev/null; then contrast_screens=1; fi
+    return 0
+}
+apply_accessibility() {
+    if [ \"$plain_screens\" = 1 ]; then
+        ui=plain
+    fi
+    if [ \"$contrast_screens\" = 1 ] && [ -r <theme_contrast> ]; then
+        DIALOGRC=<theme_contrast>
+        export DIALOGRC
+    fi
+    install -d -m 755 \"${ui_prefs%/*}\"
+    : > \"$ui_prefs\"
+    if [ \"$plain_screens\" = 1 ]; then printf 'plain\\n' >> \"$ui_prefs\"; fi
+    if [ \"$contrast_screens\" = 1 ]; then printf 'contrast\\n' >> \"$ui_prefs\"; fi
+    if [ \"$ui\" = plain ]; then
+        log 'the screens are plain text, one line per question'
+    else
+        log 'the screens are boxed'
+    fi
+    if [ \"$contrast_screens\" = 1 ]; then
+        log 'high contrast is on: white ink on black, no colour'
+    fi
+}
+
+ask_accessibility() {
+    local chosen
+    read_ui_prefs
+    screen 'The screens'
+    chosen=\"$(ui_checklist \"$screen_title\" \\
+        'How should these screens be drawn?  Nothing here changes what is installed.' \\
+        plain 'Plain text: one line per question, no boxes' \"$(on_off \"$plain_screens\")\" \\
+        contrast 'High contrast: white ink on black' \\
+        \"$(on_off \"$contrast_screens\")\")\" || cancel
+    case \" $chosen \" in *\" plain \"*) plain_screens=1 ;; *) plain_screens=0 ;; esac
+    case \" $chosen \" in *\" contrast \"*) contrast_screens=1 ;; *) contrast_screens=0 ;; esac
+    apply_accessibility
+}
+
 ask_welcome() {
     ui_msg \"Welcome to Heks GNU/Linux.
 
@@ -2358,6 +2425,7 @@ fi
 # One program, one way in: the answers are asked in the order the questions list
 # names, and the work follows them.  Nothing above this line touches a disk.
 main() {
+ask_accessibility
 ask_welcome
 # The questions are asked again if the plan is changed at the last screen, and
 # every one of them keeps the answer it gave as its default: going back to fix a

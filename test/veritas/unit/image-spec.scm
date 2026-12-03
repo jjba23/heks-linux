@@ -1405,6 +1405,18 @@ word somebody will build on."
             #:name "And is a whole theme, which is what dialog requires")
           (assert-true (contains? (image-dialog-theme) "(GREEN,BLACK")
             #:name "Green on the dark, as the medium's console is drawn")
+          ;; The same theme again, in white on black and without a shadow: the
+          ;; arc from green to white is not decoration for a person who cannot
+          ;; separate the two, and the wizard asks which one to use before it
+          ;; asks anything else.
+          (assert-true (file-exists? (format #f "~a/root~a/~a" directory
+                                             (image-share-dir)
+                                             (image-dialog-theme-contrast-filename)))
+            #:name "The high-contrast theme travels too")
+          (assert-true (contains? (image-dialog-theme-contrast) "(WHITE,BLACK")
+            #:name "And it is white on black")
+          (assert-true (contains? (image-dialog-theme-contrast) "use_shadow = OFF")
+            #:name "With no shadow to blur the frame")
           (assert-true (contains? (format #f "~a" (image-live-gui-menu))
                                   (format #f "~a/~a" (image-share-dir)
                                           (image-dialog-theme-filename)))

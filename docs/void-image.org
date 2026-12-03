@@ -212,6 +212,7 @@ before anything is downloaded:
 | =root/etc/runit/core-services/11-heks-elogind.sh= | leaves elogind one starter   |
 | =root/…/heks-render=    | renders the desktop's files again, on demand                   |
 | =root/usr/local/share/heks-linux/dialogrc= | the colour every wizard screen is drawn with    |
+| =root/usr/local/share/heks-linux/dialogrc-contrast= | the same screens in white on black, for the accessibility choice |
 | =root/…/heks-setup=     | builds the two stores and renders the desktop, once            |
 | =root/…/heks-snapshot=  | the snapshots of the root subvolume, and their cleanup         |
 | =root/etc/sv/heks-snapshot/run= | the service that takes one a day and cleans up after it |
@@ -653,7 +654,11 @@ ink on a dark console with a warm title, because the first thing this system
 shows anybody should look like the system: =heks-install= and the medium's
 window both point =dialog= at =/usr/local/share/heks-linux/dialogrc=, the file
 the installed system keeps as well, and a medium that somehow lacks it draws
-=dialog='s own cyan and installs all the same.  The graphical prompt,
+=dialog='s own cyan and installs all the same.  The same screens can be drawn
+plain - no boxes, one line per question - or white on black, and the wizard asks
+before it asks anything else: =dialogrc-contrast= is the second theme, and the
+plain path is the one it already takes on a machine with no =dialog= at all.
+The graphical prompt,
 =greetd=, is deliberately *not* started on it: it would want the console the
 installer draws on, and a session over a desktop that has not been rendered yet
 is a black screen with a login box on it.

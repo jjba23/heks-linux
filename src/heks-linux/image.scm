@@ -131,6 +131,8 @@
             install-image-home!
             image-dialog-theme-filename
             image-dialog-theme
+            image-dialog-theme-contrast-filename
+            image-dialog-theme-contrast
             image-services
             image-live-excluded-services
             image-live-services
@@ -350,6 +352,13 @@ hostonly=\"~a\"
 ;; screen, before anything has been written anywhere.
 (define image-dialog-theme-filename
   (make-parameter "dialogrc"))
+
+;; The same theme in white on black, for the wizard's high-contrast screen
+;; choice.  A second file rather than a switch inside the first: dialog reads one
+;; file per run, and a person who needs this needs it for every screen of the
+;; install, including the one that asks.
+(define image-dialog-theme-contrast-filename
+  (make-parameter "dialogrc-contrast"))
 
 ;; The greeter's file is rendered twice because it is read from two places:
 ;; mklive.sh copies the payload's /etc/greetd for the live medium, which boots
@@ -2230,6 +2239,62 @@ gauge_color = (YELLOW,BLACK,ON)
 border2_color = (GREEN,BLACK,OFF)
 ")
 
+(define (image-dialog-theme-contrast)
+  "Return the same theme in white on black, with no shadow.
+
+What changes is what a reader who cannot separate green from yellow needs: the
+ink is pure white and the frame is white too, the selected row is the inverse
+(black on white) rather than a second hue, and the shadow is off so the edge of
+a box is a line rather than a gradient.  Every key of the green theme is here:
+dialog refuses a whole file over one unknown name, and a file missing a key is a
+file that draws that part of the screen in dialog's own colours."
+  "# Heks GNU/Linux: white ink on black, no colour and no shadow.
+#
+# Read by dialog when DIALOGRC names it.  The wizard asks which of its two themes
+# to draw with before it asks anything else; this is the answer for a reader who
+# needs contrast rather than a palette.
+use_shadow = OFF
+use_colors = ON
+screen_color = (WHITE,BLACK,OFF)
+shadow_color = (BLACK,BLACK,OFF)
+dialog_color = (WHITE,BLACK,OFF)
+title_color = (WHITE,BLACK,ON)
+border_color = (WHITE,BLACK,ON)
+button_active_color = (BLACK,WHITE,ON)
+button_inactive_color = (WHITE,BLACK,OFF)
+button_key_active_color = (BLACK,WHITE,ON)
+button_key_inactive_color = (WHITE,BLACK,OFF)
+button_label_active_color = (BLACK,WHITE,ON)
+button_label_inactive_color = (WHITE,BLACK,OFF)
+inputbox_color = (WHITE,BLACK,OFF)
+inputbox_border_color = (WHITE,BLACK,ON)
+inputbox_border2_color = (WHITE,BLACK,OFF)
+searchbox_color = (WHITE,BLACK,OFF)
+searchbox_title_color = (WHITE,BLACK,ON)
+searchbox_border_color = (WHITE,BLACK,ON)
+searchbox_border2_color = (WHITE,BLACK,OFF)
+position_indicator_color = (WHITE,BLACK,ON)
+menubox_color = (WHITE,BLACK,OFF)
+menubox_border_color = (WHITE,BLACK,ON)
+menubox_border2_color = (WHITE,BLACK,OFF)
+item_color = (WHITE,BLACK,OFF)
+item_selected_color = (BLACK,WHITE,ON)
+tag_color = (WHITE,BLACK,OFF)
+tag_selected_color = (BLACK,WHITE,ON)
+tag_key_color = (WHITE,BLACK,OFF)
+tag_key_selected_color = (BLACK,WHITE,ON)
+check_color = (WHITE,BLACK,OFF)
+check_selected_color = (BLACK,WHITE,ON)
+uarrow_color = (WHITE,BLACK,ON)
+darrow_color = (WHITE,BLACK,ON)
+itemhelp_color = (WHITE,BLACK,OFF)
+form_active_text_color = (BLACK,WHITE,ON)
+form_text_color = (WHITE,BLACK,OFF)
+form_item_readonly_color = (WHITE,BLACK,OFF)
+gauge_color = (WHITE,BLACK,ON)
+border2_color = (WHITE,BLACK,OFF)
+")
+
 (define image-setup-filename
   (make-parameter "heks-setup"))
 
@@ -3256,6 +3321,12 @@ exec /usr/local/lib/heks-linux/~a \"$@\"
   (install-config-file! #:name (image-dialog-theme-filename)
                         #:dir (format #f "~a/root~a" dir (image-share-dir))
                         #:contents (image-dialog-theme)
+                        #:perms 420)
+  ;; The same theme in white on black: the wizard's first question offers it, so
+  ;; it has to travel beside the one it is an alternative to.
+  (install-config-file! #:name (image-dialog-theme-contrast-filename)
+                        #:dir (format #f "~a/root~a" dir (image-share-dir))
+                        #:contents (image-dialog-theme-contrast)
                         #:perms 420)
   (install-config-file! #:name (image-help-filename)
                         #:dir (format #f "~a/root/usr/local/bin" dir)

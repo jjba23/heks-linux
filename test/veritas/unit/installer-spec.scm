@@ -1678,7 +1678,43 @@ printf 'guest=[%s]\\n' \"${guest:-}\"~%"
         (assert-true (contains? wizard "elapsed()")
           #:name "There is one way to say a duration")
         (assert-true (contains? wizard "phase $steps")
-          #:name "And the phase banner carries it")))))
+          #:name "And the phase banner carries it")))
+
+    (test "The Screens Can Be Made Readable Before Anything Else Is Asked"
+      ;; A wizard is read before it is answered, and not everybody reads a box
+      ;; of coloured glyphs the same way: a screen reader reads a line better
+      ;; than a frame, and a low-vision reader reads white on black better than
+      ;; green on black.  So the first screen after the welcome is how to draw
+      ;; the rest, it changes nothing about what is installed, and the answer is
+      ;; kept beside the log so a re-run starts the way the last one was read.
+      (let ((wizard (script)))
+        (assert-true (contains? wizard "ask_accessibility")
+          #:name "There is a question for it")
+        (assert-true (contains? wizard "plain 'Plain text")
+          #:name "Plain text screens are one of the answers")
+        (assert-true (contains? wizard "contrast 'High contrast")
+          #:name "And high contrast is the other")
+        (assert-true (contains? wizard "heks-install-ui")
+          #:name "The answer is kept for the next run")
+        (assert-true (< (string-contains wizard "ask_accessibility\nask_welcome")
+                        (string-contains wizard "ask_mode\nask_layout"))
+          #:name "Asked before the wizard, not after it")))
+
+    (test "Every Boxed Screen Says What The Keys Do"
+      ;; The buttons are drawn by dialog; what a person cannot see is that Tab
+      ;; moves and Escape leaves.  One line at the foot of every screen says it,
+      ;; in the same place on each of them.
+      (let ((wizard (script)))
+        (assert-equal #:expect 6
+          #:got (count-with wizard "--hline")
+          #:name "Each of the six screens carries the line")
+        (assert-true (contains? wizard "Esc = leave")
+          #:name "And the line says how to get out of one")))
+
+    (test "The Plain Screens Say Where You Are And How To Take The Default"
+      (let ((wizard (script)))
+        (assert-true (contains? wizard "empty line keeps it")
+          #:name "An input says that an empty line keeps the default")))))
 
 (define (spec)
   ;; Both installs run before the suite, in this process rather than inside a
