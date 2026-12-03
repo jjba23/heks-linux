@@ -23,7 +23,12 @@
   #:use-module (heks-linux update)
   #:use-module (heks-linux pins)
   #:use-module (srfi srfi-1)
+  #:use-module (srfi srfi-13)
   #:export (spec))
+
+(define (contains? text fragment)
+  "Return @code{#t} when @var{text} has @var{fragment} in it."
+  (not (eq? #f (string-contains text fragment))))
 
 (define scratch-dir
   (format #f "/tmp/heks-updates-spec-~a" (getpid)))
@@ -49,11 +54,11 @@
 
 (define (manager-table-suite)
   (suite "The manager table"
-    (test "Six Managers, Each Named Once"
+    (test "Seven Sources, Each Named Once"
       (let ((names (map manager-name update-managers)))
-        (assert-equal #:expect 6
+        (assert-equal #:expect 7
           #:got (length names)
-          #:name "The machine is updated from six sources")
+          #:name "The machine is updated from seven sources")
         (assert-equal #:expect (length names)
           #:got (length (delete-duplicates names))
           #:name "Two entries for one manager is one entry too many")))
@@ -67,10 +72,40 @@
     (test "The Order Is Stable"
       ;; xbps first because it is the path, and apt beside the other
       ;; distribution manager: a machine has one of the two, and the other is
-      ;; skipped for want of its program.
-      (assert-equal #:expect '(xbps zypper apt flatpak nix guix)
+      ;; skipped for want of its program.  The editor is last because it is not a
+      ;; package manager: it is one program built from its own branch.
+      (assert-equal #:expect '(xbps zypper apt flatpak nix guix emacs)
         #:got (map manager-name update-managers)
-        #:name "The table is read top to bottom, not raced"))))
+        #:name "The table is read top to bottom, not raced"))
+    (test "The Editor Is Updated From Its Own Tree"
+      ;; The editor is master's, built by the recipe the medium ran, so an update
+      ;; is a fetch and a recompile of the tree that recipe left behind - and the
+      ;; check is what says whether there is anything to recompile.
+      (let ((entry (find (lambda (manager)
+                           (eq? 'emacs (manager-name manager)))
+                         update-managers)))
+        (assert-true (if entry #t #f)
+          #:name "The editor is in the table")
+        (assert-true (and entry (contains? (manager-label entry) "master"))
+          #:name "And its label says which branch it follows")
+        (assert-true (and entry
+                          (any (lambda (argv)
+                                 (contains? (string-join argv " ")
+                                            "heks-emacs-build rebuild"))
+                               (manager-commands entry)))
+          #:name "The update is the build script's rebuild")
+        (assert-true (and entry
+                          (any (lambda (argv)
+                                 (contains? (string-join argv " ")
+                                            "HEAD..FETCH_HEAD"))
+                               (manager-check entry)))
+          #:name "And the check asks the tree what master has that it does not")
+        (assert-true (and entry
+                          (any (lambda (argv)
+                                 (contains? (string-join argv " ")
+                                            "no build tree"))
+                               (manager-check entry)))
+          #:name "A machine whose editor came from the medium is told so, not a git error")))))
 
 (define (channel-reader-suite)
   (suite "Channel pins"

@@ -76,6 +76,27 @@ manager and is reported, while the others carry on.  @var{programs} is what has 
 exist on @env{PATH} for the manager to be attempted at all."
   (%manager name label programs check commands root?))
 
+(define (emacs-check-shell)
+  "Return the shell that says what master has that the built editor does not.
+
+The editor's recipe fetches @code{master} into the tree it built from and resets
+it there, so the check is the same fetch without the reset: the commits the tree
+is behind.  A machine whose @file{/usr/local} came from the medium and never built
+one has no tree, and that is an answer too - it says where the editor came from
+rather than printing a git error where a version belongs.
+
+Everything here is a constant; @var{dir} is the recipe's own build directory and
+no value from outside reaches the shell."
+  (let ((tree (emacs-build-dir)))
+    (format #f "if [ ! -d ~a/.git ]; then
+    echo '  no build tree here: the editor came from the medium;'
+    echo '  `maak install-emacs` builds one from master'
+    exit 0
+fi
+git -C ~a fetch --depth 1 --quiet origin master 2>/dev/null || exit 0
+git -C ~a log --oneline HEAD..FETCH_HEAD"
+            tree tree tree)))
+
 ;; The managers this machine may have, as data.  The order is the order they
 ;; are reported in, not the order they run in: the table is read top to bottom.
 ;; The system's own manager is first because it is the one a machine is expected
@@ -142,7 +163,25 @@ exist on @env{PATH} for the manager to be attempted at all."
                  #:check '(("heks-pins" "check" "--only" "guix"))
                  #:commands '(("guix" "pull" "--channels=channels.scm")
                               ("guix" "upgrade")
-                              ("guix" "gc")))))
+                              ("guix" "gc")))
+        ;; The editor is the one entry here that is not a package manager: GNU
+        ;; Emacs built from its own master branch, which is the editor every
+        ;; medium carries and every configuration in this tree is written for.
+        ;; An update is a fetch and a recompile of the tree that build left
+        ;; behind, so the check asks that tree what master has that it does not -
+        ;; and a machine whose editor came from the medium and never built one
+        ;; says so, instead of showing a git error where an answer belongs.
+        ;;
+        ;; It is the slow one: twenty minutes of compiler against the managers'
+        ;; minutes of download.  Its label says which branch it follows, so the
+        ;; report is not a surprise, and `--only emacs' is the way to leave the
+        ;; rest of the machine alone.
+        (manager 'emacs
+                 #:label "The editor (GNU Emacs, master)"
+                 #:programs '("git" "make" "bash")
+                 #:check (list (list "sh" "-c" (emacs-check-shell)))
+                 #:commands (list (list "bash" (emacs-build-script-path)
+                                       "rebuild")))))
 
 ;;; ====== Running one manager ======
 

@@ -1118,13 +1118,25 @@ the session, the shell and the palette are the same objects either way.
 maak update
 #+end_src
 
-~maak update~ runs the update helpers for xbps, Flatpak, Nix and Guix. If you
-only want one of them, run ~maak update-xbps~, ~maak update-flatpak~,
-~maak update-nix~ or ~maak update-guix~ directly.
+~maak update~ runs the update helpers for xbps, Flatpak, Nix and Guix, and the one
+that is not a package manager: the editor.  GNU Emacs is built from its own
+master branch - the same recipe both media run for their payloads - so its update
+is a fetch and a recompile of the tree that build left behind, and it is the slow
+one of the set.  A machine whose editor came from the medium and never built one
+has no tree, and the report says so rather than printing a git error.
+
+If you only want one of them, run ~maak update-xbps~, ~maak update-flatpak~,
+~maak update-nix~ or ~maak update-guix~ directly, or name the editor alone:
+
+#+begin_src shell
+maak update --only emacs      # the same as maak rebuild-emacs
+maak emacs-status             # which Emacs is on PATH, and where it came from
+#+end_src
 
 To see what an update would change before it changes anything, run
-~maak check-updates~. It asks the same four sources - the channels
-~channels.scm~ pins included - and installs nothing; none of it needs root.
+~maak check-updates~. It asks the same sources - the channels ~channels.scm~ pins
+included, and the editor's tree against master - and installs nothing; none of it
+needs root.
 
 * Uninstalling or opting out
 
