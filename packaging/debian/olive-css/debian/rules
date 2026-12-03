@@ -1,0 +1,50 @@
+#!/usr/bin/make -f
+
+export DH_VERBOSE = 1
+
+GUILE_VER = 3.0
+SITE_DIR = debian/olive-css/usr/share/guile/site/$(GUILE_VER)
+BUILD_SITE = build/site
+BUILD_CCACHE = build/ccache
+# Debian's site-ccache lives in the multiarch libdir; ask Guile's
+# pkg-config file instead of hard-coding a path that would be wrong
+# on the next architecture.
+CCACHE_DIR = $(shell pkg-config --variable=siteccachedir guile-3.0)
+
+%:
+	dh $@
+
+# Guile's .go files are ELF objects whose debug sections dwz does
+# not understand; there is no separate debug binary to compress.
+override_dh_dwz:
+
+override_dh_auto_configure:
+	# Nothing to configure: Scheme sources plus a bash launcher, installed
+	# by hand below.
+
+override_dh_auto_build:
+	mkdir -p $(BUILD_SITE)/olive-css $(BUILD_CCACHE)/olive-css
+	cp -r src/olive-css/. $(BUILD_SITE)/olive-css/
+
+	# Byte-compile every module so that loading it does not compile it
+	# again on first use.
+	find $(BUILD_SITE)/olive-css -name '*.scm' | while read -r scm_file; do \
+		rel_path="$${scm_file#$(BUILD_SITE)/}"; \
+		go_file="$(BUILD_CCACHE)/$${rel_path%.scm}.go"; \
+		mkdir -p "$$(dirname "$$go_file")"; \
+		guild compile -L $(BUILD_SITE) -o "$$go_file" "$$scm_file"; \
+	done
+
+override_dh_auto_test:
+	VERITAS_TEST_TYPE=unit VERITAS_RUN_BENCHMARKS=false guile --fresh-auto-compile -L ./src -L ./test -L . -c '((@ (veritas runner) run-tests))'
+
+override_dh_auto_install:
+	# Scheme sources, their byte-compiled copies and the command.
+	mkdir -p $(SITE_DIR) debian/olive-css$(CCACHE_DIR)
+	cp -r $(BUILD_SITE)/olive-css $(SITE_DIR)/
+	cp -r $(BUILD_CCACHE)/olive-css debian/olive-css$(CCACHE_DIR)/
+	install -Dm755 bin/olive-css debian/olive-css/usr/bin/olive-css
+
+override_dh_auto_clean:
+	rm -rf build
+	dh_auto_clean

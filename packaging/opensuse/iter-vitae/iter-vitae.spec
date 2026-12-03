@@ -17,7 +17,7 @@ Name:           iter-vitae
 # `set_version', so an OBS build rewrites this line from the tag it fetched;
 # a local `rpmbuild' reads what is written here, and the collection's suite
 # compares it with the Void template's version.
-Version:        1.5.15
+Version:        2.1.1
 Release:        0
 Summary:        Resume and curriculum vitae generator written in Guile Scheme
 License:        MIT
@@ -25,14 +25,17 @@ URL:            https://codeberg.org/jjba23/iter-vitae
 Source0:        %{name}-%{version}.tar.gz
 BuildRequires:  pkgconfig(guile-3.0)
 BuildRequires:  guile-lib
+# The test suite imports (olive-css tree-shaking) to check that the stylesheets
+# this program ships are the classes its sources use; the program does not.
+BuildRequires:  olive-css
 BuildRequires:  veritas
 Requires:       guile
 Requires:       bash
 Requires:       coreutils
 Requires:       guile-lib
 
-# NOTE: guile-lib is not packaged in openSUSE yet.  Build it first
-# (from a devel project if needed) before this package.
+# NOTE: guile-lib and olive-css are not packaged in openSUSE yet.  Build them
+# first (from a devel project if needed) before this package.
 # veritas is produced by the same packaging batch; build it first.
 
 %description
@@ -99,6 +102,9 @@ VERITAS_TEST_TYPE=unit VERITAS_RUN_BENCHMARKS=false guile --fresh-auto-compile -
 %{_datadir}/iter-vitae/resources
 
 %changelog
+* Thu Dec 03 2026 Josep Bigorra <jjbigorra@gmail.com> - 2.1.1
+- New upstream release, and the jump from 1.5.15 is four: the persona is written in a DSL of its own and the wizard writes it; the bundled stylesheets are generated and pruned by Olive CSS, 6.5 KB of utilities instead of a 2 MB sheet; a document prints at a scale with -z/--zoom and emits as a PDF through a headless browser; --all-themes, --all-locales, --init and a persona profile picture are new.  The unit suite imports (olive-css tree-shaking), so the spec builds after olive-css.
+
 * Wed Dec 02 2026 Josep Bigorra <jjbigorra@gmail.com> - 1.5.15
 - Every asset ~dokgen~ writes is copied beside the chapter, so a published API reference no longer 404s on ~dokgen-index.json~ and ~dokgen-mermaid.js~.
 * Wed Dec 02 2026 Josep Bigorra <jjbigorra@gmail.com> - 1.5.14

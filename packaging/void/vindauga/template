@@ -10,14 +10,13 @@
 # window is opened by a key, a bar mark or the workshop menu, and closed when
 # the arrangement is kept.
 #
-# Copied from vindauga's own tree at v0.2.0 by this repository, so a build of
-# the image and a build of its .deb read one checkout instead of whatever
-# upstream is at today.  The pin is the newest tag: v0.3.0 is not cut yet - its
-# archive is a 404 - so the three packagings here name 0.2.0, and moving them is
-# the release that tags it.  The checksum is the one `sha256sum` gives for the
-# GitHub archive of v0.2.0.
+# Copied from vindauga's own tree by this repository, so a build of the image
+# and a build of its .deb read one checkout instead of whatever upstream is at
+# today.  The Void template, the Debian changelog and the RPM spec name one
+# release, and moving the three of them is the release that tags it.  The
+# checksum is the one `sha256sum` gives for the GitHub archive of that tag.
 pkgname=vindauga
-version=0.3.1
+version=0.4.0
 revision=1
 build_style=cargo
 hostmakedepends="pkg-config"
@@ -27,9 +26,9 @@ short_desc="Display configuration studio for Wayland desktops"
 maintainer="Josep Bigorra <jjbigorra@gmail.com>"
 license="MIT"
 homepage="https://github.com/jjba23/vindauga"
-changelog="https://raw.githubusercontent.com/jjba23/vindauga/trunk/NEWS.org"
+changelog="https://raw.githubusercontent.com/jjba23/vindauga/main/NEWS.org"
 distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
-checksum=ee100ca9943420dfcc3acd2324f4d366b47e0c23a0c5886966528a46d2f15521
+checksum=41c8ef6c4936d29b4e174f015e52e48bd73048b42535d6537fa5809bcd6916e4
 
 pre_check() {
 	# The settings tests evaluate a real settings file, so libguile has to

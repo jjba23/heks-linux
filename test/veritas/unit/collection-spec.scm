@@ -337,7 +337,7 @@ with no dependencies at all looks like."
                       #:name (format #f "~a is a package this batch builds"
                                      library)))
                   '("scriba" "guile-lib" "veritas" "guile-config"
-                    "guile-fibers" "guile-gcrypt" "guile-dbi"))))
+                    "guile-fibers" "guile-gcrypt" "guile-dbi" "olive-css"))))
 
     (test "The Build Does Not Ask The Machine For The Batch's Own Libraries"
       ;; `rpmbuild' refuses to start on a BuildRequires the host has no package
@@ -405,7 +405,7 @@ with no dependencies at all looks like."
                   '("scriba" "guile-config" "guile-fibers" "guile-gcrypt"
                     "guile-dbi" "kracht" "veritas" "guile-dokgen"
                     "guile-openapi-generator" "iter-vitae" "lenkesamler"
-                    "mutastructura" "skapa"))
+                    "mutastructura" "skapa" "olive-css"))
         (assert-true (if (member "debhelper-compat" dependencies) #t #f)
           #:name "...and a package Debian has for everyone is not the batch's")))
 

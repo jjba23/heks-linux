@@ -20,7 +20,7 @@
 %global debug_package %{nil}
 
 Name:           sift
-Version:        1.41.2
+Version:        1.42.4
 Release:        0
 Summary:        Formatter and linter for Scheme, Racket, Emacs Lisp and Common Lisp
 License:        MIT
@@ -100,6 +100,9 @@ sed -i "s|\"\$here/../src\"|\"$SITE_PATH\"|" %{buildroot}%{_bindir}/sift
 %{_libdir}/guile/3.0/site-ccache/sift
 
 %changelog
+* Thu Dec 03 2026 Josep Bigorra <jjbigorra@gmail.com> - 1.42.4
+- New upstream release: Common Lisp name resolution with package qualifiers and a 2,081-symbol SBCL index, `#'name` navigation, `defpackage`-aware linting and compiler diagnostics, `sift indent-rules --emacs`, unknown elisp `#` tokens kept whole, and the WebAssembly build fixed.
+
 * Thu Dec 03 2026 Josep Bigorra <jjbigorra@gmail.com> - 1.41.2
 - The demo GIF in the README now plays two Emacs acts: the executable answering a buffer through Flymake and `sift-fix-buffer`, and then the same buffer with Eglot - the hover, the inlay hints, `M-.` to the definition and `M-x eglot-format`.
 

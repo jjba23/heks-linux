@@ -1643,13 +1643,15 @@ nobody looks for.  The archival URL is the template's own, so what is asked of
 it is an https archive that names the version, not one particular forge's path."
   (list (assert-equal #:expect
           ;; The directory holds the collection's programs, the libraries they
-          ;; need and the runner, and nothing else: a template that has left
-          ;; `collection-desktop-names' or `collection-library-managers' behind
-          ;; is one `maak install-collection' would not install, and one that is
-          ;; here without being named in either list is a package nobody asked
-          ;; for.
+          ;; need, the libraries a package's own gate needs, and the runner, and
+          ;; nothing else: a template that has left `collection-desktop-names',
+          ;; `collection-library-managers' or `collection-build-library-names'
+          ;; behind is one `maak install-collection' would not install, and one
+          ;; that is here without being named in those lists is a package nobody
+          ;; asked for.
           (sort (append collection-desktop-names
                         (map car collection-library-managers)
+                        collection-build-library-names
                         '("maak"))
                 string<?)
           #:got (sort (scandir "packaging/void"

@@ -1,3 +1,20 @@
+iter-vitae (2.1.1-1) unstable; urgency=medium
+
+  * New upstream release, and the jump from 1.5.15 is four: the persona is
+    written in a DSL of its own - one define-persona form, a (job ...) per job,
+    a (language ...) per language, a translation as a bare string or a locale
+    form - and the wizard writes that DSL; the bundled stylesheets are
+    generated and pruned by Olive CSS, so the themes carry the 6.5 KB of
+    utilities they use instead of a 2 MB sheet; a document can be printed at a
+    scale with -z/--zoom and emitted as a PDF through a headless browser;
+    --all-themes, --all-locales, --init and a persona profile picture are new.
+    2.1.1 itself rewrites the Albert Heijn entry of the bundled CV, which lets
+    the page be printed at 0.92 instead of 0.88.
+  * The unit suite imports (olive-css tree-shaking), so olive-css, produced by
+    the same packaging batch, is a build dependency.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Thu, 03 Dec 2026 20:59:34 +0100
+
 iter-vitae (1.5.15-1) unstable; urgency=medium
 
   * Every asset ~dokgen~ writes is copied beside the chapter, so a published API reference no longer 404s on ~dokgen-index.json~ and ~dokgen-mermaid.js~.

@@ -15,13 +15,12 @@
 # Please submit bugfixes or comments via http://bugs.opensuse.org/
 #
 
-# Copied from vindauga's own tree by this repository.  The version is the
-# newest tag, because 0.3.0 is not cut yet: the Void template, the Debian
-# changelog and this spec have to name one release, and `maak rpm-build'
+# Copied from vindauga's own tree by this repository.  The Void template, the
+# Debian changelog and this spec have to name one release, and `maak rpm-build'
 # refuses to build when they disagree.
 
 Name:           vindauga
-Version:        0.3.1
+Version:        0.4.0
 Release:        0
 Summary:        A display configuration studio for Wayland desktops
 License:        MIT
@@ -30,6 +29,7 @@ Source0:        %{name}-%{version}.tar.gz
 BuildRequires:  cargo
 BuildRequires:  gcc
 BuildRequires:  pkgconfig
+BuildRequires:  pkgconfig(cairo)
 BuildRequires:  pkgconfig(glib-2.0)
 BuildRequires:  pkgconfig(gtk4)
 BuildRequires:  pkgconfig(gtk4-layer-shell-0)
@@ -43,6 +43,9 @@ BuildRequires:  rust
 # the icon theme carries the application icon.
 Requires:       guile
 Requires:       hicolor-icon-theme
+# The screen-contents preview shells out to grim; without it the preview says
+# so and the rest of the studio works.
+Recommends:     grim
 
 %description
 vindauga arranges, scales, rotates and mode-sets the displays of a Wayland
@@ -102,6 +105,9 @@ scripts/install.sh --prefix /usr --destdir %{buildroot} --no-build
 %{_datadir}/icons/hicolor/scalable/apps/org.jointhefreeworld.vindauga.svg
 
 %changelog
+* Thu Dec 03 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.4.0
+- New upstream release: Apply is a persisted transaction that an interrupted session recovers on the next start, with a bounded history and the no-GUI `vindauga rescue` and `vindauga history` commands; Revert, rescue and profile apply roll back to the arrangement they found; a profile output can be marked `#:required?` and every profile apply shows a preflight report; `restore --if-present` waits for late displays; and a headless GTK suite covers Apply, Keep, Revert, close and Identify.
+
 * Thu Dec 03 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.3.1
 - A maintenance release for displays that come back, and a README that shows the studio before asking anyone to build it.
 

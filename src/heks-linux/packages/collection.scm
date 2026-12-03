@@ -76,6 +76,7 @@
             collection-desktop-names
             collection-library-managers
             collection-library-names
+            collection-build-library-names
             collection-template-path
             collection-debian-path
             collection-debian-package?
@@ -150,6 +151,16 @@
     ("guile-lib" xbps zypper)
     ("kracht" xbps apt zypper)
     ("scriba" xbps apt zypper)))
+
+;; The libraries packaged here for a build rather than for a machine.  No program
+;; in the collection reads them at run time, so `install-collection' does not
+;; install them and `collection-library-managers' does not name them: they are
+;; here because a package's own gate imports them - `iter-vitae''s unit suite
+;; reads (olive-css tree-shaking) to check that the stylesheets it ships are the
+;; classes its sources use - and the batch that builds a control file naming one
+;; needs a package to build.
+(define collection-build-library-names
+  '("olive-css"))
 
 ;; ===========================================
 ;; Reading a Void template

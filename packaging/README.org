@@ -29,6 +29,11 @@ here, and the difference between them is what a machine already has:
   ~collection-library-managers~ records which manager has no package of its own;
   ~maak install-collection~ asks for exactly those, because a second copy of a
   library beside the distribution's is a file conflict and not a dependency.
+  ~olive-css~ is packaged for a build rather than for a machine: the
+  stylesheets ~iter-vitae~ ships are generated and pruned with it and its unit
+  suite imports it, but no installed program reads it, so
+  ~collection-library-managers~ does not name it and ~maak install-collection~
+  does not install it.
 - *Maak* - built and packaged, never installed by ~maak install-collection~.
   A machine running the task already has a runner, and a second copy from apt is
   a second version to keep in step.
@@ -101,16 +106,12 @@ the two notification sounds the spec installs under ~%{_datadir}/gna~ are not in
 the project's own ~%files~, so an ~rpmbuild~ here stops on unpackaged files
 without them.
 
-~vindauga~ is the one package pinned behind its project's working tree.
-Upstream's ~Cargo.toml~ says 0.3.0 and its own recipes are written for it, but
-0.3.0 is not tagged - the archive its ~distfiles~ would name answers 404 - and a
-template naming an archive that is not there has no checksum to pin.  So the
-three packagings here name 0.2.0, the newest tag, and their digest is that tag's
-GitHub archive.  The move is two lines in the template, one in the changelog and
-one in the spec, on the day the tag exists: ~vindauga.scm~ renders keys both
-releases have, so nothing else changes.  The spec here is upstream's 0.3.0 one
-with the version and the ~grim~ recommendation taken out, because the
-screen-contents preview that optional dependency is for arrived with 0.3.0.
+~vindauga~'s spec is upstream's, with the two build requirements its own copy
+carries since 0.3.1 - ~pkgconfig(cairo)~, which ~cairo-rs~ needs for the PNG
+decoder, and the ~grim~ recommendation its screen-contents preview shells out
+for - and 0.4.0 needs nothing else: its ~scripts/install.sh~ stages the same
+tree, and the headless GTK suite it adds is behind a Cargo feature, so ~%check~
+still runs without a compositor.
 
 The five third-party libraries - ~guile-lib~, ~guile-fibers~, ~guile-dbi~,
 ~guile-gcrypt~ and ~guile-config~ - have no packaging of their own upstream, so

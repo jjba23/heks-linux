@@ -1,0 +1,13 @@
+olive-css (2.3.0-1) unstable; urgency=medium
+
+  * Initial Debian release: the modules go under
+    /usr/share/guile/site/3.0/olive-css and are byte-compiled into the
+    site-ccache that guile-3.0.pc names, and the launcher in /usr/bin/olive-css
+    finds them from the prefix it is installed under.  guile-3.0 is the whole
+    run-time requirement; veritas is a build one because the unit suite runs
+    here.
+  * Packaged here because openSUSE and Debian have no package of that name and
+    iter-vitae's unit suite imports (olive-css tree-shaking): the stylesheets
+    that program ships are generated and pruned with this library.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Thu, 03 Dec 2026 20:59:34 +0100

@@ -1,3 +1,15 @@
+sift (1.42.4-1) unstable; urgency=medium
+
+  * New upstream release: Common Lisp names fold case, keep their package
+    qualifier and stay apart as functions and variables, `#'name' navigates and
+    a project's `defpackage' is read across neighbouring files, and the SBCL
+    index covers every external symbol of the seven standard packages.  A
+    buffer's own `defmacro' teaches its calls to indent, `sift indent-rules
+    --emacs' prints the rules for the editor, and the Guix rules follow the
+    `arguments' and inputs spellings this tree writes.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Thu, 03 Dec 2026 20:59:34 +0100
+
 sift (1.41.2-1) unstable; urgency=medium
 
   * The demo GIF in the README now plays two Emacs acts: the executable answering a buffer through Flymake and `sift-fix-buffer`, and then the same buffer with Eglot - the hover, the inlay hints, `M-.` to the definition and `M-x eglot-format`.
