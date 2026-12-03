@@ -47,10 +47,13 @@ keeps its own ~C-x~.
 | ~C-0~              | reset the font                      | ~C-x C-0~ text-scale-mode reset |
 
 The layer is one-shot, as Emacs's ~C-x~ prefix is: a bound key runs its action and
-ends it (~--on-action=end~).  An unknown second key is passed to the application
-and ends it (~--on-unknown=passthrough_and_end~), and an abandoned prefix gives up
-after four seconds, so a half-typed chord can neither swallow the next key nor
-hang.
+ends it (~--on-action=end~).  An unknown second key ends it too
+(~--on-unknown=end~) - the mode's bell says the chord is not there, and the key is
+not handed to the shell - and an abandoned prefix gives up after four seconds, so
+a half-typed chord can neither swallow the next key nor hang.  Both values are on
+the list every Kitty with modes parses: ~passthrough_and_end~, which would pass
+the key on as well, only exists from Kitty 0.49, and a value Kitty does not know
+drops the opening line and takes the whole layer with it.
 
 Kitty's own ~kitty_mod~ chords are untouched: ~C-S-c~ copies, ~C-S-v~ pastes,
 ~C-S-equal~ / ~C-S-minus~ / ~C-S-backspace~ change the font,

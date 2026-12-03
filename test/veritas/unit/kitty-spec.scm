@@ -202,10 +202,24 @@
                     "map --mode emacs shift+equal change_font_size all +2.0")
         #:name "Shift+equal grows the font too"))
     (test "The Layer Is One-Shot And Safe"
+      ;; The values on the mode's opening line are the ones the Kitty a machine
+      ;; actually runs parses, and a value it does not know is not ignored: it
+      ;; drops the whole line, so the mode is never created and every mapping
+      ;; into it is reported as an unknown mode - the Emacs layer, gone, in a
+      ;; dialog nobody reads.
+      ;;
+      ;; `passthrough_and_end' was exactly that: a value added in Kitty 0.49.0,
+      ;; on machines whose Kitty is older.  `end' is the value every Kitty with
+      ;; modes knows, and it is the safe one - the key that ends the layer is not
+      ;; handed to the program, so a slip of the finger cannot become the first
+      ;; key of a shell command.
       (assert-true (kitty-conf-occurs? "--on-action=end")
         #:name "A bound key ends the layer, as C-x does")
-      (assert-true (kitty-conf-occurs? "--on-unknown=passthrough_and_end")
-        #:name "An unknown second key reaches the application and ends the mode")
+      (assert-true (kitty-conf-occurs? "--on-unknown=end")
+        #:name "An unknown second key ends the layer instead of arming it again")
+      (assert-equal #:expect #f
+        #:got (kitty-conf-occurs? "passthrough_and_end")
+        #:name "And no value newer than the Kitty a distribution ships")
       (assert-true (kitty-conf-occurs?
                     (format #f "--timeout ~a" (kitty-emacs-mode-timeout)))
         #:name "An abandoned prefix gives up on its own"))

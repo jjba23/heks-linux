@@ -40,11 +40,12 @@
 ;; @code{text-scale-adjust} does.
 ;;
 ;; The layer is one-shot, as Emacs's @kbd{C-x} prefix is: a bound key runs its
-;; action and ends the layer (@code{--on-action=end}), an unknown second key is
-;; passed to the application and ends it
-;; (@code{--on-unknown=passthrough_and_end}), and an abandoned prefix gives up on
-;; its own after @code{kitty-emacs-mode-timeout} seconds.  A half-typed chord can
-;; therefore neither swallow the next key nor hang.
+;; action and ends the layer (@code{--on-action=end}), an unknown second key ends
+;; it too (@code{--on-unknown=end}), and an abandoned prefix gives up on its own
+;; after @code{kitty-emacs-mode-timeout} seconds.  A half-typed chord can
+;; therefore neither swallow the next key nor hang.  Both values are ones every
+;; Kitty with modes parses - a value it does not know drops the whole opening
+;; line, and the layer with it.
 ;;
 ;; The prompt jumps Kitty ships on @code{ctrl+shift+x} (the next shell prompt)
 ;; move to the mode's price: redefining one default is what opening the layer
@@ -325,13 +326,23 @@ action is the nearest tab or window equivalent:
 (define (kitty-key-lines)
   "Return the rendered @code{map} lines of the Emacs layer.
 
-The first line opens the mode and carries the three policies that make the layer
+The first line opens the mode and carries the two policies that make the layer
 behave like Emacs's one-shot @kbd{C-x} prefix: a bound key ends the mode
-(@code{--on-action=end}), an unknown key is passed through and ends it, and an
-abandoned prefix ends on its own after @code{kitty-emacs-mode-timeout} seconds.
-Kitty reads all three from the @code{--new-mode} mapping, not from the entries."
+(@code{--on-action=end}) and an unknown second key ends it too
+(@code{--on-unknown=end}), so a half-typed chord can neither swallow the next key
+nor stay armed.  Kitty reads both from the @code{--new-mode} mapping, not from
+the entries, and an abandoned prefix gives up on its own after
+@code{kitty-emacs-mode-timeout} seconds.
+
+Those three values are the ones every Kitty with modes knows.
+@code{--on-unknown=passthrough_and_end} - which would pass the unknown key to the
+application as well - arrived in Kitty 0.49.0, and Kitty does not ignore a value
+it does not know: it drops the whole line, so the mode is never created and every
+mapping into it is reported as an unknown mode, which is the layer gone rather
+than the key passed on.  @code{end} is the older and safer half: the key ending
+the layer is not handed to the program."
   (append (list (format #f
-                        "map --new-mode ~a --on-unknown=passthrough_and_end --on-action=end --timeout ~a ~a"
+                        "map --new-mode ~a --on-unknown=end --on-action=end --timeout ~a ~a"
                         (kitty-emacs-mode)
                         (kitty-emacs-mode-timeout)
                         (kitty-emacs-prefix)))
