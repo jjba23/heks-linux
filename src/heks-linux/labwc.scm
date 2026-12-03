@@ -198,32 +198,19 @@ is already a LabWC action element."
     (lambda (port)
       (sxml->xml tree port))))
 
-;;; Actions that are not an Execute: the chord names a verb, and the table says
-;; how the installed LabWC spells it.  The values are SXML nodes, so the printer
-;; and the escaping belong to the serializer rather than to four conditionals.
-(define labwc-action-table
-  '(("snap-left" action (@ (name "SnapToEdge") (direction "left")))
-    ("snap-right" action (@ (name "SnapToEdge") (direction "right")))
-    ("snap-up" action (@ (name "SnapToEdge") (direction "up")))
-    ("snap-down" action (@ (name "SnapToEdge") (direction "down")))
-    ("maximize" action (@ (name "ToggleMaximize")))
-    ("fullscreen" action (@ (name "ToggleFullscreen")))
-    ("close" action (@ (name "Close")))
-    ("exit" action (@ (name "Exit")))
-    ("reconfigure" action (@ (name "Reconfigure")))))
-
+;;; What a binding writes for an action.  The table holds the action itself - the
+;;; SXML node an installed LabWC parses - so the only choice left here is between
+;;; the two kinds a keybind can carry: an element, or a command to execute.
 (define (labwc-action binding)
   "Return @var{binding}'s action as SXML.
 
-A command is an @code{Execute} unless the table has a verb for it, and a binding
-may also carry the action itself - the numbered desktops are one action per
-key, and a table of eight rows would be eight places to mistype a number."
-  (let* ((cmd (cdr (assq 'cmd binding)))
-         (known (and (string? cmd) (assoc cmd labwc-action-table))))
-    (cond
-      [known (cdr known)]
-      [(list? cmd) cmd]
-      [else `(action (@ (name "Execute")) (command ,cmd))])))
+An action that is a list already is the compositor's own: the node the table wrote,
+printed by the serializer that escapes its attributes.  Anything else is a program,
+which LabWC spells as an @code{Execute}."
+  (let ((cmd (cdr (assq 'cmd binding))))
+    (if (list? cmd)
+      cmd
+      `(action (@ (name "Execute")) (command ,cmd)))))
 
 (define (bindings-xml)
   "Return the keyboard section of @file{rc.xml}, as SXML."

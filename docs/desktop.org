@@ -417,17 +417,22 @@ session's autostart start the desktop's programs and no dock.
 
 Bálkr's ~tasks~ reading comes from ~wlr-foreign-toplevel-management~, which LabWC
 publishes through wlroots; a compositor that does not publish it leaves the task
-area empty rather than breaking the bar.  ~W-Tab~ opens hittir's window switcher,
-which asks niri for the list and is therefore the fallback when the bar's own
-reading is unavailable.
+area empty rather than breaking the bar.  ~W-Tab~ and ~A-Tab~ are LabWC's own
+~NextWindow~, which reads the same foreign-toplevel list, so the switcher works
+whether or not the bar's reading is available.
 
 The keybindings are LabWC's own ~<keybind>~ vocabulary with ~W~ for Super, and
 they deliberately mirror Niri's where the action has a counterpart: ~W-t~ for a
-terminal, ~W-Return~ for one too, ~W-q~ to close, ~W-S-r~ to reload, the
-transport keys for the player, ~W-C-w~ and ~W-C-e~ to restart the shell and the
-editor daemon, and the capture verbs.  The four desktops are reachable: ~W-1~ to
-~W-4~ go there, ~W-S-1~ to ~W-S-4~ take the focused window along.  The full
-list is in ~docs/keybindings.org~.
+terminal, ~W-Return~ for one too, ~W-q~ to close, ~W-r~ to re-read the
+configuration, the transport keys for the player, ~W-C-w~ and ~W-C-e~ to restart
+the shell and the editor daemon, and the capture verbs.  The four desktops are
+reachable in both sessions: ~W-1~ to ~W-4~ go there, ~W-S-1~ to ~W-S-4~ take the
+focused window along, and the tiling session's ~Mod+1~ to ~Mod+4~ are the same
+four.  What the floating session has of its own is the window keys every desktop
+since 1995 answers to: ~A-F4~ closes, ~A-F7~ moves, ~A-F8~ resizes, ~A-F9~
+minimizes, ~A-F10~ maximizes and ~A-space~ opens the window's menu.  The full
+list is in ~docs/keybindings.org~, and the rules behind the chords are at the top
+of each session's half of that page.
 
 Beyond the chords, the session reads the same settings the tiling one does:
 
@@ -446,8 +451,9 @@ Beyond the chords, the session reads the same settings the tiling one does:
   corner radius, drop shadows and titlebar layout are in the same file.
 - *The switcher.* ~W-Tab~ and ~A-Tab~ are LabWC's own ~NextWindow~, which reads
   the same foreign-toplevel windows the bar's taskbar does; ~W-S-Tab~ and
-  ~A-S-Tab~ walk the list the other way.  Its OSD is set in the bar's face, so
-  the two sessions' window lists look like one desktop.
+  ~A-S-Tab~ walk the list the other way, and ~A-Escape~ walks it without drawing
+  the switcher over the desktop.  Its OSD is set in the bar's face, so the two
+  sessions' window lists look like one desktop.
 - *Monitors and desktops.* ~Ctrl+Alt+Arrow~ focuses the output in that
   direction and ~Ctrl+Alt+Shift+Arrow~ moves the window there; ~PageUp~ and
   ~PageDown~ walk the desktops and their shifted twins take the window along.
@@ -455,10 +461,12 @@ Beyond the chords, the session reads the same settings the tiling one does:
 - *Window state and size.* ~W-S-space~ sticks a window to every desktop,
   ~W-S-d~ and ~W-S-a~ keep it above or below the others, ~W-S-h~ shades it,
   ~W-S-o~ drops its decorations, ~W-Escape~ lets the focused window take the
-  keyboard, and ~W-=~, ~W--~, ~W-S-=~ and ~W-S--~ resize it by a tenth in each
-  direction.  A stacking compositor has no columns to consume or preset
-  widths to cycle, so the column verbs stop at the keys that still mean
-  something.
+  keyboard, and the arrows place it: ~W-Left~, ~W-Right~, ~W-Up~ and ~W-Down~
+  snap it against that edge.  The keyboard can also move, resize, minimize and
+  maximize it the way every window manager has done since CDE - ~A-F7~, ~A-F8~,
+  ~A-F9~ and ~A-F10~.  A stacking compositor has no columns to consume, no preset
+  widths to cycle and no tenth of a column to widen, so the column verbs stay
+  with the tiling session.
 
 ** Music: the rmpc keys
 

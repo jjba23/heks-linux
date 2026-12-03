@@ -25,6 +25,14 @@ carry what.
 
 Movement is Emacs' own: n, p, f and b walk the windows, Mod+o is the other window, and the clipboard is where yank is.
 
+How to remember it:
+
+- *The four directions* n, p, f and b are what C-n, C-p, C-f and C-b are in Emacs - down, up, right and left - and Alt is the same four carrying the window rather than the focus.
+- *The ends of the row* Comma and period are the first and last column, the way M-< and M-> are the ends of a buffer; Alt moves the column there instead of the focus.
+- *Shift is the bigger sibling* The letter keeps its verb and Shift grows it: t is a terminal and Shift+T an Eshell, e an Emacs frame and Shift+E an Emacs client in a terminal, w picks a wallpaper and Shift+W paints the screen.
+- *Ctrl is the session's own service* A Ctrl chord restarts what the session runs rather than acting on a window: Ctrl+W the bar and its siblings, Ctrl+E the editor daemon, Ctrl+B the next wallpaper.
+- *The window verbs are Emacs verbs* m maximizes the column the way M-m returns to the indentation, c centers it, k kills the window, y yanks the clipboard, o is the other window (C-x o) and d is dired.
+
 ** The launcher
 
 One key, every way in: applications, windows, files and the clipboard.
@@ -89,10 +97,18 @@ The desktops, the monitors they sit on, and the overview.
 | Ctrl+Alt+Shift+Right | Move the window to the monitor on the right |
 | Ctrl+Alt+Shift+Up | Move the window to the monitor above |
 | Ctrl+Alt+Shift+Down | Move the window to the monitor below |
+| Mod+1 | Go to the first desktop |
+| Mod+2 | Go to the second desktop |
+| Mod+3 | Go to the third desktop |
+| Mod+4 | Go to the fourth desktop |
+| Mod+Shift+1 | Move the window to the first desktop |
+| Mod+Shift+2 | Move the window to the second desktop |
+| Mod+Shift+3 | Move the window to the third desktop |
+| Mod+Shift+4 | Move the window to the fourth desktop |
 
 ** Columns
 
-The tiling session's geometry: the column a window is in, how wide it is, where it sits.
+The tiling session's geometry: which column a window is in, and how wide.
 
 | Key | Does |
 |-----+------|
@@ -100,10 +116,14 @@ The tiling session's geometry: the column a window is in, how wide it is, where 
 | Mod+P | Focus the window above |
 | Mod+F | Focus the column to the right |
 | Mod+B | Focus the column to the left |
+| Mod+Shift+, | Focus the first column |
+| Mod+Shift+. | Focus the last column |
 | Mod+Alt+N | Move the window down |
 | Mod+Alt+P | Move the window up |
 | Mod+Alt+F | Move the column right |
 | Mod+Alt+B | Move the column left |
+| Mod+Alt+, | Move the column to the first place |
+| Mod+Alt+. | Move the column to the last place |
 | Mod+M | Maximize the column's width |
 | Mod+C | Center the column |
 | Mod+R | Cycle the column's width presets |
@@ -130,7 +150,7 @@ Screenshots, GIFs and video, and the editor they land in.
 
 ** Sound, light and the player
 
-The keys a laptop's own keyboard has, and they work on the lock screen too.
+The keys a laptop's own keyboard has, and they work when it is locked.
 
 | Key | Does |
 |-----+------|
@@ -161,6 +181,13 @@ Lock it, leave it, restart what it runs, and ask it what a key does.
 
 A window that behaves like a window of the nineties is told so with its keys: Mod+q closes, the arrows snap, Tab switches.
 
+How to remember it:
+
+- *The window keys of every desktop since 1995* Alt+F4 closes, Alt+F7 moves, Alt+F8 resizes, Alt+F9 minimizes and Alt+F10 maximizes, and Alt+space opens the window's own menu.
+- *The arrows snap, Ctrl+Alt walks the monitors* Mod plus an arrow pushes the window against that edge; Ctrl+Alt plus an arrow gives the keyboard to the next monitor, and Ctrl+Alt+Shift takes the window along.
+- *Every desktop is a digit* Mod+1 to Mod+4 are the four desktops and Shift takes the window with you, which is how a desktop has been reached since the first taskbar.
+- *Tab switches, Escape walks* Mod+Tab and Alt+Tab raise the switcher; Alt+Escape moves to the next window without it.
+
 ** The launcher
 
 One key, every way in: applications, windows, files and the clipboard.
@@ -172,6 +199,7 @@ One key, every way in: applications, windows, files and the clipboard.
 | Mod+Shift+P | Arrange the monitors |
 | Mod+Tab, Alt+Tab | Switch between windows |
 | Mod+Shift+Tab, Alt+Shift+Tab | Switch to the previous window |
+| Alt+Escape | Switch to the next window without the switcher |
 
 ** Applications
 
@@ -202,7 +230,10 @@ The window in front of you: close it, fill it, float it, move it.
 |-----+------|
 | Mod+Q, Alt+F4 | Close the focused window |
 | Mod+Shift+F | Toggle fullscreen |
-| Mod+F | Maximize the focused window |
+| Mod+F, Alt+F10 | Maximize the focused window |
+| Alt+F9 | Minimize the focused window |
+| Alt+F7 | Move the window with the keyboard |
+| Alt+F8 | Resize the window with the keyboard |
 | Mod+Left | Snap the window to the left edge |
 | Mod+Right | Snap the window to the right edge |
 | Mod+Up | Snap the window to the top edge |
@@ -218,10 +249,6 @@ The window in front of you: close it, fill it, float it, move it.
 | Alt+Space | Open the focused window's menu |
 | Mod+Shift+/ | Open the desktop menu |
 | Mod+R | Re-read the compositor's configuration |
-| Mod+= | Widen the window by a tenth |
-| Mod+- | Narrow the window by a tenth |
-| Mod+Shift+= | Grow the window's height by a tenth |
-| Mod+Shift+- | Shrink the window's height by a tenth |
 
 ** Desktops and outputs
 
@@ -269,7 +296,7 @@ Screenshots, GIFs and video, and the editor they land in.
 
 ** Sound, light and the player
 
-The keys a laptop's own keyboard has, and they work on the lock screen too.
+The keys a laptop's own keyboard has, and they work when it is locked.
 
 | Key | Does |
 |-----+------|
@@ -295,3 +322,20 @@ Lock it, leave it, restart what it runs, and ask it what a key does.
 | Mod+Ctrl+W | Restart the desktop's own programs |
 | Mod+Ctrl+E | Restart the Emacs daemon |
 
+* How a chord is written
+
+~Mod~ is the session's own modifier key - Super in a session - and the other
+modifiers are ~Ctrl~, ~Alt~ and ~Shift~, in that order.  A key is named the way
+XKB names it (~Page_Down~, ~Left~, ~space~) and printed here the way it is typed,
+so ~Mod+slash~ is ~Mod+~ and ~Mod+question~ is ~Mod+Shift+~.  A second chord
+beside the first is a hand's own habit kept on purpose: both do the same thing.
+
+The table is checked rather than trusted: a chord bound twice in one session, a
+verb a session has no chord for, a chord in a session that does not bind it, a
+chord written in the wrong order, a command that a session's own action makes
+unreachable, an action the compositor does not have, a group with no heading and
+a repeated id are all findings of ~keybinding-problems~, which the spec runs on
+every commit.  The two lists of actions behind that last check were read off the
+compositors themselves - ~niri validate~ on Niri 26.04, labwc-actions(5) on LabWC
+0.20 - because an action the compositor does not know is a key that is bound,
+looks right in the tree, and does nothing on the machine.

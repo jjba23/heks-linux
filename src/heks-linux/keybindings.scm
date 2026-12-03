@@ -54,8 +54,20 @@
 ;; *What is checked.*  @code{keybinding-problems} answers every way the table
 ;; contradicts itself: a duplicate id, a chord bound twice in one session, a
 ;; binding with a chord but no action, a chord in a session it says it is not in,
-;; a group nobody documented.  A spec asserts it is empty, and it is the same list
-;; a person can print while editing the table.
+;; a chord written in another modifier order, the same chord kept twice under one
+;; layout, a shared command a session's own action makes unreachable, an action
+;; the compositor does not have, a group nobody documented.  The last one needs a
+;; vocabulary to check against, and @code{niri-actions} and @code{labwc-actions}
+;; are it: the names were read off the compositors (Niri 26.04's @code{niri
+;; validate}, LabWC 0.20's labwc-actions(5)) rather than invented here, because an
+;; action nobody parses is a key that is bound, looks right in the tree and does
+;; nothing on the machine.  A spec asserts the list is empty, and it is the same
+;; list a person can print while editing the table.
+;;
+;; *How the chords are remembered.*  A layout is a rule before it is a table:
+;; @code{keybinding-layout-mnemonics} holds the rules the chords obey - the four
+;; directions, Shift as the bigger sibling, Ctrl as the session's own service - and
+;; the manual prints them above the tables they explain.
 ;;
 ;; *What the compositors do with it.*  @code{keybindings-for} answers the rows one
 ;; session binds, each with the chord in that session's layout and the action it
@@ -93,12 +105,16 @@
                     keybinding-layout
                     keybinding-layout-label
                     keybinding-layout-description
+                    keybinding-layout-mnemonics
                     keybinding-chords
                     keybinding-chord
                     niri-modifiers
+                    niri-actions
+                    labwc-actions
                     keybindings
                     keybindings-for
                     keybinding-problems
+                    keybinding-problems-of
                     chord-modifiers
                     chord-key
                     chord-label
@@ -242,6 +258,65 @@ has taken the keyboard."
     [(cua)
      (string-append "A window that behaves like a window of the nineties is told so "
                     "with its keys: Mod+q closes, the arrows snap, Tab switches.")]))
+
+;; The rules behind the chords, one list per layout.
+;;
+;; A table of keys is memorised one chord at a time unless the chords obey a rule,
+;; and a rule nobody writes down is a rule only its author knows.  Each entry is
+;; (TITLE SENTENCE): the rule in three or four words, and why the chords it covers
+;; are where they are.  The manual prints them under the layout, so a person
+;; learning the session learns the rule rather than the row.
+(define keybinding-mnemonics
+  `((emacs
+     ("The four directions"
+      ,(string-append
+        "n, p, f and b are what C-n, C-p, C-f and C-b are in Emacs - down, up, "
+        "right and left - and Alt is the same four carrying the window rather "
+        "than the focus."))
+     ("The ends of the row"
+      ,(string-append
+        "Comma and period are the first and last column, the way M-< and M-> are "
+        "the ends of a buffer; Alt moves the column there instead of the focus."))
+     ("Shift is the bigger sibling"
+      ,(string-append
+        "The letter keeps its verb and Shift grows it: t is a terminal and Shift+T "
+        "an Eshell, e an Emacs frame and Shift+E an Emacs client in a terminal, "
+        "w picks a wallpaper and Shift+W paints the screen."))
+     ("Ctrl is the session's own service"
+      ,(string-append
+        "A Ctrl chord restarts what the session runs rather than acting on a "
+        "window: Ctrl+W the bar and its siblings, Ctrl+E the editor daemon, "
+        "Ctrl+B the next wallpaper."))
+     ("The window verbs are Emacs verbs"
+      ,(string-append
+        "m maximizes the column the way M-m returns to the indentation, c centers "
+        "it, k kills the window, y yanks the clipboard, o is the other window "
+        "(C-x o) and d is dired.")))
+    (cua
+     ("The window keys of every desktop since 1995"
+      ,(string-append
+        "Alt+F4 closes, Alt+F7 moves, Alt+F8 resizes, Alt+F9 minimizes and "
+        "Alt+F10 maximizes, and Alt+space opens the window's own menu."))
+     ("The arrows snap, Ctrl+Alt walks the monitors"
+      ,(string-append
+        "Mod plus an arrow pushes the window against that edge; Ctrl+Alt plus an "
+        "arrow gives the keyboard to the next monitor, and Ctrl+Alt+Shift takes "
+        "the window along."))
+     ("Every desktop is a digit"
+      ,(string-append
+        "Mod+1 to Mod+4 are the four desktops and Shift takes the window with "
+        "you, which is how a desktop has been reached since the first taskbar."))
+     ("Tab switches, Escape walks"
+      ,(string-append
+        "Mod+Tab and Alt+Tab raise the switcher; Alt+Escape moves to the next "
+        "window without it.")))))
+
+(define (keybinding-layout-mnemonics session)
+  "Return the rules that make @var{session}'s chords memorable, as (TITLE SENTENCE).
+
+They are the why of the table rather than the table: a chord can be looked up,
+but a person types their session's keys from memory, and memory is a rule."
+  (or (assq-ref keybinding-mnemonics (keybinding-layout session)) '()))
 
 ;;; ====== Chords ======
 
@@ -395,7 +470,10 @@ reader types anyway."
             #:emacs "Mod+o"
             #:cua "Mod+Tab"
             #:cua-also '("Alt+Tab")
-            #:run (hittir-window-switcher-command)
+            ;; Both sessions switch windows, and not with the same program: the
+            ;; floating session asks its own compositor, which is what a window
+            ;; switcher looks like in a stacking desktop.
+            #:niri (cons 'run (hittir-window-switcher-command))
             #:labwc '(action (@ (name "NextWindow")
                                 (workspace "current")
                                 (output "focused"))
@@ -407,6 +485,17 @@ reader types anyway."
             #:cua-also '("Alt+Shift+Tab")
             #:sessions '(labwc)
             #:labwc '(action (@ (name "PreviousWindow")
+                                (workspace "current")
+                                (output "focused"))
+                             ""))
+   (binding 'switcher-immediate
+            #:group 'launcher
+            #:label "Switch to the next window without the switcher"
+            ;; Alt+Escape is the other half of Alt+Tab: the same walk, without the
+            ;; list drawn over the desktop.
+            #:cua "Alt+Escape"
+            #:sessions '(labwc)
+            #:labwc '(action (@ (name "NextWindowImmediate")
                                 (workspace "current")
                                 (output "focused"))
                              ""))
@@ -531,8 +620,27 @@ reader types anyway."
             #:group 'windows
             #:label "Maximize the focused window"
             #:cua "Mod+f"
+            #:cua-also '("Alt+F10")
             #:sessions '(labwc)
-            #:labwc '(action (@ (name "Maximize")) ""))
+            #:labwc '(action (@ (name "ToggleMaximize")) ""))
+   (binding 'minimize
+            #:group 'windows
+            #:label "Minimize the focused window"
+            #:cua "Alt+F9"
+            #:sessions '(labwc)
+            #:labwc '(action (@ (name "Iconify")) ""))
+   (binding 'move-window
+            #:group 'windows
+            #:label "Move the window with the keyboard"
+            #:cua "Alt+F7"
+            #:sessions '(labwc)
+            #:labwc '(action (@ (name "Move")) ""))
+   (binding 'resize-window
+            #:group 'windows
+            #:label "Resize the window with the keyboard"
+            #:cua "Alt+F8"
+            #:sessions '(labwc)
+            #:labwc '(action (@ (name "Resize")) ""))
    (binding 'snap-left
             #:group 'windows
             #:label "Snap the window to the left edge"
@@ -623,34 +731,33 @@ reader types anyway."
             #:cua "Mod+r"
             #:sessions '(labwc)
             #:labwc '(action (@ (name "Reconfigure")) ""))
+   ;; The geometry of a column is the tiling session's: a stacking compositor has
+   ;; no column to be a tenth wider, and its windows are resized with the mouse or
+   ;; with Alt+F8 rather than by a chord.
    (binding 'wider
             #:group 'windows
             #:label "Widen the window by a tenth"
             #:emacs "Mod+equal"
-            #:cua "Mod+equal"
-            #:niri "set-column-width \"+10%\""
-            #:labwc '(action (@ (name "ResizeRelative") (right "10%")) ""))
+            #:sessions '(niri)
+            #:niri "set-column-width \"+10%\"")
    (binding 'narrower
             #:group 'windows
             #:label "Narrow the window by a tenth"
             #:emacs "Mod+minus"
-            #:cua "Mod+minus"
-            #:niri "set-column-width \"-10%\""
-            #:labwc '(action (@ (name "ResizeRelative") (right "-10%")) ""))
+            #:sessions '(niri)
+            #:niri "set-column-width \"-10%\"")
    (binding 'taller
             #:group 'windows
             #:label "Grow the window's height by a tenth"
             #:emacs "Mod+Shift+equal"
-            #:cua "Mod+Shift+equal"
-            #:niri "set-window-height \"+10%\""
-            #:labwc '(action (@ (name "ResizeRelative") (bottom "10%")) ""))
+            #:sessions '(niri)
+            #:niri "set-window-height \"+10%\"")
    (binding 'shorter
             #:group 'windows
             #:label "Shrink the window's height by a tenth"
             #:emacs "Mod+Shift+minus"
-            #:cua "Mod+Shift+minus"
-            #:niri "set-window-height \"-10%\""
-            #:labwc '(action (@ (name "ResizeRelative") (bottom "-10%")) ""))
+            #:sessions '(niri)
+            #:niri "set-window-height \"-10%\"")
 
    ;; ---- Desktops and outputs ------------------------------------------------
    (binding 'workspace-next
@@ -757,53 +864,65 @@ reader types anyway."
             #:niri "move-column-to-monitor-down"
             #:labwc '(action (@ (name "MoveToOutput") (direction "down") (wrap "yes"))
                              ""))
+   ;; A desktop is a number in both sessions.  Niri's workspaces are made as they
+   ;; are needed, so the number is this table's own order rather than something the
+   ;; compositor declares - but it is the same order the floating session's four
+   ;; desktops are, which is what makes Mod+4 the fourth desktop in either session.
    (binding 'desktop-one
             #:group 'workspaces
             #:label "Go to the first desktop"
+            #:emacs "Mod+1"
             #:cua "Mod+1"
-            #:sessions '(labwc)
+            #:niri "focus-workspace 1"
             #:labwc '(action (@ (name "GoToDesktop") (to "1")) ""))
    (binding 'desktop-two
             #:group 'workspaces
             #:label "Go to the second desktop"
+            #:emacs "Mod+2"
             #:cua "Mod+2"
-            #:sessions '(labwc)
+            #:niri "focus-workspace 2"
             #:labwc '(action (@ (name "GoToDesktop") (to "2")) ""))
    (binding 'desktop-three
             #:group 'workspaces
             #:label "Go to the third desktop"
+            #:emacs "Mod+3"
             #:cua "Mod+3"
-            #:sessions '(labwc)
+            #:niri "focus-workspace 3"
             #:labwc '(action (@ (name "GoToDesktop") (to "3")) ""))
    (binding 'desktop-four
             #:group 'workspaces
             #:label "Go to the fourth desktop"
+            #:emacs "Mod+4"
             #:cua "Mod+4"
-            #:sessions '(labwc)
+            #:niri "focus-workspace 4"
             #:labwc '(action (@ (name "GoToDesktop") (to "4")) ""))
    (binding 'move-to-desktop-one
             #:group 'workspaces
             #:label "Move the window to the first desktop"
+            #:emacs "Mod+Shift+1"
             #:cua "Mod+Shift+1"
-            #:sessions '(labwc)
+            #:niri "move-column-to-workspace 1"
             #:labwc '(action (@ (name "SendToDesktop") (to "1") (follow "yes")) ""))
    (binding 'move-to-desktop-two
             #:group 'workspaces
             #:label "Move the window to the second desktop"
+            #:emacs "Mod+Shift+2"
             #:cua "Mod+Shift+2"
-            #:sessions '(labwc)
+            #:niri "move-column-to-workspace 2"
             #:labwc '(action (@ (name "SendToDesktop") (to "2") (follow "yes")) ""))
    (binding 'move-to-desktop-three
             #:group 'workspaces
             #:label "Move the window to the third desktop"
+            #:emacs "Mod+Shift+3"
             #:cua "Mod+Shift+3"
-            #:sessions '(labwc)
+            #:niri "move-column-to-workspace 3"
             #:labwc '(action (@ (name "SendToDesktop") (to "3") (follow "yes")) ""))
    (binding 'move-to-desktop-four
             #:group 'workspaces
             #:label "Move the window to the fourth desktop"
+            #:emacs "Mod+Shift+4"
             #:cua "Mod+Shift+4"
-            #:sessions '(labwc)
+            #:niri "move-column-to-workspace 4"
             #:labwc '(action (@ (name "SendToDesktop") (to "4") (follow "yes")) ""))
 
    ;; ---- Movement: the tiling session's own --------------------------------
@@ -831,6 +950,20 @@ reader types anyway."
             #:emacs "Mod+b"
             #:sessions '(niri)
             #:niri "focus-column-left")
+   ;; n, p, f and b walk one step, which is one chord per column; comma and period
+   ;; are the two ends of the row, the way M-< and M-> are the ends of a buffer.
+   (binding 'focus-first-column
+            #:group 'layout
+            #:label "Focus the first column"
+            #:emacs "Mod+Shift+comma"
+            #:sessions '(niri)
+            #:niri "focus-column-first")
+   (binding 'focus-last-column
+            #:group 'layout
+            #:label "Focus the last column"
+            #:emacs "Mod+Shift+period"
+            #:sessions '(niri)
+            #:niri "focus-column-last")
    (binding 'move-window-down
             #:group 'layout
             #:label "Move the window down"
@@ -855,6 +988,19 @@ reader types anyway."
             #:emacs "Mod+Alt+b"
             #:sessions '(niri)
             #:niri "move-column-left")
+   ;; The same two keys with Alt: the focus stays where it is and the column goes.
+   (binding 'move-first-column
+            #:group 'layout
+            #:label "Move the column to the first place"
+            #:emacs "Mod+Alt+comma"
+            #:sessions '(niri)
+            #:niri "move-column-to-first")
+   (binding 'move-last-column
+            #:group 'layout
+            #:label "Move the column to the last place"
+            #:emacs "Mod+Alt+period"
+            #:sessions '(niri)
+            #:niri "move-column-to-last")
    (binding 'maximize-column
             #:group 'layout
             #:label "Maximize the column's width"
@@ -1134,6 +1280,107 @@ Niri-only verb stay out of the floating session without a filter of its own."
          '()))
      keybindings)))
 
+;;; ====== What the compositors can be asked to do ======
+;;
+;; A chord is half a binding; the other half is a name the compositor has to know.
+;; Neither session refuses politely: Niri fails `niri validate` and keeps the
+;; running configuration, and LabWC logs an unknown action and binds nothing, so a
+;; misspelt verb is a key that does nothing on the machine it was installed on and
+;; looks correct in the tree.  The two lists below are the vocabularies, so the
+;; same mistake is a finding in the commit that writes it.
+;;
+;; Both were taken from the compositors themselves rather than from the table:
+;; every name here is one `niri validate` accepted from Niri 26.04, and the LabWC
+;; names are the actions in labwc-actions(5) of LabWC 0.20.  A version that adds
+;; an action is a line added here, which is the one place that says what this tree
+;; is allowed to ask for.
+(define niri-actions
+  '("center-column" "center-window" "close-window"
+    "consume-or-expel-window-left" "consume-or-expel-window-right"
+    "consume-window-into-column" "do-screen-transition"
+    "expand-column-to-available-width" "expel-window-from-column"
+    "focus-column-first" "focus-column-last" "focus-column-left"
+    "focus-column-or-monitor-left" "focus-column-or-monitor-right"
+    "focus-column-right" "focus-monitor-down" "focus-monitor-left"
+    "focus-monitor-next" "focus-monitor-previous" "focus-monitor-right"
+    "focus-monitor-up" "focus-window-bottom" "focus-window-down"
+    "focus-window-previous" "focus-window-top" "focus-window-up"
+    "focus-workspace" "focus-workspace-down" "focus-workspace-previous"
+    "focus-workspace-up" "fullscreen-window" "maximize-column"
+    "move-column-left" "move-column-right" "move-column-to-first"
+    "move-column-to-last" "move-column-to-monitor-down"
+    "move-column-to-monitor-left" "move-column-to-monitor-next"
+    "move-column-to-monitor-previous" "move-column-to-monitor-right"
+    "move-column-to-monitor-up" "move-column-to-workspace"
+    "move-column-to-workspace-down" "move-column-to-workspace-up"
+    "move-window-down" "move-window-to-floating" "move-window-to-tiling"
+    "move-window-to-workspace-down" "move-window-up"
+    "move-workspace-to-monitor-down" "move-workspace-to-monitor-left"
+    "move-workspace-to-monitor-next" "move-workspace-to-monitor-previous"
+    "move-workspace-to-monitor-right" "move-workspace-to-monitor-up"
+    "power-off-monitors" "quit" "reset-window-height" "screenshot"
+    "screenshot-screen" "screenshot-window" "set-column-width"
+    "set-window-height" "set-window-width" "show-hotkey-overlay" "spawn"
+    "spawn-sh" "swap-window-left" "swap-window-right"
+    "switch-preset-column-width" "switch-preset-column-width-back"
+    "switch-preset-window-height" "switch-preset-window-height-back"
+    "toggle-column-tabbed-display" "toggle-debug-tint"
+    "toggle-keyboard-shortcuts-inhibit" "toggle-overview"
+    "toggle-window-floating" "toggle-window-rule-opacity"
+    "toggle-windowed-fullscreen"))
+
+(define labwc-actions
+  '("AutoPlace" "Close" "DebugToggleKeyStateIndicator"
+    "DisableScrollWheelEmulation" "DisableTabletMouseEmulation"
+    "EnableScrollWheelEmulation" "EnableTabletMouseEmulation" "Execute" "Exit"
+    "FitToOutput" "Focus" "FocusOutput" "ForEach" "GoToDesktop" "GrowToEdge"
+    "HideCursor" "Iconify" "If" "Kill" "Lower" "Maximize" "Move" "MoveRelative"
+    "MoveTo" "MoveToCursor" "MoveToEdge" "MoveToOutput" "NextWindow"
+    "NextWindowImmediate" "None" "PreviousWindow" "PreviousWindowImmediate"
+    "Raise" "Reconfigure" "Resize" "ResizeRelative" "ResizeTo" "SendToDesktop"
+    "SetDecorations" "Shade" "ShowMenu" "ShrinkToEdge" "SnapToEdge"
+    "SnapToRegion" "ToggleAlwaysOnBottom" "ToggleAlwaysOnTop" "ToggleDecorations"
+    "ToggleFullscreen" "ToggleKeybinds" "ToggleMagnify" "ToggleMaximize"
+    "ToggleOmnipresent" "ToggleScrollWheelEmulation" "ToggleShade"
+    "ToggleShowDesktop" "ToggleSnapToEdge" "ToggleSnapToRegion"
+    "ToggleTabletMouseEmulation" "ToggleTearing" "UnMaximize" "UnSnap" "Unfocus"
+    "Unshade" "VirtualOutputAdd" "VirtualOutputRemove" "WarpCursor" "ZoomIn"
+    "ZoomOut"))
+
+(define (niri-action-name action)
+  "Return the name of the Niri action @var{action}, or @code{#f}.
+
+An action is its name and its arguments - @code{set-column-width \"+10%\"},
+@code{focus-workspace 2} - so the name is what precedes the first space."
+  (and (string? action)
+    (not (string-null? action))
+    (car (string-split action #\space))))
+
+(define (labwc-action-name action)
+  "Return the name of the LabWC action element @var{action}, or @code{#f}.
+
+A LabWC action is SXML - @code{(action (@ (name \"SnapToEdge\")
+(direction \"left\")) \"\")} - because the serializer is what escapes it, so the
+name is an attribute of the element rather than its first word."
+  (let ((attributes (and (pair? action)
+                      (eq? (car action) 'action)
+                      (find (lambda (part)
+                              (and (pair? part) (eq? (car part) '@)))
+                            (cdr action)))))
+    (and attributes
+      (let ((name (assq 'name (cdr attributes))))
+        (and name (cadr name))))))
+
+(define (action-name session action)
+  "Return the name @var{session} has to know for @var{action}, or @code{#f}."
+  (if (eq? session 'niri)
+    (niri-action-name action)
+    (labwc-action-name action)))
+
+(define (action-vocabulary session)
+  "Return the action names @var{session} answers to."
+  (if (eq? session 'niri) niri-actions labwc-actions))
+
 ;;; ====== What the table has to be ======
 
 (define (duplicate-id-problems)
@@ -1160,6 +1407,57 @@ cannot be read, in @var{session}."
                   #f))
               (keybinding-chords keybinding layout)))
 
+(define (chord-order-problems keybinding session layout)
+  "Return a sentence for every chord @var{keybinding} writes out of order.
+
+A chord is printed as the table writes it and rendered in the compositor's own
+order, so @code{Shift+Mod+k} would print one chord and bind another.  The order
+is the one the four modifiers are named in: Mod, Ctrl, Alt, Shift."
+  (filter-map (lambda (chord)
+                (let* ((modifiers (map canonical-modifier (chord-modifiers chord)))
+                       (sorted (sort modifiers
+                                     (lambda (a b) (< (modifier-rank a)
+                                                      (modifier-rank b))))))
+                  (and (not (equal? modifiers sorted))
+                    (format #f "~a: ~a writes its modifiers in another order; the table's is ~a"
+                            (keybinding-id keybinding) chord (string-join sorted "+")))))
+              (keybinding-chords keybinding layout)))
+
+(define (repeated-chord-problems keybinding session layout)
+  "Return a sentence for every chord @var{layout} gives @var{keybinding} twice.
+
+The second chord of a binding is a hand's own habit kept beside the layout's
+choice; keeping the choice twice is a habit that was never one."
+  (let ((chords (keybinding-chords keybinding layout)))
+    (filter-map (lambda (chord)
+                  (and (> (count (lambda (other) (equal? chord other)) chords) 1)
+                    (format #f "~a: ~a keeps ~a twice in the ~a layout"
+                            (keybinding-id keybinding) session chord layout)))
+                (delete-duplicates chords))))
+
+(define (action-problems keybinding session action)
+  "Return a sentence for every way @var{action} asks @var{session} for nothing.
+
+A command has to be a command, and an action has to be one of the names the
+compositor answers to: a verb it does not have is a binding that is silently
+nothing on the machine it was installed on."
+  (let ((id (keybinding-id keybinding)))
+    (case (car action)
+      [(run)
+       (if (and (string? (cdr action)) (not (string-null? (cdr action))))
+         '()
+         (list (format #f "~a: ~a has no command to run" id session)))]
+      [(action)
+       (let ((name (action-name session (cdr action))))
+         (cond
+           [(not name)
+            (list (format #f "~a: ~a's action is not a ~a action" id session session))]
+           [(not (member name (action-vocabulary session)))
+            (list (format #f "~a: ~a has no action called ~a" id session name))]
+           [else '()]))]
+      [else
+        (list (format #f "~a: ~a does not know how to run ~a" id session action))])))
+
 (define (session-problems keybinding session)
   "Return what @var{session} is missing for @var{keybinding}, or what it has twice."
   (let ((id (keybinding-id keybinding))
@@ -1175,16 +1473,39 @@ cannot be read, in @var{session}."
                        id session layout))))
      ;; A session it does name has to have both halves: a chord and an action.
      (if (memq session (keybinding-sessions keybinding))
-       (append
-        (if (null? chords)
-          (list (format #f "~a: ~a binds it but its layout gives it no chord"
-                        id session))
-          '())
-        (if (keybinding-action keybinding session)
-          '()
-          (list (format #f "~a: ~a has no action to run" id session)))
-        (chord-reading-problems keybinding session layout))
+       (let ((action (keybinding-action keybinding session)))
+         (append
+          (if (null? chords)
+            (list (format #f "~a: ~a binds it but its layout gives it no chord"
+                          id session))
+            '())
+          (if action
+            (action-problems keybinding session action)
+            (list (format #f "~a: ~a has no action to run" id session)))
+          (chord-reading-problems keybinding session layout)
+          (chord-order-problems keybinding session layout)
+          (repeated-chord-problems keybinding session layout)))
        '()))))
+
+(define (unreachable-command-problems keybinding)
+  "Return a sentence for every session that names an action the shared command loses to.
+
+@code{run} is what both sessions launch; a session field is for a command that has
+to differ there.  A binding that writes both is a command the table promises and
+one session quietly drops, which is the kind of promise this table exists to stop
+making."
+  (let ((id (keybinding-id keybinding))
+        (run (keybinding-run keybinding)))
+    (filter-map (lambda (session)
+                  (and run
+                    (case session
+                      [(niri) (keybinding-niri keybinding)]
+                      [(labwc) (keybinding-labwc keybinding)]
+                      [else #f])
+                    (format #f
+                            "~a: ~a names its own action, so the shared command ~s never runs"
+                            id session run)))
+                '(niri labwc))))
 
 (define (keybinding-problems-of keybinding)
   "Return every way @var{keybinding} contradicts the schema."
@@ -1211,7 +1532,8 @@ cannot be read, in @var{session}."
                    (if (memq session sessions)
                      '()
                      (session-problems keybinding session)))
-                 '(niri labwc)))))
+                 '(niri labwc))
+     (unreachable-command-problems keybinding))))
 
 (define (chord-collision-problems session)
   "Return a sentence for every chord @var{session} binds twice."
@@ -1239,9 +1561,11 @@ cannot be read, in @var{session}."
 The checks are the ones a person editing the table forgets: a chord bound twice
 in one session (the second one never fires), a binding whose session has no chord
 for it (the verb is unreachable), a chord in a session the binding says it is not
-in (a key nobody reads), an action that resolves to nothing, a group the manual
-has no heading for, an empty label, a repeated id.  An empty answer is the only
-good one, and the spec says so."
+in (a key nobody reads), a chord written in another modifier order (the page and
+the compositor then print two chords), the same chord kept twice under one layout,
+an action the compositor does not have, a shared command a session's own action
+makes unreachable, a group the manual has no heading for, an empty label, a
+repeated id.  An empty answer is the only good one, and the spec says so."
   (append (duplicate-id-problems)
           (append-map keybinding-problems-of keybindings)
           (append-map chord-collision-problems '(niri labwc))))
@@ -1306,6 +1630,13 @@ carry what.
                    "The tiling session, in the Emacs layout"
                    "The floating session, in the CUA layout")
                  (keybinding-layout-description session))
+         ;; The rules come before the tables: a chord is looked up once, a rule is
+         ;; what a hand uses when the page is closed.
+         (format port "How to remember it:~%~%")
+         (for-each (lambda (rule)
+                     (format port "- *~a* ~a~%" (car rule) (cadr rule)))
+                   (keybinding-layout-mnemonics session))
+         (format port "~%")
          (for-each
           (lambda (group)
             (let ((rows (keybinding-section session (car group))))
@@ -1326,15 +1657,20 @@ carry what.
       (display "* How a chord is written
 
 ~Mod~ is the session's own modifier key - Super in a session - and the other
-modifiers are ~Ctrl~, ~Alt~ and ~Shift~.  A key is named the way XKB names it
-(~Page_Down~, ~Left~, ~space~) and printed here the way it is typed, so
-~Mod+slash~ is ~Mod+~ and ~Mod+question~ is ~Mod+Shift+~.  A second chord beside
-the first is a hand's own habit kept on purpose: both do the same thing.
+modifiers are ~Ctrl~, ~Alt~ and ~Shift~, in that order.  A key is named the way
+XKB names it (~Page_Down~, ~Left~, ~space~) and printed here the way it is typed,
+so ~Mod+slash~ is ~Mod+~ and ~Mod+question~ is ~Mod+Shift+~.  A second chord
+beside the first is a hand's own habit kept on purpose: both do the same thing.
 
 The table is checked rather than trusted: a chord bound twice in one session, a
-verb a session has no chord for, an action that resolves to nothing and a group
-with no heading are all findings of ~keybinding-problems~, which the spec runs on
-every commit."))))
+verb a session has no chord for, a chord in a session that does not bind it, a
+chord written in the wrong order, a command that a session's own action makes
+unreachable, an action the compositor does not have, a group with no heading and
+a repeated id are all findings of ~keybinding-problems~, which the spec runs on
+every commit.  The two lists of actions behind that last check were read off the
+compositors themselves - ~niri validate~ on Niri 26.04, labwc-actions(5) on LabWC
+0.20 - because an action the compositor does not know is a key that is bound,
+looks right in the tree, and does nothing on the machine." port))))
 
 (define* (write-keybindings-doc #:key (path "docs/keybindings.org"))
   "Write the keybinding reference to @var{path}."

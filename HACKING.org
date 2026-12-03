@@ -163,14 +163,19 @@ package list.
 - *A browser preference* → ~heks-linux-zen-settings~ in
   ~src/heks-linux/zen.scm~ (or ~zen-extra-prefs~ in the local override), then
   ~maak install-zen~.
-- *A new keybinding* → the ~niri-bindings~ list in ~src/heks-linux/niri.scm~, then
-  find the matching ~(#:mod … #:bind …)~ pattern and add a ~bnd~ entry.  The
-  chord is listed for a reader by the compositor's own hotkey overlay, which
-  reads the rendered config, so there is no second list to keep in step.
+- *A new keybinding* → the one table in ~src/heks-linux/keybindings.scm~: a
+  ~(binding id …)~ naming the group it is printed under, the sentence both the
+  manual and the compositor's hotkey overlay show, the chord each layout gives it
+  and what it runs, then ~maak docs-keybindings~.  Nothing is bound in
+  ~niri.scm~ or ~labwc.scm~ any more: the two render the table, so a chord is
+  chosen once.  ~keybinding-problems~ is what says whether the row is one the
+  desktop can use - a misspelt action, a chord bound twice in a session, a chord
+  in a session the binding does not name - and the spec runs it on every commit.
 - *The buttons that open a view* → the ~custom-module~ rows in ~balkr-rows~ in
-  ~src/heks-linux/balkr.scm~ and the matching entries in ~niri-bindings~ and
-  ~labwc-bindings~.  The palette ones call ~palette-picker-command~, which is the
-  menu this tree renders for hittir; the wall ones call Skyla's own verbs.
+  ~src/heks-linux/balkr.scm~ and the same command's binding in
+  ~src/heks-linux/keybindings.scm~.  The palette ones call
+  ~palette-picker-command~, which is the menu this tree renders for hittir; the
+  wall ones call Skyla's own verbs.
 - *A row of the session menu* → the menu is hittir's own
   (~hittir --session-menu~): about this system, the ways into it, recent items,
   force quit and the ways out of the session.  The desktop's own views are bar

@@ -132,6 +132,187 @@
                           shared)
           #:name "And at least one of them is remembered differently")))))
 
+(define* (a-binding id
+                    #:key
+                    (emacs "Mod+t")
+                    (cua "Mod+t")
+                    (emacs-also '())
+                    (cua-also '())
+                    (run "kitty")
+                    (niri #f)
+                    (labwc #f)
+                    (sessions '(niri labwc)))
+  "Return a binding of the table's shape, so a test can break one thing in it.
+
+Every field is the well-formed answer unless the test says otherwise: what is
+asked of @code{keybinding-problems-of} is what it makes of a single fault, and a
+fault needs something around it that is not one."
+  (binding id
+           #:group 'apps
+           #:label "Open a terminal"
+           #:emacs emacs
+           #:cua cua
+           #:emacs-also emacs-also
+           #:cua-also cua-also
+           #:run run
+           #:niri niri
+           #:labwc labwc
+           #:sessions sessions))
+
+(define (finding-about keybinding fragment)
+  "Return whether @var{keybinding} is reported as breaking the rule @var{fragment}.
+
+The sentence is what the table's reader sees, so the test asks that the right
+sentence is there rather than that some sentence is: a finding about a chord is
+not a finding about an action, and both are findings."
+  (let ((problems (keybinding-problems-of keybinding)))
+    (if (any (lambda (sentence) (string-contains sentence fragment)) problems)
+      #t
+      #f)))
+
+(define solidity-suite
+  (suite "A finding"
+    (test "A well-formed binding is not one"
+      (assert-equal #:expect '()
+        #:got (keybinding-problems-of (a-binding 'terminal))
+        #:name "A binding with a chord, a command and a label is fine"))
+
+    (test "An action the compositor does not have is one"
+      ;; A misspelt action is a key that is bound and does nothing, and the
+      ;; compositor answers for it only when the file is loaded - which is the
+      ;; machine it is installed on, not the commit that wrote it.
+      (assert-equal #:expect #t
+        #:got (finding-about (a-binding 'ghost
+                                        #:run #f
+                                        #:niri "no-such-niri-action"
+                                        #:sessions '(niri))
+                             "no-such-niri-action")
+        #:name "Niri: an action name it does not parse")
+      (assert-equal #:expect #t
+        #:got (finding-about (a-binding 'ghost
+                                        #:run #f
+                                        #:sessions '(labwc)
+                                        #:labwc '(action (@ (name "NoSuchAction")) ""))
+                             "NoSuchAction")
+        #:name "LabWC: an action name it does not have")
+      (assert-equal #:expect '()
+        #:got (keybinding-problems-of (a-binding 'real
+                                                 #:run #f
+                                                 #:cua #f
+                                                 #:niri "close-window"
+                                                 #:sessions '(niri)))
+        #:name "And a real one is not a finding")
+      (assert-equal #:expect '()
+        #:got (keybinding-problems-of (a-binding 'real
+                                                 #:run #f
+                                                 #:emacs #f
+                                                 #:sessions '(labwc)
+                                                 #:labwc '(action (@ (name "Close")) "")))
+        #:name "The same for the floating session"))
+
+    (test "A command a session can never run is one"
+      ;; The shared command is what both sessions run; a session that names its
+      ;; own action instead never reaches it, so writing both is a command the
+      ;; table promises and the session drops.
+      (assert-equal #:expect #t
+        #:got (finding-about (a-binding 'restart
+                                        #:run "kitty"
+                                        #:niri "close-window"
+                                        #:sessions '(niri))
+                             "shared command")
+        #:name "A session's own action wins over the shared command"))
+
+    (test "A chord written in another order is one"
+      ;; The page prints a chord as the table writes it and the compositors
+      ;; render it sorted, so two readers see two different chords.
+      (assert-equal #:expect #t
+        #:got (finding-about (a-binding 'reordered
+                                        #:emacs "Shift+Mod+k"
+                                        #:cua "Shift+Mod+k")
+                             "another order")
+        #:name "Shift+Mod+k is not the way this table writes Mod+Shift+K")
+      (assert-equal #:expect '()
+        #:got (keybinding-problems-of (a-binding 'ordered
+                                                 #:emacs "Ctrl+Alt+Shift+Left"
+                                                 #:cua "Ctrl+Alt+Shift+Left"))
+        #:name "And the four modifiers have one order"))
+
+    (test "The same chord twice under one layout is one"
+      ;; A second chord is a hand's own habit kept beside the layout's choice;
+      ;; keeping the choice twice is a habit that was never a habit.
+      (assert-equal #:expect #t
+        #:got (finding-about (a-binding 'twice
+                                        #:emacs "Mod+t"
+                                        #:emacs-also '("Mod+t"))
+                             "twice")
+        #:name "Mod+t as both the choice and the habit"))))
+
+(define coverage-suite
+  (suite "The coverage"
+    (test "Both sessions know the four numbered desktops"
+      ;; A desktop is a number in the two sessions or it is two different
+      ;; desktops: the floating session had the digits first, and the tiling one
+      ;; could only walk to them with Page_Down.
+      (for-each
+       (lambda (desktop)
+         (let ((id (string->symbol (format #f "desktop-~a" (car desktop))))
+               (number (cdr desktop)))
+           (let ((keybinding (find (lambda (keybinding)
+                                     (eq? id (keybinding-id keybinding)))
+                                   keybindings)))
+             (assert-true (if keybinding #t #f)
+               #:name (format #f "~a is a verb of the table" id))
+             (assert-true (if (and (memq 'niri (keybinding-sessions keybinding))
+                                (memq 'labwc (keybinding-sessions keybinding)))
+                            #t
+                            #f)
+               #:name (format #f "~a is bound in both sessions" id))
+             (assert-equal #:expect (format #f "Mod+~a" number)
+               #:got (keybinding-chord keybinding 'emacs)
+               #:name (format #f "~a is Mod+~a in the tiling session" id number))
+             (assert-equal #:expect (format #f "Mod+~a" number)
+               #:got (keybinding-chord keybinding 'cua)
+               #:name (format #f "~a is Mod+~a in the floating session" id number)))))
+       '(("one" . "1") ("two" . "2") ("three" . "3") ("four" . "4")))
+      (for-each
+       (lambda (desktop)
+         (let ((id (string->symbol (format #f "move-to-desktop-~a" (car desktop))))
+               (number (cdr desktop)))
+           (let ((keybinding (find (lambda (keybinding)
+                                     (eq? id (keybinding-id keybinding)))
+                                   keybindings)))
+             (assert-true (if (and keybinding
+                                (memq 'niri (keybinding-sessions keybinding)))
+                            #t
+                            #f)
+               #:name (format #f "~a is bound in both sessions" id))
+             (assert-equal #:expect (format #f "Mod+Shift+~a" number)
+               #:got (keybinding-chord keybinding 'emacs)
+               #:name (format #f "~a takes the window along" id)))))
+       '(("one" . "1") ("two" . "2") ("three" . "3") ("four" . "4"))))
+
+    (test "The tiling session reaches the ends of a workspace"
+      ;; n, p, f and b walk one step; a workspace is walked in one key too, or a
+      ;; column is ten chords away.
+      (let ((chords (map (lambda (row) (assoc-ref row 'chord)) (rows 'niri))))
+        (for-each (lambda (chord)
+                    (assert-true (if (member chord chords) #t #f)
+                      #:name (format #f "~a is bound in the tiling session" chord)))
+                  '("Mod+Shift+comma" "Mod+Shift+period"
+                    "Mod+Alt+comma" "Mod+Alt+period"))))
+
+    (test "The floating session answers the keys a window of the nineties answers to"
+      ;; These are not this table's invention: they are what a window manager has
+      ;; answered to since CDE, and a floating session that does not answer them
+      ;; is a floating session somebody has to learn.
+      (let ((keys (map (lambda (row) (labwc-chord (assoc-ref row 'chord)))
+                       (rows 'labwc))))
+        (for-each (lambda (key)
+                    (assert-true (if (member key keys) #t #f)
+                      #:name (format #f "~a is bound in the floating session" key)))
+                  '("A-F4" "A-F7" "A-F8" "A-F9" "A-F10"
+                    "A-Tab" "A-S-Tab" "A-space" "A-Escape"))))))
+
 (define rendering-suite
   (suite "Rendering a chord"
     (test "The Emacs layout speaks Niri's shorthand"
@@ -195,9 +376,35 @@
                                   #:name (format #f "~a prints ~a" session
                                                  (chord-label chord))))
                               (chords session)))
+                  (sessions))))
+
+    (test "It says how a chord is written"
+      ;; The page is a string the writer prints; a section that was displayed to
+      ;; the terminal instead of the string port is a section the manual does not
+      ;; have, and the person reading the page is the one who loses it.
+      (assert-true (if (string-contains (keybindings-org)
+                                        "How a chord is written")
+                     #t
+                     #f)
+        #:name "The page carries the section that explains the notation"))
+
+    (test "It says how to remember a layout"
+      ;; A table of chords somebody has to memorise one by one is a list; the
+      ;; rules behind the chords are what makes a layout learnable, so they are
+      ;; printed beside it, from the same module the chords come from.
+      (let ((page (keybindings-org)))
+        (for-each (lambda (session)
+                    (for-each (lambda (rule)
+                                (assert-true (if (string-contains page (car rule))
+                                               #t
+                                               #f)
+                                  #:name (format #f "~a prints \"~a\""
+                                                 session (car rule))))
+                              (keybinding-layout-mnemonics session)))
                   (sessions))))))
 
 (define (spec)
-  (veritas-run schema-suite rendering-suite file-suite))
+  (veritas-run schema-suite solidity-suite coverage-suite
+    rendering-suite file-suite))
 
 ;;; keybindings-spec.scm ends here
