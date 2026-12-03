@@ -51,6 +51,7 @@
   #:use-module (heks-linux prelude)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-9)
+  #:use-module (srfi srfi-13)
   #:export (flatpak-app flatpak-app?
                         flatpak-app-id
                         flatpak-app-remote
@@ -68,7 +69,12 @@
                         heks-linux-net-flatpak
                         heks-linux-other-flatpak
                         heks-linux-work-flatpak
+                        heks-linux-apps-flatpak
+                        heks-linux-apps-flatpakrefs
                         heks-linux-flatpak
+                        flatpakref-url?
+                        flatpakref-install-args
+                        install-flatpak-apps-of-workstation
                         flatpak-backend
                         install-flatpak))
 
@@ -224,6 +230,34 @@ convenience of a REPL, but the catalog uses strings.
 (define heks-linux-extra-flatpak
   (make-parameter '()))
 
+;; --- The applications a workstation opens, and only Flatpak has ---------------
+;;
+;; The rest of the catalog is a person's choice, offered by `maak install-flatpak'
+;; and left off by the wizard.  These are the ones the desktop's own keys and
+;; menus name and no distribution packages: Signal and Bruno (both in the
+;; catalog above, named here so `maak install-apps' installs two applications
+;; and not forty), Zen - the browser the README calls the daily driver - and
+;; 1Password, which is neither a Void package nor a catalog entry: its vendor
+;; publishes a @file{.flatpakref} and `flatpak install' takes the URL.
+;;
+;; The remote is registered the way every other application's is, so a machine
+;; that runs this and then `maak install-flatpak' installs each of them once.
+(define heks-linux-apps-flatpak
+  (make-parameter (list (flatpak-app "app.zen_browser.zen")
+                        (flatpak-app "org.signal.Signal")
+                        (flatpak-app "com.usebruno.Bruno"))))
+
+;; A vendor's own @file{.flatpakref}, which adds the vendor's remote and
+;; installs the application in one command.  1Password is the one this desktop
+;; drives from the bar's key glyph and from the session's login line.
+;;
+;; The list holds whole URLs and they reach `flatpak install' as one argument,
+;; so each one is checked twice: the scheme, because a URL is the one value here
+;; that a shell would have to re-parse, and the host, because a ref that points
+;; somewhere else is a different application wearing this one's name.
+(define heks-linux-apps-flatpakrefs
+  (make-parameter (list "https://downloads.1password.com/linux/flatpak/1Password.flatpakref")))
+
 ;; --- Rendering ---
 
 (define (flatpak-unique apps)
@@ -332,6 +366,40 @@ without the others."
             (delete-duplicates (map flatpak-app-remote apps)))
   (for-each (lambda (app)
               (run-flatpak (flatpak-install-args app))) apps))
+
+(define (flatpakref-url? url)
+  "Return @code{#t} when @var{url} can be a vendor's @file{.flatpakref}.
+
+A ref is fetched over the network and adds a remote of its own, so the check is
+the two things a wrong value would quietly change: it has to be https, and it
+has to name a host and a path after the scheme.  No whitespace reaches the
+command line either, because a URL is the one value here that a shell would
+re-parse."
+  (and (string? url)
+    (string-prefix? "https://" url)
+    (> (string-length url) (string-length "https://"))
+    (eq? #f (string-contains url " "))
+    (eq? #f (string-contains url "\t"))))
+
+(define (flatpakref-install-args url)
+  "Return the argument vector that installs the application @var{url} names.
+
+The URL is one argument and never a command string: a shell would re-parse the
+very value the check above just approved."
+  (list "flatpak" "install" "--user" "--assumeyes" url))
+
+(define (install-flatpak-apps-of-workstation)
+  "Install the Flatpak applications a workstation opens.
+
+The catalog's own ids first - each with the remote it names, registered when
+it is not configured - and then the vendor refs, which bring their remote with
+them.  Two calls, so a failure names the step that failed."
+  (install-flatpak-apps (heks-linux-apps-flatpak))
+  (for-each (lambda (url)
+              (unless (flatpakref-url? url)
+                (error "not a flatpakref URL:" url))
+              (run-flatpak (flatpakref-install-args url)))
+            (heks-linux-apps-flatpakrefs)))
 
 ;; The backend the protocol sees: every application in the catalog, installed
 ;; into the user installation after its remote is registered.

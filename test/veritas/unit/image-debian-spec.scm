@@ -191,7 +191,17 @@
         (assert-true (contains? quickstart "heks-setup")
           #:name "The one command that finishes the job is in it")
         (assert-true (contains? quickstart "apt")
-          #:name "And the package manager of the machine it is printed on")))
+          #:name "And the package manager of the machine it is printed on")
+        ;; The medium is Debian's installer, so the page cannot walk anybody
+        ;; through it - but what comes after it can be three numbered lines, and
+        ;; a person who booted into a console with no desktop is exactly who
+        ;; needs them.
+        (assert-true (contains? quickstart "After the first boot, in three commands")
+          #:name "What to do after Debian's installer, in one place")
+        (assert-true (contains? quickstart "sudo heks-setup")
+          #:name "The command that builds the desktop is spelled out")
+        (assert-true (contains? quickstart "maak install-apps")
+          #:name "And the one that installs the applications its keys open")))
     (test "Nothing From The Void Medium Leaks In"
       ;; The Void payload carries a wizard that partitions a disk with xbps and a
       ;; runit service that draws it on a console.  The Debian medium has

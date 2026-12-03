@@ -134,6 +134,13 @@ model, table and contents - because that is the screen where noticing that this
 is the wrong disk still costs nothing.  The layout that mounts your own
 partitions says so instead: nothing there is formatted or erased.
 
+The last screen has three answers, not two: *write the disk*, *change an answer*
+- back to the questions, each one still holding what it was given, so a host name
+typed wrong costs one screen rather than the wizard - and *quit*.  Escape leaves
+any question the same way, and until the disk is being written that is a way out
+rather than a failure: the screen says the disk was not touched.  An install that
+has started writing stops where it is, and says which target may be half written.
+
 Two answers are checked against the machine rather than taken on trust.  A disk
 smaller than 8 GiB cannot hold the layout, so the menu says so and asks again
 instead of failing an hour later; a machine with less than 4 GiB of memory gets a
@@ -228,7 +235,11 @@ package: enabling it installs nothing by itself.
    Amsterdam.
 6. *Builds the store and renders the desktop* - =heks-setup=: Guix is not in the
    image, so the machine that will keep it installs it, then renders the
-   account's desktop with it.  Nix is optional and is installed only when the
+   account's desktop with it, then installs the applications the desktop's keys
+   open (=maak install-apps=: the browser, the file manager, GIMP, OBS and the
+   vendor Flatpaks) - the same default the wizard's checklist offers, for a
+   machine that never reached the checklist.  Nix is optional and is installed
+   only when the
    machine has it: the desktop's own programs are packages, not a store's.  This is the phase that needs the
    network, and it is the one that takes real time.  Guix's installer asks its
    questions and the setup answers them itself - yes to the signing keys and the
@@ -285,18 +296,21 @@ a machine has is not something to find out from a service that fails at every
 boot.
 
 Everything is logged to =/var/log/heks-install.log= as it happens, and the
-screen says what is running while it runs: the phases are numbered ("phase 3:
-the disk"), and every command that takes real time - the encrypted volume, the
-unpacking, the boot loader, the initramfs - is announced before it starts and
-timed when it ends.  That is also what the log holds, so an install read
+screen says what is running while it runs: the phases are numbered with the count
+("phase 3/9, 2m10s"), and every command that takes real time - the encrypted
+volume, the unpacking, the boot loader, the initramfs - is announced before it
+starts and timed when it ends.  The same lines are drawn as they are written in a
+box that follows the log - ~dialog --tailboxbg~ - so a long install is watched
+rather than stared at, and a medium without =dialog= keeps the plain console it
+already falls back to.  That is also what the log holds, so an install read
 afterwards says what it did rather than only what it finished.
 A phase that
-fails stops the install, names the command that failed on the screen and waits
-for a key before it hands the console back, so a failure is read where it
-happens instead of looked for afterwards.  When it finishes, its last screen
-offers to power the machine off: remove the medium first, and the next thing
-that boots is the disk - the passphrase question on the console, then the login
-prompt.  Declining leaves you at the console.
+fails takes the box down first, stops the install, names the command that failed
+on the screen and waits for a key before it hands the console back, so a failure
+is read where it happens instead of looked for afterwards.  When it finishes, its
+last screen offers to power the machine off: remove the medium first, and the
+next thing that boots is the disk - the passphrase question on the console, then
+the login prompt.  Declining leaves you at the console.
 
 ** What else it can leave ready
 

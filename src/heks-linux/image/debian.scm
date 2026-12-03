@@ -295,6 +295,25 @@ Before you install
   ip a           the network, which the stores arrive over
   lsblk          the disks, so the installer's question is an easy one
 
+After the first boot, in three commands
+---------------------------------------
+
+  1. sudo apt-get update                     # the medium carries no index
+  2. sudo apt-get install -y /var/lib/heks/debs/*.deb    # if it is not done
+  3. sudo heks-setup <your-account>          # the stores, then the desktop
+
+heks-setup names each phase as it goes and writes the whole record to
+/var/log/heks-setup.log; Ctrl+Alt+F4 is a plain console while it runs.  When it
+says ready, log out and the prompt offers the two sessions.
+
+Then the applications the desktop's keys open - the browser, the file manager,
+GIMP, OBS and the vendor Flatpaks - are one command, and safe to run again:
+
+  maak install-apps
+
+Nothing here needs a second medium: heks-setup is already on the machine, and
+`ls /usr/local/bin/heks-*' names what it installed.
+
 "
           image-name (image-version) (debian-suite)))
 

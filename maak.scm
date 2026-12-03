@@ -20,8 +20,8 @@
                    image-build-tooling-installed? image-build-tooling-required!
                    image-check image-clean image-debian image-debian-check
                    image-debian-render image-leftover-mounts? image-render
-                   install-apt install-balkr install-bash-bridge install-btop
-                   install-capture install-collection install-containers-config
+                   install-apt install-apps install-balkr install-bash-bridge
+                   install-btop
                    install-dconf install-distrobox install-eca install-emacs-bridge
                    install-fastfetch install-flatpak install-fontconfig install-gagn
                    install-git install-gna install-gtk install-heks-tools
@@ -824,6 +824,23 @@ profile that @code{pulled-guix} then names."
   "Install Heks Linux system XBPS packages (Void Linux)."
   (time-machine-manifest-shell (list "guile" "-L" "./src" "-c"
                                      "'((@(heks-linux packages xbps) install-xbps))'")
+                               #:verbose? #t))
+
+(define (install-apps)
+  "Install the applications this desktop's keys, dock and menus name.
+
+The browser @kbd{Super+I} opens, the file manager @kbd{Super+B} opens, GIMP,
+OBS, and the applications that have no distribution package at all - Signal,
+Bruno, Zen and 1Password - as their vendors and Flathub ship them.  Which half
+is which is the target's: Void's names on runit, Debian's on systemd, and the
+Flatpak applications on both.
+
+The wizard's checklist offers this on by default, because a desktop whose keys
+open nothing is not a desktop; a machine that unticked it, or installed before
+the item existed, is this one command from the same place.  See
+@code{(heks-linux packages apps)}."
+  (time-machine-manifest-shell (list "guile" "-L" "./src" "-c"
+                                     "'((@(heks-linux packages apps) install-apps))'")
                                #:verbose? #t))
 
 (define (install-vm-guest)

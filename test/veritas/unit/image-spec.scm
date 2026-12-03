@@ -826,6 +826,14 @@ it.  These cases follow the work to its new home rather than dropping it."
           ;; failure the Debian page's first step exists to prevent.
           (assert-true (contains? setup "command -v newgidmap")
             #:name "The setup asks for the mapping tools the Guix installer needs")
+          ;; The applications the keys open are the wizard's checklist, which a
+          ;; machine finished here never saw: the setup installs the same default,
+          ;; as the account, because half of them are user Flatpaks.
+          (assert-true (contains? setup "maak install-apps")
+            #:name "The setup installs the applications the desktop opens")
+          (assert-true (contains? setup "\"$user\" -- bash -lc \\
+    \"cd \\\"\\$HOME")
+            #:name "As the account: half of them are that account's Flatpaks")
           (assert-true (contains? setup
                                   "apt-get install -y --no-install-recommends uidmap")
             #:name "And installs Debian's package for them when apt is the manager")

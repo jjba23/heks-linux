@@ -205,8 +205,21 @@ machine that wants another image or the NVIDIA driver.
 
 * Browsers: Zen, Firefox and Chrome
 
-Zen Browser is the daily driver. It is declared in
-~src/heks-linux/packages/flatpak.scm~, so the normal Flatpak task installs it:
+The install offers the applications this desktop's keys already open - Firefox,
+Nautilus, GIMP, OBS, Google Chrome - as its own checklist item, on by default,
+which runs:
+
+#+begin_src shell
+  maak install-apps
+#+end_src
+
+That task also installs the applications that have no distribution package at
+all: Zen (the daily driver), Signal, Bruno and 1Password, as Flathub and the
+vendors ship them.  A machine that unticked the item, or installed before it
+existed, runs the same command later.
+
+Zen is declared in ~src/heks-linux/packages/flatpak.scm~, so the full Flatpak
+catalog installs it too:
 
 #+begin_src shell
   maak install-flatpak
@@ -219,7 +232,9 @@ side-loaded uBlock Origin build is picked up on the next launch. See
 [[file:zen-browser.org][the Zen deep dive]] for what the generated file contains
 and how to change it.
 
-Firefox is Void's own package, and Chrome comes from Google:
+Firefox is Void's own package and Chrome comes from the non-free repository the
+image already enables - both are in ~maak install-apps~ - and either is one line
+by itself if that is all a machine wants:
 
 #+begin_src shell
   sudo xbps-install -S firefox
@@ -229,7 +244,8 @@ Firefox is Void's own package, and Chrome comes from Google:
 
 1Password is not a Void package and it is not in the Flatpak catalog either,
 because it is installed from the vendor.  The Flatpak is the one that keeps
-itself up to date:
+itself up to date, ~maak install-apps~ installs it, and it is one command by
+itself:
 
 #+begin_src shell
   flatpak install https://downloads.1password.com/linux/flatpak/1Password.flatpakref

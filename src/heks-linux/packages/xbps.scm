@@ -30,6 +30,7 @@
             heks-linux-xbps
             heks-linux-session-xbps
             heks-linux-desktop-xbps
+            heks-linux-apps-xbps
             heks-linux-cli-xbps
             heks-linux-dev-xbps
             heks-linux-font-xbps
@@ -235,6 +236,34 @@
                     ;; one - so the bar's menus have a tool for each session.
                     wtype
                     xdotool)))
+
+;; ===========================================
+;; The applications a workstation opens
+;; ===========================================
+
+;; The programs this desktop's keys, dock and menus already name: the browser
+;; Super+I opens, the file manager Super+B opens, the editor the capture menu
+;; falls back to, the recorder `heks-capture' hands a video to, and the browser
+;; whose absence the README's "browsers" section starts from.  A machine without
+;; them is a machine with keys that say nothing.
+;;
+;; They are not in @code{heks-linux-xbps}, and that is the medium's size rather
+;; than a judgement about browsers: the payload carries the session, and this
+;; list is what the wizard's checklist offers - on by default - through
+;; @code{maak install-apps}.  A machine that unticked it, or installed before the
+;; item existed, is one command from the same desktop.
+;;
+;; @code{google-chrome} comes from the non-free repository this tree already
+;; enables (@code{void-repo-nonfree} is in the list above), so it is a package
+;; like the rest here and not a download from a vendor's page.  1Password is
+;; neither: it has no Void package, and the Flatpak module carries its vendor
+;; @file{.flatpakref}.
+(define heks-linux-apps-xbps
+  (make-parameter '(firefox
+                    nautilus
+                    gimp
+                    obs
+                    google-chrome)))
 
 ;; ===========================================
 ;; The command line

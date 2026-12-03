@@ -1,0 +1,148 @@
+;; heks-linux
+;;
+;; SPDX-License-Identifier: MIT
+;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
+
+;;; Commentary:
+;;
+;; Unit tests for (heks-linux packages apps).
+;;
+;; The desktop's keys name programs, so the applications are asked for by the
+;; same names the keys use: `Super+I' runs `google-chrome', `Super+B' runs
+;; `nautilus', the capture menu falls back to `gimp', and the session starts the
+;; password manager.  A machine that installs none of them has keys that say
+;; nothing, which is the failure this file is written against.
+;;
+;; The plan, not the install: `apps-install-plan' answers with the argument
+;; vectors, so the questions - is the browser on the list, is the name a shape
+;; the manager accepts, does a machine without Flatpak still get its files - are
+;; asked without installing anything.
+
+;;; Code:
+
+(define-module (veritas unit apps-spec)
+  #:use-module (veritas veritas)
+  #:use-module (heks-linux packages)
+  #:use-module (heks-linux packages apps)
+  #:use-module (heks-linux packages apt)
+  #:use-module (heks-linux packages flatpak)
+  #:use-module (heks-linux packages xbps)
+  #:use-module (heks-linux services)
+  #:use-module (srfi srfi-1)
+  #:use-module (srfi srfi-13)
+  #:export (spec))
+
+(define (contains? text fragment)
+  "Return @code{#t} when @var{text} has @var{fragment} in it."
+  (not (eq? #f (string-contains text fragment))))
+
+(define (plan-lines)
+  "Return the plan as text, one command per line."
+  (map (lambda (argv) (string-join argv " ")) (apps-install-plan)))
+
+(define (plan-occurs? fragment)
+  "Return @code{#t} when a command in the plan holds @var{fragment}."
+  (any (lambda (line) (contains? line fragment)) (plan-lines)))
+
+(define (in? items item)
+  "Return @code{#t} when @var{item} is one of @var{items}."
+  (if (member item items) #t #f))
+
+(define (target-cases)
+  (suite "The Target Decides Which List"
+    (test "Void's List Is The Runit Machine's"
+      (assert-equal #:expect 'void
+        #:got (parameterize ((init-system 'runit)) (apps-distribution))
+        #:name "runit is Void"))
+    (test "Debian's List Is The Systemd Machine's"
+      (assert-equal #:expect 'debian
+        #:got (parameterize ((init-system 'systemd)) (apps-distribution))
+        #:name "systemd is Debian"))))
+
+(define (package-cases)
+  (suite "The Applications The Desktop Opens"
+    (test "The Keys Name Programs, And The List Installs Them"
+      ;; Every name here is one the tree already spells: the binding, the dock's
+      ;; preset or the capture menu.  A list that drifts from them is a key that
+      ;; does nothing on a fresh machine.
+      (parameterize ((init-system 'runit))
+        (let ((packages (map xbps-package-name (apps-packages))))
+          (for-each (lambda (name)
+                      (assert-true (in? packages name)
+                        #:name (string-append name " is installed on Void")))
+                    '("firefox" "nautilus" "gimp" "obs" "google-chrome"))))
+      (parameterize ((init-system 'systemd))
+        (let ((packages (map apt-package-name (apps-packages))))
+          (for-each (lambda (name)
+                      (assert-true (in? packages name)
+                        #:name (string-append name " is installed on Debian")))
+                    '("firefox-esr" "nautilus" "gimp" "obs-studio")))))
+    (test "Every Name Is One Its Manager Accepts"
+      ;; The managers are handed argument vectors, and the only check a name gets
+      ;; is its shape: a name that cannot be an option and cannot split in two.
+      (parameterize ((init-system 'runit))
+        (assert-equal #:expect '()
+          #:got (remove (lambda (package)
+                          (package-backend-valid-package? xbps-backend package))
+                        (apps-packages))
+          #:name "Every Void name is a name xbps-install can be given"))
+      (parameterize ((init-system 'systemd))
+        (assert-equal #:expect '()
+          #:got (remove (lambda (package)
+                          (package-backend-valid-package? apt-backend package))
+                        (apps-packages))
+          #:name "Every Debian name is a name apt-get can be given")))
+    (test "The Third-Party Applications Come From Flatpak"
+      ;; Signal and Bruno are in no distribution's repositories, Zen is the
+      ;; browser the README calls the daily driver, and 1Password is neither a
+      ;; package nor a catalog entry: its vendor publishes a ref.
+      (for-each (lambda (id)
+                  (assert-true (in? (apps-flatpak) id)
+                    #:name (string-append id " is a Flatpak application")))
+                '("app.zen_browser.zen" "org.signal.Signal" "com.usebruno.Bruno"))
+      (assert-equal #:expect '()
+        #:got (remove flatpak-app-id? (apps-flatpak))
+        #:name "Every id is one Flatpak accepts")
+      (for-each (lambda (url)
+                  (assert-true (flatpakref-url? url)
+                    #:name "The ref is an https URL on a vendor"))
+                (apps-flatpakrefs))
+      (assert-true (any (lambda (url)
+                          (contains? url "1password.com"))
+                        (apps-flatpakrefs))
+        #:name "And 1Password's is the vendor's own"))))
+
+(define (plan-cases)
+  (suite "The Plan Is What Gets Run"
+    (test "One Command For The Distribution, One Per Flatpak Application"
+      ;; xbps-install and apt-get take every name at once; flatpak installs one
+      ;; application per command.  The plan is the shape of that difference.
+      (parameterize ((init-system 'runit))
+        (assert-true (plan-occurs? "xbps-install -S --yes")
+          #:name "The distribution's packages are one command"))
+      (parameterize ((init-system 'systemd))
+        (assert-true (plan-occurs? "apt-get install")
+          #:name "Debian's packages are one command"))
+      (parameterize ((init-system 'runit))
+        (assert-equal #:expect 1
+          #:got (count (lambda (line) (contains? line "xbps-install"))
+                       (plan-lines))
+          #:name "And it is not repeated per package")))
+    (test "The Distribution's Half Arrives Without Flatpak"
+      ;; A machine that has not installed the development set has no flatpak, and
+      ;; the browser and the file manager must still arrive: they are what the
+      ;; desktop opens by itself.
+      (let ((path (or (getenv "PATH") "")))
+        (dynamic-wind
+          (lambda () (setenv "PATH" "/nonexistent"))
+          (lambda ()
+            (parameterize ((init-system 'runit))
+              (assert-true (plan-occurs? "xbps-install -S --yes")
+                #:name "The packages are still installed")
+              (assert-equal #:expect 1
+                #:got (length (apps-install-plan))
+                #:name "And nothing asks for Flatpak")))
+          (lambda () (setenv "PATH" path)))))))
+
+(define (spec)
+  (veritas-run (target-cases) (package-cases) (plan-cases)))

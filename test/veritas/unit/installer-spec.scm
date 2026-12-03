@@ -62,6 +62,11 @@
   (find (lambda (line) (contains? line needle))
         (string-split text #\newline)))
 
+(define (count-with text needle)
+  "Return how many lines of @var{text} contain @var{needle}."
+  (count (lambda (line) (contains? line needle))
+         (string-split text #\newline)))
+
 (define (mkpart-lines mode)
   "Return the @code{parted} lines that create a partition of @var{mode}'s disk."
   (filter (lambda (line) (contains? line "mkpart"))
@@ -891,7 +896,7 @@ ask_identity")))
       (let* ((script (script)))
         (assert-true (contains? script "items+=(\"$tag\" \"$(disk_details \"$line\")\")")
           #:name "The row is the disk's own name and its own details")
-        (assert-true (contains? script "\"${items[@]}\")\" || die 'cancelled'")
+        (assert-true (contains? script "\"${items[@]}\")\" || cancel")
           #:name "And the menu is given them as arguments, not as one long string")
         (assert-true (not (contains? script "disks=\"$disks"))
           #:name "Nothing builds the menu by gluing words into a string")
@@ -924,12 +929,15 @@ ask_identity")))
 (define (extras-suite)
   (suite "What the medium offers once the disk is written"
     (test "The Extras Are Offered In The Order That Makes Sense"
-      ;; Cloning first: the two builds below read the checkouts.
-      (assert-equal #:expect '(checkouts packages flatpak emacs)
+      ;; Cloning first: the two builds below read the checkouts.  The
+      ;; applications come after the package sets, because their Flatpak half
+      ;; needs the program that set installs, and before the catalog that would
+      ;; install forty of them.
+      (assert-equal #:expect '(checkouts packages apps flatpak emacs)
         #:got (map (lambda (extra)
                      (assq-ref extra 'key))
                    (installer-extras))
-        #:name "Checkouts, then the package sets, the Flatpak apps, then Emacs"))
+        #:name "Checkouts, the package sets, the applications, the catalog, Emacs"))
 
     (test "The Extras A Workstation Wants Are On, The Long Builds Are Off"
       ;; The person who just installed a desktop wants its package sets: a
@@ -940,8 +948,10 @@ ask_identity")))
         #:name "Cloning the rest of the projects is offered on")
       (assert-true (extra-field 'packages 'default?)
         #:name "The workstation package sets are on by default")
+      (assert-true (extra-field 'apps 'default?)
+        #:name "The applications its keys open are on by default")
       (assert-true (not (extra-field 'flatpak 'default?))
-        #:name "The Flatpak applications are off by default")
+        #:name "The whole Flatpak catalog is off by default")
       (assert-true (not (extra-field 'emacs 'default?))
         #:name "Building Emacs from master is off by default"))
 
@@ -970,6 +980,17 @@ ask_identity")))
       (assert-true (contains? (extra-field 'packages 'command)
                               "maak install-xbps")
         #:name "It runs the tree's own package task"))
+
+    (test "The Applications Extra Is What Makes The Keys Open Something"
+      ;; The desktop renders bindings for a browser, a file manager, an editor
+      ;; and a password manager.  A machine that installs none of them has keys
+      ;; that say nothing, which is what this item exists to stop - and it is on
+      ;; by default because it is part of the desktop rather than a wish list.
+      (assert-true (contains? (extra-field 'apps 'command)
+                              "maak install-apps")
+        #:name "It runs the task that installs what the keys name")
+      (assert-true (contains? (extra-field 'apps 'label) "browser")
+        #:name "And says on the checklist what it is for"))
 
     (test "The Flatpak Extra Hands Over A Machine With The Applications On It"
       ;; The tree declares the Flatpak applications the desktop uses; this extra
@@ -1606,6 +1627,59 @@ printf 'guest=[%s]\\n' \"${guest:-}\"~%"
       (assert-true (contains? (script) "the new system will ask for that network again")
         #:name "The profile is left behind, and the reason is in the record"))))
 
+(define (hand-holding-suite)
+  (suite "The wizard says where it is, and how to leave"
+    (test "Leaving A Question Before The Disk Is Written Writes Nothing"
+      ;; Every screen can be left - Escape in dialog, a closed stdin in the
+      ;; plain one - and that used to report the failure a half-written disk
+      ;; gets, on a disk nothing had touched.  A cancellation is a way out until
+      ;; `work' starts; after it, it is the failure it always was.
+      (let ((wizard (script)))
+        (assert-true (contains? wizard "nothing has been written")
+          #:name "The screen says the disk was not touched")
+        (assert-true (contains? wizard "|| cancel")
+          #:name "Every question that can be left goes through the one function")
+        (assert-equal #:expect 0
+          #:got (count-with wizard "die 'cancelled'")
+          #:name "And no screen reports a cancellation as a failure")
+        (assert-true (contains? wizard "writing=1")
+          #:name "The work marks the point after which a cancellation is a failure")))
+
+    (test "The Plan Can Be Changed Or Abandoned Before Anything Is Written"
+      ;; The last screen used to be yes or no, and \"no\" was the end: a hostname
+      ;; typed wrong meant answering every question again from the reset medium.
+      (let ((wizard (script)))
+        (assert-true (contains? wizard "install 'Write the disk")
+          #:name "The plan offers to write the disk")
+        (assert-true (contains? wizard "change 'Change an answer")
+          #:name "To go back to the questions")
+        (assert-true (contains? wizard "quit 'Quit")
+          #:name "Or to leave with nothing written")
+        (assert-true (contains? wizard "if ask_summary; then")
+          #:name "And the answers are asked again when it is changed")))
+
+    (test "The Install Shows Its Log In The Window While It Runs"
+      ;; The phases speak to a file, and a `dialog --tailbox' reads that file in
+      ;; a window of its own: a person watching an hour of unpacking and
+      ;; rebuilding sees it move, and the plain fallback keeps the console.
+      (let ((wizard (script))
+            (done (string-contains (script) "phase 'done'")))
+        (assert-true (contains? wizard "--tailboxbg")
+          #:name "The log is drawn in a box that follows the file")
+        (assert-true (contains? wizard "stop_log_window")
+          #:name "And the box is taken down before a dialog is drawn over it")
+        (assert-true (and done
+                          (contains? (substring wizard done (string-length wizard))
+                                     "stop_log_window"))
+          #:name "Taken down in the last phase, before the last screen")))
+
+    (test "Every Phase Says How Long The Install Has Taken"
+      (let ((wizard (script)))
+        (assert-true (contains? wizard "elapsed()")
+          #:name "There is one way to say a duration")
+        (assert-true (contains? wizard "phase $steps")
+          #:name "And the phase banner carries it")))))
+
 (define (spec)
   ;; Both installs run before the suite, in this process rather than inside a
   ;; fiber: the runner runs the cases concurrently, and two installs forked from
@@ -1623,4 +1697,5 @@ printf 'guest=[%s]\\n' \"${guest:-}\"~%"
     (safety-suite)
     (finish-suite)
     (disk-suite) (extras-suite) (guest-suite) (offline-suite) (network-suite)
-    (run-suite)))
+    (run-suite)
+    (hand-holding-suite)))

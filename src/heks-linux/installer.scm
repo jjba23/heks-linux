@@ -581,13 +581,16 @@ Each extra is an alist: its @code{key} (the tag the checklist returns), the
 that carries it out inside the new system.
 
 The defaults are what a person who just installed a workstation wants: the
-checkouts, because the two builds below read them, and the package sets, because
-a desktop without the compilers and the command line it was built for is a
-desktop that asks for `maak install-xbps` on the first day.  The two that pull
-more than a few gigabytes are offered off - the Flatpak applications register
-Flathub and download for a while, and Emacs is an hour of compilation - because
-a wizard that starts those unless told otherwise is not a friendly wizard.  They
-are one keystroke away, which is what \"out of the box\" means here."
+checkouts, because the two builds below read them, the package sets, because a
+desktop without the compilers and the command line it was built for is a
+desktop that asks for `maak install-xbps` on the first day, and the
+applications, because the keys that open a browser and a file manager are part
+of the desktop - a machine that installs neither has keys that say nothing.  The
+two that pull more than a few gigabytes are offered off - the Flatpak catalog
+registers Flathub and installs forty applications, and Emacs is an hour of
+compilation - because a wizard that starts those unless told otherwise is not a
+friendly wizard.  They are one keystroke away, which is what \"out of the box\"
+means here."
   (list (list (cons 'key 'checkouts)
               (cons 'default? #t)
               (cons 'label "Clone the desktop programs into ~/Hacking")
@@ -600,6 +603,14 @@ are one keystroke away, which is what \"out of the box\" means here."
                      "run_as_user \"cd $home/Hacking/heks-linux && maak install-xbps\""
                      " \\\n"
                      "|| log 'the package sets did not install: run maak install-xbps after booting'")))
+        (list (cons 'key 'apps)
+              (cons 'default? #t)
+              (cons 'label "Install the desktop applications (browser, files, GIMP, OBS, vault)")
+              (cons 'command
+                    (string-append
+                     "run_as_user \"cd $home/Hacking/heks-linux && maak install-apps\""
+                     " \\\n"
+                     "|| log 'the applications did not install: run maak install-apps'")))
         (list (cons 'key 'flatpak)
               (cons 'default? #f)
               (cons 'label "Install the Flatpak applications (Flathub, a few GB)")
@@ -1155,8 +1166,18 @@ one, it also upgrades the new system to what the repositories carry, so the firs
 boot is not spent downloading what already exists.
 
 The medium can also leave the new system ready with the rest of the projects,
-the package sets, the Flatpak applications and the editor, if you want them -
-that list comes before anything is written.
+the package sets, the applications the desktop's keys open and the editor, if you
+want them - that list comes before anything is written.
+
+Moving around: Enter takes an answer, Tab and the arrow keys move between fields,
+and Escape leaves the question.  Leaving before the last screen writes nothing -
+the screen says so - and after it the disk is being written and the install stops
+where it is.  The last screen can take you back to the questions instead, so a
+host name typed wrong costs one screen rather than the whole wizard.
+
+Nothing on this screen needs a mouse, and nothing is hidden: Ctrl+Alt+F2 is a
+shell on this medium, and the whole record of an install is written to
+$LOG as it happens.
 
 Lost?  Type heks-help in a shell: it opens the quickstart this medium carries.\"
 }
@@ -1225,7 +1246,7 @@ ask_layout() {
     # space - the one thing the menus in here must never do.
     choice=\"$(ui_menu \"$screen_title\" \\
         'What should the installed system look like?  The first two write a partition table of their own and erase everything on the disk you pick; the third mounts partitions you made yourself and writes nothing.' \\
-        <layout_items>)\" || die 'cancelled'
+        <layout_items>)\" || cancel
     layout=\"$choice\"
     # Every run asks exactly one of \"the disk\" and \"the partitions\": the count
     # is the list minus the half of that question this layout does not ask.
@@ -1258,20 +1279,20 @@ EOF
     screen 'Which partition is /'
     answer=\"$(ui_menu \"$screen_title\" \\
         'The root filesystem: the partition you made for /, already formatted.  Nothing on these screens formats or erases it.' \\
-        \"${items[@]}\")\" || die 'cancelled'
+        \"${items[@]}\")\" || cancel
     root_part=\"$answer\"
     screen 'Which partition is /boot'
     answer=\"$(ui_menu \"$screen_title\" \\
         \"The partition that holds the kernel and initramfs: it is mounted at /boot, inside the root you just chose.
 
        $(partition_details \"$root_part\")\" \\
-        \"${items[@]}\")\" || die 'cancelled'
+        \"${items[@]}\")\" || cancel
     boot_part=\"$answer\"
     if [ \"$mode\" = uefi ]; then
         screen 'Which partition is the ESP'
         answer=\"$(ui_menu \"$screen_title\" \\
             'The EFI System Partition: FAT32, and the firmware boots from it.' \\
-            \"${items[@]}\")\" || die 'cancelled'
+            \"${items[@]}\")\" || cancel
         esp_part=\"$answer\"
     fi
     for chosen in \"$root_part\" \"$boot_part\" \"${esp_part:-}\"; do
@@ -1296,7 +1317,7 @@ ask_swap() {
             \"The swap file the new system gets, in GiB.  0 is a machine with no swap.
 
 It is /swap on the root filesystem and it starts at boot from fstab.  It is not configured for hibernation: resuming from a swap file needs the file's own offset on the kernel command line, and that offset changes the day the file is remade.\" \"$swap\")\" \\
-            || die 'cancelled'
+            || cancel
         if printf '%s' \"$answer\" | grep -Eq '^[0-9]+$' && [ \"$answer\" -le 1024 ]; then
             swap=\"$answer\"
             log \"the swap file: ${swap} GiB\"
@@ -1314,7 +1335,7 @@ ask_mode() {
     choice=\"$(ui_menu \"$screen_title\" \\
         \"This machine booted from $default_mode.  The disk is laid out for the firmware it booted from.\" \\
         \"$default_mode\" \"$(mode_label \"$default_mode\")\" \\
-        \"$other_mode\" \"$(mode_label \"$other_mode\")\")\" || die 'cancelled'
+        \"$other_mode\" \"$(mode_label \"$other_mode\")\")\" || cancel
     mode=\"$choice\"
 }
 
@@ -1352,7 +1373,7 @@ EOF
             'The whole disk is used: everything on it is erased.
 
 Size, bus, model, table and contents are what the machine reports about each disk.' \\
-            \"${items[@]}\")\" || die 'cancelled'
+            \"${items[@]}\")\" || cancel
         disk=\"/dev/$choice\"
         [ -b \"$disk\" ] || die \"$disk is not a block device\"
         size_gib=\"$(lsblk -dbno SIZE \"$disk\" 2>/dev/null | awk '{ printf \"%d\", $1 / 1073741824 }')\"
@@ -1444,13 +1465,13 @@ ask_passphrase() {
     while :; do
         first=\"$(ui_password \"$screen_title\" \\
             'Passphrase for the disk.  It is asked once, at boot, and typed there with a US keyboard: use letters and digits you can find blind.')\" \\
-            || die 'cancelled'
+            || cancel
         if [ \"${#first}\" -lt 8 ]; then
             ui_msg 'The passphrase is shorter than 8 characters.'
             continue
         fi
         second=\"$(ui_password 'Encryption' 'The same passphrase again.')\" \\
-            || die 'cancelled'
+            || cancel
         [ \"$first\" = \"$second\" ] && break
         ui_msg 'The two passphrases differ.'
     done
@@ -1477,7 +1498,7 @@ ask_timezone() {
             \"The timezone this machine is in, as the zone database names it: Europe/Amsterdam, America/Sao_Paulo, Asia/Tokyo.  UTC is a clock that never moves.
 
 A wrong answer is a wrong hour, not a broken machine.\" \"$timezone\")\" \\
-            || die 'cancelled'
+            || cancel
         if printf '%s' \"$answer\" | grep -Eq '^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$' &&
             [ -e \"/usr/share/zoneinfo/$answer\" ]; then
             timezone=\"$answer\"
@@ -1500,7 +1521,7 @@ ask_locale() {
             \"The language the system speaks, as a locale name: a lowercase language, an underscore and a capitalised country.  $locale is what this desktop is built for.
 
 It is written to /etc/locale.conf with .UTF-8 after it, which is what every program reads.\" \"$locale\")\" \\
-            || die 'cancelled'
+            || cancel
         if printf '%s' \"$answer\" | grep -Eq '^[a-z][a-z]_[A-Z][A-Z]$'; then
             locale=\"$answer\"
             log \"the language: $locale\"
@@ -1538,7 +1559,7 @@ ask_keymap() {
             \"The layout of this keyboard, as kbd names it: us, fr, de, es, pt-latin1.  $keymap is what this desktop is built for.
 
 It reaches the console through /etc/rc.conf and the session through the desktop's own settings, so both speak the same layout.\" \"$keymap\")\" \\
-            || die 'cancelled'
+            || cancel
         if printf '%s' \"$answer\" | grep -Eq '^[a-z0-9][a-z0-9_-]*$' &&
             keymap_exists \"$answer\"; then
             keymap=\"$answer\"
@@ -1558,7 +1579,7 @@ ask_identity() {
     while :; do
         answer=\"$(ui_input \"$screen_title\" \\
             'The name this machine answers to: letters, digits, dots and dashes.' \"$hostname\")\" \\
-            || die 'cancelled'
+            || cancel
         # The hostname becomes /etc/hostname, the settings the desktop render
         # reads, and a line in the resolver's file: a shape it cannot have is a
         # machine that introduces itself as nothing.
@@ -1575,7 +1596,7 @@ heks-linux, box, workstation.local.\"
     while :; do
         answer=\"$(ui_input 'User' \\
             'The account the desktop was rendered for: lowercase letters, digits, underscore and dash.' \"$placeholder_user\")\" \\
-            || die 'cancelled'
+            || cancel
         # The account name is a path, a command line and the owner of the
         # settings the render reads; the shape is the one useradd accepts.
         if printf '%s' \"$answer\" | grep -Eq '^[a-z_][a-z0-9_-]*$' &&
@@ -1590,13 +1611,13 @@ underscore, at most 32 characters: joe, joe_b, heks-1.\"
     done
     while :; do
         first=\"$(ui_password 'User password' \"Password for $user_name.\")\" \\
-            || die 'cancelled'
+            || cancel
         if [ -z \"$first\" ]; then
             ui_msg 'An empty password is not a password.'
             continue
         fi
         second=\"$(ui_password 'User password' 'The same password again.')\" \\
-            || die 'cancelled'
+            || cancel
         [ \"$first\" = \"$second\" ] && break
         ui_msg 'The two passwords differ.'
     done
@@ -1623,7 +1644,7 @@ for $user_name's own password - the one typed a moment ago - every time.
 No leaves root's password as the only way in.  Either way the account gets the
 device groups its hardware needs, and either way nothing here is passwordless.\" \\
         yes 'Yes: sudo, with the account password' \\
-        no 'No: only root changes the system')\" || die 'cancelled'
+        no 'No: only root changes the system')\" || cancel
     admin=\"$choice\"
     log \"administration for $user_name: $admin\"
 }
@@ -1641,13 +1662,13 @@ ask_rootpass() {
             'Password for root.  The desktop account administers this machine through sudo; this one is the way back in when that account cannot log in.
 
 It is typed here rather than left as the image carries it: void-mklive sets root to the published password voidlinux, which is not a password at all on a machine anybody can reach a console of.')\" \\
-            || die 'cancelled'
+            || cancel
         if [ -z \"$first\" ]; then
             ui_msg 'An empty password is not a password.'
             continue
         fi
         second=\"$(ui_password 'Root account' 'The same password again.')\" \\
-            || die 'cancelled'
+            || cancel
         [ \"$first\" = \"$second\" ] && break
         ui_msg 'The two passwords differ.'
     done
@@ -1726,7 +1747,7 @@ Guest tools: $(virtual_machine_name \"$(detect_virtual_machine)\")\"
     if [ \"$layout\" != existing ]; then
         target_line=\"$(disk_details \"$disk\")\"
     fi
-    ui_yesno \"Install with this plan?
+    ui_menu \"$screen_title\" \"Install with this plan?
 
 Layout:      $(layout_label \"$layout\")
 Firmware:    $mode
@@ -1744,7 +1765,16 @@ $(if [ \"$layout\" = existing ]; then
     printf 'Nothing is formatted and nothing is erased: the partitions are yours.'
 else
     printf 'Everything on %s is destroyed.' \"$disk\"
-fi)\" \"$screen_title\" || exit 0
+fi)\" \\
+        install 'Write the disk: the plan above is what it gets' \\
+        change 'Change an answer: back to the questions, nothing written yet' \\
+        quit 'Quit: nothing is written' || cancel
+    case \"$choice\" in
+        install) return 0 ;;
+        change) log 'the plan was not confirmed: the questions are asked again'
+                return 1 ;;
+        quit) cancel ;;
+    esac
 }
 ")
 
@@ -1761,6 +1791,10 @@ instead of answering every screen with a keyboard that is not there."
 # variables: $disk and $mode from the answers, $target for the mount point,
 # $payload for the system the medium carries.
 work() {
+# From here on the disk is written: a cancellation is a failure from this line,
+# and the box that follows the log is up for as long as the work is.
+writing=1
+start_log_window
 log \"installing: $layout on $(partition_summary)\"
 log \"  hostname: $hostname\"
 log \"  clock: $timezone\"
@@ -2286,6 +2320,11 @@ else
 fi
 
 phase 'done'
+# The box goes before the last screen is drawn over it, and the total is the
+# last thing the record says: what an install costs on this machine is the one
+# number a person compares next time.
+stop_log_window
+log \"the install took $(elapsed $((SECONDS - install_started)))\"
 sync
 umount -R \"$target\" || true
 cryptsetup close cryptroot || true
@@ -2320,6 +2359,10 @@ fi
 # names, and the work follows them.  Nothing above this line touches a disk.
 main() {
 ask_welcome
+# The questions are asked again if the plan is changed at the last screen, and
+# every one of them keeps the answer it gave as its default: going back to fix a
+# hostname costs one screen, not the wizard.
+while :; do
 main_menu
 ask_mode
 ask_layout
@@ -2345,7 +2388,10 @@ ask_admin
 ask_rootpass
 ask_extras
 ask_guest
-ask_summary
+if ask_summary; then
+    break
+fi
+done
 work
 }
 ")
@@ -2485,9 +2531,9 @@ the layout names it prints are the plan's, not a sentence that says
                 (cons 'timezone (heks-linux-timezone))
                 (cons 'locale (heks-linux-language))
                 (cons 'keymap (heks-linux-keyboard-layout)))))
-    (string-append
-     (installer-fill
-      (format #f "#!/bin/bash
+    (let ((script (string-append
+                   (installer-fill
+                    (format #f "#!/bin/bash
 # ====== Heks-Linux installer ======
 #
 # auto-generated file, DO NOT EDIT!
@@ -2503,15 +2549,62 @@ LOG=~a
 install -d -m 755 \"$(dirname \"$LOG\")\"
 touch \"$LOG\"
 
-log() { printf '[heks-install] %s\\n' \"$*\" | tee -a \"$LOG\"; }
-# The phases are numbered, so a person reading the screen knows how far along
-# the install is even though dialog cannot draw a progress bar while a command
-# holds the console.
+# Where the install speaks.  Two places, and which one is live depends on what
+# is on the screen: the file is always written, and the console gets the same
+# line unless the log window is up - two writers on one terminal fight over it.
+log_window=''
+console_log=1
+log() {
+    printf '[heks-install] %s\\n' \"$*\" >>\"$LOG\"
+    if [ \"$console_log\" = 1 ]; then
+        printf '[heks-install] %s\\n' \"$*\" >&2
+    fi
+}
+# A duration as a person reads it: 41s, 2m10s, 1h02m.
+elapsed() {
+    local seconds=\"${1:-$SECONDS}\"
+    if [ \"$seconds\" -ge 3600 ]; then
+        printf '%dh%02dm' $((seconds / 3600)) $((seconds % 3600 / 60))
+    elif [ \"$seconds\" -ge 60 ]; then
+        printf '%dm%02ds' $((seconds / 60)) $((seconds % 60))
+    else
+        printf '%ss' \"$seconds\"
+    fi
+}
+# The phases are numbered, and every banner carries how long everything before
+# it took: a screen that says \"phase 3/9, 2m10s\" is what tells a slow step from
+# a stuck one, and the number keeps meaning after the log window is gone.
 steps=0
+install_started=$SECONDS
 phase() {
     steps=$((steps + 1))
     log ''
-    log \"========== phase $steps: $* ==========\"
+    log \"========== phase $steps/<phase_total>: $* (elapsed $(elapsed)) ==========\"
+}
+# The window the install speaks in.  `dialog --tailbox' draws the log in a box
+# that follows it as it grows, in the background, so an install that takes
+# twenty minutes is watched rather than stared at.  A machine without dialog
+# keeps the console, which is the plain UI this wizard already falls back to.
+start_log_window() {
+    if [ \"$ui\" != dialog ]; then
+        return 0
+    fi
+    dialog --begin 3 1 --title 'Installing Heks GNU/Linux' \\
+        --tailboxbg \"$LOG\" 0 0 &
+    log_window=$!
+    console_log=0
+}
+# The box goes before anything else is drawn: a dialog over a tail box is two
+# programs drawing on one terminal, which is what a half-drawn failure screen is
+# made of.
+stop_log_window() {
+    if [ -z \"$log_window\" ]; then
+        return 0
+    fi
+    kill \"$log_window\" 2>/dev/null || true
+    wait \"$log_window\" 2>/dev/null || true
+    log_window=''
+    console_log=1
 }
 # step DESCRIPTION COMMAND [ARGUMENT ...]: say what is about to run, run it, and
 # say how long it took.  The failure message is the caller's - wrap the call in
@@ -2527,12 +2620,29 @@ step() {
     log \"  ok $description ($((SECONDS - started))s)\"
     return $status
 }
+# A question that is left before the disk is written is a way out, not a
+# failure: nothing has been touched, the disk is still the machine's own, and
+# the screen says so instead of showing the message a half-written disk gets.
+# `work' sets `writing', and after that the same answer means what it says.
+writing=0
+cancel() {
+    if [ \"$writing\" = 1 ]; then
+        die \"cancelled while writing: ${target_label:-the target} may be half written\"
+    fi
+    log 'cancelled: nothing has been written'
+    ui_msg \"Nothing has been written.
+
+The disk was not touched, and this machine is still the medium it booted from.
+Run heks-install again when you are ready.\"
+    exit 0
+}
 # A failure is said twice over.  On stderr, because stdout may be a command
 # substitution holding an answer and a message written into that is swallowed;
 # and on the screen, because a wizard that vanishes leaves a person with a login
 # prompt and half a disk, with nothing to say what happened.  The screen waits
 # for the acknowledgement, so the last thing on the console is the failure.
 die() {
+    stop_log_window
     log \"FAILED: $*\" >&2
     log \"the whole record is $LOG\" >&2
     if command -v ui_msg >/dev/null 2>&1; then
@@ -2651,6 +2761,20 @@ if [ \"${BASH_SOURCE[0]}\" = \"$0\" ]; then
     main \"$@\"
 fi
 ")))
+      ;; The count in every phase banner is the phases this script carries, not a
+      ;; number written beside them: a phase added or removed is a banner that
+      ;; still tells the truth.
+      (string-replace-substring script "<phase_total>"
+                                (number->string (installer-phase-count script))))))
+
+(define (installer-phase-count script)
+  "Return how many phases @var{script} declares.
+
+A phase is a `phase' line in the work, and the banner counts them so a person
+reading `phase 6/9' knows what is left.  Counting the text is what keeps the two
+from drifting: the number is never written by hand."
+  (count (lambda (line) (not (eq? #f (string-contains line "phase '"))))
+         (string-split script #\newline)))
 
 ;; ===========================================
 ;; Writing it

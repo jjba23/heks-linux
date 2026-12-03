@@ -98,6 +98,7 @@
             image-installer-filename
             image-setup-filename
             image-setup-script
+            image-network-ready-shell
             image-firstboot-service-filename
             image-firstboot-service-path
             image-snapshot-filename
@@ -2590,6 +2591,8 @@ phase() { log ''; log \"========== $* ==========\"; }
 die() { log \"FAILED: $*\"; log \"the whole record is $LOG\"; exit 1; }
 trap 'die \"line $LINENO: $BASH_COMMAND\"' ERR
 
+~a
+
 if [ \"$(id -un)\" != root ]; then
     echo 'heks-setup installs stores and renders a home: run it as root' >&2
     exit 1
@@ -2834,6 +2837,19 @@ command -v maak >/dev/null 2>&1 \\
 log 'rendering the desktop'
 /usr/local/bin/~a \"$user\"
 
+# The applications the desktop's keys open - the browser, the file manager, the
+# editor, the recorder, and the Flatpak ones the vendors and Flathub carry.
+# The wizard offers them on its checklist, which a machine finished here never
+# saw: an install that had no network when it ran left the extras unasked, so
+# the same default arrives here.  As the account, because half of them install
+# into its own Flatpak installation - as root they would land in root's.
+# A failure is one line rather than a died setup: the desktop is rendered either
+# way, and `maak install-apps' is the command that finishes it.
+log 'installing the applications the desktop opens'
+runuser -u \"$user\" -- bash -lc \\
+    \"cd \\\"\\$HOME/Hacking/heks-linux\\\" && maak install-apps\" \\
+    || log 'the applications did not install: run maak install-apps'
+
 # A machine that asked for its hypervisor's guest tools while the disk was being
 # written and had no network to fetch them with gets them here: the installer
 # leaves the answer in a file rather than in a sentence, and the file goes when
@@ -2904,6 +2920,7 @@ rm -f \"~a\"
 log \"ready: the stores are built and $user's desktop is rendered\"
 log 'reboot to start the session the login prompt offers'
 "
+            (image-network-ready-shell)
             user
             (image-home-dir)
             (image-home-dir)
