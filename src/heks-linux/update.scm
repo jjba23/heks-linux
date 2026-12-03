@@ -37,17 +37,22 @@
   #:declarative? #t
   #:use-module (ice-9 format)
   #:use-module (ice-9 ftw)
+  #:use-module (ice-9 popen)
+  #:use-module (ice-9 textual-ports)
   #:use-module (ice-9 threads)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-9)
   #:use-module (srfi srfi-13)
   #:use-module (heks-linux prelude)
+  #:use-module (heks-linux emacs)
   #:use-module (heks-linux packages nix)
   #:use-module (heks-linux validation)
   #:export (update-managers
             manager-name
             manager-label
             manager-programs
+            manager-check
+            manager-commands
             run-manager
             update-all
             update-check
