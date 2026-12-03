@@ -1,0 +1,5 @@
+addFilter("spelling-error .*Wayland")
+addFilter("spelling-error .*vindauga")
+addFilter("spelling-error .*libguile")
+addFilter("spelling-error .*niri")
+addFilter("spelling-error .*LabWC")

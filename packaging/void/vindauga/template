@@ -1,0 +1,50 @@
+# Template file for 'vindauga'
+#
+# SPDX-License-Identifier: MIT
+# Copyright © Josep Bigorra <jjbigorra@gmail.com>
+#
+# vindauga is a GTK4 display configuration studio that carries its own Scheme
+# settings language, so a Void package needs the GTK stack, Guile and the
+# Wayland client libraries and nothing else.  It configures a compositor
+# through niri's IPC or wlr-output-management and never starts a daemon: the
+# window is opened by a key, a bar mark or the workshop menu, and closed when
+# the arrangement is kept.
+#
+# Copied from vindauga's own tree at v0.2.0 by this repository, so a build of
+# the image and a build of its .deb read one checkout instead of whatever
+# upstream is at today.  The pin is the newest tag: v0.3.0 is not cut yet - its
+# archive is a 404 - so the three packagings here name 0.2.0, and moving them is
+# the release that tags it.  The checksum is the one `sha256sum` gives for the
+# GitHub archive of v0.2.0.
+pkgname=vindauga
+version=0.2.0
+revision=1
+build_style=cargo
+hostmakedepends="pkg-config"
+makedepends="gtk4-devel gtk4-layer-shell-devel guile-devel wayland-devel"
+depends="gtk4 gtk4-layer-shell guile wayland hicolor-icon-theme"
+short_desc="Display configuration studio for Wayland desktops"
+maintainer="Josep Bigorra <jjbigorra@gmail.com>"
+license="MIT"
+homepage="https://github.com/jjba23/vindauga"
+changelog="https://raw.githubusercontent.com/jjba23/vindauga/trunk/NEWS.org"
+distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
+checksum=3bebc0eb5620b6faf29b329171e8a6a5e8bc856a455730af39341501d46709fa
+
+pre_check() {
+	# The settings tests evaluate a real settings file, so libguile has to
+	# find (vindauga config) in the source tree rather than in a developer's
+	# checkout: the path the build script compiles in is the one this
+	# directory had when it was configured.
+	export GUILE_LOAD_PATH="${wrksrc}/scheme${GUILE_LOAD_PATH:+:${GUILE_LOAD_PATH}}"
+}
+
+do_install() {
+	# scripts/install.sh stages the binary, the (vindauga config) settings
+	# language, the documents, the desktop entry and the icon under one
+	# prefix: the same tree the Guix, Nix, Debian and RPM recipes install.  The
+	# cargo build style compiles into target/$RUST_TARGET/release, and --binary
+	# names that binary so nothing is built a second time.
+	scripts/install.sh --prefix=/usr --destdir="${DESTDIR}" \
+		--binary="target/${RUST_TARGET}/release/${pkgname}"
+}

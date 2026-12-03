@@ -1,0 +1,9 @@
+vindauga (0.2.0-1) unstable; urgency=medium
+
+  * Initial packaging: the display studio, the (vindauga config) settings
+    language, the desktop entry, the icon and the licence.
+  * Pinned to the newest tag.  0.3.0 is not cut yet, so this packages the
+    release that exists rather than the one upstream's tree is working on:
+    the Void template, this changelog and the RPM spec all name 0.2.0.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Wed, 03 Dec 2026 16:00:00 +0100

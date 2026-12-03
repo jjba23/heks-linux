@@ -1,0 +1,35 @@
+#!/usr/bin/make -f
+# vindauga -- a display configuration studio for Wayland desktops
+#
+# SPDX-License-Identifier: MIT
+# Copyright © Josep Bigorra <jjbigorra@gmail.com>
+#
+# Cargo.toml asks for Rust 1.92 (edition 2024), which is newer than the rustc
+# in bookworm: build this package where cargo and rustc can satisfy
+# rust-version, either from backports or from a toolchain installed beside the
+# distribution's own.  `cargo build' also fetches crates.io; a hermetic build
+# vendors the registry first (cargo vendor, plus a .cargo/config.toml source
+# replacement) and adds --offline to the three cargo commands below.
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	cargo build --release --locked --bin vindauga
+
+# The settings tests evaluate a real settings file with libguile, so Guile is
+# pointed at the source tree's scheme/ directory: no display and no compositor
+# is needed, which is why this does not run under xvfb-run the way loka's suite
+# does.
+override_dh_auto_test:
+	GUILE_LOAD_PATH=$(CURDIR)/scheme cargo test --locked
+
+# One installer, two builds: scripts/install.sh stages the binary, the
+# (vindauga config) settings language, the README, the NEWS, the desktop entry,
+# the icon and the licence, which is the same tree the Guix, Nix, Void and RPM
+# recipes install.
+override_dh_auto_install:
+	scripts/install.sh --prefix=/usr --destdir=$(CURDIR)/debian/vindauga --no-build
+
+override_dh_auto_clean:
+	cargo clean

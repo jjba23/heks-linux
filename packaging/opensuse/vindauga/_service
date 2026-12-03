@@ -1,0 +1,33 @@
+<!-- vindauga, a display configuration studio for Wayland desktops
+
+     SPDX-License-Identifier: MIT
+     Copyright © Josep Bigorra <jjbigorra@gmail.com>
+
+     This is the source service an OBS build runs, so it fetches a tag and
+     extracts the spec that tag carries.  Upstream's tree grew
+     packaging/opensuse/ with 0.3.0, so a 0.2.0 build has no spec to extract and
+     `maak rpm-build' is the task that builds it here: that one drops the spec
+     from this directory into its own SPECS/ and never runs a service. -->
+
+<services>
+  <service name="obs_scm" mode="manual">
+    <param name="scm">git</param>
+    <param name="url">https://github.com/jjba23/vindauga.git</param>
+    <param name="revision">trunk</param>
+    <param name="match-tag">v*</param>
+    <param name="versionformat">@PARENT_TAG@</param>
+    <param name="versionrewrite-pattern">v(.*)</param>
+    <param name="versionrewrite-replacement">\1</param>
+    <param name="extract">packaging/opensuse/vindauga.spec</param>
+    <param name="changesgenerate">enable</param>
+  </service>
+
+  <service name="tar" mode="buildtime"/>
+
+  <service name="recompress" mode="buildtime">
+    <param name="compression">gz</param>
+    <param name="file">*.tar</param>
+  </service>
+
+  <service name="set_version" mode="buildtime"/>
+</services>
