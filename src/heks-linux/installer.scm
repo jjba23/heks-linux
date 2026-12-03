@@ -611,6 +611,14 @@ means here."
                      "run_as_user \"cd $home/Hacking/heks-linux && maak install-apps\""
                      " \\\n"
                      "|| log 'the applications did not install: run maak install-apps'")))
+        (list (cons 'key 'assistant)
+              (cons 'default? #t)
+              (cons 'label "Install the ECA assistant the editor runs (network)")
+              (cons 'command
+                    (string-append
+                     "run_as_user \"cd $home/Hacking/heks-linux && maak install-eca\""
+                     " \\\n"
+                     "|| log 'the assistant did not install: run maak install-eca'")))
         (list (cons 'key 'flatpak)
               (cons 'default? #f)
               (cons 'label "Install the Flatpak applications (Flathub, a few GB)")
@@ -2548,6 +2556,9 @@ the layout names it prints are the plan's, not a sentence that says
                 (cons 'clone_commands (installer-clone-commands))
                 (cons 'theme (format #f "~a/~a" (image-share-dir)
                                      (image-dialog-theme-filename)))
+                (cons 'theme_contrast
+                      (format #f "~a/~a" (image-share-dir)
+                              (image-dialog-theme-contrast-filename)))
                 (cons 'esp_size (installer-size-label (installer-esp-size)))
                 (cons 'boot_size (installer-size-label (installer-boot-size)))
                 ;; Which layouts exist, for the case below: the module's list is

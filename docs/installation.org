@@ -312,17 +312,39 @@ last screen offers to power the machine off: remove the medium first, and the
 next thing that boots is the disk - the passphrase question on the console, then
 the login prompt.  Declining leaves you at the console.
 
+** Reading the screens
+
+The first screen is not a question about the machine: it is how the rest of them
+are drawn.  Two things can be ticked, neither changes what is installed, and both
+are remembered for a re-run:
+
+| *Answer*        | *What it does*                                                        |
+|-----------------+-----------------------------------------------------------------------|
+| Plain text      | Draws no boxes at all: one line per question, the prompt, and ~~(empty line keeps it: …)~~.  A screen reader reads a line of text far better than a frame of box-drawing characters, and a console font with no box glyphs still shows the words. |
+| High contrast   | White ink on a black screen, the selected row inverted rather than a second colour, no shadow.  For a reader who cannot separate the green from the yellow, or a screen whose greens are all grey. |
+
+Every boxed screen also carries one line at its foot - ~~Tab = move   Enter = take
+it   Esc = leave~~ - because the buttons are dialog's, and what a person cannot
+see is which key does what.  Nothing here is on a timer: a screen waits for a key
+until a key arrives.
+
+A medium with no =dialog= at all (a broken package, a console it cannot draw on)
+takes the plain path by itself; that is the same path this screen offers.
+
 ** What else it can leave ready
 
-The last screen before the disk is written is a checklist.  The two that pull
-more than a few gigabytes are off unless you turn them on; the two a workstation
-wants are already on.
+The last screen before the disk is written is a checklist.  What a workstation
+wants is already ticked - the package sets, the applications its keys open, the
+assistant the editor runs - and what takes an hour or a few gigabytes at the end
+of the install is not.
 
 | *Entry*                          | *On by default* | *What it does*                                                    |
 |----------------------------------+-----------------+-------------------------------------------------------------------|
 | Clone the desktop programs       | yes             | ~git clone~ the programs the image does not carry into =~/Hacking=, and ~git pull~ the ones it does. |
 | The workstation package sets     | yes             | ~maak install-xbps~ in the checkout: the dev toolchain, the graphics and music sets the image leaves out.  A desktop that asks for this on its first day is one the installer left half finished. |
-| The Flatpak applications         | no              | ~maak install-flatpak~: registers Flathub if it is missing and installs the applications the tree declares - a few gigabytes nobody asked for. |
+| The desktop applications         | yes             | ~maak install-apps~: the browser, the file manager, GIMP, OBS and Chrome the keys open, plus Zen, Signal, Bruno and 1Password from Flathub and the vendors.  A desktop whose keys open nothing is not a desktop. |
+| The ECA assistant                | yes             | ~maak install-eca~: the release binary the editor's chat runs, downloaded into =~/.local/bin=. |
+| The Flatpak applications         | no              | ~maak install-flatpak~: registers Flathub if it is missing and installs the whole catalog the tree declares - a few gigabytes nobody asked for. |
 | Emacs master with PGTK           | no              | Clones =emacs-mirror/emacs= into =~/Scratch/emacs-build= and runs ~maak emacs-update~ *in the heks-emacs checkout*: configure, one job per core, ~make install~.  About an hour. |
 
 The desktop itself does not wait for the checklist: the render in step 6 is where

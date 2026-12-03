@@ -932,12 +932,13 @@ ask_identity")))
       ;; Cloning first: the two builds below read the checkouts.  The
       ;; applications come after the package sets, because their Flatpak half
       ;; needs the program that set installs, and before the catalog that would
-      ;; install forty of them.
-      (assert-equal #:expect '(checkouts packages apps flatpak emacs)
+      ;; install forty of them.  The assistant is a download like the
+      ;; applications and comes with them.
+      (assert-equal #:expect '(checkouts packages apps assistant flatpak emacs)
         #:got (map (lambda (extra)
                      (assq-ref extra 'key))
                    (installer-extras))
-        #:name "Checkouts, the package sets, the applications, the catalog, Emacs"))
+        #:name "Checkouts, the package sets, the apps, the assistant, the catalog, Emacs"))
 
     (test "The Extras A Workstation Wants Are On, The Long Builds Are Off"
       ;; The person who just installed a desktop wants its package sets: a
@@ -950,6 +951,8 @@ ask_identity")))
         #:name "The workstation package sets are on by default")
       (assert-true (extra-field 'apps 'default?)
         #:name "The applications its keys open are on by default")
+      (assert-true (extra-field 'assistant 'default?)
+        #:name "The assistant the editor runs is on by default")
       (assert-true (not (extra-field 'flatpak 'default?))
         #:name "The whole Flatpak catalog is off by default")
       (assert-true (not (extra-field 'emacs 'default?))
