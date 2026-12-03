@@ -34,6 +34,7 @@
 | ~bridges.scm~                | Emacs and Bash bridge files.                               | ~maak install-emacs-bridge~, ~maak install-bash-bridge~ |
 | ~packages/xbps.scm~          | Void system package list.                                  | ~maak install-xbps~          |
 | ~packages/apps.scm~          | The applications the keys open, per target, plus the Flatpak ones. | ~maak install-apps~  |
+| ~shell.scm~                  | The shell and the editor: heks-bash's and heks-emacs' own installs, and Emacs itself when there is none. | ~maak install-shell-emacs~ |
 | ~image.scm~                  | The void-mklive rootfs and live ISO.                       | ~maak image~                 |
 | ~packages/flatpak.scm~       | Flatpak catalog, remotes, and per-machine extras.          | ~maak install-flatpak~       |
 | ~packages/nix.scm~           | Nix packages the distribution does not carry (tooling).     | ~maak install-nix-packages~  |

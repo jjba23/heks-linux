@@ -2915,6 +2915,16 @@ runuser -u \"$user\" -- bash -lc \\
     \"cd \\\"\\$HOME/Hacking/heks-linux\\\" && maak install-apps\" \\
     || log 'the applications did not install: run maak install-apps'
 
+# The shell and the editor are two checkouts of their own, and this is the same
+# default the wizard's checklist offers: a machine that finished its setup here
+# never saw that list.  Emacs itself when the machine has no editor, then
+# heks-bash's install and heks-emacs' configuration, as the account - they are
+# files in its home.
+log 'installing the shell and the editor'
+runuser -u \"$user\" -- bash -lc \\
+    \"cd \\\"\\$HOME/Hacking/heks-linux\\\" && maak install-shell-emacs\" \\
+    || log 'the shell or the editor did not install: run maak install-shell-emacs'
+
 # A machine that asked for its hypervisor's guest tools while the disk was being
 # written and had no network to fetch them with gets them here: the installer
 # leaves the answer in a file rather than in a sentence, and the file goes when

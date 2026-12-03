@@ -831,6 +831,10 @@ it.  These cases follow the work to its new home rather than dropping it."
           ;; as the account, because half of them are user Flatpaks.
           (assert-true (contains? setup "maak install-apps")
             #:name "The setup installs the applications the desktop opens")
+          ;; The shell and the editor too: two checkouts of their own, and this
+          ;; path never sees the wizard's checklist.
+          (assert-true (contains? setup "maak install-shell-emacs")
+            #:name "And the shell and the editor it is built around")
           (assert-true (contains? setup "\"$user\" -- bash -lc \\
     \"cd \\\"\\$HOME")
             #:name "As the account: half of them are that account's Flatpaks")

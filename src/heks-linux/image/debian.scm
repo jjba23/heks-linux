@@ -311,6 +311,12 @@ GIMP, OBS and the vendor Flatpaks - are one command, and safe to run again:
 
   maak install-apps
 
+The shell and the editor are two checkouts of this project's (heks-bash and
+heks-emacs), and one command installs what each carries.  This medium already
+builds its Emacs from master, so nothing here replaces it:
+
+  maak install-shell-emacs
+
 Nothing here needs a second medium: heks-setup is already on the machine, and
 `ls /usr/local/bin/heks-*' names what it installed.
 

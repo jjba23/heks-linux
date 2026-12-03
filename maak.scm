@@ -29,7 +29,8 @@
                    install-icon-files install-image-tools install-kitty
                    install-kotlin-lsp install-kveld install-labwc install-lambdock
                    install-locale install-loka install-niri install-nix-packages
-                   install-rmpc install-skyla install-ssh install-tela-icons
+                   install-rmpc install-shell-emacs install-skyla install-ssh
+                   install-tela-icons
                    install-theme install-vm-guest install-wallpaper-files
                    install-wallpapers install-xbps install-zen install-zypper lint
                    nix-argv palette-reload-commands pins pins-check pins-update
@@ -1867,6 +1868,23 @@ password, so nothing here is silent about it."
   "Install bridge to Bash configuration files."
   (run-heks-install-config-script 'heks-linux-to-bash-bridge
                                   #:mod 'bridges))
+
+(define (install-shell-emacs)
+  "Install and configure the shell and the editor this desktop is built around.
+
+heks-bash carries the shell and heks-emacs the editor, and neither belongs to
+this tree: what this task does is put an editor on the machine when there is none
+- the distribution's, unless one was built from master - and run each project's
+own install in its own checkout, in the order that leaves the editor's
+configuration reading a shell that is already there.
+
+The installer offers it, on by default, and `heks-setup' runs it, so a machine
+that finished its setup at first boot has the same shell and editor as one that
+finished during the install.  See @code{(heks-linux shell)}."
+  (time-machine-manifest-shell
+   (list "guile" "-L" "./src" "-c"
+         "'((@ (heks-linux shell) install-shell-emacs))'")
+   #:verbose? #t))
 
 (define (install-containers-config)
   "Install Podman containers configuration files."

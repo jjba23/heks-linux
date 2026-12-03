@@ -1,0 +1,122 @@
+;; heks-linux
+;;
+;; SPDX-License-Identifier: MIT
+;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
+
+;;; Commentary:
+;;
+;; Unit tests for (heks-linux shell).
+;;
+;; The shell and the editor come from two checkouts of their own, so the
+;; questions here are about the order and about the machine: is the editor asked
+;; for by name or by `command -v' (a machine that built one from master must not
+;; get a second copy), is the package the one this distribution calls a windowed
+;; Emacs, and are the two projects run by their own tasks rather than by a copy
+;; of what they do.
+;;
+;; The plan, not the install: `shell-install-plan' answers with the argument
+;; vectors, so nothing here writes a file or runs a package manager.
+
+;;; Code:
+
+(define-module (veritas unit shell-spec)
+  #:use-module (veritas veritas)
+  #:use-module (heks-linux shell)
+  #:use-module (heks-linux services)
+  #:use-module (srfi srfi-1)
+  #:use-module (srfi srfi-13)
+  #:export (spec))
+
+(define (contains? text fragment)
+  "Return @code{#t} when @var{text} has @var{fragment} in it."
+  (not (eq? #f (string-contains text fragment))))
+
+(define (plan-lines)
+  "Return the plan as text, one command per line."
+  (map (lambda (argv) (string-join argv " ")) (shell-install-plan)))
+
+(define (plan-occurs? fragment)
+  "Return @code{#t} when a command in the plan holds @var{fragment}."
+  (any (lambda (line) (contains? line fragment)) (plan-lines)))
+
+(define (with-emacs present? thunk)
+  "Call @var{thunk} with an @env{PATH} that does or does not hold an Emacs.
+
+The plan asks `command -v', so the test asks it the same way: a directory with a
+stub @command{emacs} in front of the real path, or one with nothing in it."
+  (let* ((directory (format #f "/tmp/heks-shell-spec-~a-~a"
+                            (if present? "with" "without") (getpid)))
+         (path (or (getenv "PATH") "")))
+    (dynamic-wind
+      (lambda ()
+        (unless (file-exists? directory)
+          (mkdir directory)))
+      (lambda ()
+        (if present?
+          (let ((stub (format #f "~a/emacs" directory)))
+            (unless (file-exists? stub)
+              (call-with-output-file stub
+                                     (lambda (port)
+                                       (display "#!/bin/sh\nexit 0\n" port)))
+              (chmod stub #o755))
+            (setenv "PATH" (string-append directory ":" path)))
+          (setenv "PATH" directory))
+        (thunk))
+      (lambda () (setenv "PATH" path)))))
+
+(define (package-cases)
+  (suite "The Editor Is The One A Window Comes From"
+    (test "Each Distribution Gets The Package It Calls A Windowed Emacs"
+      (assert-equal #:expect "emacs"
+        #:got (parameterize ((init-system 'runit)) (shell-emacs-package))
+        #:name "Void's emacs is the GTK build")
+      (assert-equal #:expect "emacs-gtk"
+        #:got (parameterize ((init-system 'systemd)) (shell-emacs-package))
+        #:name "Debian splits the builds, and emacs-nox would draw no window"))))
+
+(define (plan-cases)
+  (suite "The Plan Is What Gets Run"
+    (test "A Machine With No Editor Gets One, From Its Own Manager"
+      (with-emacs #f
+        (lambda ()
+          (parameterize ((init-system 'runit))
+            (assert-true (plan-occurs? "xbps-install -S --yes emacs")
+              #:name "Void installs its own emacs"))
+          (parameterize ((init-system 'systemd))
+            (assert-true (plan-occurs? "apt-get install")
+              #:name "Debian installs its own"))
+          (parameterize ((init-system 'systemd))
+            (assert-true (plan-occurs? "emacs-gtk")
+              #:name "With the package a window comes from")))))
+    (test "A Machine That Has An Editor Keeps It"
+      ;; The build from master installs into /usr/local and the distribution's
+      ;; copy would be a second editor behind it on PATH.  The plan asks
+      ;; `command -v', so the build is never shadowed.
+      (with-emacs #t
+        (lambda ()
+          (parameterize ((init-system 'runit))
+            (assert-equal #:expect 2
+              #:got (length (shell-install-plan))
+              #:name "Nothing installs a package over an editor that is there")))))
+    (test "The Two Projects Run Their Own Tasks"
+      (with-emacs #t
+        (lambda ()
+          (assert-true (plan-occurs? "maak -C ")
+            #:name "The task runner takes the checkout's directory")
+          (assert-true (plan-occurs? "heks-bash install-bash")
+            #:name "The shell is heks-bash's own install")
+          (assert-true (plan-occurs? "heks-emacs install-emacs-config")
+            #:name "And the editor's configuration is heks-emacs'"))))
+    (test "The Shell Comes Before The Editor's Configuration"
+      ;; The editor's configuration reads the shell's environment files for the
+      ;; paths it puts on PATH; installing them the other way round leaves a
+      ;; configuration that is right a login later.
+      (with-emacs #t
+        (lambda ()
+          (let ((lines (plan-lines)))
+            (assert-true (and (contains? (car lines) "heks-bash")
+                              (contains? (cadr lines) "heks-emacs"))
+              #:name "Two commands, the shell first")))))))
+
+(define (spec)
+  (veritas-run (package-cases) (plan-cases)))

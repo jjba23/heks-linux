@@ -201,7 +201,9 @@
         (assert-true (contains? quickstart "sudo heks-setup")
           #:name "The command that builds the desktop is spelled out")
         (assert-true (contains? quickstart "maak install-apps")
-          #:name "And the one that installs the applications its keys open")))
+          #:name "And the one that installs the applications its keys open")
+        (assert-true (contains? quickstart "maak install-shell-emacs")
+          #:name "And the one that installs the shell and the editor")))
     (test "Nothing From The Void Medium Leaks In"
       ;; The Void payload carries a wizard that partitions a disk with xbps and a
       ;; runit service that draws it on a console.  The Debian medium has

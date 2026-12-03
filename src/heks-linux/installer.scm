@@ -611,6 +611,14 @@ means here."
                      "run_as_user \"cd $home/Hacking/heks-linux && maak install-apps\""
                      " \\\n"
                      "|| log 'the applications did not install: run maak install-apps'")))
+        (list (cons 'key 'shell-emacs)
+              (cons 'default? #t)
+              (cons 'label "Configure the shell and the editor (Emacs, heks-bash, heks-emacs)")
+              (cons 'command
+                    (string-append
+                     "run_as_user \"cd $home/Hacking/heks-linux && maak install-shell-emacs\""
+                     " \\\n"
+                     "|| log 'the shell or the editor did not install: run maak install-shell-emacs'")))
         (list (cons 'key 'assistant)
               (cons 'default? #t)
               (cons 'label "Install the ECA assistant the editor runs (network)")
