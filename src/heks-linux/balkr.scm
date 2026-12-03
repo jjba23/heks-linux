@@ -268,6 +268,12 @@ Click: the grid · Right-click: shuffle"
             #:tooltip "Night light
 Click: warm the screen · Right-click: leave it neutral"
             #:on-click "kveld --toggle")
+    (custom #:exec ,(balkr-icon "balkr-monitor-symbolic")
+            #:interval 0
+            #:format "{icon}"
+            #:tooltip "Displays: arrange the screens
+Click: the display studio"
+            #:on-click "vindauga")
     (language #:codes ,(heks-linux-keyboard-layout)
               #:interval 2
               #:format " {text}"

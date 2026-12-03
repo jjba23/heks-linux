@@ -35,6 +35,7 @@ are grouped below.
 | ~maak install-kveld~       | Render =~/.config/kveld/settings.scm= (the night light).                |
 | ~maak install-loka~        | Render =~/.config/loka/settings.scm= (the lock screen).                 |
 | ~maak install-skyla~       | Render =~/.config/skyla/settings.scm= (the wallpaper).                  |
+| ~maak install-vindauga~    | Render =~/.config/vindauga/settings.scm= (the display studio).          |
 | ~maak install-kitty~       | Render =~/.config/kitty/kitty.conf=.                                   |
 | ~maak install-eca~         | Install the ECA terminal client and the config it shares with Emacs.  |
 | ~maak install-emacs~       | Build GNU Emacs from master and install it into =/usr/local=.            |
@@ -109,7 +110,7 @@ do if it is interrupted.
 | ~maak update-zypper~   | Refresh zypper's repositories and upgrade.                   |
 | ~maak install-flatpak~ | Install the Flatpak application set.                       |
 | ~maak install-vm-guest~ | Install the guest tools the machine's hypervisor wants, if it is a virtual machine. |
-| ~maak install-collection~ | Install the collection's programs - Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, Lambdock and the command line tools - from the packages built here, with the libraries the machine has no package of its own for. |
+| ~maak install-collection~ | Install the collection's programs - Bálkr, gagn, Gná, heill, hittir, kveld, loka, Skýla, vindauga, Lambdock and the command line tools - from the packages built here, with the libraries the machine has no package of its own for. |
 | ~maak xbps-build~      | Build the collection's Void packages into ~dist/xbps~.      |
 | ~maak deb-build~       | Build the collection's Debian packages into ~dist/deb~ (Debian). |
 | ~maak rpm-build~       | Build the collection's RPM packages into ~dist/rpm~.        |
@@ -134,6 +135,8 @@ do if it is interrupted.
 | ~maak fmt~          | Rewrite every Scheme file with the pinned ~sift~.                |
 | ~maak repl~         | Start the development REPL.                                      |
 | ~maak docs~         | Generate the API documentation into ~doc/api-dist/~.             |
+| ~maak docs-keybindings~ | Regenerate [[file:keybindings.org][the keybinding reference]] from the table both sessions are rendered from. |
+| ~maak docs-surfaces~ | Regenerate [[file:surfaces.org][the surface manifest]] by rendering every surface into a scratch directory. |
 | ~maak deploy~       | Publish the API documentation to jointhefreeworld.org. CI runs it after the gates on every push to ~trunk~. |
 | ~maak coverage-report~ | Build the HTML coverage report.                               |
 | ~maak install-kotlin-lsp~ | Install JetBrains' Kotlin Language Server.                 |

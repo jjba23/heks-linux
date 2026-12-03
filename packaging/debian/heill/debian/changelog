@@ -1,0 +1,12 @@
+heill (0.2.0-1) unstable; urgency=medium
+
+  * A card you can type at: a filter over every row, keywords a label does not say, arrow-key navigation, badges, one-time rows, a countdown any hand stops, and a save that redraws the card. Typos in a settings file are named by --check-config instead of being dropped.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Thu, 03 Dec 2026 12:53:45 +0100
+
+heill (0.1.0-1) unstable; urgency=medium
+
+  * First release: the welcome screen, the settings language, the skin, the
+    dismissal marker and the four inspection verbs.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Thu, 03 Dec 2026 12:00:00 +0100

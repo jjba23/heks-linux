@@ -192,7 +192,6 @@ convenience of a REPL, but the catalog uses strings.
                         (flatpak-app "com.rustdesk.RustDesk")
                         (flatpak-app "com.usebruno.Bruno")
                         (flatpak-app "de.haeckerfelix.Fragments")
-                        (flatpak-app "engineer.atlas.Nyxt")
                         (flatpak-app "io.gitlab.news_flash.NewsFlash")
                         (flatpak-app "org.gnome.Epiphany")
                         (flatpak-app "org.qbittorrent.qBittorrent")

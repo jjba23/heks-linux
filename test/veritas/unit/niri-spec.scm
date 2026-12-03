@@ -199,16 +199,21 @@ be the thing that depends on it."
 
     (test "Reference And Omarchy Parity Bindings"
       (assert-true (niri-conf-occurs?
-                    "Mod+space hotkey-overlay-title=\"Open the application launcher\"")
-        #:name "Super+Space should open the launcher")
+                    "Mod+slash hotkey-overlay-title=\"Open the launcher\"")
+        #:name "Super+/ opens the launcher, as in Emacs")
+      (assert-true (niri-conf-occurs?
+                    "Mod+space hotkey-overlay-title=\"Open the launcher\"")
+        #:name "And Super+Space still does, for hands that learned it there")
       (assert-true (niri-conf-occurs? "Mod+Shift+space")
         #:name "Toggling floating mode should move to Super+Shift+Space")
       (assert-true (niri-conf-occurs? "Mod+Return")
         #:name "Super+Return should open a terminal, as in Omarchy")
-      (assert-true (niri-conf-occurs? "Mod+Q")
-        #:name "Super+Q should close the focused window")
-      (assert-true (niri-conf-occurs? "Mod+V")
-        #:name "Super+V should browse the clipboard history")
+      (assert-true (niri-conf-occurs? "Mod+k")
+        #:name "Super+K should close the focused window")
+      (assert-true (niri-conf-occurs? "Mod+q")
+        #:name "And Super+Q still should, for the hand that reaches for it")
+      (assert-true (niri-conf-occurs? "Mod+y")
+        #:name "Super+Y browses the clipboard history, where yank is")
       (assert-true (niri-conf-occurs? "heks-theme-menu")
         #:name
         "The palette chooser should be reachable from a binding")
@@ -225,7 +230,7 @@ be the thing that depends on it."
       (assert-true (niri-conf-occurs? "skyla next")
         #:name "And a second key walks to the next one in the collection")
       (assert-true (niri-conf-occurs?
-                    (format #f "Mod+Ctrl+B hotkey-overlay-title=\"~a\""
+                    (format #f "Mod+Ctrl+b hotkey-overlay-title=\"~a\""
                             "Show the next wallpaper picture"))
         #:name "On Super+Ctrl+B, where no other key reaches")
       (assert-true (not (niri-conf-occurs? "heks-wallpaper"))
@@ -313,7 +318,7 @@ be the thing that depends on it."
 
     (test "Kitty Is The Main Terminal"
       (assert-true (niri-conf-occurs?
-                    "Mod+T hotkey-overlay-title=\"Launch the Kitty terminal\"")
+                    "Mod+t hotkey-overlay-title=\"Open a terminal\"")
         #:name "Super+T should launch Kitty")
       (assert-true (niri-conf-occurs? "spawn-sh \"kitty\"")
         #:name "The terminal binding should spawn kitty")
@@ -623,13 +628,13 @@ be the thing that depends on it."
       ;; the session, so the bindings name what the session starts.  The Emacs
       ;; one used to point at ~/.local/bin/user-script-restart-emacs.bash, a
       ;; file no task in this tree writes any more: the key did nothing at all.
-      (assert-true (niri-conf-occurs? "Mod+Ctrl+W")
+      (assert-true (niri-conf-occurs? "Mod+Ctrl+w")
         #:name "Restarting the desktop should have a binding of its own")
       (assert-true (niri-conf-occurs? "pkill -x")
         #:name "It should stop the running bar, not start a second one")
       (assert-true (niri-conf-occurs? "for p in balkr gna skyla gagn kveld")
         #:name "and start the collection's programs again")
-      (assert-true (niri-conf-occurs? "Mod+Ctrl+E")
+      (assert-true (niri-conf-occurs? "Mod+Ctrl+e")
         #:name "Restarting the editor daemon should keep its binding")
       (assert-true (niri-conf-occurs? "kill-emacs")
         #:name "It should ask the running daemon to shut down")

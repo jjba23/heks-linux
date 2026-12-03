@@ -3,9 +3,9 @@
 
 [[file:../README.org][← Back to the README]]
 
-Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, Lambdock and
+Bálkr, gagn, Gná, heill, hittir, kveld, loka, Skýla, vindauga, Lambdock and
 [[https://github.com/jjba23/maak][Maak]] are
-programs of their own, and no distribution repository carries the first nine.
+programs of their own, and no distribution repository carries the first eleven.
 A desktop that drew its bar from a Nix store would be a desktop that stops when
 the store does, so each one is packaged here for the machine's own manager -
 xbps on Void, apt on Debian, rpm on openSUSE - and a session needs neither Guix
@@ -18,7 +18,8 @@ here, and the difference between them is what a machine already has:
 
 - *The desktop's programs and the command line tools* - everything in
   ~collection-desktop-names~: the bar, the cards, the notification daemon, the
-  launcher, the night light, the lock screen, the wallpaper engine, the dock, and
+  welcome screen, the launcher, the night light, the lock screen, the wallpaper
+  engine, the display studio, the dock, and
   ggg, sift, veritas, skapa, araneola, iter-vitae, lenkesamler, mutastructura,
   guile-dokgen, guile-openapi-generator and mimir.  ~maak install-collection~
   installs all of them, and the Void medium carries them from the first boot.
@@ -99,6 +100,17 @@ turns into a hard requirement on an interpreter openSUSE does not package, and
 the two notification sounds the spec installs under ~%{_datadir}/gna~ are not in
 the project's own ~%files~, so an ~rpmbuild~ here stops on unpackaged files
 without them.
+
+~vindauga~ is the one package pinned behind its project's working tree.
+Upstream's ~Cargo.toml~ says 0.3.0 and its own recipes are written for it, but
+0.3.0 is not tagged - the archive its ~distfiles~ would name answers 404 - and a
+template naming an archive that is not there has no checksum to pin.  So the
+three packagings here name 0.2.0, the newest tag, and their digest is that tag's
+GitHub archive.  The move is two lines in the template, one in the changelog and
+one in the spec, on the day the tag exists: ~vindauga.scm~ renders keys both
+releases have, so nothing else changes.  The spec here is upstream's 0.3.0 one
+with the version and the ~grim~ recommendation taken out, because the
+screen-contents preview that optional dependency is for arrived with 0.3.0.
 
 The five third-party libraries - ~guile-lib~, ~guile-fibers~, ~guile-dbi~,
 ~guile-gcrypt~ and ~guile-config~ - have no packaging of their own upstream, so

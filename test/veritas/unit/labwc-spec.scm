@@ -17,12 +17,14 @@
 
 (define-module (veritas unit labwc-spec)
   #:use-module (veritas veritas)
+  #:use-module (heks-linux keybindings)
   #:use-module (heks-linux labwc)
   #:use-module (heks-linux palette)
   #:use-module (heks-linux services)
   #:use-module (heks-linux ssh)
   #:use-module (heks-linux user-settings)
   #:use-module (srfi srfi-1)
+  #:use-module (srfi srfi-13)
   #:export (spec))
 
 (define (holds? text fragment)
@@ -62,12 +64,22 @@
                               (labwc-bindings))
                      #t #f)
         #:name "A binding is a chord, an action and a description"))
-    (test "The Terminal Chord Survives The Second Session"
-      (assert-true (holds? (format #f "~s" (map (lambda (binding)
-                                                  (cdr (assq 'key binding)))
-                                                (labwc-bindings)))
-                           "W-t")
-        #:name "Mod+t opens a terminal here too"))
+    (test "The Table's CUA Layout Is The File"
+      ;; The chords are not chosen here: `(heks-linux keybindings)' holds one
+      ;; table with a chord per layout, and this session reads the CUA one.  So
+      ;; every row the table gives it is a keybind in the file, and every keybind
+      ;; in the file is a row - a chord added in either half is a finding.
+      (let ((rc (labwc-rc-xml))
+            (table (map (lambda (row) (labwc-chord (cdr (assq 'chord row))))
+                        (keybindings-for 'labwc))))
+        (assert-equal #:expect '()
+          #:got (remove (lambda (key)
+                          (holds? rc (format #f "key=\"~a\"" key)))
+                        table)
+          #:name "Every key the table gives this session is in the file")
+        (assert-equal #:expect (length table)
+          #:got (length (labwc-bindings))
+          #:name "And the file has no key the table did not give it")))
     (test "The Session Has The Chords The Other One Has"
       ;; The two sessions are one desktop managed two ways: a person switching
       ;; between them should not lose the media keys, the restarts, the capture
@@ -81,8 +93,8 @@
                     (assert-true (and (member key keys) #t)
                       #:name (format #f "~a is bound here too" key)))
                   '("XF86AudioPlay" "XF86AudioPrev" "XF86AudioNext"
-                    "W-C-w" "W-C-e" "W-S-/" "W-S-g" "W-S-r"
-                    "W-x" "W-S-x" "W-S-/"))))
+                    "W-C-w" "W-C-e" "W-S-slash" "W-S-g" "W-S-r"
+                    "W-x" "W-S-x"))))
     (test "Every Desktop Has A Key"
       ;; Four desktops with no chord to reach three of them is four desktops and
       ;; one, and the scroll on the desktop is not a thing anybody finds: the
@@ -150,20 +162,39 @@
                              (labwc-rc-xml))
                            "skipWindowSwitcher=\"yes\"")
         #:name "And out of the switcher"))
-    (test "The Floating Session Keeps Niri's Chords"
-      (let ((keys (map (lambda (binding) (cdr (assq 'key binding)))
-                       (labwc-bindings))))
-        (for-each (lambda (key)
-                    (assert-true (and (member key keys) #t)
-                      #:name (format #f "~a is bound here too" key)))
-                  '("W-/" "W-S-e" "W-S-t" "W-S-i" "W-C-b"
-                    "C-M-g" "C-M-r" "W-Escape" "W-S-space"
-                    "W-Page_Down" "W-Page_Up"
-                    "W-S-Page_Down" "W-S-Page_Up"
-                    "C-M-Left" "C-M-Right" "C-M-Up" "C-M-Down"
-                    "C-M-S-Left" "C-M-S-Right" "C-M-S-Up" "C-M-S-Down"
-                    "W-minus" "W-equal" "W-S-minus" "W-S-equal"
-                    "W-d" "A-Space" "W-S-d" "W-S-a" "W-S-h"))))
+    (test "The Verbs Both Sessions Have Are Bound In Both"
+      ;; What the two sessions share is the table's `sessions' field, not a list
+      ;; somebody keeps by hand: a binding that says both sessions bind it is in
+      ;; both files, and one that says otherwise is in the one it names.
+      (let ((niri (map (lambda (row) (chord-label (cdr (assq 'chord row))))
+                       (keybindings-for 'niri)))
+            (labwc (map (lambda (row) (chord-label (cdr (assq 'chord row))))
+                        (keybindings-for 'labwc)))
+            (shared (filter-map (lambda (keybinding)
+                                  (and (memq 'niri (keybinding-sessions keybinding))
+                                    (memq 'labwc (keybinding-sessions keybinding))
+                                    (list (keybinding-id keybinding)
+                                          (map chord-label
+                                               (keybinding-chords
+                                                keybinding 'emacs))
+                                          (map chord-label
+                                               (keybinding-chords
+                                                keybinding 'cua)))))
+                                keybindings)))
+        (assert-true (not (null? shared))
+          #:name "The two sessions do share verbs")
+        (for-each (lambda (entry)
+                    (for-each (lambda (chord)
+                                (assert-true (and (member chord niri) #t)
+                                  #:name (format #f "~a: ~a is bound in the tiling session"
+                                                 (car entry) chord)))
+                              (list-ref entry 1))
+                    (for-each (lambda (chord)
+                                (assert-true (and (member chord labwc) #t)
+                                  #:name (format #f "~a: ~a is bound in the floating session"
+                                                 (car entry) chord)))
+                              (list-ref entry 2)))
+                  shared)))
     (test "The Window Switcher Is The Compositor's"
       (let* ((bindings (labwc-bindings))
              (tab (find (lambda (binding)

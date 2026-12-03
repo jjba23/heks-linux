@@ -330,7 +330,6 @@
                     "chromium"
                     "firefox"
                     "org.mozilla.firefox"
-                    "engineer.atlas.Nyxt"
                     "mpv"
                     "vlc"
                     "org.kde.kdenlive"
@@ -359,7 +358,11 @@
 (define heks-linux-floating-apps
   (make-parameter '("pavucontrol"
                     "org.gnome.Calculator"
-                    "nm-connection-editor")))
+                    "nm-connection-editor"
+                    ;; The display studio is a window about the whole desk: as a
+                    ;; tile it squeezes the layout whose arrangement it is
+                    ;; showing, and it is closed as soon as Apply is kept.
+                    "vindauga")))
 
 ;; Windows that should not be in a picture of the desktop, or in the window
 ;; list a bar keeps.  A screenshot is taken to be shown to someone, and the

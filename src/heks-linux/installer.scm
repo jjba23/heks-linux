@@ -571,7 +571,7 @@ desktop comes from."
                        (format #f "~a/~a.git" (installer-projects-base)
                                project)))
                '("balkr" "gagn" "gna" "hittir" "kveld" "loka" "skyla"
-                 "lambdock"))))
+                 "vindauga" "lambdock"))))
 
 (define (installer-extras)
   "Return what the wizard offers after the disk is written, as data.

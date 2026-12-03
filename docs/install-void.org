@@ -49,7 +49,7 @@ Three layers, and a first install is easiest when they are kept apart:
 |-------------------------------+---------------------------------------------------------------+----------------|
 | Void's own packages           | the session, the compositors, the login prompt, the toolchain, the fonts Void carries | ~xbps~, through ~maak install-xbps~ |
 | The applications              | the browser, the file manager, GIMP, OBS and Chrome the keys open, plus Zen, Signal, Bruno and 1Password from Flathub and the vendors | ~xbps~ and ~flatpak~, through ~maak install-apps~ |
-| This repository's packages    | Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, Lambdock and maak, with the command line tools and the Guile libraries they need - built here, from =packaging/void/~ | ~xbps~, through ~maak xbps-build~ and ~maak install-collection~ |
+| This repository's packages    | Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, vindauga, Lambdock and maak, with the command line tools and the Guile libraries they need - built here, from =packaging/void/~ | ~xbps~, through ~maak xbps-build~ and ~maak install-collection~ |
 | The editor                    | GNU Emacs from master, compiled into =/usr/local=             | ~maak install-emacs~ |
 | The pinned Guile environment  | ~guile-scriba~, ~guile-json~, ~guile-gcrypt~ and ~maak~ at the versions this tree is tested against | Guix, once, for the reasons below |
 
@@ -261,7 +261,7 @@ upgrades and removes them with the rest of the system:
 
 #+begin_src shell
   git clone --depth 1 https://github.com/void-linux/void-packages dist/void-packages
-  maak xbps-build            # nine packages into dist/xbps
+  maak xbps-build            # ten packages into dist/xbps
   maak install-collection    # and onto this machine, with xbps
 #+end_src
 
@@ -269,9 +269,9 @@ upgrades and removes them with the rest of the system:
 makes that safe - and the first run bootstraps a masterdir, a few hundred
 megabytes of base Void that later builds reuse.
 
-Check: ~xbps-query -l | grep -E 'balkr|gagn|gna|hittir|kveld|loka|skyla|lambdock|maak'~
-lists nine packages, and ~command -v balkr hittir lambdock maak~ prints four
-paths.
+Check: ~xbps-query -l | grep -E 'balkr|gagn|gna|hittir|kveld|loka|skyla|vindauga|lambdock|maak'~
+lists ten packages, and ~command -v balkr hittir vindauga lambdock maak~ prints
+five paths.
 
 * 7. The editor
 

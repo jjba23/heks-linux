@@ -1,0 +1,38 @@
+# Template file for 'heill'
+#
+# SPDX-License-Identifier: MIT
+#
+# heill draws the welcome screen itself: the card, the rows, the skin and the
+# Scheme settings language are all in the crate, so the package needs the GTK
+# stack, Guile and the Wayland client libraries and nothing else.  There is no
+# daemon behind it: it draws one card, answers it and exits.
+#
+# Copied from heill's own tree at v0.2.0 by this repository, so a build of the
+# image and a build of its .deb read one checkout instead of whatever upstream
+# is at today.  The checksum is the one `sha256sum` gives for the GitHub
+# archive of v0.2.0.
+pkgname=heill
+version=0.2.0
+revision=1
+build_style=cargo
+hostmakedepends="pkg-config"
+makedepends="gtk4-devel gtk4-layer-shell-devel guile-devel wayland-devel"
+depends="gtk4 gtk4-layer-shell guile hicolor-icon-theme"
+short_desc="Welcome screen for Wayland desktops in Rust, GTK4 and GNU Guile Scheme"
+maintainer="Josep Bigorra <jjbigorra@gmail.com>"
+license="MIT"
+homepage="https://github.com/jjba23/heill"
+changelog="https://raw.githubusercontent.com/jjba23/heill/trunk/NEWS.org"
+distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
+checksum=0f4ef0486418a0d4ef2560a41d84074ce420a188ff6f200b03b428ce6cb809fb
+
+do_install() {
+	# scripts/install.sh stages the binary, the (heill config) module, the
+	# documents and the licence, which is the tree the Guix and Nix recipes
+	# install.  The cargo build style compiles into
+	# target/$RUST_TARGET/release; --binary names that binary so nothing is
+	# built twice.  Staging the binary without the module would leave the
+	# program with no settings language to read.
+	scripts/install.sh --prefix=/usr --destdir="${DESTDIR}" \
+		--binary="target/${RUST_TARGET}/release/${pkgname}"
+}

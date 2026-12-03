@@ -50,7 +50,7 @@ Three layers, and a first install is easiest when they are kept apart:
 | *Layer*                      | *What it is*                                                   | *Installed by* |
 |------------------------------+----------------------------------------------------------------+----------------|
 | Debian's own packages        | the session, the login prompt, the toolchain, the fonts Debian carries | ~apt~, through ~maak install-apt~ |
-| This repository's packages   | Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, Lambdock and maak, with the command line tools and the Guile libraries they need - built here, from =packaging/debian/~ | ~apt~, through ~maak deb-build~ and ~maak install-collection~ |
+| This repository's packages   | Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, vindauga, Lambdock and maak, with the command line tools and the Guile libraries they need - built here, from =packaging/debian/~ | ~apt~, through ~maak deb-build~ and ~maak install-collection~ |
 | The pieces Debian does not package | Niri, its Xwayland satellite, the editor, two of the desktop's faces | built from source, steps 8 to 10 and 12 |
 | The pinned Guile environment | ~guile-scriba~, ~guile-json~, ~guile-gcrypt~ and ~maak~ at the versions this tree is tested against | Guix, once, for the reasons below |
 
@@ -217,13 +217,13 @@ Two things the list names and Debian 13 has no package for, which are steps 7 an
 
 * 7. The collection's programs
 
-Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, Lambdock and Maak are packages this
+Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, vindauga, Lambdock and Maak are packages this
 repository builds, for Debian as well as for Void: ~maak deb-build~ fetches each
 release from the same pin its Void template names, verifies the checksum, drops
 the Debian packaging in and runs ~dpkg-buildpackage~.
 
 #+begin_src shell
-  maak deb-build               # nine .deb files, into dist/deb
+  maak deb-build               # ten .deb files, into dist/deb
   sudo apt-get install -y ./dist/deb/*.deb
 #+end_src
 
@@ -524,7 +524,7 @@ What to undo depends on what you want back.
 
 | *Want*                          | *Command*                                                       |
 |---------------------------------+------------------------------------------------------------------+
-| Debian's packages gone          | ~sudo apt-get remove --purge balkr gagn gna hittir kveld loka skyla lambdock~ |
+| Debian's packages gone          | ~sudo apt-get remove --purge balkr gagn gna hittir kveld loka skyla vindauga lambdock~ |
 | The session's packages gone     | ~sudo apt-get remove --purge labwc waybar rofi mako-notifier~ and whatever else step 6 printed |
 | The prompt gone, the login back | ~sudo systemctl disable greetd~, then ~sudo systemctl set-default multi-user.target~ |
 | Debian's editor answering again | ~maak uninstall-emacs~: the built one leaves =/usr/local= and nothing else moves |

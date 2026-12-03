@@ -240,7 +240,7 @@ They come before the subcommand, which is where @command{nix} reads them.
 ;;; The desktop's own programs were on this list once, which made a session
 ;;; depend on a Nix store: a machine whose store was out of date, half-installed
 ;;; or never installed had a bar-shaped hole in it.  Everything this repository
-;;; packages now - the seven that draw the desktop and the command line tools
+;;; packages now - the eight that draw the desktop and the command line tools
 ;;; beside them, see `(heks-linux packages collection)' - is a package built for
 ;;; the machine's own manager instead - `packaging/void/' and
 ;;; `packaging/debian/', with `maak xbps-build' or `maak deb-build' to build them

@@ -172,6 +172,13 @@ binding is a fact about the compositor's table rather than about the file."
                  #:installer 'install-skyla-config
                  #:readers '(("skyla" . "skyla"))
                  #:reach '("exec skyla"))
+        ;; The display studio: a window a key opens, and the one surface whose
+        ;; subject is the session's own outputs rather than a file it draws.
+        (surface 'vindauga
+                 #:module 'vindauga
+                 #:installer 'install-vindauga-config
+                 #:readers '(("vindauga" . "vindauga"))
+                 #:reach '("vindauga"))
         (surface 'palette-picker
                  #:module 'palette-picker
                  #:installer 'install-palette-picker-config
@@ -417,16 +424,39 @@ saying so is better than reporting every one of its files as missing."
           [(symbol? value) (symbol->string value)]
           [else #f])))))
 
+(define (binding-mod-names mod)
+  "Return the modifier words @var{mod} spells, with Super written as @code{Mod}.
+
+Niri writes its modifiers as a dash-separated list - @code{s}, @code{s-S},
+@code{C-M-S}, and one chord that spells @code{Mod+Alt} the way the reference
+does - so both spellings have to read as the same four words.  Without this the
+key column printed every chord as if it were the plain @code{Mod+KEY} one, and a
+page that answered \"Mod+P\" for @code{Mod+Shift+P} named the session menu
+instead of the display studio."
+  (if (string? mod)
+    (map (lambda (name)
+           (cond
+             [(member name '("s" "Mod")) "Mod"]
+             [(string=? name "S") "Shift"]
+             [(string=? name "C") "Ctrl"]
+             [(string=? name "M") "Alt"]
+             [else name]))
+         (delete "" (string-split mod #\-)))
+    '()))
+
 (define (binding-key binding)
-  "Return @var{binding}'s key as a string, or @code{#f}."
-  (let ((mod (assq 'mod binding))
-        (bind (assq 'bind binding)))
+  "Return @var{binding}'s key as a string, or @code{#f}.
+
+Niri writes a modifier and a key, and a media key has no modifier at all - the key
+is the chord - so the plus joins them only when there is something to join.  LabWC
+writes the chord as one string already."
+  (let* ((mod (and (assq 'mod binding) (cdr (assq 'mod binding))))
+         (bind (and (assq 'bind binding) (cdr (assq 'bind binding)))))
     (cond
-      [(and mod bind (cdr bind))
-       (format #f "Mod+~a" (cdr bind))]
-      [(and mod bind (not (cdr bind)))
-       (format #f "~a" (cdr mod))]
-      ;; LabWC writes one string, `W-S-t'.
+      [(and (string? mod) (string? bind))
+       (format #f "~a+~a" (string-join (binding-mod-names mod) "+") bind)]
+      [(string? bind) bind]
+      [(string? mod) mod]
       [(assq 'key binding) (cdr (assq 'key binding))]
       [else #f])))
 

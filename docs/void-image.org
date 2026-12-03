@@ -127,7 +127,7 @@ the build finishes, beside the path of the artefact it belongs to.
   =plymouthd= starts in the initramfs and keeps the console until something quits
   it, or the login prompt is drawn underneath the logo.
 - *The desktop's programs*: Bálkr, gagn, Gná, hittir, kveld, loka, Skýla,
-  Lambdock are packages this repository builds, and the image
+  vindauga, Lambdock are packages this repository builds, and the image
   installs them; no Void repository carries them and no store is involved.
 - *The projects*, cloned into =~/Hacking= at the branches the image was
   built from.
@@ -164,7 +164,7 @@ a login prompt that cannot start.
   # rendered build looks for it.
   git clone https://github.com/void-linux/void-mklive dist/image/void-mklive
 
-  # xbps-src builds the collection's nine packages for Void - the eight desktop
+  # xbps-src builds the collection's ten packages for Void - the nine desktop
   # programs and the task runner.  maak image runs it itself when dist/xbps is
   # empty, so this clone is the only step of the two that has to be done by
   # hand: a build with no checkout here stops at the start rather than packing a
@@ -585,7 +585,8 @@ and the medium carries them when it was built after =maak xbps-build=.
 :END:
 
 The desktop's programs and the task runner are packages this repository builds.
-Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, Lambdock and Maak each ship a
+Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, vindauga, Lambdock and Maak each
+ship a
 template here, under =packaging/void/<name>/template=, and Void's own
 repositories carry none of the programs (lambdock is there at an older release,
 which is not the one this desktop is written against, and the rest are not there
@@ -600,6 +601,7 @@ at all).  So this repository keeps the copies it builds, and Debian's too:
 | =kveld=     | =packaging/void/kveld/template=           | =packaging/debian/kveld/debian/=          | the night light                                               |
 | =loka=      | =packaging/void/loka/template=            | =packaging/debian/loka/debian/=           | the lock screen                                               |
 | =skyla=     | =packaging/void/skyla/template=           | =packaging/debian/skyla/debian/=          | the wallpaper engine                                          |
+| =vindauga=  | =packaging/void/vindauga/template=        | =packaging/debian/vindauga/debian/=       | the display studio                                            |
 | =lambdock=  | =packaging/void/lambdock/template=        | =packaging/debian/lambdock/debian/=       | the dock                                                      |
 | =maak=      | =packaging/void/maak/template=            | =packaging/debian/maak/debian/=           | the task runner every other task is run with                  |
 
@@ -611,11 +613,11 @@ time - a few hundred megabytes of base Void - runs @command{xbps-src pkg} once p
 package, and copies what came out into =dist/xbps=.  xbps-src refuses to run as
 root, so the task asks for no password: the builds happen inside the namespace it
 makes for its own chroot.
-=maak install-collection= installs the nine from there with xbps, which is what
+=maak install-collection= installs the ten from there with xbps, which is what
 makes them packages: xbps upgrades and removes them with the rest of the machine.
 
 =maak image= then installs =dist/xbps/*.xbps= into the target with
-@command{xbps-install}, before =config.sh= runs: the nine programs are on the
+@command{xbps-install}, before =config.sh= runs: the ten programs are on the
 medium and in the system the medium installs, and xbps upgrades them with the
 rest of the distribution.  Nothing is written into the account's home to keep a
 store out of the way any more, because there is nothing to keep out of the way:
@@ -629,7 +631,7 @@ archive - verifies the digest before it unpacks anything, drops
 release a machine gets, because there is one declaration and two recipes that read
 it.
 
-=maak image= builds =dist/xbps= itself when it is empty, so the collection's nine
+=maak image= builds =dist/xbps= itself when it is empty, so the collection's ten
 programs are on the medium and in the system it installs, by xbps, upgraded with
 the rest of the distribution.  A checkout with no void-packages tree stops the
 task before it starts, with the clone that fixes it: the machine a medium without

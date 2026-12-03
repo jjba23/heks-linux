@@ -134,7 +134,7 @@ one command:
   nix profile install nixpkgs#k6
 #+end_src
 
-Nix is for the tooling, not for the desktop.  Bálkr, gagn, Gná, hittir, kveld, loka, Skýla and Lambdock are
+Nix is for the tooling, not for the desktop.  Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, vindauga and Lambdock are
 packages this repository builds for the machine's own manager
 ([[file:installation.org][Installation]] has the two tasks), so a machine without
 Nix still has a bar, a dock and a keyboard window - and a session that starts

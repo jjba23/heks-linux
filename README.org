@@ -63,7 +63,7 @@ the next machine is the same one.
 | What is it written in? | [[https://www.gnu.org/software/guile/][GNU Guile Scheme]], a [[https://en.wikipedia.org/wiki/Lisp_(programming_language)][Lisp]]: parameters, modules, records, and a REPL into the system, with unit specs in [[https://github.com/jjba23/veritas][Veritas]]. No YAML, no templating language, no shell templates. |
 | Official path     | Void Linux (runit, xbps) with Niri, Labwc and greetd, validated daily.     |
 | Second target     | Debian 13 or newer (systemd, apt): the same desktop, the distribution's own package names. |
-| Core stack        | [[https://guix.gnu.org/][GNU Guix]], [[https://www.gnu.org/software/guile/][Guile Scheme]], [[https://github.com/jjba23/maak][Maak]], [[https://github.com/YaLTeR/niri][Niri]], [[https://labwc.github.io/][Labwc]], [[https://github.com/jjba23/balkr][Bálkr]], [[https://github.com/jjba23/gagn][gagn]], [[https://github.com/jjba23/gna][Gná]], [[https://github.com/jjba23/hittir][hittir]], [[https://github.com/jjba23/kveld][kveld]], [[https://github.com/jjba23/loka][loka]], [[https://github.com/jjba23/skyla][Skýla]], [[https://sw.kovidgoyal.net/kitty/][Kitty]], [[https://github.com/jjba23/lambdock][Lambdock]]. |
+| Core stack        | [[https://guix.gnu.org/][GNU Guix]], [[https://www.gnu.org/software/guile/][Guile Scheme]], [[https://github.com/jjba23/maak][Maak]], [[https://github.com/YaLTeR/niri][Niri]], [[https://labwc.github.io/][Labwc]], [[https://github.com/jjba23/balkr][Bálkr]], [[https://github.com/jjba23/gagn][gagn]], [[https://github.com/jjba23/gna][Gná]], [[https://github.com/jjba23/hittir][hittir]], [[https://github.com/jjba23/kveld][kveld]], [[https://github.com/jjba23/loka][loka]], [[https://github.com/jjba23/skyla][Skýla]], [[https://github.com/jjba23/vindauga][vindauga]], [[https://sw.kovidgoyal.net/kitty/][Kitty]], [[https://github.com/jjba23/lambdock][Lambdock]]. |
 | License           | [[https://opensource.org/license/mit][MIT]] for code, documentation, and every font configuration in the tree.   |
 
 #+begin_quote
@@ -244,6 +244,7 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
   [[https://github.com/jjba23/kveld][kveld]] (the night light),
   [[https://github.com/jjba23/loka][loka]] (the lock screen),
   [[https://github.com/jjba23/skyla][Skýla]] (the wallpaper),
+  [[https://github.com/jjba23/vindauga][vindauga]] (the display studio),
   [[https://github.com/jjba23/lambdock][Lambdock]],
   [[https://www.gnu.org/software/emacs/][Emacs]] PGTK,
   [[https://sw.kovidgoyal.net/kitty/][Kitty]], and friends.
@@ -255,7 +256,8 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
   both, and the settings that differ - window rules, input, decorations - are
   rendered from the same parameters.  The floating session keeps its window
   list in the bar instead of a dock.
-- Clipboard history with a searchable picker: ~Mod+V~, or the clipboard glyph
+- Clipboard history with a searchable picker: ~Mod+Y~ in the tiling session,
+  ~Mod+V~ in the floating one, or the clipboard glyph
   on the bar. The history is ~cliphist~'s when hittir reads it and ~clipman~'s on
   the fallback bar; the session starts one watcher and the package lists install
   ~wl-clipboard~ either way.
@@ -330,7 +332,8 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
   overlay with one fuzzy matcher: applications, windows, commands with
   completion, arithmetic, files, the web, SSH hosts, the clipboard and menus.
   Every mode has a prefix or a key — ~Mod+Space~ or ~Mod+/~ for applications,
-  ~Mod+Tab~ for the window switcher — and the applications mode is the
+  ~Mod+O~ for the window switcher in the tiling session and ~Mod+Tab~ in the
+  floating one — and the applications mode is the
   desktop's search, one click away three times over: the magnifier next to the
   clock, the search row of the session menu, and ~Mod+Space~.
 - [[https://github.com/jjba23/gna][Gná]] is the notification daemon. Toasts
@@ -455,6 +458,7 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
   [[https://github.com/jjba23/kveld][kveld]],
   [[https://github.com/jjba23/loka][loka]],
   [[https://github.com/jjba23/skyla][Skýla]],
+  [[https://github.com/jjba23/vindauga][vindauga]],
   [[https://github.com/jjba23/lambdock][Lambdock]],
   - as **native packages**,
   built from the recipes under ~packaging/~: ~maak xbps-build~, ~maak deb-build~
@@ -583,6 +587,7 @@ The desktop's own programs are separate projects, each readable on its own:
 | [[https://github.com/jjba23/kveld][kveld]] | The night light |
 | [[https://github.com/jjba23/loka][loka]] | The lock screen |
 | [[https://github.com/jjba23/skyla][Skýla]] | The wallpaper engine |
+| [[https://github.com/jjba23/vindauga][vindauga]] | The display studio for the monitors |
 | [[https://github.com/jjba23/maak][Maak]] | The task runner this tree is automated with |
 | [[https://github.com/jjba23/veritas][Veritas]] | The test framework its specs are written in |
 | [[https://github.com/jjba23/scriba][Scriba]] | The logging library its modules talk through |
@@ -709,6 +714,7 @@ Heks stands on the shoulders of giants. Thank you to the
 [[https://github.com/jjba23/kveld][kveld]],
 [[https://github.com/jjba23/loka][loka]],
 [[https://github.com/jjba23/skyla][Skýla]],
+[[https://github.com/jjba23/vindauga][vindauga]],
 [[https://sw.kovidgoyal.net/kitty/][Kitty]],
 [[https://github.com/jjba23/lambdock][Lambdock]],
 [[https://github.com/jjba23/maak][Maak]],

@@ -88,18 +88,21 @@ The bar is one program now, so the readings that belong to another program are
 | picture      | ~skyla pick~             | ~skyla random~            |
 | palette      | the palette menu         | the quick palette picker  |
 | moon         | ~kveld --toggle~         | -                         |
+| monitor      | ~vindauga~               | -                         |
 | password     | the password manager     | -                         |
 
 Every mark is Bálkr's own artwork - a name in the set it compiles in, drawn in
 the bar's ink at the output's scale - so the bar needs no icon font and no icon
-theme. The palette, the wallpapers and the night light name the marks Bálkr
-draws for them (~balkr-palette-symbolic~, ~balkr-wallpaper-symbolic~,
-~balkr-night-light-symbolic~), and a mark is a name, not a character, so
-nothing on this row asks for a font.
+theme. The palette, the wallpapers, the night light and the display studio name
+the marks Bálkr draws for them (~balkr-palette-symbolic~,
+~balkr-wallpaper-symbolic~, ~balkr-night-light-symbolic~ and
+~balkr-monitor-symbolic~), and a mark is a name, not a character, so nothing on
+this row asks for a font.
 
 The clipboard and the capture menu have marks in that set too
 (~balkr-clipboard-symbolic~ and ~balkr-capture-symbolic~), but this desktop
-keeps them on keys (~Mod+V~ and ~Mod+A~): a bar row is for what is read all
+keeps them on keys (~Mod+Y~ - ~Mod+V~ in the floating session - and ~Mod+A~): a
+bar row is for what is read all
 day, and a capture menu is opened by the key your hands already know.
 
 ** The right half, and its chevron

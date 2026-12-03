@@ -7,7 +7,7 @@
 ;;
 ;; The collection's programs, as each distribution packages them.
 ;;
-;; balkr, gagn, gna, hittir, kveld, loka, skyla, Lambdock and the command line
+;; balkr, gagn, gna, heill, hittir, kveld, loka, skyla, Lambdock and the command line
 ;; tools - ggg, sift, veritas, skapa, araneola, iter-vitae, lenkesamler,
 ;; mutastructura, guile-dokgen, guile-openapi-generator, mimir - are programs of
 ;; their own, and none of them belongs on a Nix list: a desktop that needs a
@@ -118,9 +118,9 @@
 ;; through the package's own `depends', not through a list of things to ask for.
 (define collection-desktop-names
   '("araneola" "balkr" "gagn" "ggg" "gna" "guile-dokgen"
-    "guile-openapi-generator" "hittir" "iter-vitae" "kveld" "lambdock"
-    "lenkesamler" "loka" "mimir" "mutastructura" "sift" "skapa"
-    "skyla" "veritas"))
+    "guile-openapi-generator" "heill" "hittir" "iter-vitae" "kveld"
+    "lambdock" "lenkesamler" "loka" "mimir" "mutastructura" "sift"
+    "skapa" "skyla" "veritas" "vindauga"))
 
 ;; The libraries this repository packages that a distribution may already carry,
 ;; and the managers that do not.  A Guile library is installed into the one

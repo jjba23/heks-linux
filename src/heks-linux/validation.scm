@@ -133,7 +133,8 @@ settings and bridges - and it is the one check that needs nothing installed."
     ("hittir" "hittir" "--print-style" "--config")
     ("kveld" "kveld" "--print-config" "--config")
     ("loka" "loka" "--print-settings" "--config")
-    ("skyla" "skyla" "--print-config" "--config")))
+    ("skyla" "skyla" "--print-config" "--config")
+    ("vindauga" "vindauga" "--print-config" "--config")))
 
 (define (modular-settings-program directory)
   "Return the validator arguments for @var{directory}'s @file{settings.scm}.

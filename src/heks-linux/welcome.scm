@@ -144,6 +144,11 @@ which is the one question a welcome screen usually forgets."
                   #:hint "Super+Shift+W"
                   #:icon "preferences-desktop-wallpaper-symbolic"
                   #:command "skyla pick")
+     (welcome-row (G_ "The displays")
+                  (G_ "Arrange the monitors, and keep the layout that works.")
+                  #:hint "Super+Shift+P"
+                  #:icon "video-display-symbolic"
+                  #:command "vindauga")
      (welcome-row (G_ "The session menu")
                   (G_ "About this system, the ways in and the ways out.")
                   #:icon "system-shutdown-symbolic"

@@ -13,7 +13,8 @@
                    collection-packages-built? collection-packages-current? compile
                    compile-script compile-source-files coverage-report deb-build
                    deb-changelog-version deb-template-packages default deploy
-                   describe diagrams docs docs-surfaces doctor fetch-skill
+                   describe diagrams docs docs-keybindings docs-surfaces doctor
+                   fetch-skill
                    first-existing-file fmt gc-flatpak gc-guix gc-nix gc-snapshots
                    guix-pull home-reconfigure image image-build-space-adequate?
                    images
@@ -31,7 +32,8 @@
                    install-locale install-loka install-niri install-nix-packages
                    install-rmpc install-shell-emacs install-skyla install-ssh
                    install-tela-icons
-                   install-theme install-vm-guest install-wallpaper-files
+                   install-theme install-vindauga install-vm-guest
+                   install-wallpaper-files
                    install-wallpapers install-xbps install-zen install-zypper lint
                    nix-argv palette-reload-commands pins pins-check pins-update
                    profile pulled-guix reconfigure record-demo
@@ -163,6 +165,10 @@
     (kveld kveld)
     (loka loka)
     (skyla skyla)
+    ;; The display studio is a window rather than a drawn surface, but the
+    ;; theme and the accent it opens with are the palette's: a studio in
+    ;; yesterday's accent beside a bar in today's is two machines.
+    (vindauga vindauga)
     ;; The palette picker is a program, not a configuration, but its swatch
     ;; table and its cache signature are palette colours: a switch has to
     ;; rewrite it or the first card in the list would be painted in the palette
@@ -671,6 +677,18 @@ the ambient next to the label."
   "Install the wallpaper engine's configuration."
   (mkdir-p (~ "~a/.config/skyla" home))
   (run-heks-install-config-script 'skyla))
+
+(define (install-vindauga)
+  "Install the display studio's configuration.
+
+The studio is opened from @kbd{Mod+Shift+P} in the tiling session, from
+@kbd{W-S-p} in the floating one, and from the bar's monitor mark; what this
+renders is the file it reads when it opens - the theme, the accent, snapping and
+the countdown that puts an unkept arrangement back.  The arrangement itself is
+not a configuration file this project can know: it names connectors, and
+`vindauga dump` writes the one on screen as a profile to paste in."
+  (mkdir-p (~ "~a/.config/vindauga" home))
+  (run-heks-install-config-script 'vindauga))
 
 (define (install-rmpc)
   "Install RMPC config files."
@@ -2366,6 +2384,16 @@ pinned manifest shell with that user's HOME, so the answer is the one an
 (define (install-heks-tools)
   "Install the `heks-*' launchers beside the dotfiles."
   (run-heks-expression "'((@ (heks-linux tools) install-heks-tools))'"))
+
+(define (docs-keybindings)
+  "Regenerate @file{docs/keybindings.org} from the keybinding table.
+
+The page is a view, not a list: the table in @code{(heks-linux keybindings)} is
+the one the two sessions are rendered from, so a chord that reaches a compositor
+is a row of the manual, printed in the notation it is written in, and a group with
+no heading here is a group the manual does not have."
+  (run-heks-expression
+   "'((@ (heks-linux keybindings) write-keybindings-doc))'"))
 
 (define (docs-surfaces)
   "Regenerate @file{docs/surfaces.org} from the modules.

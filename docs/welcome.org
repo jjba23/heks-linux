@@ -28,6 +28,7 @@ draws: ~src/heks-linux/welcome.scm~ renders
 | The desktop | The launcher ~Super+Space~ | runs ~hittir --launcher~ |
 | | Pick a palette ~Super+Shift+C~ | runs the palette picker |
 | | Pick a wallpaper ~Super+Shift+W~ | runs ~skyla pick~ |
+| | The displays ~Super+Shift+P~ | runs ~vindauga~ |
 | | The session menu | runs ~hittir --session-menu~ |
 | If something is off | When it does not work | opens [[file:troubleshooting.org][docs/troubleshooting.org]] |
 | | Report a bug | opens the issue tracker |
@@ -67,9 +68,11 @@ involved at all.
 * When it does not appear
 
 - *The program is missing.*  ~heill~ is a package of the collection
-  ([[file:../packaging/README.org][packaging]]); a machine that never built it
-  starts nothing, and says nothing about it.  The session falls back to the
-  notification it sent before this screen existed, so a machine without the
+  ([[file:../packaging/README.org][packaging]]): ~maak xbps-build~ or ~maak
+  deb-build~ builds it from the tag its template pins, and ~maak
+  install-collection~ installs it with the rest.  A machine that has built
+  nothing starts nothing and says nothing about it - the session falls back to
+  the notification it sent before this screen existed, so a machine without the
   collection's programs is still greeted.
 - *The marker is there.*  ~heill --reset~, or delete
   ~$XDG_STATE_HOME/heill/dismissed~.

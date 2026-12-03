@@ -71,6 +71,7 @@
   #:use-module (heks-linux kveld)
   #:use-module (heks-linux loka)
   #:use-module (heks-linux skyla)
+  #:use-module (heks-linux vindauga)
   #:use-module (heks-linux wallpaper)
   #:use-module (ice-9 format)
   #:use-module (srfi srfi-1)
@@ -544,6 +545,8 @@ the dock this desktop's shelf rather than lambdock's fallback."
                        (kveld-config-dir (format #f "~a/.config/kveld" dir))
                        (loka-config-dir (format #f "~a/.config/loka" dir))
                        (skyla-config-dir (format #f "~a/.config/skyla" dir))
+                       (vindauga-config-dir
+                        (format #f "~a/.config/vindauga" dir))
                        ;; The wallpaper set is a path the installed account will
                        ;; use, not a path on the build machine: the catalogue is
                        ;; the target home's.  The current picture is not rendered
@@ -601,6 +604,7 @@ the dock this desktop's shelf rather than lambdock's fallback."
           (install-kveld-config)
           (install-loka-config)
           (install-skyla-config)
+          (install-vindauga-config)
           (install-wallpaper-config)
           (install-waybar-config)
           (install-rofi-config)
@@ -678,6 +682,8 @@ the dock this desktop's shelf rather than lambdock's fallback."
                "the lock screen's settings")
          (cons (image-home-path ".config/skyla/settings.scm")
                "the wallpaper engine's settings")
+         (cons (image-home-path ".config/vindauga/settings.scm")
+               "the display studio's settings")
          ;; The rest of the session's surfaces, rendered by the modules that
          ;; render every other file of the desktop: the second session the
          ;; prompt offers, the notifications, the toolkit and the dock.  Each
@@ -765,6 +771,7 @@ the dock this desktop's shelf rather than lambdock's fallback."
     (".config/kveld/settings.scm" . "the night light's configuration")
     (".config/loka/settings.scm" . "the lock screen's configuration")
     (".config/skyla/settings.scm" . "the wallpaper engine's configuration")
+    (".config/vindauga/settings.scm" . "the display studio's configuration")
     ;; The surfaces the prompt's sessions and their programs start with: a
     ;; render that wrote the tiling session and stopped there leaves the second
     ;; one with no keybindings, the notifications at mako's defaults and the
@@ -787,7 +794,7 @@ the dock this desktop's shelf rather than lambdock's fallback."
 ;; leaves a desktop one edge emptier than the one this tree describes.
 (define image-rendered-commands
   '("guix" "maak"
-    "balkr" "gagn" "gna" "hittir" "kveld" "loka" "skyla"
+    "balkr" "gagn" "gna" "hittir" "kveld" "loka" "skyla" "vindauga"
     "lambdock"))
 
 ;; ===========================================
@@ -1748,7 +1755,7 @@ if [ -d \"$checkout/~a\" ] && [ -n \"$(ls \"$checkout/~a\"/*.xbps 2>/dev/null ||
         done'
     rm -rf \"$work/tmp/heks-xbps\"
 else
-    echo \"==> no collection packages: $checkout/~a is empty, so this image carries no maak, no command line tool and no desktop program (balkr, gagn, gna, hittir, kveld, loka, skyla, lambdock)\" >&2
+    echo \"==> no collection packages: $checkout/~a is empty, so this image carries no maak, no command line tool and no desktop program (balkr, gagn, gna, hittir, kveld, loka, skyla, vindauga, lambdock)\" >&2
     echo \"    build them first with: maak xbps-build\" >&2
 fi
 
@@ -2852,7 +2859,7 @@ fi
 # distribution's is the one the session starts: an older one, upgraded by a store
 # instead of by the machine's own package manager.  So the profile copies go, and
 # nothing else in the profile is touched.
-for program in balkr gagn gna hittir kveld loka skyla lambdock; do
+for program in balkr gagn gna hittir kveld loka skyla vindauga lambdock; do
     if \"$nix_bin\" --extra-experimental-features 'nix-command flakes' \\
            profile list 2>/dev/null | grep -Eq \"^Name: +$program$\"; then
         log \"removing the Nix copy of $program: its package is the one that upgrades\"

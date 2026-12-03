@@ -245,8 +245,8 @@
   ;; rustup is deliberately not here: openSUSE's cargo provides `rust+cargo',
   ;; which rustup conflicts with, so a machine installs one toolchain manager or
   ;; the other and zypper stops on the pair.  The Rust programs this repository
-  ;; packages (lambdock, balkr, gagn, gna, hittir, kveld, loka, skyla and mimir)
-  ;; get their toolchain from their own Guix manifests, and
+  ;; packages (lambdock, balkr, gagn, gna, hittir, kveld, loka, skyla, vindauga
+  ;; and mimir) get their toolchain from their own Guix manifests, and
   ;; rust-analyzer, clippy and rustfmt come from packages/nix.scm.
   (make-parameter '(cargo
                     cargo-audit

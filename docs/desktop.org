@@ -16,6 +16,7 @@
 | ~kveld.scm~                  | The night light's schedule and colour temperature.          | ~maak install-kveld~         |
 | ~loka.scm~                   | The lock screen's colours, clock and prompt.                | ~maak install-loka~          |
 | ~skyla.scm~                  | The wallpaper engine's collection, interval and transitions. | ~maak install-skyla~         |
+| ~vindauga.scm~               | The display studio's theme, accent and the guard on every applied arrangement. | ~maak install-vindauga~      |
 | ~waybar.scm~                 | The bar a machine without Bálkr draws with: JSONC config, stylesheet and the menus behind its items. | ~maak reconfigure~           |
 | ~rofi.scm~                   | The launcher it opens: config, theme, the power menu and the palette picker. | ~maak reconfigure~           |
 | ~kitty.scm~                  | Kitty config, palette, and the Emacs key layer.            | ~maak install-kitty~         |
@@ -46,7 +47,7 @@ settings it accepts.
 
 ** The desktop's programs, and the bar it falls back to
 
-The desktop is seven programs now, each with one job and its own settings file:
+The desktop is eight programs now, each with one job and its own settings file:
 
 | *Program* | *What it draws*                              | *Module*      | *Settings*                   |
 |-----------+----------------------------------------------+---------------+------------------------------|
@@ -57,8 +58,9 @@ The desktop is seven programs now, each with one job and its own settings file:
 | kveld     | the night light                              | ~kveld.scm~   | ~.config/kveld/settings.scm~  |
 | loka      | the lock screen                              | ~loka.scm~    | ~.config/loka/settings.scm~   |
 | Skýla     | the wallpaper engine                         | ~skyla.scm~   | ~.config/skyla/settings.scm~  |
+| vindauga  | the display studio                           | ~vindauga.scm~| ~.config/vindauga/settings.scm~ |
 
-All seven are packages this repository builds, and none of them is a Nix
+All eight are packages this repository builds, and none of them is a Nix
 package: a session draws itself from the machine's own package manager.  A
 machine that never built them, or one running Debian, has no bar at all without a
 fallback: so ~session.scm~ starts Bálkr when it is installed and *Waybar* when it
@@ -105,7 +107,8 @@ gone empties ~balkr-overflow-rows~ rather than hiding the chevron.
 The readings that belong to another program are ~custom~ readings whose glyph
 runs that program's verb: the search glyph opens hittir, the clipboard glyph
 opens hittir's clipboard mode, the bell opens Gná, the picture glyph opens
-Skýla's picker, and the moon opens or closes kveld's filter.
+Skýla's picker, the moon opens or closes kveld's filter, and the monitor glyph
+opens the display studio.
 
 ** The desktop's cards
 
@@ -139,7 +142,8 @@ the windows rather than over them.  They are a starting layout, not a fixed one:
   ended up in - feedback, not a notification, so it is never stored or silenced.
 - *hittir* is one card with several modes: applications, windows, PATH commands,
   files, the web, SSH, arithmetic, the clipboard and the session menu.  The
-  launcher key opens it in its default mode, ~Mod+Tab~ opens the window switcher,
+  launcher key opens it in its default mode, ~Mod+O~ opens the window switcher
+  (~Mod+Tab~ in the floating session),
   and the session menu's rows run the same power verbs the bar's battery glyph
   does.  Its clipboard mode reads ~cliphist~, which the session keeps storing
   with ~wl-paste --watch~; a machine without it falls back to ~clipman~, and the
@@ -149,6 +153,32 @@ the windows rather than over them.  They are a starting layout, not a fixed one:
   still leaves a working lock.
 - *kveld* warms the screen on a schedule: it is enabled at login, fades from
   19:00 to 07:00 at 3400 K, and ~kveld --toggle~ flips a running daemon.
+
+** The displays
+
+vindauga is the studio the monitors are arranged in, and it is a program rather
+than a page of a shell: it reads the outputs over niri's IPC or over
+~wlr-output-management~, which the whole wlroots family speaks, and it writes the
+arrangement back through the same protocol.  Nothing here is a configuration file
+of the compositor's, so the same window works in the tiling session and the
+floating one.
+
+It opens from ~Mod+Shift+P~ in Niri, from ~W-S-p~ in LabWC, from the monitor
+mark on the bar's overflow shelf, and from *Displays* in the floating session's
+menu.  In the window, a display is a rectangle on a canvas at its real relative
+size - drag it, zoom with Ctrl+scroll, pan with the middle button - and its mode,
+scale, rotation and position are the sheet on the right.  *Apply* sends the whole
+layout; a countdown follows, and the previous arrangement is put back unless
+*Keep* is pressed, so a layout that leaves the window off screen cannot trap
+anyone on it.
+
+What ~vindauga.scm~ renders is the part a palette decides: the studio's theme,
+its accent, whether a dragged edge snaps, and how long that countdown runs.
+Profiles are not rendered, because a profile names connectors (~DP-1~,
+~eDP-1~) and those belong to the machine reading the file: ~vindauga dump~
+prints the arrangement on screen as a profile to paste into
+~.config/vindauga/settings.scm~, and ~vindauga autostart enable~ installs the
+login service that puts the kept arrangement back.
 
 ** The glass, and what the compositor blurs
 

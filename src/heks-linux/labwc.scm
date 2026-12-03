@@ -40,12 +40,11 @@
   #:use-module (srfi srfi-1)
   #:use-module (sxml simple)
   #:use-module (heks-linux balkr)
+  #:use-module (heks-linux keybindings)
   #:use-module (heks-linux palette)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux session)
   #:use-module (heks-linux user-settings)
-  #:use-module (heks-linux palette-picker)
-  #:use-module (heks-linux wallpaper)
   #:use-module (scriba scriba)
   #:use-module (scriba auto)
   #:export (labwc-config-dir
@@ -174,332 +173,25 @@
 (define labwc-desktops
   (make-parameter '("one" "two" "three" "four")))
 
-;; LabWC's binding vocabulary, written once as data.  The XML is a printer over
-;; this list, so the reference and the configuration cannot disagree about what a
-;; key does.  Keys are LabWC's spelling: `W' is Super, `S' is Shift, `C' is
+;; The keys, rendered.  The chords and the sentences are the table's - the
+;; floating session reads its CUA layout out of `(heks-linux keybindings)' - and
+;; what is left here is LabWC's spelling: `W' is Super, `S' is Shift, `C' is
 ;; Control, `A' is Alt, and a dash joins the modifiers to the key.
 (define (labwc-bindings)
-  "Return the LabWC keybindings, as alists of key, command and description.
+  "Return the keys the floating session binds, as LabWC keybind alists.
 
-The same chords as the Niri session wherever the action exists in both: a person
-switching sessions should not have to learn a second set of keys to open a
-terminal, lock the screen or take a screenshot."
-  (append
-   (list (list (cons 'key "W-Return")
-               (cons 'cmd "kitty")
-               (cons 'desc "Launch Kitty"))
-         (list (cons 'key "W-e")
-               (cons 'cmd "emacsclient -c")
-               (cons 'desc "Launch Emacs frame"))
-         (list (cons 'key "W-t")
-               (cons 'cmd "kitty bash")
-               (cons 'desc "Launch a shell in Kitty"))
-         (list (cons 'key "W-i")
-               (cons 'cmd "google-chrome")
-               (cons 'desc "Launch Chrome"))
-         (list (cons 'key "W-b")
-               (cons 'cmd "nautilus -w")
-               (cons 'desc "Launch Nautilus"))
-         (list (cons 'key "W-m")
-               (cons 'cmd "kitty rmpc")
-               (cons 'desc "Launch RMPC"))
-         (list (cons 'key "W-space")
-               (cons 'cmd "hittir --launcher")
-               (cons 'desc "Open the launcher"))
-         (list (cons 'key "W-p")
-               (cons 'cmd "hittir --session-menu")
-               (cons 'desc "Open the session menu"))
-         (list (cons 'key "W-v")
-               (cons 'cmd "hittir --mode clipboard")
-               (cons 'desc "Browse clipboard history"))
-         (list (cons 'key "W-S-n")
-               (cons 'cmd "gna --toggle")
-               (cons 'desc "Toggle do-not-disturb notifications"))
-         (list (cons 'key "W-l")
-               (cons 'cmd "loka --lock")
-               (cons 'desc "Lock the session"))
-         (list (cons 'key "W-S-c")
-               ;; The menu this tree renders, the same one the tiling session
-               ;; binds: one palette picker for both sessions.
-               (cons 'cmd (palette-picker-command))
-               (cons 'desc "Open the palette chooser"))
-         (list (cons 'key "W-S-w")
-               (cons 'cmd (format #f "~a pick" (wallpaper-script-command)))
-               (cons 'desc "Pick a wallpaper from the collection"))
-         (list (cons 'key "W-S-b")
-               ;; The engine's own verb: Skýla records the picture and draws
-               ;; it, so nothing of this tree's sits between the key and the
-               ;; background.
-               (cons 'cmd (format #f "~a random" (wallpaper-script-command)))
-               (cons 'desc "Shuffle the wallpaper"))
-         (list (cons 'key "W-S-/")
-               (cons 'cmd `(action (@ (name "ShowMenu") (menu "root-menu")) ""))
-               (cons 'desc "Open the desktop menu"))
-         (list (cons 'key "W-a")
-               (cons 'cmd "heks-capture choose")
-               (cons 'desc "Capture: screenshot, GIF or video"))
-         (list (cons 'key "W-s")
-               (cons 'cmd "heks-capture shot region")
-               (cons 'desc "Screenshot a region"))
-         (list (cons 'key "W-S-s")
-               (cons 'cmd "heks-capture shot output")
-               (cons 'desc "Screenshot the active monitor"))
-         ;; Editing and recording, the same verbs the tiling session uses: the
-         ;; capture program is one program and these are its words, not LabWC's.
-         (list (cons 'key "C-M-s")
-               (cons 'cmd "heks-capture shot window")
-               (cons 'desc "Screenshot the focused window"))
-         (list (cons 'key "W-x")
-               (cons 'cmd "heks-capture annotate")
-               (cons 'desc "Annotate the newest screenshot"))
-         (list (cons 'key "W-S-x")
-               (cons 'cmd "heks-capture studio")
-               (cons 'desc "Open the screenshot and GIF editor menu"))
-         (list (cons 'key "W-S-g")
-               (cons 'cmd "heks-capture gif region")
-               (cons 'desc "Record the selected region as a GIF"))
-         (list (cons 'key "W-S-r")
-               (cons 'cmd "heks-capture video output")
-               (cons 'desc "Record the screen as a video"))
-         (list (cons 'key "W-q")
-               (cons 'cmd "close")
-               (cons 'desc "Close the focused window"))
-         (list (cons 'key "A-F4")
-               (cons 'cmd "close")
-               (cons 'desc "Close the focused window"))
-         (list (cons 'key "W-Left")
-               (cons 'cmd "snap-left")
-               (cons 'desc "Snap the window to the left edge"))
-         (list (cons 'key "W-Right")
-               (cons 'cmd "snap-right")
-               (cons 'desc "Snap the window to the right edge"))
-         (list (cons 'key "W-Up")
-               (cons 'cmd "snap-up")
-               (cons 'desc "Snap the window to the top edge"))
-         (list (cons 'key "W-Down")
-               (cons 'cmd "snap-down")
-               (cons 'desc "Snap the window to the bottom edge"))
-         (list (cons 'key "W-f")
-               (cons 'cmd "maximize")
-               (cons 'desc "Maximise the focused window"))
-         (list (cons 'key "W-S-f")
-               (cons 'cmd "fullscreen")
-               (cons 'desc "Toggle fullscreen"))
-         (list (cons 'key "W-r")
-               (cons 'cmd "reconfigure")
-               (cons 'desc "Re-read the LabWC configuration"))
-         (list (cons 'key "W-S-q")
-               (cons 'cmd "exit")
-               (cons 'desc "Quit the session"))
-         ;; The two restarts: each one is a program a reconfigure changes and a
-         ;; running copy has already loaded.  No dock chord: this session starts
-         ;; the desktop's programs alone, so there is no dock to restart.
-         (list (cons 'key "W-C-w")
-               (cons 'cmd (desktop-restart-command #:bar (balkr-stacking-command)))
-               (cons 'desc "Restart the desktop"))
-         (list (cons 'key "W-C-e")
-               (cons 'cmd (emacs-daemon-restart-command))
-               (cons 'desc "Restart the Emacs daemon"))
-         (list (cons 'key "XF86AudioRaiseVolume")
-               (cons 'cmd "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+")
-               (cons 'desc "Volume +5%"))
-         (list (cons 'key "XF86AudioLowerVolume")
-               (cons 'cmd "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-")
-               (cons 'desc "Volume -5%"))
-         (list (cons 'key "XF86AudioMute")
-               (cons 'cmd "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle")
-               (cons 'desc "Mute or unmute"))
-         ;; The transport keys, as in Niri: a person pressing play on their
-         ;; keyboard should not have to know which compositor is running.
-         (list (cons 'key "XF86AudioPlay")
-               (cons 'cmd "playerctl play-pause")
-               (cons 'desc "Play or pause the player"))
-         (list (cons 'key "XF86AudioStop")
-               (cons 'cmd "playerctl stop")
-               (cons 'desc "Stop the player"))
-         (list (cons 'key "XF86AudioPrev")
-               (cons 'cmd "playerctl previous")
-               (cons 'desc "Previous track"))
-         (list (cons 'key "XF86AudioNext")
-               (cons 'cmd "playerctl next")
-               (cons 'desc "Next track"))
-         (list (cons 'key "XF86MonBrightnessUp")
-               (cons 'cmd "brightnessctl set +5%")
-               (cons 'desc "Brightness +5%"))
-         (list (cons 'key "XF86MonBrightnessDown")
-               (cons 'cmd "brightnessctl set 5%-")
-               (cons 'desc "Brightness -5%"))
-         ;; The launcher's second chord, as in Niri: a hand that reaches for /
-         ;; finds it on this session too.
-         (list (cons 'key "W-/")
-               (cons 'cmd "hittir --launcher")
-               (cons 'desc "Open the launcher"))
-         ;; The two editor clients the tiling session has and this one did not:
-         ;; a sandboxed Eshell and a terminal frame.
-         (list (cons 'key "W-S-t")
-               (cons 'cmd (string-append
-                           "emacsclient -ce "
-                           "'(eshell \"new\")"
-                           "(rename-buffer (concat \"*eshell: \" "
-                           "(float-time) \"*\"))'"))
-               (cons 'desc "Open an Eshell window in Emacs"))
-         (list (cons 'key "W-S-e")
-               (cons 'cmd "kitty emacsclient -t")
-               (cons 'desc "Open terminal-mode Emacs client"))
-         (list (cons 'key "W-S-i")
-               (cons 'cmd "flatpak run engineer.atlas.Nyxt")
-               (cons 'desc "Launch Nyxt"))
-         ;; The engine's own next verb: Niri binds it to Mod+Ctrl+B, and the
-         ;; floating session should not be the one where the wheel is missing.
-         (list (cons 'key "W-C-b")
-               (cons 'cmd (format #f "~a next" (wallpaper-script-command)))
-               (cons 'desc "Show the next wallpaper picture"))
-         ;; The two capture verbs Niri has and LabWC did not: a small GIF and a
-         ;; region recording.
-         (list (cons 'key "C-M-g")
-               (cons 'cmd "heks-capture gif region --low")
-               (cons 'desc "Record a small region as a GIF"))
-         (list (cons 'key "C-M-r")
-               (cons 'cmd "heks-capture video region")
-               (cons 'desc "Record a region as a video"))
-         ;; Window switching.  LabWC's own switcher reads the same
-         ;; foreign-toplevel windows Bálkr's taskbar does, so the chord that
-         ;; asks hittir in the tiling session asks the compositor here.
-         (list (cons 'key "W-Tab")
-               (cons 'cmd `(action (@ (name "NextWindow")
-                                      (workspace "current")
-                                      (output "focused"))
-                                   ""))
-               (cons 'desc "Switch between open windows"))
-         (list (cons 'key "W-S-Tab")
-               (cons 'cmd `(action (@ (name "PreviousWindow")
-                                      (workspace "current")
-                                      (output "focused"))
-                                   ""))
-               (cons 'desc "Switch to the previous window"))
-         (list (cons 'key "A-Tab")
-               (cons 'cmd `(action (@ (name "NextWindow")
-                                      (workspace "current")
-                                      (output "focused"))
-                                   ""))
-               (cons 'desc "Switch between open windows"))
-         (list (cons 'key "A-S-Tab")
-               (cons 'cmd `(action (@ (name "PreviousWindow")
-                                      (workspace "current")
-                                      (output "focused"))
-                                   ""))
-               (cons 'desc "Switch to the previous window"))
-         ;; Window state.  A stacking compositor has no floating state to
-         ;; toggle, so the keys Niri spends on columns are spent here on the
-         ;; states LabWC does have.
-         (list (cons 'key "W-S-space")
-               (cons 'cmd `(action (@ (name "ToggleOmnipresent")) ""))
-               (cons 'desc "Stick the window to every desktop"))
-         (list (cons 'key "W-S-d")
-               (cons 'cmd `(action (@ (name "ToggleAlwaysOnTop")) ""))
-               (cons 'desc "Keep the window above the others"))
-         (list (cons 'key "W-S-a")
-               (cons 'cmd `(action (@ (name "ToggleAlwaysOnBottom")) ""))
-               (cons 'desc "Keep the window below the others"))
-         (list (cons 'key "W-S-h")
-               (cons 'cmd `(action (@ (name "ToggleShade")) ""))
-               (cons 'desc "Shade or unshade the window"))
-         (list (cons 'key "W-S-o")
-               (cons 'cmd `(action (@ (name "ToggleDecorations")) ""))
-               (cons 'desc "Show or hide the window's decorations"))
-         (list (cons 'key "W-d")
-               (cons 'cmd `(action (@ (name "ToggleShowDesktop")) ""))
-               (cons 'desc "Show the desktop"))
-         (list (cons 'key "W-Escape")
-               (cons 'cmd `(action (@ (name "ToggleKeybinds")) ""))
-               (cons 'desc "Let the focused window take the keyboard"))
-         (list (cons 'key "W-S-k")
-               (cons 'cmd `(action (@ (name "ToggleTearing")) ""))
-               (cons 'desc "Toggle tearing for the focused window"))
-         (list (cons 'key "W-S-m")
-               (cons 'cmd `(action (@ (name "ToggleMagnify")) ""))
-               (cons 'desc "Toggle the magnifier"))
-         ;; The focused window's own menu, as LabWC's default binds it.
-         (list (cons 'key "A-Space")
-               (cons 'cmd `(action (@ (name "ShowMenu") (menu "client-menu")) ""))
-               (cons 'desc "Open the focused window's menu"))
-         ;; Resizing by a tenth, the counterpart of Niri's column-width and
-         ;; window-height chords.
-         (list (cons 'key "W-minus")
-               (cons 'cmd `(action (@ (name "ResizeRelative") (right "-10%")) ""))
-               (cons 'desc "Shrink the window's width (-10%)"))
-         (list (cons 'key "W-equal")
-               (cons 'cmd `(action (@ (name "ResizeRelative") (right "10%")) ""))
-               (cons 'desc "Expand the window's width (+10%)"))
-         (list (cons 'key "W-S-minus")
-               (cons 'cmd `(action (@ (name "ResizeRelative") (bottom "-10%")) ""))
-               (cons 'desc "Shrink the window's height (-10%)"))
-         (list (cons 'key "W-S-equal")
-               (cons 'cmd `(action (@ (name "ResizeRelative") (bottom "10%")) ""))
-               (cons 'desc "Expand the window's height (+10%)"))
-         ;; Desktops: the numbered chords are below; these walk them the way
-         ;; Niri's Page Up and Page Down walk its workspaces.
-         (list (cons 'key "W-Page_Down")
-               (cons 'cmd `(action (@ (name "GoToDesktop") (to "right")
-                                      (wrap "yes"))
-                                   ""))
-               (cons 'desc "Go to the next desktop"))
-         (list (cons 'key "W-Page_Up")
-               (cons 'cmd `(action (@ (name "GoToDesktop") (to "left")
-                                      (wrap "yes"))
-                                   ""))
-               (cons 'desc "Go to the previous desktop"))
-         (list (cons 'key "W-S-Page_Down")
-               (cons 'cmd `(action (@ (name "SendToDesktop") (to "right")
-                                      (follow "yes") (wrap "yes"))
-                                   ""))
-               (cons 'desc "Move the window to the next desktop"))
-         (list (cons 'key "W-S-Page_Up")
-               (cons 'cmd `(action (@ (name "SendToDesktop") (to "left")
-                                      (follow "yes") (wrap "yes"))
-                                   ""))
-               (cons 'desc "Move the window to the previous desktop")))
-   ;; Monitor navigation and migration, the chords Niri uses for the
-   ;; same two questions.
-   (append-map
-    (lambda (direction)
-      (list (list (cons 'key (format #f "C-M-~a" (car direction)))
-                  (cons 'cmd `(action (@ (name "FocusOutput")
-                                         (direction ,(cdr direction))
-                                         (wrap "yes"))
-                                      ""))
-                  (cons 'desc (format #f "Focus the output to the ~a"
-                                      (cdr direction))))
-            (list (cons 'key (format #f "C-M-S-~a" (car direction)))
-                  (cons 'cmd `(action (@ (name "MoveToOutput")
-                                         (direction ,(cdr direction))
-                                         (wrap "yes"))
-                                      ""))
-                  (cons 'desc (format #f "Move the window to the ~a output"
-                                      (cdr direction))))))
-    '(("Left" . "left") ("Right" . "right") ("Up" . "up")
-      ("Down" . "down")))
-   ;; The numbered desktops.  A desktop a key cannot reach is a desktop that is
-   ;; not there, and LabWC's own answer - scrolling on the background - is not a
-   ;; thing anybody discovers.
-   (append-map
-    (lambda (index)
-      (list (list (cons 'key (format #f "W-~a" index))
-                  (cons 'cmd `(action (@ (name "GoToDesktop")
-                                         (to ,(number->string index))) ""))
-                  (cons 'desc (format #f "Go to desktop ~a" index)))
-            (list (cons 'key (format #f "W-S-~a" index))
-                  (cons 'cmd `(action (@ (name "SendToDesktop")
-                                         (to ,(number->string index))
-                                         (follow "yes")) ""))
-                  (cons 'desc (format #f "Move the window to desktop ~a"
-                                      index)))))
-    (iota (length (labwc-desktops)) 1))))
+The chords and the sentences come from @code{(heks-linux keybindings)}, which is
+the one table the two sessions render; the floating session reads the CUA layout
+out of it, and this function only says how LabWC spells a chord and which of the
+two kinds of action it writes: a program is an @code{Execute}, and anything else
+is already a LabWC action element."
+  (map (lambda (row)
+         (let ((action (assoc-ref row 'action)))
+           (list (cons 'key (labwc-chord (assoc-ref row 'chord)))
+                 (cons 'cmd (cdr action))
+                 (cons 'desc (assoc-ref row 'label)))))
+       (keybindings-for 'labwc)))
 
-;; The XML below is SXML, not a template: the serializer escapes every value, so
-;; a font name with an ampersand, a command with a quote or a palette colour
-;; cannot produce a document LabWC refuses.  The comments above the root element
-;; are not SXML and are joined around it.
 (define (sxml->string tree)
   "Serialize @var{tree} as XML text."
   (call-with-output-string
@@ -821,9 +513,6 @@ escaped where it is written, not by every caller."
                   (action (@ (name "Execute")) (command "emacsclient -c")))
             (item (@ (label "Browser"))
                   (action (@ (name "Execute")) (command "google-chrome")))
-            (item (@ (label "Nyxt"))
-                  (action (@ (name "Execute"))
-                          (command "flatpak run engineer.atlas.Nyxt")))
             (item (@ (label "Files"))
                   (action (@ (name "Execute")) (command "nautilus -w")))
             (item (@ (label "Music"))
@@ -845,6 +534,8 @@ escaped where it is written, not by every caller."
                   (action (@ (name "Execute")) (command "skyla pick")))
             (item (@ (label "Shuffle the wallpaper"))
                   (action (@ (name "Execute")) (command "skyla random")))
+            (item (@ (label "Displays"))
+                  (action (@ (name "Execute")) (command "vindauga")))
             (separator)
             (item (@ (label "Screenshot a region"))
                   (action (@ (name "Execute"))

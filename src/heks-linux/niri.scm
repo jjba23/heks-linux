@@ -10,8 +10,7 @@
   #:use-module (heks-linux gagn)
   #:use-module (heks-linux gna)
   #:use-module (heks-linux hittir)
-  #:use-module (heks-linux palette-picker)
-  #:use-module (heks-linux wallpaper)
+  #:use-module (heks-linux keybindings)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux services)
   #:use-module (heks-linux session)
@@ -404,413 +403,43 @@ escaped for the KDL string here, so a caller escapes nothing itself."
   (format #f "spawn-sh-at-startup \"~a\"" (kdl-string-escape cmd)))
 
 (define (niri-bindings)
-  "Compile the complete list of system-wide key bindings mappings used by the Heks environment manager window session."
-  (list (bnd #:mod "s"
-             #:bind "K"
-             #:desc "Close focused window"
-             #:cmd "close-window")
-        (bnd #:mod "s"
-             #:bind "O"
-             #:desc "Toggle workspace overview layout"
-             #:cmd "toggle-overview")
-        (bnd #:mod "s"
-             #:bind "?"
-             #:desc "Show hotkey cheatsheet overlay"
-             #:cmd "show-hotkey-overlay")
+  "Return the keys the tiling session binds, as Niri binding alists.
 
-        ;; Audio controls
-        (bnd #:mod "XF86AudioRaiseVolume"
-             #:desc "Volume +5%"
-             #:cmd (spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+")
-             #:allow-when-locked? #t)
-        (bnd #:mod "XF86AudioLowerVolume"
-             #:desc "Volume -5%"
-             #:cmd (spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-")
-             #:allow-when-locked? #t)
-        (bnd #:mod "XF86AudioMute"
-             #:desc "Mute/Unmute toggle"
-             #:cmd (spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle")
-             #:allow-when-locked? #t)
-        (bnd #:mod "XF86AudioPlay"
-             #:desc "Media player play/pause toggle"
-             #:cmd (spawn-sh "playerctl play-pause")
-             #:allow-when-locked? #t)
-        (bnd #:mod "XF86AudioStop"
-             #:desc "Media player stop"
-             #:cmd (spawn-sh "playerctl stop")
-             #:allow-when-locked? #t)
-        (bnd #:mod "XF86AudioPrev"
-             #:desc "Media player previous track"
-             #:cmd (spawn-sh "playerctl previous")
-             #:allow-when-locked? #t)
-        (bnd #:mod "XF86AudioNext"
-             #:desc "Media player next track"
-             #:cmd (spawn-sh "playerctl next")
-             #:allow-when-locked? #t)
-
-        ;; Hardware monitors
-        (bnd #:mod "XF86MonBrightnessUp"
-             #:desc "Monitor brightness up"
-             #:cmd (spawn-sh "brightnessctl set +5%")
-             #:allow-when-locked? #t)
-        (bnd #:mod "XF86MonBrightnessDown"
-             #:desc "Monitor brightness down"
-             #:cmd (spawn-sh "brightnessctl set 5%-")
-             #:allow-when-locked? #t)
-
-        ;; Session management
-        (bnd #:mod "s-S"
-             #:bind "Q"
-             #:desc "Quit window session safely"
-             #:cmd "quit")
-        (bnd #:mod "C-M"
-             #:bind "DEL"
-             #:desc "Force terminate shell context"
-             #:cmd "quit")
-        ;; Both binds below restart a program a reconfigure changes and a
-        ;; running instance has already loaded: the shell's settings file and
-        ;; the editor's bridge are read once, at start.  The dock has had the
-        ;; same key on Super+Shift+D since it was its own program.
-        (bnd #:mod "s-C"
-             #:bind "W"
-             #:desc "Restart the desktop shell"
-             #:cmd (spawn-sh (desktop-restart-command)))
-        (bnd #:mod "s-C"
-             #:bind "E"
-             #:desc "Restart the Emacs daemon"
-             #:cmd (spawn-sh (emacs-daemon-restart-command)))
-
-        ;; Core Applications
-        (bnd #:mod "s"
-             #:bind "T"
-             #:desc "Launch the Kitty terminal"
-             #:cmd (spawn-sh "kitty"))
-        ;; Super+Return, as in Omarchy.
-        (bnd #:mod "s"
-             #:bind "RET"
-             #:desc "Launch the Kitty terminal"
-             #:cmd (spawn-sh "kitty"))
-        (bnd #:mod "s"
-             #:bind "E"
-             #:desc "Launch Emacs window manager frame"
-             #:cmd (spawn-sh "emacsclient -c"))
-        (bnd #:mod "s-S"
-             #:bind "T"
-             #:desc "Open sandboxed Eshell instance window"
-             #:cmd (spawn-sh
-                    "emacsclient -ce '(eshell \"new\")(rename-buffer (concat \"*eshell: \" (float-time) \"*\"))'"))
-        (bnd #:mod "s-S"
-             #:bind "E"
-             #:desc "Open fallback terminal-mode Emacs client"
-             #:cmd (spawn-sh
-                    "kitty emacsclient -t"))
-        (bnd #:mod "s"
-             #:bind "I"
-             #:desc "Launch primary Web Browser instance"
-             #:cmd (spawn-sh "google-chrome"))
-        (bnd #:mod "s-S"
-             #:bind "I"
-             #:desc "Launch Nyxt programmatic web keyboard framework"
-             #:cmd (spawn-sh "flatpak run engineer.atlas.Nyxt"))
-        (bnd #:mod "s"
-             #:bind "B"
-             #:desc "Launch Nautilus visual file hierarchy explorer"
-             #:cmd (spawn-sh "nautilus -w"))
-        (bnd #:mod "s"
-             #:bind "M"
-             #:desc "Launch music player RMPC in terminal"
-             #:cmd (spawn-sh "kitty rmpc"))
-        (bnd #:mod "s"
-             #:bind "/"
-             #:desc "Open the application launcher"
-             #:cmd (spawn-sh (session-launcher-command)))
-        ;; Omarchy Super+Space: one key for the launcher.
-        (bnd #:mod "s"
-             #:bind "space"
-             #:desc "Open the application launcher"
-             #:cmd (spawn-sh (session-launcher-command)))
-        (bnd #:mod "s"
-             #:bind "P"
-             #:desc "Open the session menu"
-             #:cmd (spawn-sh (hittir-session-menu-command)))
-        ;; s-Tab-style window switcher.
-        (bnd #:mod "s"
-             #:bind "Tab"
-             #:desc "Switch between open windows"
-             #:cmd (spawn-sh (hittir-window-switcher-command)))
-        ;; Omarchy Super+Ctrl+Shift+Space: theme / palette picker.  It is the
-        ;; menu this tree renders (`heks-theme-menu' through hittir), the same
-        ;; one the bar's palette glyph opens.
-        (bnd #:mod "s-S"
-             #:bind "C"
-             #:desc "Open the palette chooser"
-             #:cmd (spawn-sh (palette-picker-command)))
-        ;; Omarchy Super+Ctrl+V: clipboard history.
-        (bnd #:mod "s"
-             #:bind "V"
-             #:desc "Browse clipboard history"
-             #:cmd (spawn-sh (hittir-clipboard-command)))
-        (bnd #:mod "s-S"
-             #:bind "N"
-             #:desc "Toggle do-not-disturb notifications"
-             #:cmd (spawn-sh (gna-toggle-command)))
-        (bnd #:mod "s-S"
-             #:bind "B"
-             #:desc "Shuffle system decorative background canvas"
-             #:cmd (spawn-sh (format #f "~a random"
-                                     (wallpaper-script-command))))
-        ;; Skýla rotates the background on its own clock; this is a person's
-        ;; hand on the same wheel.  The command is the engine's own verb: it
-        ;; records the picture in the state file the running engine watches, so
-        ;; a key, the picker and the shuffle all take one path.
-        (bnd #:mod "s-C"
-             #:bind "B"
-             #:desc "Show the next wallpaper picture"
-             #:cmd (spawn-sh (format #f "~a next"
-                                     (wallpaper-script-command))))
-        (bnd #:mod "s-S"
-             #:bind "W"
-             #:desc "Pick a wallpaper from the collection"
-             #:cmd (spawn-sh (format #f "~a pick"
-                                     (wallpaper-script-command))))
-        (bnd #:mod "s-S"
-             #:bind "D"
-             #:desc "Start Lambdock dock process"
-             ;; Restart, not a second copy: the dock this kills still holds the
-             ;; session lock while it dies, so the replacement waits for it.
-             #:cmd (spawn-sh (format #f "pkill lambdock || true; ~a"
-                                     (session-dock-command #:wait #t))))
-
-        ;; Window states
-        (bnd #:mod "s-S"
-             #:bind "space"
-             #:desc "Toggle selected layout floating mode status"
-             #:cmd "toggle-window-floating")
-        ;; Omarchy Super+Q closes the focused window.
-        (bnd #:mod "s"
-             #:bind "Q"
-             #:desc "Close focused window"
-             #:cmd "close-window")
-        (bnd #:mod "s"
-             #:bind "F"
-             #:desc "Maximize width expansion of current column block"
-             #:cmd "maximize-column")
-        (bnd #:mod "s-S"
-             #:bind "F"
-             #:desc "Force total hardware screen full-display context"
-             #:cmd "fullscreen-window")
-        (bnd #:mod "s"
-             #:bind "C"
-             #:desc "Anchor active viewport targeted column horizontally"
-             #:cmd "center-column")
-        (bnd #:mod "s"
-             #:bind ","
-             #:desc "Merge adjacent floating frame windows inwards"
-             #:cmd "consume-window-into-column")
-        (bnd #:mod "s"
-             #:bind "."
-             #:desc "Extract bounded element node into solo row layout"
-             #:cmd "expel-window-from-column")
-        (bnd #:mod "s"
-             #:bind "R"
-             #:desc "Cycle across native desktop column geometry templates"
-             #:cmd "switch-preset-column-width")
-        (bnd #:mod "s"
-             #:bind "ESC"
-             #:desc "Inhibit active workspace application intercepts"
-             #:cmd "toggle-keyboard-shortcuts-inhibit"
-             #:allow-inhibiting? #f)
-        (bnd #:mod "s"
-             #:bind "L"
-             #:desc "Lock environment layout layer instantly"
-             ;; The shell's own locker: it takes the session lock from the
-             ;; compositor (ext-session-lock-v1 on niri), paints its lock
-             ;; screen over every output, and asks PAM for the password that
-             ;; releases it.  Nothing here hands it a background image or a
-             ;; palette - Bálkr draws its own, and a second program deciding
-             ;; what the lock screen looks like is what this binding used to be.
-             #:cmd (spawn-sh (session-lock-command)))
-        ;; The reference is the compositor's own hotkey overlay: `Mod+?` lists
-        ;; every binding this file declares, which is the same list a second
-        ;; window would have had to read from.
-        (bnd #:mod "s-S"
-             #:bind "/"
-             #:desc "Open the compositor's hotkey overlay"
-             #:cmd "show-hotkey-overlay")
-
-        ;; Media captures.  Every binding names a verb of the same program,
-        ;; `heks-capture', which decides which tool does the work: the region is
-        ;; taken by `grim', the window by the compositor itself (it has no
-        ;; toplevel source to hand a client), and the recordings by whatever
-        ;; hardware encoder the machine has.
-        (bnd #:mod "s"
-             #:bind "S"
-             #:desc "Capture region screenshot snip clipping"
-             #:cmd (spawn-sh "heks-capture shot region"))
-        (bnd #:mod "s-S"
-             #:bind "S"
-             #:desc "Capture complete active monitor interface screenshot"
-             #:cmd (spawn-sh "heks-capture shot output"))
-        (bnd #:mod "C-M"
-             #:bind "S"
-             #:desc "Capture standalone program window focus context"
-             #:cmd (spawn-sh "heks-capture shot window"))
-        (bnd #:mod "s-S"
-             #:bind "G"
-             #:desc "Toggle full-quality region GIF recording"
-             #:cmd (spawn-sh "heks-capture gif region"))
-        (bnd #:mod "Mod+Alt"
-             #:bind "G"
-             #:desc "Toggle small region GIF recording for chat windows"
-             #:cmd (spawn-sh "heks-capture gif region --low"))
-        (bnd #:mod "s-S"
-             #:bind "R"
-             #:desc "Toggle video recording of the active monitor"
-             #:cmd (spawn-sh "heks-capture video output"))
-        (bnd #:mod "Mod+Alt"
-             #:bind "R"
-             #:desc "Toggle video recording of a region"
-             #:cmd (spawn-sh "heks-capture video region"))
-
-        ;; Editing what was captured.  The annotate key opens the newest
-        ;; screenshot in whichever editor is installed; the studio key is the
-        ;; capture program's own menu over the last screenshots and GIFs.
-        (bnd #:mod "s"
-             #:bind "X"
-             #:desc "Annotate the newest screenshot"
-             #:cmd (spawn-sh "heks-capture annotate"))
-        (bnd #:mod "s-S"
-             #:bind "X"
-             #:desc "Open the screenshot and GIF editor menu"
-             #:cmd (spawn-sh "heks-capture studio"))
-        (bnd #:mod "s"
-             #:bind "A"
-             #:desc "Capture: choose screenshot, GIF or video, and how much"
-             #:cmd (spawn-sh "heks-capture choose"))
-        ;; Structural focus navigation
-        (bnd #:mod "s"
-             #:bind "Left"
-             #:desc "Focus element columns to the left"
-             #:cmd "focus-column-left")
-        (bnd #:mod "s"
-             #:bind "Right"
-             #:desc "Focus element columns to the right"
-             #:cmd "focus-column-right")
-        (bnd #:mod "s"
-             #:bind "Down"
-             #:desc "Shift active item viewport downstream"
-             #:cmd "focus-window-down")
-        (bnd #:mod "s"
-             #:bind "Up"
-             #:desc "Shift active item viewport upstream"
-             #:cmd "focus-window-up")
-
-        ;; Structural window moving
-        (bnd #:mod "s-S"
-             #:bind "Left"
-             #:desc "Move focused column leftwards layout track"
-             #:cmd "move-column-left")
-        (bnd #:mod "s-S"
-             #:bind "Right"
-             #:desc "Move focused column rightwards layout track"
-             #:cmd "move-column-right")
-        (bnd #:mod "s-S"
-             #:bind "Down"
-             #:desc "Move target item structural placement down row"
-             #:cmd "move-window-down")
-        (bnd #:mod "s-S"
-             #:bind "Up"
-             #:desc "Move target item structural placement up row"
-             #:cmd "move-window-up")
-
-        ;; Cross-monitor navigation
-        (bnd #:mod "C-M"
-             #:bind "Left"
-             #:desc "Focus display surface mapping leftwards"
-             #:cmd "focus-monitor-left")
-        (bnd #:mod "C-M"
-             #:bind "Down"
-             #:desc "Focus display surface mapping downwards"
-             #:cmd "focus-monitor-down")
-        (bnd #:mod "C-M"
-             #:bind "Up"
-             #:desc "Focus display surface mapping upwards"
-             #:cmd "focus-monitor-up")
-        (bnd #:mod "C-M"
-             #:bind "Right"
-             #:desc "Focus display surface mapping rightwards"
-             #:cmd "focus-monitor-right")
-
-        ;; Cross-monitor migration
-        (bnd #:mod "C-M-S"
-             #:bind "Left"
-             #:desc "Migrate selected elements array leftward display"
-             #:cmd "move-column-to-monitor-left")
-        (bnd #:mod "C-M-S"
-             #:bind "Down"
-             #:desc "Migrate selected elements array downward display"
-             #:cmd "move-column-to-monitor-down")
-        (bnd #:mod "C-M-S"
-             #:bind "Up"
-             #:desc "Migrate selected elements array upward display"
-             #:cmd "move-column-to-monitor-up")
-        (bnd #:mod "C-M-S"
-             #:bind "Right"
-             #:desc "Migrate selected elements array rightward display"
-             #:cmd "move-column-to-monitor-right")
-
-        ;; Workspaces virtual navigation
-        (bnd #:mod "s"
-             #:bind "Page_Down"
-             #:desc "Navigate context view downstream layer"
-             #:cmd "focus-workspace-down")
-        (bnd #:mod "s"
-             #:bind "Page_Up"
-             #:desc "Navigate context view upstream layer"
-             #:cmd "focus-workspace-up")
-        (bnd #:mod "s-S"
-             #:bind "Page_Down"
-             #:desc "Migrate target frame collections downstream layout"
-             #:cmd "move-column-to-workspace-down")
-        (bnd #:mod "s-S"
-             #:bind "Page_Up"
-             #:desc "Migrate target frame collections upstream layout"
-             #:cmd "move-column-to-workspace-up")
-
-        ;; Viewport scalings
-        (bnd #:mod "s"
-             #:bind "-"
-             #:desc "Shrink column layout boundary size (-10%)"
-             #:cmd "set-column-width \"-10%\"")
-        (bnd #:mod "s"
-             #:bind "="
-             #:desc "Expand column layout boundary size (+10%)"
-             #:cmd "set-column-width \"+10%\"")
-        (bnd #:mod "s-S"
-             #:bind "-"
-             #:desc "Shrink window layout vertical geometry (-10%)"
-             #:cmd "set-window-height \"-10%\"")
-        (bnd #:mod "s-S"
-             #:bind "="
-             #:desc "Expand window layout vertical geometry (+10%)"
-             #:cmd "set-window-height \"+10%\"")))
+The chords and the sentences come from @code{(heks-linux keybindings)}, which is
+the one table the two sessions render; this function only says how Niri spells a
+chord and what it does with each kind of action.  A @code{run} action becomes the
+@code{spawn-sh} form, because a program is a shell line either way; anything else
+is a Niri action name, already in the spelling the KDL wants."
+  (map (lambda (row)
+         (let ((chord (assoc-ref row 'chord))
+               (action (assoc-ref row 'action)))
+           (bnd #:mod (niri-modifiers chord)
+                #:bind (chord-key chord)
+                #:desc (assoc-ref row 'label)
+                #:allow-when-locked? (assoc-ref row 'locked?)
+                #:allow-inhibiting? (assoc-ref row 'inhibiting?)
+                #:cmd (if (eq? 'run (car action))
+                        (spawn-sh (cdr action))
+                        (cdr action)))))
+       (keybindings-for 'niri)))
 
 (define (niri-translate-mod mod)
-  "Translate localized short-shorthand modifier flags into formal Niri modifier strings."
-  (cond
-    [(equal? "s" mod)
-     "Mod"]
-    [(equal? "s-S" mod)
-     "Mod+Shift"]
-    [(equal? "s-C" mod)
-     "Mod+Ctrl"]
-    [(equal? "C-M" mod)
-     "Ctrl+Alt"]
-    [(equal? "M" mod)
-     "Alt"]
-    [(equal? "C-M-S" mod)
-     "Ctrl+Alt+Shift"]
-    [else mod]))
+  "Return the Niri spelling of the shorthand @var{mod}: @code{s-S} is Mod+Shift.
+
+The shorthand is the table's own - @code{s} for the Mod key, @code{S} for Shift,
+@code{C} for Control and @code{M} for Alt - and a token this function does not
+know travels as it was written, so a chord that spells @code{Mod+Alt} in Niri's
+own words still reaches the file unchanged."
+  (and (string? mod)
+    (string-join (map (lambda (token)
+                        (cond
+                          [(equal? token "s") "Mod"]
+                          [(equal? token "S") "Shift"]
+                          [(equal? token "C") "Ctrl"]
+                          [(equal? token "M") "Alt"]
+                          [else token]))
+                      (delete "" (string-split mod #\-)))
+                 "+")))
 
 (define (niri-translate-bind bind)
   "Convert canonical Lisp keyboard and mouse tokens to matching hardware identifiers used by Niri layout configuration bindings."
@@ -840,16 +469,22 @@ escaped for the KDL string here, so a caller escapes nothing itself."
     [else bind]))
 
 (define (serialize-bindings xs)
-  "Format an association list array of keybinding declarations @var{xs} into valid KDL key binding rulesets with inline hotkey overlay titles."
+  "Format the binding alists @var{xs} as KDL rulesets, with their overlay titles.
+
+A binding whose key is the whole chord - a media key - has no modifier, and
+writes the key alone; one with both writes them joined by a plus, which is how
+Niri reads a hotkey."
   (string-join (map (lambda (b)
                       (let* ((mod (niri-translate-mod (assoc-ref b
                                                                  'mod)))
                              (bind (assoc-ref b
                                               'bind))
-                             (bind-suffix (if bind
-                                            (format #f "+~a"
-                                                    (niri-translate-bind
-                                                     bind)) ""))
+                             (hotkey (cond
+                                       [(and mod bind)
+                                        (format #f "~a+~a" mod
+                                                (niri-translate-bind bind))]
+                                       [bind (niri-translate-bind bind)]
+                                       [else mod]))
                              (desc (assoc-ref b
                                               'desc))
                              (desc-attr (if (and desc
@@ -866,9 +501,8 @@ escaped for the KDL string here, so a caller escapes nothing itself."
                              (cmd (assoc-ref b
                                              'cmd)))
                         (format #f
-                                "~a~a~a~a~a { ~a; }"
-                                mod
-                                bind-suffix
+                                "~a~a~a~a { ~a; }"
+                                hotkey
                                 desc-attr
                                 locked-attr
                                 inhibiting-attr

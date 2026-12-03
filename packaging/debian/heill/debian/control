@@ -1,0 +1,31 @@
+Source: heill
+Section: x11
+Priority: optional
+Maintainer: Josep Bigorra <jjbigorra@gmail.com>
+Build-Depends: debhelper-compat (= 13),
+               cargo,
+               rustc,
+               pkg-config,
+               libgtk-4-dev,
+               libgtk4-layer-shell-dev,
+               guile-3.0-dev,
+               libwayland-dev,
+               libglib2.0-dev
+Standards-Version: 4.6.2
+Homepage: https://github.com/jjba23/heill
+Rules-Requires-Root: no
+
+Package: heill
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, guile-3.0
+Description: welcome screen for Wayland desktops, configured in Scheme
+ heill draws the first screen a session shows: a layer-shell card over a wash
+ of the desktop, with a greeting, sections of rows that each run a command or
+ open an address, and a footer whose checkbox ends it for good.
+ .
+ The words, the material and the rows are described in a GNU Guile Scheme
+ settings file that heill evaluates itself with libguile, and the ink is
+ measured against the palette rather than assumed.  It is a program, not a
+ daemon: it draws one card and exits when the card closes, and the "never show
+ this again" answer is a marker under $XDG_STATE_HOME that a render never
+ undoes.
