@@ -31,6 +31,7 @@ BuildRequires:  automake
 BuildRequires:  gcc
 BuildRequires:  libtool
 BuildRequires:  make
+BuildRequires:  patchelf
 BuildRequires:  pkgconfig(guile-3.0)
 BuildRequires:  pkgconfig(sqlite3)
 Requires:       guile
@@ -84,11 +85,24 @@ rm -f %{buildroot}%{_libdir}/libguile-dbd-test.* \
       %{buildroot}%{_libdir}/libguile-dbi.{a,la} \
       %{buildroot}%{_libdir}/libguile-dbd-sqlite3.{a,la}
 
+# The two shared objects are loaded by the interpreter, which finds libguile on
+# its own, and upstream's autotools are older than libtool's --disable-rpath, so
+# the runpath stays whatever tree the package was linked in.  A runpath names a
+# directory the installing machine does not have - and one naming a standard
+# libdir is an error on openSUSE besides.  Remove it.
+find %{buildroot} -name 'libguile-db*.so.*' -exec patchelf --remove-rpath {} +
+
 # dbi.scm is the Scheme half of the front end, and its compiled copy saves the
-# first import a compile.
+# first import a compile.  It is compiled from a copy outside %{buildroot}: the
+# compiler records the path it was handed, and a .go naming the build tree is a
+# file check-buildroot rejects - the path is dead on the machine that installs it
+# anyway.
+mkdir -p %{_builddir}/guile-dbi-site
+cp -r %{buildroot}%{_datadir}/guile/site/3.0/dbi %{_builddir}/guile-dbi-site/
 mkdir -p %{buildroot}%{_libdir}/guile/3.0/site-ccache/dbi
-guild compile -o %{buildroot}%{_libdir}/guile/3.0/site-ccache/dbi/dbi.go \
-  %{buildroot}%{_datadir}/guile/site/3.0/dbi/dbi.scm
+cd %{_builddir}/guile-dbi-site
+guild compile -L . -o %{buildroot}%{_libdir}/guile/3.0/site-ccache/dbi/dbi.go \
+  dbi/dbi.scm
 
 %files
 %license guile-dbi/COPYING

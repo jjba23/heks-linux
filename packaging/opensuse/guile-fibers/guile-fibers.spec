@@ -47,7 +47,10 @@ and posix-clock parts.
 # generated configure, so configure is generated here.  NOCONFIGURE keeps
 # autogen.sh from configuring on its own before the macro below does.
 NOCONFIGURE=1 ./autogen.sh
-%configure
+# --disable-rpath: the extension links the interpreter's own library, which ld.so
+# finds where the distribution installs it; an rpath would name the directory of
+# whatever built the package instead.
+%configure --disable-rpath
 make %{?_smp_mflags}
 
 %install

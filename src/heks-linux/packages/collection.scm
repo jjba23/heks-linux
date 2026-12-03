@@ -84,6 +84,13 @@
             debian-changelog-version
             debian-upstream-version
             opensuse-spec-version
+            opensuse-build-requires
+            collection-opensuse-names
+            missing-build-requires
+            rpmbuild-argv
+            native-build?
+            machine-path
+            native-environment-argv
             collection-disagreements
             collection-manager
             collection-install-argv
@@ -330,6 +337,62 @@ changelog it carries no packaging revision."
                                             regexp/newline)
                                (slurp path)))))
     (and match (match:substring match 1))))
+
+(define (opensuse-build-requires name)
+  "Return the build dependencies @var{name}'s spec names, one string each.
+
+These are the packages an RPM machine checks for before it starts, and the ones
+this batch has to answer for on the machine it runs on.  A field holds one
+dependency per line here.
+
+shortcut: a field with a version constraint (@code{guile >= 3.0}) is read as its
+first word, because no spec in this tree carries one; parse the comparison when
+one does."
+  (let ((path (collection-opensuse-spec-path name)))
+    (if (file-exists? path)
+      (append-map (lambda (line)
+                    (let ((match (regexp-exec
+                                  (make-regexp "^BuildRequires:[ \t]+(.*)$")
+                                  line)))
+                      (if match
+                        (delete "" (string-split (match:substring match 1)
+                                                 #\space))
+                        '())))
+                  (string-split (slurp path) #\newline))
+      '())))
+
+(define (collection-opensuse-names)
+  "Return the names of the packages an RPM batch builds."
+  (filter collection-opensuse-package? (collection-package-names)))
+
+(define (machine-provides? dependency)
+  "Return @code{#t} when installed @var{dependency} is a package this machine has.
+
+The question is asked of @command{rpm} rather than of a file, because a spec asks
+for a virtual name as often as a package name - @code{pkgconfig(gtk4)} is no
+package called that - and what provides it is the machine's own answer."
+  (and (program-on-path? "rpm")
+    (zero? (status:exit-val
+            (parameterize ((current-output-port (%make-void-port "w"))
+                           (current-error-port (%make-void-port "w")))
+              (system* "rpm" "-q" "--whatprovides" dependency))))))
+
+(define* (missing-build-requires
+          #:key (builds (collection-opensuse-names))
+          (installed? machine-provides?))
+  "Return the build dependencies this batch cannot answer for.
+
+A spec's @code{BuildRequires} names two kinds of package: the machine's own, which
+have to be installed before `rpmbuild' starts, and the collection's, which this
+batch builds in the same run and therefore cannot ask for - the package does not
+exist until the batch makes it.  A dependency that is neither is named here, in
+one sentence, before an archive is fetched instead of an hour into a build."
+  (sort (delete-duplicates
+         (filter (lambda (dependency)
+                   (and (not (member dependency builds))
+                     (not (installed? dependency))))
+                 (append-map opensuse-build-requires builds)))
+        string<?))
 
 (define (collection-disagreements)
   "Return every way the packagings disagree about a package.
@@ -619,6 +682,81 @@ build dependencies each package names.  The result is one .deb per package, whic
                                   (not (member name '("." ".."))))))
       '())))
 
+(define (rpmbuild-argv name topdir)
+  "Return the argument vector that builds @var{name}'s spec in @var{topdir}.
+
+@code{--nodeps} is the flag the local batch needs and an OBS build does not: the
+specs' @code{BuildRequires} name the collection's own libraries, which this batch
+builds in the same run, so at the moment a spec is built the package it asks for
+is a file the batch has not produced yet - and the Guile modules those libraries
+provide are on the load path of the pinned shell the task runs in, which is what
+actually compiles them.  What the machine's own dependencies are is
+@code{missing-build-requires}' question, asked once before the batch starts.
+
+@code{debug_package} is empty because these are Scheme sources and a launcher
+rather than something a debugger is pointed at."
+  (list "-bb"
+        "--nodeps"
+        "--define"
+        (format #f "_topdir ~a" topdir)
+        "--define"
+        "debug_package %{nil}"
+        (format #f "SPECS/~a.spec" name)))
+
+;; The packages whose build has to run the machine's own Guile instead of the
+;; pinned shell's.
+;;
+;; The shell is what byte-compiles a Scheme package against the collection's
+;; libraries, and for those it is exactly right.  Two kinds of package are not:
+;;
+;; - one whose configure *loads a library through the interpreter* - guile-gcrypt
+;;   asks whether the machine's libgcrypt can be loaded, and the shell's Guile is
+;;   a Guix build whose C library searches the store, so the answer is "no" for a
+;;   library the machine has installed;
+;; - one that installs where Guile says - guile-lib asks for the interpreter's
+;;   site directory, and the shell's pkg-config answers with a path in the store,
+;;   which is not a directory a package on the machine can own.
+;;
+;; A package added here is built with the shell taken back out of the environment.
+(define collection-native-build-names
+  '("guile-gcrypt" "guile-lib"))
+
+(define (native-build? name)
+  "Return @code{#t} when @var{name} is built with the machine's own tools."
+  (if (member name collection-native-build-names) #t #f))
+
+;; The variables `guix shell' sets that point a compiler at the profile.  A build
+;; that has to use the machine's Guile must not see any of them.
+(define collection-shell-variables
+  '("GUILE_LOAD_PATH" "GUILE_LOAD_COMPILED_PATH" "GUILE_EXTENSIONS_PATH"
+    "PKG_CONFIG_PATH" "CPATH" "C_INCLUDE_PATH" "CPLUS_INCLUDE_PATH"
+    "LIBRARY_PATH" "ACLOCAL_PATH" "CMAKE_PREFIX_PATH"))
+
+;; The directories a distribution puts its programs in, in the order a login shell
+;; reads them.  They come before the pinned shell's when a package is built with
+;; the machine's own tools.
+(define machine-bin-directories
+  '("/usr/local/bin" "/usr/bin" "/bin" "/usr/local/sbin" "/usr/sbin" "/sbin"))
+
+(define* (machine-path #:key (path (getenv "PATH")))
+  "Return @var{path} with the machine's own directories in front.
+
+The task runs under `guix shell', which puts the profile's @file{bin} - a symlink
+into the store - ahead of the machine's, so the interpreter @command{pkg-config}
+and `configure' find on @env{PATH} is the shell's.  Moving the machine's
+directories in front is what a build that has to use the machine asks for; the
+rest of the path follows, because a person's own tools are still theirs."
+  (string-join (delete-duplicates
+                (append machine-bin-directories
+                        (string-split (or path "") #\:)))
+               ":"))
+
+(define (native-environment-argv)
+  "Return the @command{env} arguments that undo the pinned shell's environment."
+  (append (append-map (lambda (variable) (list "-u" variable))
+                      collection-shell-variables)
+          (list (format #f "PATH=~a" (machine-path)))))
+
 (define* (build-rpm package #:key (directory rpm-build-directory))
   "Fetch, verify and build @var{package} into @var{directory}.
 
@@ -629,9 +767,7 @@ pin, three packagings.  The spec from @file{packaging/opensuse/} is dropped into
 the same top directory, and @command{rpmbuild} builds the binary package, which
 is what a machine installs.
 
-The debuginfo subpackage is turned off: it is a large second package built from
-the same files, and the programs here are not what a debugger is pointed at.  The
-spec's own @code{%check} still runs, because that is the package's gate."
+The spec's own @code{%check} still runs, because that is the package's gate."
   (let* ((name (collection-package-name package))
          (version (collection-package-version package))
          (work (format #f "~a/build/~a-~a" directory name version))
@@ -656,13 +792,12 @@ spec's own @code{%check} still runs, because that is the package's gate."
     (let ((topdir (canonicalize-path work)))
       (in-directory work
                     (lambda ()
-                      (run-step "rpmbuild"
-                                (list "-bb"
-                                      "--define"
-                                      (format #f "_topdir ~a" topdir)
-                                      "--define"
-                                      "debug_package %{nil}"
-                                      (format #f "SPECS/~a.spec" name))))))
+                      (if (native-build? name)
+                        (run-step "env"
+                                  (append (native-environment-argv)
+                                          (cons "rpmbuild"
+                                                (rpmbuild-argv name topdir))))
+                        (run-step "rpmbuild" (rpmbuild-argv name topdir))))))
     (for-each (lambda (file)
                 (run-step "cp" (list "-a" file directory)))
               (rpm-files-in work))
@@ -671,10 +806,12 @@ spec's own @code{%check} still runs, because that is the package's gate."
 (define (build-rpms)
   "Build every package in `packaging/opensuse' into `dist/rpm'.
 
-It needs an RPM machine - @command{rpmbuild}, the toolchain and the build
-dependencies each spec names, which `maak install-zypper' carries on openSUSE -
-and a reachable crates.io for the Rust programs, which an OBS build vendors and
-this one fetches.  The result is one .rpm per package, which
+It needs an RPM machine - @command{rpmbuild}, the toolchain and the machine's own
+build dependencies, which `maak install-zypper' carries on openSUSE - and a
+reachable crates.io for the Rust programs, which an OBS build vendors and this one
+fetches.  The collection's own libraries are not a dependency to install: this
+task builds them from the same batch, and the Guile modules they provide are on
+the pinned shell's load path.  The result is one .rpm per package, which
 `maak install-collection' installs."
   (unless (program-on-path? "rpmbuild")
     (error (string-append "rpmbuild is not on PATH: this task builds RPM"
@@ -682,6 +819,13 @@ this one fetches.  The result is one .rpm per package, which
   (let ((disagreements (collection-disagreements)))
     (unless (null? disagreements)
       (error "the packagings disagree:" (string-join disagreements "; "))))
+  (let ((missing (missing-build-requires)))
+    (unless (null? missing)
+      (error (string-append "this machine is missing the build dependencies: "
+                            (string-join missing " ")
+                            "; `maak install-zypper' provisions the desktop's"
+                            " own, and the collection's libraries are built by"
+                            " this task"))))
   (run-step "mkdir" (list "-p" rpm-build-directory))
   (for-each (lambda (package)
               (when (collection-opensuse-package?

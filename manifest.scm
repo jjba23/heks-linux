@@ -63,6 +63,12 @@
                           ;; channels.scm carries.
                           (specification->package "guile-dokgen")
                           jtf:guile-scriba
+                          ;; `maak rpm-build' byte-compiles every package's
+                          ;; modules in this shell, and mutastructura's import
+                          ;; `(dbi dbi)': the batch builds the RPM that provides
+                          ;; guile-dbi, so the module has to be here for the
+                          ;; compile and the RPM is what a machine installs.
+                          guile-dbi
                           glibc-locales
                           ;; `getent' is the user database the specs ask for a
                           ;; home and an owner, and `xmllint' is what the

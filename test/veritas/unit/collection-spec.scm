@@ -295,5 +295,81 @@ with no dependencies at all looks like."
           #:got (collection-built-files 'zypper #:directory directory)
           #:name "A .rpm is a package to zypper and the .deb beside it is not")))))
 
+(define (rpm-cases)
+  (suite "Building The RPMs"
+    (test "A Spec's Build Dependencies Are Read, Not Guessed"
+      ;; The batch answers for these before it downloads anything, so it reads the
+      ;; field an RPM machine reads rather than a list of its own.
+      (let ((requires (opensuse-build-requires "araneola")))
+        (assert-true (if (member "guile-lib" requires) #t #f)
+          #:name "araneola builds against guile-lib")
+        (assert-true (if (member "scriba" requires) #t #f)
+          #:name "and against scriba")
+        (assert-equal #:expect #f
+          #:got (if (member "bash" requires) #t #f)
+          #:name "and a runtime Requires is not a build one"))
+      (assert-equal #:expect '()
+        #:got (opensuse-build-requires "no-such-package")
+        #:name "A package with no spec requires nothing"))
+
+    (test "The Batch Answers For Its Own Libraries"
+      ;; The specs name the collection's libraries as BuildRequires because that
+      ;; is what an OBS build needs; the batch that *builds* them cannot ask the
+      ;; machine for a package it is about to produce, so those are dropped from
+      ;; the question - and one that is neither the batch's nor the machine's is
+      ;; named before a single archive is fetched.
+      (assert-equal #:expect '("guile-lib" "scriba")
+        #:got (missing-build-requires
+               #:builds '("araneola")
+               #:installed? (lambda (dependency)
+                              (equal? dependency "pkgconfig(guile-3.0)")))
+        #:name "A dependency neither the batch nor the machine has is missing")
+      ;; A machine with nothing installed is the strongest form of the question:
+      ;; what it answers must be the machine's own tools, never a library this
+      ;; batch builds in the same run.
+      (let ((missing (missing-build-requires
+                      #:installed? (lambda (dependency) #f))))
+        (assert-true (> (length missing) 0)
+          #:name "A bare machine is missing its tools")
+        (for-each (lambda (library)
+                    (assert-equal #:expect #f
+                      #:got (if (member library missing) #t #f)
+                      #:name (format #f "~a is a package this batch builds"
+                                     library)))
+                  '("scriba" "guile-lib" "veritas" "guile-config"
+                    "guile-fibers" "guile-gcrypt" "guile-dbi"))))
+
+    (test "The Build Does Not Ask The Machine For The Batch's Own Libraries"
+      ;; `rpmbuild' refuses to start on a BuildRequires the host has no package
+      ;; for, and the batch's libraries are files that do not exist yet.  What
+      ;; compiles them is the pinned shell the task runs in, which is the whole
+      ;; reason the shell is there.
+      (let ((argv (rpmbuild-argv "araneola" "/tmp/work")))
+        (assert-true (if (member "--nodeps" argv) #t #f)
+          #:name "rpmbuild is told not to check the host's package list")
+        (assert-true (if (member "SPECS/araneola.spec" argv) #t #f)
+          #:name "and still builds the spec it was handed")
+        (assert-true (if (member "_topdir /tmp/work" argv) #t #f)
+          #:name "in the tree the batch made for it")))
+
+    (test "A Package That Compiles Against The Machine Builds With The Machine"
+      ;; The pinned shell's Guile is a Guix build: its C library looks for
+      ;; libraries in the store, so a configure that dlopens the machine's own
+      ;; library through the interpreter fails with a library that is installed.
+      ;; Such a package is built with the shell's directories taken out again.
+      (assert-true (if (native-build? "guile-gcrypt") #t #f)
+        #:name "guile-gcrypt's configure runs the interpreter against libgcrypt")
+      (assert-equal #:expect #f
+        #:got (if (native-build? "balkr") #t #f)
+        #:name "A program that only links the shell's libraries is not")
+      (assert-equal #:expect
+        (string-append "/usr/local/bin:/usr/bin:/bin:/usr/local/sbin"
+                       ":/usr/sbin:/sbin:/gnu/store/abc-profile/bin")
+        #:got (machine-path #:path "/gnu/store/abc-profile/bin:/usr/bin:/bin")
+        #:name "The machine's directories come first, once each")
+      (assert-true (if (member "GUILE_LOAD_PATH" (native-environment-argv)) #t #f)
+        #:name "and its Guile variables are unset"))))
+
 (define (spec)
-  (veritas-run (package-cases) (compile-cases) (agreement-cases) (install-cases)))
+  (veritas-run (package-cases) (compile-cases) (agreement-cases) (install-cases)
+    (rpm-cases)))
