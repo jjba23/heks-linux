@@ -83,6 +83,11 @@
             collection-opensuse-package?
             debian-changelog-version
             debian-upstream-version
+            debian-build-depends
+            debian-build-dependencies
+            debian-build-argv
+            check-debian-build-dependencies
+            collection-debian-names
             opensuse-spec-version
             opensuse-build-requires
             collection-opensuse-names
@@ -308,6 +313,71 @@ this tree builds without a second list to update."
   "Return @var{version} without the Debian revision: @code{0.53.1-1} is @code{0.53.1}."
   (let ((dash (string-rindex version #\-)))
     (if dash (substring version 0 dash) version)))
+
+(define (debian-control-fields path)
+  "Return the fields of the Debian @file{control} at @var{path}, as an alist.
+
+A control file is RFC-822: @code{Name: value} one per line, and a value that is
+too long for a line continues on the following lines, each beginning with a space
+or a tab.  @code{Build-Depends} is written that way in every control file here,
+so joining them back is what makes the field readable at all."
+  (if (file-exists? path)
+    (let loop ((lines (string-split (slurp path) #\newline))
+               (fields '())
+               (name #f)
+               (value ""))
+      (define (flushed)
+        (if name (acons name (string-trim value) fields) fields))
+      (cond
+        [(null? lines) (reverse (flushed))]
+        [(string-null? (car lines)) (loop (cdr lines) (flushed) #f "")]
+        [(memv (string-ref (car lines) 0) '(#\space #\tab))
+         (loop (cdr lines) fields name
+               (string-append value " " (string-trim (car lines))))]
+        [else
+          (let ((match (regexp-exec (make-regexp "^([A-Za-z][A-Za-z0-9-]*):(.*)$")
+                                    (car lines))))
+            (loop (cdr lines)
+                  (flushed)
+                  (and match (match:substring match 1))
+                  (if match (match:substring match 2) "")))]))
+    '()))
+
+(define (debian-dependency-name entry)
+  "Return the package @var{entry} of a Debian dependency names, or @code{#f}.
+
+An entry is a name, optionally with a version in parentheses - @code{debhelper-compat
+(= 13)} - a list of alternatives separated by @code{|}, and an architecture
+restriction in brackets.  What this tree asks is which package is meant, so the
+first alternative's name is the answer."
+  (let ((words (delete "" (string-split (string-trim (car (string-split entry #\|)))
+                                        #\space))))
+    (and (pair? words) (car words))))
+
+(define (debian-build-depends name)
+  "Return the packages @var{name}'s Debian control names as Build-Depends."
+  (let ((value (assoc-ref (debian-control-fields
+                           (format #f "~a/control" (collection-debian-path name)))
+                          "Build-Depends")))
+    (if value
+      (filter-map debian-dependency-name (string-split value #\,))
+      '())))
+
+(define (collection-debian-names)
+  "Return the names of the packages a Debian batch builds."
+  (filter collection-debian-package? (collection-package-names)))
+
+(define* (debian-build-dependencies #:key (builds (collection-debian-names)))
+  "Return the build dependencies the batch cannot answer for.
+
+The same question the RPM batch asks, in Debian's spelling: a control file that
+names a package this batch builds cannot be satisfied before the batch has run,
+so those names are dropped and everything else is left to @command{dpkg} - a
+dependency this machine does not have is a build that stops before it starts."
+  (sort (delete-duplicates
+         (remove (lambda (dependency) (member dependency builds))
+                 (append-map debian-build-depends builds)))
+        string<?))
 
 ;; ===========================================
 ;; Reading the openSUSE packaging
@@ -605,6 +675,44 @@ does: a build that fails must not leave the next step in the wrong tree."
   (call-with-output-file path (lambda (port) (display text port)))
   path)
 
+(define (debian-build-argv)
+  "Return the argument vector that builds a Debian package.
+
+@code{-us} and @code{-uc} leave the archive unsigned, which is what a package
+built from this checkout is until it is given a key.  @code{-d} is what the local
+batch needs and a Debian build service does not: the control files name the
+collection's own libraries as @code{Build-Depends}, and at the moment a package is
+built those are files the batch has not produced yet.  Which dependencies the
+machine does have to answer for is @code{debian-build-dependencies}' question,
+put to @command{dpkg-checkbuilddeps} once before the batch starts."
+  (list "-b" "-us" "-uc" "-rfakeroot" "-d"))
+
+(define (check-debian-build-dependencies)
+  "Stop when this machine lacks a build dependency the batch does not build.
+
+The list is handed to @command{dpkg-checkbuilddeps} rather than compared name by
+name here, so an alternative, a version constraint and a @code{Provides} are
+judged the way the build itself judges them.  The control file it reads is a
+synopsis of every control file in the batch, minus the names the batch builds."
+  (let ((control (format #f "~a/heks-deb-builddeps-~a"
+                         (or (getenv "TMPDIR") "/tmp")
+                         (getpid))))
+    (write-text! control
+                 (format #f "Source: heks-linux-build~%Build-Depends: ~a~%"
+                         (string-join (debian-build-dependencies) ", ")))
+    (dynamic-wind
+      (lambda () #t)
+      (lambda ()
+        (format #t "\n$ dpkg-checkbuilddeps -c ~a\n" control)
+        (unless (zero? (status:exit-val
+                        (system* "dpkg-checkbuilddeps" "-c" control)))
+          (error (string-append "this machine is missing build dependencies:"
+                                " dpkg-checkbuilddeps names them above;"
+                                " `maak install-apt' provisions the desktop's"
+                                " own, and the collection's libraries are built"
+                                " by this task"))))
+      (lambda () (delete-file control)))))
+
 (define* (build-deb package #:key (directory debian-build-directory))
   "Fetch, verify and build @var{package} into @var{directory}.
 
@@ -635,22 +743,26 @@ unpacked tree, which is @var{directory} itself."
                          (format #f "~a/debian" work)))
     (in-directory work
                   (lambda ()
-                    (run-step "dpkg-buildpackage"
-                              (list "-b" "-us" "-uc" "-rfakeroot"))))
+                    (run-step "dpkg-buildpackage" (debian-build-argv))))
     (format #t "~a ~a is built\n" name version)))
 
 (define (build-debs)
   "Build every package in `packaging/debian' into `dist/deb'.
 
 It needs a Debian machine: @command{dpkg-buildpackage}, the toolchain and the
-build dependencies each package names.  The result is one .deb per package, which
-`maak install-collection' installs and `maak image-debian' puts on the medium."
+machine's own build dependencies, which `maak install-apt' carries.  The
+collection's own libraries are not a dependency to install - this task builds them
+from the same batch, and the control file that names them is what
+@code{check-debian-build-dependencies} reads.  The result is one .deb per package,
+which `maak install-collection' installs and `maak image-debian' puts on the
+medium."
   (unless (program-on-path? "dpkg-buildpackage")
     (error (string-append "dpkg-buildpackage is not on PATH: this task builds"
                           " Debian packages, so it runs on Debian")))
   (let ((disagreements (collection-disagreements)))
     (unless (null? disagreements)
       (error "the packagings disagree:" (string-join disagreements "; "))))
+  (check-debian-build-dependencies)
   (run-step "mkdir" (list "-p" debian-build-directory))
   (for-each (lambda (package)
               (when (collection-debian-package?

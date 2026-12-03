@@ -528,8 +528,11 @@ archive, the same SHA-256 - drops that packaging into the unpacked tree and runs
 `maak install-collection' installs and `maak image-debian' puts on the medium.
 
 It runs on Debian, because that is what builds a .deb: the toolchain and the
-build dependencies each package names have to be there.  On Void the same
-programs come from `maak xbps-build', and on openSUSE from `maak rpm-build'."
+machine's own build dependencies have to be there, and the collection's own
+libraries are not one of them - this task builds those from the same batch, so a
+control file that names them is answered here rather than asked of the machine.
+On Void the same programs come from `maak xbps-build', and on openSUSE from
+`maak rpm-build'."
   (run-heks-expression
    "'((@ (heks-linux packages collection) build-debs))'"))
 

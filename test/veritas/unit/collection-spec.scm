@@ -370,6 +370,52 @@ with no dependencies at all looks like."
       (assert-true (if (member "GUILE_LOAD_PATH" (native-environment-argv)) #t #f)
         #:name "and its Guile variables are unset"))))
 
+(define (debian-cases)
+  (suite "Building The Debian Packages"
+    (test "A Control File's Build Dependencies Are Read"
+      ;; The field is a comma-separated list that Debian wraps over several
+      ;; indented lines, and an entry may carry a version, an alternative and an
+      ;; architecture restriction - none of which is a package name.
+      (let ((requires (debian-build-depends "araneola")))
+        (assert-true (if (member "debhelper-compat" requires) #t #f)
+          #:name "A versioned entry is read as its name")
+        (assert-true (if (member "guile-3.0-dev" requires) #t #f)
+          #:name "and a name with versions in it stays one name")
+        (assert-true (if (member "guile-library" requires) #t #f)
+          #:name "and the list continues on the indented lines")
+        (assert-equal #:expect #f
+          #:got (if (member "bash" requires) #t #f)
+          #:name "and a runtime Depends is not a build one"))
+      (assert-equal #:expect '()
+        #:got (debian-build-depends "no-such-package")
+        #:name "A package with no control file requires nothing"))
+
+    (test "The Batch Answers For Its Own Libraries"
+      ;; The same question the RPM batch asks: a control file that names a
+      ;; package this batch builds cannot be satisfied before the batch runs, so
+      ;; it is dropped - and everything else is left to dpkg to judge.
+      (let ((dependencies (debian-build-dependencies)))
+        (assert-true (> (length dependencies) 0)
+          #:name "The batch has build dependencies to answer for")
+        (for-each (lambda (library)
+                    (assert-equal #:expect #f
+                      #:got (if (member library dependencies) #t #f)
+                      #:name (format #f "~a is a package this batch builds"
+                                     library)))
+                  '("scriba" "guile-config" "guile-fibers" "guile-gcrypt"
+                    "guile-dbi" "kracht" "veritas" "guile-dokgen"
+                    "guile-openapi-generator" "iter-vitae" "lenkesamler"
+                    "mutastructura" "skapa"))
+        (assert-true (if (member "debhelper-compat" dependencies) #t #f)
+          #:name "...and a package Debian has for everyone is not the batch's")))
+
+    (test "The Build Does Not Ask The Machine For The Batch's Own Libraries"
+      (let ((argv (debian-build-argv)))
+        (assert-true (if (member "-d" argv) #t #f)
+          #:name "dpkg-buildpackage is told not to check the build dependencies")
+        (assert-true (if (member "-b" argv) #t #f)
+          #:name "and still builds the binary package")))))
+
 (define (spec)
   (veritas-run (package-cases) (compile-cases) (agreement-cases) (install-cases)
-    (rpm-cases)))
+    (rpm-cases) (debian-cases)))
