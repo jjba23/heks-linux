@@ -75,46 +75,46 @@ stub @command{emacs} in front of the real path, or one with nothing in it."
       ;; rather than installing a release months behind it and leaving two
       ;; editors on two machines of the same system.
       (with-emacs #f
-        (lambda ()
-          (assert-true (plan-occurs? "heks-emacs-build build")
-            #:name "The plan runs the recipe the medium runs")
-          (assert-equal #:expect '()
-            #:got (filter (lambda (line)
-                            (or (contains? line "xbps-install")
-                              (contains? line "apt-get")))
-                          (plan-lines))
-            #:name "And no package manager is asked for an editor"))))
+                  (lambda ()
+                    (assert-true (plan-occurs? "heks-emacs-build build")
+                      #:name "The plan runs the recipe the medium runs")
+                    (assert-equal #:expect '()
+                      #:got (filter (lambda (line)
+                                      (or (contains? line "xbps-install")
+                                        (contains? line "apt-get")))
+                                    (plan-lines))
+                      #:name "And no package manager is asked for an editor"))))
     (test "A Machine That Has An Editor Keeps It"
       ;; The build installs into /usr/local; a second editor beside it would be
       ;; one the configuration was not written for.  The plan asks `command -v',
       ;; so the editor a machine has is the editor it keeps.
       (with-emacs #t
-        (lambda ()
-          (assert-equal #:expect 2
-            #:got (length (shell-install-plan))
-            #:name "Only the two configurations are left to install"))))))
+                  (lambda ()
+                    (assert-equal #:expect 2
+                      #:got (length (shell-install-plan))
+                      #:name "Only the two configurations are left to install"))))))
 
 (define (plan-cases)
   (suite "The Plan Is What Gets Run"
     (test "The Two Projects Run Their Own Tasks"
       (with-emacs #t
-        (lambda ()
-          (assert-true (plan-occurs? "maak -C ")
-            #:name "The task runner takes the checkout's directory")
-          (assert-true (plan-occurs? "heks-bash install-bash")
-            #:name "The shell is heks-bash's own install")
-          (assert-true (plan-occurs? "heks-emacs install-emacs-config")
-            #:name "And the editor's configuration is heks-emacs'"))))
+                  (lambda ()
+                    (assert-true (plan-occurs? "maak -C ")
+                      #:name "The task runner takes the checkout's directory")
+                    (assert-true (plan-occurs? "heks-bash install-bash")
+                      #:name "The shell is heks-bash's own install")
+                    (assert-true (plan-occurs? "heks-emacs install-emacs-config")
+                      #:name "And the editor's configuration is heks-emacs'"))))
     (test "The Shell Comes Before The Editor's Configuration"
       ;; The editor's configuration reads the shell's environment files for the
       ;; paths it puts on PATH; installing them the other way round leaves a
       ;; configuration that is right a login later.
       (with-emacs #t
-        (lambda ()
-          (let ((lines (plan-lines)))
-            (assert-true (and (contains? (car lines) "heks-bash")
-                              (contains? (cadr lines) "heks-emacs"))
-              #:name "Two commands, the shell first")))))))
+                  (lambda ()
+                    (let ((lines (plan-lines)))
+                      (assert-true (and (contains? (car lines) "heks-bash")
+                                     (contains? (cadr lines) "heks-emacs"))
+                        #:name "Two commands, the shell first")))))))
 
 (define (spec)
   (veritas-run (package-cases) (plan-cases)))

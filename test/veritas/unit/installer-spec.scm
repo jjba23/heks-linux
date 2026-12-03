@@ -1674,8 +1674,8 @@ printf 'guest=[%s]\\n' \"${guest:-}\"~%"
         (assert-true (contains? wizard "stop_log_window")
           #:name "And the box is taken down before a dialog is drawn over it")
         (assert-true (and done
-                          (contains? (substring wizard done (string-length wizard))
-                                     "stop_log_window"))
+                       (contains? (substring wizard done (string-length wizard))
+                                  "stop_log_window"))
           #:name "Taken down in the last phase, before the last screen")))
 
     (test "Every Phase Says How Long The Install Has Taken"

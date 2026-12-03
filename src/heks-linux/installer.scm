@@ -2825,25 +2825,25 @@ partition_summary() {
     fi
 }
 "
-              (installer-log)
-              (installer-target)
-              placeholder
-              (format #f "~a/~a-~a-rootfs.~a.tar.xz"
-                      (installer-payload-dir) image-name (image-version)
-                      (xbps-arch))
-              (installer-lock)
-              (installer-pbkdf-memory))
-      #:values values)
-     (installer-fill
-      (string-append (installer-careful-lines)
-                     (installer-questions-lines)
-                     "\n"
-                     (installer-run-lines))
-      #:values values)
-     ;; The medium runs this file; the spec's fake disk sources it, and a
-     ;; sourced file that runs the questions would be answering them from the
-     ;; test's own stdin.  Entering through `main' is what makes it a program.
-     "
+                            (installer-log)
+                            (installer-target)
+                            placeholder
+                            (format #f "~a/~a-~a-rootfs.~a.tar.xz"
+                                    (installer-payload-dir) image-name (image-version)
+                                    (xbps-arch))
+                            (installer-lock)
+                            (installer-pbkdf-memory))
+                    #:values values)
+                   (installer-fill
+                    (string-append (installer-careful-lines)
+                                   (installer-questions-lines)
+                                   "\n"
+                                   (installer-run-lines))
+                    #:values values)
+                   ;; The medium runs this file; the spec's fake disk sources it, and a
+                   ;; sourced file that runs the questions would be answering them from the
+                   ;; test's own stdin.  Entering through `main' is what makes it a program.
+                   "
 if [ \"${BASH_SOURCE[0]}\" = \"$0\" ]; then
     main \"$@\"
 fi

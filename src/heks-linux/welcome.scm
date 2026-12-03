@@ -40,6 +40,7 @@
   #:export (welcome-config install-welcome-config
                            welcome-config-dir welcome-config-filename
                            welcome-settings welcome-sections welcome-sections-form
+                           welcome-section
                            welcome-doc-url welcome-installed-path
                            welcome-card-width welcome-card-height
                            welcome-command))
@@ -85,69 +86,81 @@ teaches the bindings it is a shortcut for."
                 (cons 'command command)
                 (cons 'url url))))
 
+(define* (welcome-section title description #:key (rows '()))
+  "Return one section of the screen, as the alist heill decodes.
+
+The rows are drawn in the order they are listed, so the first one is the first
+thing a person can click."
+  (list (cons 'title title)
+        (cons 'description description)
+        (cons 'rows rows)))
+
 (define (welcome-sections)
   "Return the screen's sections, in the order a person reads them.
 
-The first is the reading: three pages that answer what a new machine is.  The
+The first is the reading: the pages that answer what a new machine is.  The
 second is the desktop itself, one row per surface with the chord beside it, so
 the card is also the cheatsheet.  The third is what to do when something is off,
 which is the one question a welcome screen usually forgets."
   (list
-   (list (cons 'title (G_ "Start here"))
-         (cons 'description
-               (G_ "The manual, in the order a new machine needs it."))
-         (cons 'rows
-               (list (welcome-row (G_ "The manual")
-                                  (G_ "Every page, and where to start.")
-                                  #:icon "help-browser-symbolic"
-                                  #:url (welcome-doc-url "index.org"))
-                     (welcome-row (G_ "Installation, step by step")
-                                  (G_ "The requirements, the seven lines, and the live medium.")
-                                  #:icon "system-software-install-symbolic"
-                                  #:url (welcome-doc-url "installation.org"))
-                     (welcome-row (G_ "The command deck")
-                                  (G_ "Every Maak task, and when to reach for it.")
-                                  #:icon "utilities-terminal-symbolic"
-                                  #:url (welcome-doc-url "commands.org"))
-                     (welcome-row (G_ "Keybindings")
-                                  (G_ "Every chord this session binds, one page per application.")
-                                  #:icon "input-keyboard-symbolic"
-                                  #:url (welcome-doc-url "keybindings.org")))))
-   (list (cons 'title (G_ "The desktop"))
-         (cons 'description
-               (G_ "Each row does what it says, and the chord does the same from the keyboard."))
-         (cons 'rows
-               (list (welcome-row (G_ "The launcher")
-                                  (G_ "Applications, windows, files and the clipboard.")
-                                  #:hint "Super+Space"
-                                  #:icon "system-search-symbolic"
-                                  #:command "hittir --launcher")
-                     (welcome-row (G_ "Pick a palette")
-                                  (G_ "Repaints the desktop, the bar and Emacs in about a second.")
-                                  #:hint "Super+Shift+C"
-                                  #:icon "preferences-desktop-theme-symbolic"
-                                  #:command (palette-picker-command))
-                     (welcome-row (G_ "Pick a wallpaper")
-                                  (G_ "The whole collection, as one window with a preview.")
-                                  #:hint "Super+Shift+W"
-                                  #:icon "preferences-desktop-wallpaper-symbolic"
-                                  #:command "skyla pick")
-                     (welcome-row (G_ "The session menu")
-                                  (G_ "About this system, the ways in, and the ways out.")
-                                  #:icon "system-shutdown-symbolic"
-                                  #:command "hittir --session-menu"))))
-   (list (cons 'title (G_ "If something is off"))
-         (cons 'description
-               (G_ "Where to look before changing anything."))
-         (cons 'rows
-               (list (welcome-row (G_ "When it does not work")
-                                  (G_ "The failures that actually happen, and the page that explains each.")
-                                  #:icon "dialog-warning-symbolic"
-                                  #:url (welcome-doc-url "troubleshooting.org"))
-                     (welcome-row (G_ "Report a bug")
-                                  (G_ "A report with the command you ran is worth ten without it.")
-                                  #:icon "dialog-information-symbolic"
-                                  #:url "https://github.com/jjba23/heks-linux/issues"))))))
+   (welcome-section
+    (G_ "Start here")
+    (G_ "The manual, in the order a new machine needs it.")
+    #:rows
+    (list
+     (welcome-row (G_ "The manual")
+                  (G_ "Every page, and where to start.")
+                  #:icon "help-browser-symbolic"
+                  #:url (welcome-doc-url "index.org"))
+     (welcome-row (G_ "Installation, step by step")
+                  (G_ "The requirements, the seven lines and the live medium.")
+                  #:icon "system-software-install-symbolic"
+                  #:url (welcome-doc-url "installation.org"))
+     (welcome-row (G_ "The command deck")
+                  (G_ "Every Maak task, and when to reach for it.")
+                  #:icon "utilities-terminal-symbolic"
+                  #:url (welcome-doc-url "commands.org"))
+     (welcome-row (G_ "Keybindings")
+                  (G_ "Every chord this session binds, one page per application.")
+                  #:icon "input-keyboard-symbolic"
+                  #:url (welcome-doc-url "keybindings.org"))))
+   (welcome-section
+    (G_ "The desktop")
+    (G_ "Each row runs the thing it names, and the chord beside it does the same.")
+    #:rows
+    (list
+     (welcome-row (G_ "The launcher")
+                  (G_ "Applications, windows, files and the clipboard.")
+                  #:hint "Super+Space"
+                  #:icon "system-search-symbolic"
+                  #:command "hittir --launcher")
+     (welcome-row (G_ "Pick a palette")
+                  (G_ "Repaints the desktop, the bar and Emacs in a second.")
+                  #:hint "Super+Shift+C"
+                  #:icon "preferences-desktop-theme-symbolic"
+                  #:command (palette-picker-command))
+     (welcome-row (G_ "Pick a wallpaper")
+                  (G_ "The whole collection, with a preview of the choice.")
+                  #:hint "Super+Shift+W"
+                  #:icon "preferences-desktop-wallpaper-symbolic"
+                  #:command "skyla pick")
+     (welcome-row (G_ "The session menu")
+                  (G_ "About this system, the ways in and the ways out.")
+                  #:icon "system-shutdown-symbolic"
+                  #:command "hittir --session-menu")))
+   (welcome-section
+    (G_ "If something is off")
+    (G_ "Where to look before changing anything.")
+    #:rows
+    (list
+     (welcome-row (G_ "When it does not work")
+                  (G_ "The failures that happen, and the page for each.")
+                  #:icon "dialog-warning-symbolic"
+                  #:url (welcome-doc-url "troubleshooting.org"))
+     (welcome-row (G_ "Report a bug")
+                  (G_ "A report with the command you ran is worth ten without it.")
+                  #:icon "dialog-information-symbolic"
+                  #:url "https://github.com/jjba23/heks-linux/issues")))))
 
 (define (welcome-row-form row)
   "Render one row alist as a @code{(row ...)} form.

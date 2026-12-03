@@ -181,7 +181,7 @@ git -C ~a log --oneline HEAD..FETCH_HEAD"
                  #:programs '("git" "make" "bash")
                  #:check (list (list "sh" "-c" (emacs-check-shell)))
                  #:commands (list (list "bash" (emacs-build-script-path)
-                                       "rebuild")))))
+                                        "rebuild")))))
 
 ;;; ====== Running one manager ======
 

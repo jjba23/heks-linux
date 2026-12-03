@@ -167,7 +167,7 @@
         #:name "The path should end in the rendered file's name")
       (assert-true (string-prefix? "/" (welcome-installed-path))
         #:name
-        "The path should be absolute: a session runs the command inside single quotes, where a shell expands nothing")
+        "The path should be absolute, because a session runs the command inside single quotes")
       (assert-equal #:expect
         (format #f "heill --config ~a" (welcome-installed-path))
         #:got (welcome-command)
