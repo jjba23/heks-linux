@@ -1,0 +1,91 @@
+#+title: The welcome screen
+#+author: Josep Bigorra
+#+email: jjbigorra@gmail.com
+#+options: toc:nil num:nil
+#+language: en
+
+[[file:../README.org][← Back to the README]]
+
+The first thing a session says is [[https://github.com/jjba23/heill][heill]]'s
+card: a greeting, the pages a new machine needs, the three chords the desktop is
+built around, the two pickers, and where to go when something is off.  Every row
+runs the tree's own verb - the launcher, the palette picker, the wallpaper
+picker, the troubleshooting page - and carries the chord that does the same
+thing from the keyboard, so the card is also the cheatsheet.
+
+The program is not this tree's.  What this tree owns is the *settings file* it
+draws: ~src/heks-linux/welcome.scm~ renders
+~/.config/heill/settings.scm~, and ~maak install-welcome~ writes it.
+
+* The rows
+
+| Section | Row | Does |
+|---------+-----+------|
+| Start here | The manual | opens [[file:index.org][docs/index.org]] |
+| | Installation, step by step | opens [[file:installation.org][docs/installation.org]] |
+| | The command deck | opens [[file:commands.org][docs/commands.org]] |
+| | Keybindings | opens [[file:keybindings.org][docs/keybindings.org]] |
+| The desktop | The launcher ~Super+Space~ | runs ~hittir --launcher~ |
+| | Pick a palette ~Super+Shift+C~ | runs the palette picker |
+| | Pick a wallpaper ~Super+Shift+W~ | runs ~skyla pick~ |
+| | The session menu | runs ~hittir --session-menu~ |
+| If something is off | When it does not work | opens [[file:troubleshooting.org][docs/troubleshooting.org]] |
+| | Report a bug | opens the issue tracker |
+
+The rows are data in one module, so a machine that wants a different screen
+writes one: an override in ~$XDG_CONFIG_HOME/heks-linux/welcome-settings.scm~
+can replace the whole list, and ~maak install-welcome~ renders it.
+
+* The material
+
+The card is the palette's like every other surface: the pane is the palette's
+background, the accent is its primary, the ink is measured against the pane
+rather than assumed, and the veil is the palette's own background-l.  The
+opacity is the palette's surface opacity with a floor of 0.92, because a welcome
+screen is read once, in a hurry, over whatever is behind it.
+
+A palette switch re-renders the file: ~(welcome welcome)~ is in
+~theme-surfaces~ in ~maak.scm~, which is what ~maak install-theme~ and the
+palette picker walk.
+
+* Ending it
+
+The footer's checkbox is *Never show this again*.  It writes a marker under
+~$XDG_STATE_HOME/heill/dismissed~, which is machine state rather than
+configuration: a render never un-dismisses a screen somebody asked to be rid of.
+
+#+begin_src shell
+heill --reset     # show it at login again
+heill --dismiss   # never show it at login again
+heill --show      # show it now, dismissed or not
+#+end_src
+
+A machine that should never show it at all says so in its render instead - the
+~#:show-at-login #f~ that ~welcome-settings~ carries - and then no marker is
+involved at all.
+
+* When it does not appear
+
+- *The program is missing.*  ~heill~ is a package of the collection
+  ([[file:../packaging/README.org][packaging]]); a machine that never built it
+  starts nothing, and says nothing about it.  The session falls back to the
+  notification it sent before this screen existed, so a machine without the
+  collection's programs is still greeted.
+- *The marker is there.*  ~heill --reset~, or delete
+  ~$XDG_STATE_HOME/heill/dismissed~.
+- *The settings file is not there.*  ~maak install-welcome~ writes it; until
+  then heill draws its own built-in screen, which is a greeting and three rows
+  about Guile and Wayland.
+- *The file does not read.*  ~heill --check-config --config
+  ~/.config/heill/settings.scm~ names every row that would be left out and
+  every address that names no scheme.  The card still appears when it does not
+  pass: a broken row is a row, not a login without a screen.
+
+* Changing it, and turning it off
+
+| You want | Do |
+|----------+----|
+| a different greeting | override ~welcome-settings~ with your own ~(heill! #:greeting ...)~, then ~maak install-welcome~ |
+| fewer rows | the same, with your own ~#:sections~ |
+| no screen on this machine | ~#:show-at-login #f~ in that override, or tick the checkbox once |
+| a different palette's material | nothing: it is the palette's by construction |

@@ -8,6 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: heks-linux 2.0.0\n"
 "Report-Msgid-Bugs-To: jjbigorra@gmail.com\n"
+"POT-Creation-Date: 2026-12-03 12:07+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -15,12 +16,6 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-
-msgid "Welcome to the Heks-Linux power user session"
-msgstr ""
-
-msgid "Enter and explore, for the cosmos of computation is yours to command."
-msgstr ""
 
 msgid "Capture failed"
 msgstr ""
@@ -41,4 +36,95 @@ msgid "every capture tool is installed"
 msgstr ""
 
 msgid "install with: maak install-zypper and maak install-nix-packages"
+msgstr ""
+
+msgid "Start here"
+msgstr ""
+
+msgid "The manual, in the order a new machine needs it."
+msgstr ""
+
+msgid "The manual"
+msgstr ""
+
+msgid "Every page, and where to start."
+msgstr ""
+
+msgid "Installation, step by step"
+msgstr ""
+
+msgid "The requirements, the seven lines, and the live medium."
+msgstr ""
+
+msgid "The command deck"
+msgstr ""
+
+msgid "Every Maak task, and when to reach for it."
+msgstr ""
+
+msgid "Keybindings"
+msgstr ""
+
+msgid "Every chord this session binds, one page per application."
+msgstr ""
+
+msgid "The desktop"
+msgstr ""
+
+msgid ""
+"Each row does what it says, and the chord does the same from the keyboard."
+msgstr ""
+
+msgid "The launcher"
+msgstr ""
+
+msgid "Applications, windows, files and the clipboard."
+msgstr ""
+
+msgid "Pick a palette"
+msgstr ""
+
+msgid "Repaints the desktop, the bar and Emacs in about a second."
+msgstr ""
+
+msgid "Pick a wallpaper"
+msgstr ""
+
+msgid "The whole collection, as one window with a preview."
+msgstr ""
+
+msgid "The session menu"
+msgstr ""
+
+msgid "About this system, the ways in, and the ways out."
+msgstr ""
+
+msgid "If something is off"
+msgstr ""
+
+msgid "Where to look before changing anything."
+msgstr ""
+
+msgid "When it does not work"
+msgstr ""
+
+msgid "The failures that actually happen, and the page that explains each."
+msgstr ""
+
+msgid "Report a bug"
+msgstr ""
+
+msgid "A report with the command you ran is worth ten without it."
+msgstr ""
+
+msgid "Welcome to the Heks-Linux session"
+msgstr ""
+
+msgid "Heill is Old Norse for hail, and for being whole."
+msgstr ""
+
+msgid "Never show this again"
+msgstr ""
+
+msgid "Let's go"
 msgstr ""

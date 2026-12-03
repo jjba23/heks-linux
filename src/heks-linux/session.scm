@@ -26,6 +26,7 @@
   #:use-module (heks-linux services)
   #:use-module (heks-linux ssh)
   #:use-module (heks-linux user-settings)
+  #:use-module (heks-linux welcome)
   #:use-module (scriba scriba)
   #:use-module (scriba auto)
   #:use-module (srfi srfi-13)
@@ -114,8 +115,21 @@ fi
 exit 0'"))
 
 (define (session-welcome-command)
-  "Return the greeting the session shows when it opens."
-  (format #f "fyi -i distributor-logo-symbolic ~a ~a"
+  "Return the greeting the session opens with.
+
+@command{heill} draws the welcome screen this tree renders: the manual, the
+three chords the desktop is built around, the two pickers and the two places to
+go when something is off, each row running the tree's own verb.  It reads the
+settings @code{install-welcome-config} writes, so the card is the palette's like
+every other surface.
+
+A machine without the collection's programs still gets greeted: the session
+sends the notification it has always sent, and heill is what the machines that
+have it get instead.  A greeting is not a program, and the second one is one
+line."
+  (format #f
+          "sh -c 'if command -v heill >/dev/null 2>&1; then exec ~a; fi; exec fyi -i distributor-logo-symbolic ~a ~a'"
+          (welcome-command)
           (shell-single-quote
            (G_ "Welcome to the Heks-Linux power user session"))
           (shell-single-quote
@@ -316,7 +330,7 @@ The order is the desktop's: the programs that draw its own surfaces - the bar,
 the notifications, the wallpaper, the cards and the night light - the dock, then
 the programs a machine configured - the editor daemon, the container service, a
 password manager - and the one-shot work: user directories, the dconf writers,
-the welcome message.  A compositor appends what it alone can start; it does not
+the welcome screen.  A compositor appends what it alone can start; it does not
 repeat these.
 
 Everything optional is started only when its program is installed: see

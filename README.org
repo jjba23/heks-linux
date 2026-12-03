@@ -269,6 +269,12 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
 - The shell's own lock screen, bound to ~Mod+L~: the compositor holds the
   session lock, and PAM is what releases it.
   [[https://github.com/swaywm/swayidle][Swayidle]] remains for the idle timeout.
+- *A welcome screen, once.* [[https://github.com/jjba23/heill][heill]] opens the
+  session with one card: the manual, the three chords the desktop is built
+  around, the two pickers, and where to look when something is off. Every row
+  runs the tree's own verb and carries the chord beside it, and the footer's
+  checkbox ends the screen for good - see
+  [[file:docs/welcome.org][the welcome screen]] for the rows, the material and the way back.
 - Niri keybindings biased toward power users, with a hotkey cheatsheet overlay —
   and [[file:docs/keybindings.org][a page of the same table]], generated from the
   bindings the compositors are actually rendered from.
@@ -519,6 +525,7 @@ reading order for the three kinds of reader.
 | [[file:docs/eca.org][Chatting with the agents]] | The chat Emacs runs, the two terminal clients and the two desktop windows onto the same accounts |
 | [[file:docs/zen-browser.org][Zen Browser]] | Profiles, vertical tabs, hardening and uBlock Origin |
 | [[file:docs/desktop.org][The desktop, piece by piece]] | Switching palettes at runtime and the wallpaper engine |
+| [[file:docs/welcome.org][The welcome screen]] | The card a session opens with: its rows, its material and how to end it |
 | [[file:docs/bar.org][The bar]] | The menu bar's shape, its material and the shelf behind the chevron |
 | [[file:docs/capture.org][Screenshots, GIFs and video]] | One program, its verbs, and the tool behind each |
 | [[file:docs/media.org][Music and media]] | MPD, RMPC and Cava; the theme, and the two hooks that make them part of the desktop |

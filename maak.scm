@@ -25,7 +25,7 @@
                    install-dconf install-distrobox install-eca install-emacs-bridge
                    install-fastfetch install-flatpak install-fontconfig install-gagn
                    install-git install-gna install-gtk install-heks-tools
-                   install-hittir install-home-config
+                   install-hittir install-home-config install-welcome
                    install-icon-files install-image-tools install-kitty
                    install-kotlin-lsp install-kveld install-labwc install-lambdock
                    install-locale install-loka install-niri install-nix-packages
@@ -153,11 +153,12 @@
   '((dconf dconf)
     (niri niri)
     ;; The bar, the cards, the notification daemon, the launcher, the night
-    ;; light, the lock screen and the wallpaper engine are seven programs now,
-    ;; each with its own settings file.
+    ;; light, the lock screen, the welcome screen and the wallpaper engine are
+    ;; eight programs now, each with its own settings file.
     (balkr balkr)
     (gagn gagn)
     (gna gna)
+    (welcome welcome)
     (hittir hittir)
     (kveld kveld)
     (loka loka)
@@ -645,6 +646,11 @@ the ambient next to the label."
   "Install the notification daemon's configuration."
   (mkdir-p (~ "~a/.config/gna" home))
   (run-heks-install-config-script 'gna))
+
+(define (install-welcome)
+  "Install the welcome screen's configuration."
+  (mkdir-p (~ "~a/.config/heill" home))
+  (run-heks-install-config-script 'welcome))
 
 (define (install-hittir)
   "Install the launcher's configuration."

@@ -144,6 +144,13 @@ binding is a fact about the compositor's table rather than about the file."
                  #:installer 'install-gna-config
                  #:readers '(("gna" . "gna"))
                  #:reach '("gna --toggle" "gna --show"))
+        (surface 'welcome
+                 #:module 'welcome
+                 #:installer 'install-welcome-config
+                 ;; The welcome screen is heill's: this module renders the one
+                 ;; settings file it draws, and the session starts it at login
+                 ;; rather than a key reaching it.
+                 #:readers '(("heill" . "heill")))
         (surface 'hittir
                  #:module 'hittir
                  #:installer 'install-hittir-config

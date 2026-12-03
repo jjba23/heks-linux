@@ -264,11 +264,15 @@ login that prints a shell error instead of a greeting."
         #:name "LabWC's autostart starts the bar with the stacking file")
       (assert-true (not (eq? #f (command-containing "exec balkr")))
         #:name "Niri's list starts the same program with its default file")
-      (assert-equal #:expect 0
-        #:got (count (lambda (command)
-                       (and (string? command)
-                         (not (eq? #f (string-contains command "--config")))))
-                     (session-startup-programs))
+      ;; The question is about the bar's own line, not about every line in the
+      ;; list: a surface that renders its settings file is started with the file
+      ;; named, and the welcome screen is one of those.
+      (assert-equal #:expect #f
+        #:got (any (lambda (command)
+                     (and (string? command)
+                       (not (eq? #f (string-contains command "exec balkr")))
+                       (not (eq? #f (string-contains command "--config")))))
+                   (session-startup-programs))
         #:name "And the tiling session's bar is started with no arguments at all"))
 
     (test "A Compositor's Own Programs Stay With It"

@@ -740,7 +740,8 @@ from the sources with:
 xgettext --language=Scheme --keyword=G_ --from-code=UTF-8 \
          --package-name=heks-linux --no-location \
          -o po/heks-linux.pot \
-         src/heks-linux/niri.scm src/heks-linux/capture.scm
+         src/heks-linux/niri.scm src/heks-linux/capture.scm \
+         src/heks-linux/welcome.scm
 #+end_src
 
 * Coding conventions
