@@ -13,7 +13,7 @@
 # is dropped.  ImageMagick's `convert', or Inkscape, turns a badge into a PNG
 # when asked for one; the SVG is the product, so neither is a dependency.
 pkgname=ggg
-version=2.4.4
+version=2.4.5
 revision=1
 depends="guile guile-lib bash coreutils util-linux"
 # `guild' byte-compiles the modules at build time, and it ships with Guile.
@@ -29,7 +29,7 @@ license="MIT"
 homepage="https://github.com/jjba23/ggg"
 archs="x86_64* i686* aarch64* armv7l*"
 distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
-checksum=acc55cca69a53c265010568905f7812acd7d37519d2566596b83fffb53dce074
+checksum=ed0f1e244f93cd4d8e9d2288bc8b946dd4e77ae8873139c232ac3bdb93e0bf22
 
 # Guile reads a module from its site directory and its compiled form from the
 # site-ccache; with the `/usr' prefix this distribution installs under, those

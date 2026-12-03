@@ -20,7 +20,7 @@
 %global debug_package %{nil}
 
 Name:           guile-dbi
-Version:        2.1.8
+Version:        3.3.0
 Release:        0
 Summary:        SQL database interface for Guile Scheme, with the SQLite3 driver
 License:        GPL-2.0-or-later
@@ -34,6 +34,8 @@ BuildRequires:  make
 BuildRequires:  patchelf
 BuildRequires:  pkgconfig(guile-3.0)
 BuildRequires:  pkgconfig(sqlite3)
+# 3.x builds the manual from the same tree, and it is a file of the package.
+BuildRequires:  texinfo
 Requires:       guile
 Requires:       libsqlite3-0
 
@@ -59,15 +61,22 @@ cd %{_builddir}/%{buildsubdir}/guile-dbi
 %configure --with-guile-site-dir=%{_datadir}/guile/site/3.0
 make %{?_smp_mflags}
 
-# The driver includes <guile-dbi/guile-dbi.h>, whose path the front end fixes at
-# configure time: stage the front end and hand its headers to the driver's
-# compiler through CPPFLAGS, which automake adds to the CFLAGS upstream's
-# configure overwrites with guile's own flags.
+# 3.x builds the driver against a *front end*, not against a header: its
+# configure asks pkg-config for guile-dbi, so what the driver's pkg-config search
+# path has to name is the stage of the front end.
 make install DESTDIR=%{_builddir}/guile-dbi-stage
+
+# The front end is staged, not installed, and the .pc it writes names the paths it
+# would have after installation: point them at the stage, or the driver compiles
+# against a host that has no guile-dbi.  A sysroot would do the same to Guile's own
+# flags, which name the interpreter this build uses.
+sed -i "s|^libdir=.*|libdir=%{_builddir}/guile-dbi-stage%{_libdir}|; \
+        s|^includedir=.*|includedir=%{_builddir}/guile-dbi-stage%{_includedir}|" \
+  %{_builddir}/guile-dbi-stage%{_libdir}/pkgconfig/guile-dbi.pc
 
 cd %{_builddir}/%{buildsubdir}/guile-dbd-sqlite3
 ./autogen.sh --no-configure
-%configure CPPFLAGS="-I%{_builddir}/guile-dbi-stage%{_includedir}"
+%configure PKG_CONFIG_PATH="%{_builddir}/guile-dbi-stage%{_libdir}/pkgconfig"
 make %{?_smp_mflags}
 
 %install
@@ -106,15 +115,19 @@ guild compile -L . -o %{buildroot}%{_libdir}/guile/3.0/site-ccache/dbi/dbi.go \
 
 %files
 %license guile-dbi/COPYING
-%doc guile-dbi/AUTHORS guile-dbi/NEWS guile-dbi/README
+%doc guile-dbi/AUTHORS guile-dbi/README.md
 %{_libdir}/libguile-dbi.so*
 %{_libdir}/libguile-dbd-sqlite3.so*
 %{_includedir}/guile-dbi
 %{_libdir}/pkgconfig/guile-dbi.pc
 %{_datadir}/guile/site/3.0/dbi
 %{_libdir}/guile/3.0/site-ccache/dbi
+%{_infodir}/guile-dbi.info*
 
 %changelog
+* Thu Dec 03 2026 Josep Bigorra <jjbigorra@gmail.com> - 3.3.0
+- Upstream's autotools are brought up to date: autoconf 2.71 and the deprecated macros replaced, and the manual is built from the same tree, so texinfo joins the build requirements.
+
 * Tue Dec 01 2026 Josep Bigorra <jjbigorra@gmail.com> - 2.1.8
 - Initial package: the DBI front end and its SQLite3 driver, with the compiled
   copy of (dbi dbi)

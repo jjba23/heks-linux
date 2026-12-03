@@ -20,7 +20,7 @@
 %global debug_package %{nil}
 
 Name:           guile-dokgen
-Version:        0.23.7
+Version:        0.25.0
 Release:        0
 Summary:        API documentation generator for GNU Guile Scheme projects
 License:        MIT
@@ -108,5 +108,8 @@ sed -i "s|\$here/../src|$SITE_PATH|" %{buildroot}%{_bindir}/dokgen
 %{_libdir}/guile/3.0/site-ccache/dokgen
 
 %changelog
+* Thu Dec 03 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.25.0
+- The behaviour a chapter is read with is now written in TypeScript: src/dokgen/dokgen.ts is the source, checked in strict mode by tsconfig.json, and the JavaScript the module carries is compiled from it.
+
 * Wed Dec 02 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.23.7
 - First openSUSE package: the modules and the Mermaid renderer beside them go under /usr/share/guile/site/3.0/dokgen and are byte-compiled into Guile's site-ccache, the launcher in /usr/bin/dokgen is upstream's with the fallback load path rewritten to the installed directory, and the texinfo manual and its generated reference ship as documentation.

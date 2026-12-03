@@ -11,7 +11,7 @@
 # the prefix with.  The ledger definitions a database starts from are copied out
 # of resources/ at run time, so that directory is installed whole.
 pkgname=mutastructura
-version=0.9.24
+version=0.9.25
 revision=1
 depends="guile guile-dbi guile-gcrypt bash coreutils"
 # `guild' byte-compiles the modules at build time, and it ships with Guile.
@@ -27,7 +27,7 @@ license="MIT"
 homepage="https://github.com/jjba23/mutastructura"
 archs="x86_64* i686* aarch64* armv7l*"
 distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
-checksum=8bafbe564ca890ae65c210ff11fb1fbe235ef397cae85c61de09ea1c98509652
+checksum=7a8ea5ed00540e2a7f4ac23441697d6320a70cad71f0cd746e1e1654993d0b02
 
 # Guile reads a module from its site directory and its compiled form from the
 # site-ccache; with the `/usr' prefix this distribution installs under, those

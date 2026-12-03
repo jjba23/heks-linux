@@ -20,7 +20,7 @@
 %global debug_package %{nil}
 
 Name:           sift
-Version:        1.40.7
+Version:        1.41.2
 Release:        0
 Summary:        Formatter and linter for Scheme, Racket, Emacs Lisp and Common Lisp
 License:        MIT
@@ -100,5 +100,8 @@ sed -i "s|\"\$here/../src\"|\"$SITE_PATH\"|" %{buildroot}%{_bindir}/sift
 %{_libdir}/guile/3.0/site-ccache/sift
 
 %changelog
+* Thu Dec 03 2026 Josep Bigorra <jjbigorra@gmail.com> - 1.41.2
+- The demo GIF in the README now plays two Emacs acts: the executable answering a buffer through Flymake and `sift-fix-buffer`, and then the same buffer with Eglot - the hover, the inlay hints, `M-.` to the definition and `M-x eglot-format`.
+
 * Wed Dec 02 2026 Josep Bigorra <jjbigorra@gmail.com> - 1.40.7
 - First openSUSE package: the modules go under /usr/share/guile/site/3.0/sift and are byte-compiled into Guile's site-ccache, the launcher in /usr/bin/sift is upstream's with the load path it computed from its own location rewritten to the installed directory, and the guide under doc/ ships beside it.

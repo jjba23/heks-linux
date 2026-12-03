@@ -10,7 +10,8 @@ Build-Depends:
  pkg-config,
  guile-3.0,
  guile-3.0-dev,
- libsqlite3-dev
+ libsqlite3-dev,
+ texinfo
 Standards-Version: 4.6.2
 Homepage: https://github.com/opencog/guile-dbi
 Rules-Requires-Root: no

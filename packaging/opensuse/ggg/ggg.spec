@@ -21,7 +21,7 @@
 %global debug_package %{nil}
 
 Name:           ggg
-Version:        2.4.4
+Version:        2.4.5
 Release:        0
 Summary:        SVG badge and glyph generator written in Guile Scheme
 License:        MIT
@@ -104,6 +104,9 @@ guile -L ./src ./test/ggg-tests.scm
 %{_datadir}/ggg/resources/logos
 
 %changelog
+* Thu Dec 03 2026 Josep Bigorra <jjbigorra@gmail.com> - 2.4.5
+- The channel is pinned at jointhefreeworld 2.0.10, which carries guile-dokgen 0.23.8: a reference page asks for its manual's index once for the page rather than once per definition.
+
 * Wed Dec 02 2026 Josep Bigorra <jjbigorra@gmail.com> - 2.4.4
 - Every asset ~dokgen~ writes is copied beside the chapter, so a published API reference no longer 404s on ~dokgen-index.json~ and ~dokgen-mermaid.js~.
 * Wed Dec 02 2026 Josep Bigorra <jjbigorra@gmail.com> - 2.4.3

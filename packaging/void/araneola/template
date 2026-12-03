@@ -11,7 +11,7 @@
 # which the launcher finds its own prefix with; and bash is the shell its
 # shebang names rather than a choice of this recipe.
 pkgname=araneola
-version=0.2.18
+version=0.2.19
 revision=1
 depends="guile guile-lib scriba bash coreutils"
 # `guild' byte-compiles the modules at build time, and it ships with Guile.
@@ -27,7 +27,7 @@ license="MIT"
 homepage="https://github.com/jjba23/araneola"
 archs="x86_64* i686* aarch64* armv7l*"
 distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
-checksum=453626157ea3bb5ed9bba0d4e33bdc2c263035387d910ea5a5b00f8623f9e667
+checksum=0503943f4990e4660b91728b50b3b3ed4d873eab25717268824f897fbe9f9665
 
 # Guile reads a module from its site directory and its compiled form from the
 # site-ccache; with the `/usr' prefix this distribution installs under, those

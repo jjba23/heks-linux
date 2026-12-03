@@ -20,16 +20,16 @@
     "balkr": {
       "flake": false,
       "locked": {
-        "lastModified": 1796136546,
-        "narHash": "sha256-tpuW61fPaj6cbDpYRfRKzDxkSdBQNsSSjOsel019Mm8=",
-        "ref": "refs/tags/v0.11.2",
-        "rev": "7d8bbf43782fb19145fc8cd4dd2f02db89d776c9",
-        "revCount": 61,
+        "lastModified": 1796145328,
+        "narHash": "sha256-T4BJjSwBWn1L2yAoH1Yog80J/DRHsbKAKaPsugZj1as=",
+        "ref": "refs/tags/v0.12.0",
+        "rev": "f872dc5ba3b0b9148dbdfb251aea9b87c91e4355",
+        "revCount": 64,
         "type": "git",
         "url": "https://github.com/jjba23/balkr"
       },
       "original": {
-        "ref": "refs/tags/v0.11.2",
+        "ref": "refs/tags/v0.12.0",
         "type": "git",
         "url": "https://github.com/jjba23/balkr"
       }
@@ -54,16 +54,16 @@
     "dokgen": {
       "flake": false,
       "locked": {
-        "lastModified": 1796045840,
-        "narHash": "sha256-+bIOWGKzitZV6RzNdWUNXlThG3TFD/TVJM2lIRZemio=",
-        "ref": "refs/tags/v0.23.5",
-        "rev": "9de90c4fb4e282d3465831a4274c49f8bb18d225",
-        "revCount": 141,
+        "lastModified": 1796231687,
+        "narHash": "sha256-49QOVIziwNsdObo8IFIlh/NGZMuiBAlpVDCBkOfxbTo=",
+        "ref": "refs/tags/v0.23.8",
+        "rev": "de6ad77845b774855910ff8567463ae5bcac8339",
+        "revCount": 150,
         "type": "git",
         "url": "https://github.com/jjba23/guile-dokgen"
       },
       "original": {
-        "ref": "refs/tags/v0.23.5",
+        "ref": "refs/tags/v0.23.8",
         "type": "git",
         "url": "https://github.com/jjba23/guile-dokgen"
       }
@@ -129,16 +129,16 @@
     "gna": {
       "flake": false,
       "locked": {
-        "lastModified": 1796121586,
-        "narHash": "sha256-pLkPdcaKibScmemXoyIdb5BZHfKG/NelkM13oEg4OaE=",
-        "ref": "refs/tags/v0.7.1",
-        "rev": "27facce001ed829eb153fe9d6c63f78df1621608",
-        "revCount": 38,
+        "lastModified": 1796143619,
+        "narHash": "sha256-kus55KXN+UFQqiiP/QX4T0/XE4J/ggxyI3MXZa4DIZM=",
+        "ref": "refs/tags/v0.8.0",
+        "rev": "df7435530b7504238020e142ae05b09cb108959a",
+        "revCount": 45,
         "type": "git",
         "url": "https://github.com/jjba23/gna"
       },
       "original": {
-        "ref": "refs/tags/v0.7.1",
+        "ref": "refs/tags/v0.8.0",
         "type": "git",
         "url": "https://github.com/jjba23/gna"
       }
@@ -507,11 +507,11 @@
         "veritas": "veritas"
       },
       "locked": {
-        "lastModified": 1796137614,
-        "narHash": "sha256-4wHm+q/U1usU2VKnTCk3XfmxnoizhpqlPN1OeV2mvjQ=",
+        "lastModified": 1796232651,
+        "narHash": "sha256-IOoDzNdKllpWiZdGGZslLwgq3xSMGcP8z7UYbgCyHpg=",
         "owner": "jjba23",
         "repo": "nix-jointhefreeworld",
-        "rev": "37bf33afe4cf7512c90d3a954016dd9dc258d9c0",
+        "rev": "422309a24491ec595cdede92903c51389c4c8aba",
         "type": "github"
       },
       "original": {
@@ -522,11 +522,11 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1796020869,
-        "narHash": "sha256-jUnXp3BS27F5TjsJ9xoY1wd+FWLFX8XU2AI+4c2gSBo=",
+        "lastModified": 1796090349,
+        "narHash": "sha256-5srci57zsJ5GoJXaLjCpxTUI/D8FJTt+uDCcC4gMcC0=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "7687e73ff4391c39d61e37f5628756e47bfb0cdf",
+        "rev": "478c8314389ef60a6286b825d8ab363ab62f73bd",
         "type": "github"
       },
       "original": {

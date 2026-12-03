@@ -1,3 +1,8 @@
+guile-dokgen (0.25.0-1) unstable; urgency=medium
+
+  * The behaviour a chapter is read with is now written in TypeScript: src/dokgen/dokgen.ts is the source, checked in strict mode by tsconfig.json, and the JavaScript the module carries is compiled from it.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Thu, 03 Dec 2026 16:10:28 +0100
 guile-dokgen (0.23.7-1) unstable; urgency=medium
 
   * Initial Debian release.  The modules are installed under

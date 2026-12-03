@@ -21,7 +21,7 @@
 # refuses to build when they disagree.
 
 Name:           vindauga
-Version:        0.2.0
+Version:        0.3.1
 Release:        0
 Summary:        A display configuration studio for Wayland desktops
 License:        MIT
@@ -98,9 +98,13 @@ scripts/install.sh --prefix /usr --destdir %{buildroot} --no-build
 %dir %{_datadir}/guile/site/3.0
 %{_datadir}/guile/site/3.0/vindauga
 %{_datadir}/applications/vindauga.desktop
+%{_mandir}/man1/vindauga.1*
 %{_datadir}/icons/hicolor/scalable/apps/org.jointhefreeworld.vindauga.svg
 
 %changelog
+* Thu Dec 03 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.3.1
+- A maintenance release for displays that come back, and a README that shows the studio before asking anyone to build it.
+
 * Thu Dec 03 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.2.0
 - Initial package: the display studio, the (vindauga config) settings language,
   the desktop entry and the icon, staged by scripts/install.sh

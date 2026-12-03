@@ -1,3 +1,8 @@
+vindauga (0.3.1-1) unstable; urgency=medium
+
+  * A maintenance release for displays that come back, and a README that shows the studio before asking anyone to build it.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Thu, 03 Dec 2026 16:10:28 +0100
 vindauga (0.2.0-1) unstable; urgency=medium
 
   * Initial packaging: the display studio, the (vindauga config) settings

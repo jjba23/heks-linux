@@ -12,7 +12,7 @@
 # collection's programs - araneola and skapa - import it.  guile-json is the
 # one thing it needs and cannot carry itself: the JSON log writer.
 pkgname=scriba
-version=1.1.8
+version=1.1.9
 revision=1
 depends="guile guile-json"
 # `guild' byte-compiles the modules at build time, and it ships with Guile.
@@ -29,7 +29,7 @@ homepage="https://github.com/jjba23/scriba"
 changelog="https://raw.githubusercontent.com/jjba23/scriba/trunk/CHANGELOG.org"
 archs="x86_64* i686* aarch64* armv7l*"
 distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
-checksum=8ace1e91cc28230a27a211dc806ba7c68166ee89f40ce9e7bdd589a024133d3e
+checksum=25f0be6c65bdbb9a31595118fbdf66787f89303ad9965ec86430753623b86226
 
 # Guile reads a module from its site directory and its compiled form from the
 # site-ccache; with the `/usr' prefix this distribution installs under, those

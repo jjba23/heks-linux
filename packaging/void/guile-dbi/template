@@ -17,7 +17,7 @@
 # each needs its own client library, add them as subpackages when a program in
 # the collection talks to one of those servers.
 pkgname=guile-dbi
-version=2.1.8
+version=3.3.0
 revision=1
 wrksrc="guile-dbi-guile-dbi-${version}"
 depends="guile sqlite"
@@ -28,7 +28,8 @@ depends="guile sqlite"
 # libltdl-devel rather than in libtool, so libtoolize stops with `ltdl.m4 does
 # not exist' without it.  The same macros make the front end link -lltdl, which
 # is the other half of that package.
-hostmakedepends="autoconf automake libtool libltdl-devel pkg-config guile-devel"
+# texinfo builds the manual, which 3.x installs as /usr/share/info/guile-dbi.info.
+hostmakedepends="autoconf automake libtool libltdl-devel pkg-config guile-devel texinfo"
 # The SQLite3 driver's src/Makefile.am links -ldl -lz whatever the configure
 # test found, so the zlib linker symlink has to be there even though nothing in
 # the front end asks for it.
@@ -38,7 +39,7 @@ maintainer="Josep Bigorra <jjbigorra@gmail.com>"
 license="GPL-2.0-or-later"
 homepage="https://github.com/opencog/guile-dbi"
 distfiles="${homepage}/archive/refs/tags/guile-dbi-${version}.tar.gz"
-checksum=c6a84a63b57ae23c259c203063f4226ac566161e0261f4e1d2f2f963ad06e4e7
+checksum=af92ca21240eda178da8528ba8b77dd2245813d1bef524d6015b5f6519df800b
 archs="x86_64* i686* aarch64* armv7l*"
 
 site_dir="usr/share/guile/site/3.0"
@@ -52,15 +53,21 @@ do_build() {
 	./configure --prefix=/usr --with-guile-site-dir="/${site_dir}"
 	make ${makejobs}
 
-	# The driver includes <guile-dbi/guile-dbi.h>, whose path the front end fixes
-	# at configure time.  Stage the front end and hand its headers to the
-	# driver's compiler through CPPFLAGS: upstream's configure overwrites CFLAGS
-	# with guile's own flags, and automake adds CPPFLAGS to those.
+	# 3.x builds the driver against a *front end*, not against a header: its
+	# configure asks pkg-config for guile-dbi, so the stage of the front end is
+	# what the driver's pkg-config search path has to name.
 	make install DESTDIR="$stage"
 
 	cd "${wrksrc}/guile-dbd-sqlite3"
 	./autogen.sh --no-configure
-	./configure --prefix=/usr CPPFLAGS="-I${stage}/usr/include"
+	# The front end is staged, not installed, and the .pc it writes names the
+	# paths it would have after installation: point them at the stage.  A sysroot
+	# would do the same to Guile's own flags, which name the interpreter this
+	# build uses.
+	sed -i "s|^libdir=.*|libdir=${stage}/usr/lib|; \
+	        s|^includedir=.*|includedir=${stage}/usr/include|" \
+		"${stage}/usr/lib/pkgconfig/guile-dbi.pc"
+	PKG_CONFIG_PATH="${stage}/usr/lib/pkgconfig" ./configure --prefix=/usr
 	make ${makejobs}
 }
 
@@ -85,5 +92,5 @@ do_install() {
 		"${DESTDIR}/${site_dir}/dbi/dbi.scm"
 
 	vlicense "${wrksrc}/guile-dbi/COPYING"
-	vinstall "${wrksrc}/guile-dbi/README" 644 usr/share/doc/guile-dbi
+	vinstall "${wrksrc}/guile-dbi/README.md" 644 usr/share/doc/guile-dbi
 }

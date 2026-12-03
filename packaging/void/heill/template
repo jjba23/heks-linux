@@ -12,7 +12,7 @@
 # is at today.  The checksum is the one `sha256sum` gives for the GitHub
 # archive of v0.2.0.
 pkgname=heill
-version=0.2.0
+version=0.2.1
 revision=1
 build_style=cargo
 hostmakedepends="pkg-config"
@@ -24,7 +24,7 @@ license="MIT"
 homepage="https://github.com/jjba23/heill"
 changelog="https://raw.githubusercontent.com/jjba23/heill/trunk/NEWS.org"
 distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
-checksum=0f4ef0486418a0d4ef2560a41d84074ce420a188ff6f200b03b428ce6cb809fb
+checksum=b9a45e518e22eecbdad38bd5a7bcc27ba8a6e0b4898f8d91c31b6433f6757fd3
 
 do_install() {
 	# scripts/install.sh stages the binary, the (heill config) module, the

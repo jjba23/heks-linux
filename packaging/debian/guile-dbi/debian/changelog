@@ -1,3 +1,8 @@
+guile-dbi (3.3.0-1) unstable; urgency=medium
+
+  * Upstream's autotools are brought up to date: autoconf 2.71 and the deprecated macros replaced, and the manual is built from the same tree, so texinfo joins the build requirements.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Thu, 03 Dec 2026 16:10:28 +0100
 guile-dbi (2.1.8-1) unstable; urgency=medium
 
   * Initial packaging: the DBI front end and its SQLite3 driver.

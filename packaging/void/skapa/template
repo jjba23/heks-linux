@@ -9,7 +9,7 @@
 # how a run says what it did, and the wizard cannot start without it; bash runs
 # the launcher and coreutils is the `readlink' it finds its prefix with.
 pkgname=skapa
-version=0.0.27
+version=0.0.28
 revision=1
 depends="guile scriba bash coreutils"
 # `guild' byte-compiles the modules at build time, and it ships with Guile.
@@ -25,7 +25,7 @@ license="MIT"
 homepage="https://github.com/jjba23/skapa"
 archs="x86_64* i686* aarch64* armv7l*"
 distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
-checksum=78a76297313af8a138f15633a4b0ecedc56cc0ab5a934fc1172c2e0d9c9b8248
+checksum=a75fe32b027ed49653a7349e40e451f43c21a123d5ca9276db045708639d3c10
 
 # Guile reads a module from its site directory and its compiled form from the
 # site-ccache; with the `/usr' prefix this distribution installs under, those

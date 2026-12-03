@@ -15,7 +15,7 @@
 # release is tagged.
 
 pkgname=maak
-version=1.6.5
+version=1.6.6
 revision=1
 depends="bash coreutils guile util-linux"
 # `guild' byte-compiles the modules at build time, and it ships with Guile.
@@ -32,7 +32,7 @@ archs="x86_64* i686* aarch64* armv7l*"
 # afterwards from the published archive, which is the one thing no release task
 # can know.
 distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
-checksum=8a3bb74849d4f35791843190122934d8f6b317ac2657b09fdfd0c181e1a377f0
+checksum=58e9b1f595a815347edbc31d18cd7b5593fe3fec60bf34f94e2b1ab340b743fc
 # GitHub drops the tag's leading `v' from the directory it packs, which is what
 # this name is; saying so keeps a future `v' handling change from moving the
 # sources out from under the recipe.

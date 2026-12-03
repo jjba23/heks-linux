@@ -24,7 +24,7 @@ Name:           guile-openapi-generator
 # `set_version', so an OBS build rewrites this line from the tag it fetched;
 # a local `rpmbuild' reads what is written here, and the collection's suite
 # compares it with the Void template's version.
-Version:        0.1.18
+Version:        0.1.19
 Release:        0
 Summary:        OpenAPI 3 to Guile Scheme code generator
 License:        MIT
@@ -95,6 +95,9 @@ guile -L ./src -L ./test -c '(exit ((@ (veritas runner) run-tests)))'
 %{_libdir}/guile/3.0/site-ccache/openapi-generator.go
 
 %changelog
+* Thu Dec 03 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.1.19
+- The channel is pinned at jointhefreeworld 2.0.10, which carries guile-dokgen 0.23.8: a reference page asks for its manual's index once for the page rather than once per definition.
+
 * Wed Dec 02 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.1.18
 - A push to trunk now publishes the API reference the README links to: maak-deploy runs after maak-test and writes the dokgen output to the web directory.
 * Wed Dec 02 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.1.17

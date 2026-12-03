@@ -10,7 +10,7 @@
 # rather than through an environment variable, which is why the public module
 # and the directory of the rest are installed one level apart.
 pkgname=guile-openapi-generator
-version=0.1.18
+version=0.1.19
 revision=1
 depends="guile guile-json"
 # `guild' byte-compiles the modules at build time, and it ships with Guile.
@@ -26,7 +26,7 @@ license="MIT"
 homepage="https://github.com/jjba23/guile-openapi-generator"
 archs="x86_64* i686* aarch64* armv7l*"
 distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
-checksum=eb0dc7b9ad82348465dfcd8bf2fcfd6ec75b07709681b4733a1ac1b579d7a668
+checksum=2d0f649313df645739080e3ca6f8be289c2b42e7ce2addd2d5e17cc700f4448a
 
 # Guile reads a module from its site directory and its compiled form from the
 # site-ccache; with the `/usr' prefix this distribution installs under, those

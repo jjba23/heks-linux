@@ -12,10 +12,9 @@
 # driver (guile-dbd-sqlite3/); the mysql and postgresql drivers are left out
 # with the client libraries they need.
 #
-# The driver includes <guile-dbi/guile-dbi.h>, which the front end installs, so
-# the front end is built and staged first and its headers reach the driver's
-# compiler through CPPFLAGS: upstream's configure overwrites CFLAGS with guile's
-# own flags, and automake adds CPPFLAGS to those.
+# The driver is built against a *front end* in 3.x, not against a header: its
+# configure asks pkg-config for guile-dbi, so the front end is built and staged
+# first and the driver's pkg-config search path names that stage.
 
 export DH_VERBOSE = 1
 
@@ -34,7 +33,15 @@ override_dh_auto_configure:
 	cd guile-dbi && ./autogen.sh --no-configure
 	cd guile-dbi && ./configure --prefix=/usr --with-guile-site-dir=$(SITE_DIR)
 	cd guile-dbd-sqlite3 && ./autogen.sh --no-configure
-	cd guile-dbd-sqlite3 && ./configure --prefix=/usr CPPFLAGS="-I$(STAGE)/usr/include"
+	# The front end is staged, not installed, and the .pc it writes names the
+	# paths it would have after installation: point them at the stage.  A sysroot
+	# would do the same to Guile's own flags, which name the interpreter this
+	# build uses.
+	sed -i 's|^libdir=.*|libdir=$(STAGE)/usr/lib|; \
+	        s|^includedir=.*|includedir=$(STAGE)/usr/include|' \
+		$(STAGE)/usr/lib/pkgconfig/guile-dbi.pc
+	cd guile-dbd-sqlite3 && PKG_CONFIG_PATH="$(STAGE)/usr/lib/pkgconfig" \
+		./configure --prefix=/usr
 
 override_dh_auto_build:
 	$(MAKE) -C guile-dbi
