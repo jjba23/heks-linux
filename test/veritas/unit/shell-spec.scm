@@ -65,39 +65,37 @@ stub @command{emacs} in front of the real path, or one with nothing in it."
       (lambda () (setenv "PATH" path)))))
 
 (define (package-cases)
-  (suite "The Editor Is The One A Window Comes From"
-    (test "Each Distribution Gets The Package It Calls A Windowed Emacs"
-      (assert-equal #:expect "emacs"
-        #:got (parameterize ((init-system 'runit)) (shell-emacs-package))
-        #:name "Void's emacs is the GTK build")
-      (assert-equal #:expect "emacs-gtk"
-        #:got (parameterize ((init-system 'systemd)) (shell-emacs-package))
-        #:name "Debian splits the builds, and emacs-nox would draw no window"))))
+  (suite "The Editor Is The One Built From Master"
+    (test "There Is One Editor, And It Is Not A Distribution Package"
+      ;; Everywhere else in this tree - both media's payloads, `maak
+      ;; install-emacs', the checklist's build item - the editor is GNU Emacs
+      ;; built from its own master branch: native compilation, tree-sitter and
+      ;; the pure GTK build are what the configuration is written for.  A machine
+      ;; with no editor therefore builds that one with the script the medium ran,
+      ;; rather than installing a release months behind it and leaving two
+      ;; editors on two machines of the same system.
+      (with-emacs #f
+        (lambda ()
+          (assert-true (plan-occurs? "heks-emacs-build build")
+            #:name "The plan runs the recipe the medium runs")
+          (assert-equal #:expect '()
+            #:got (filter (lambda (line)
+                            (or (contains? line "xbps-install")
+                              (contains? line "apt-get")))
+                          (plan-lines))
+            #:name "And no package manager is asked for an editor"))))
+    (test "A Machine That Has An Editor Keeps It"
+      ;; The build installs into /usr/local; a second editor beside it would be
+      ;; one the configuration was not written for.  The plan asks `command -v',
+      ;; so the editor a machine has is the editor it keeps.
+      (with-emacs #t
+        (lambda ()
+          (assert-equal #:expect 2
+            #:got (length (shell-install-plan))
+            #:name "Only the two configurations are left to install"))))))
 
 (define (plan-cases)
   (suite "The Plan Is What Gets Run"
-    (test "A Machine With No Editor Gets One, From Its Own Manager"
-      (with-emacs #f
-        (lambda ()
-          (parameterize ((init-system 'runit))
-            (assert-true (plan-occurs? "xbps-install -S --yes emacs")
-              #:name "Void installs its own emacs"))
-          (parameterize ((init-system 'systemd))
-            (assert-true (plan-occurs? "apt-get install")
-              #:name "Debian installs its own"))
-          (parameterize ((init-system 'systemd))
-            (assert-true (plan-occurs? "emacs-gtk")
-              #:name "With the package a window comes from")))))
-    (test "A Machine That Has An Editor Keeps It"
-      ;; The build from master installs into /usr/local and the distribution's
-      ;; copy would be a second editor behind it on PATH.  The plan asks
-      ;; `command -v', so the build is never shadowed.
-      (with-emacs #t
-        (lambda ()
-          (parameterize ((init-system 'runit))
-            (assert-equal #:expect 2
-              #:got (length (shell-install-plan))
-              #:name "Nothing installs a package over an editor that is there")))))
     (test "The Two Projects Run Their Own Tasks"
       (with-emacs #t
         (lambda ()
