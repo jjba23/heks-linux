@@ -567,6 +567,40 @@ be the thing that depends on it."
                      (not (niri-conf-occurs? "ssh-agent -D -a")))
         #:name "And it starts the agent, so the session should not"))
 
+    (test "The Session Says What It Is, And Tells D-Bus"
+      ;; `niri --session` froze the console on Void - the version and config
+      ;; lines on screen, nothing painted, the terminal unreachable (niri issue
+      ;; 2448) - so the session is plain `niri', and the three things the flag
+      ;; did are the session's:
+      ;;
+      ;; - the desktop and the session type are exported, because the portal
+      ;;   picks its `niri-portals.conf' by `XDG_CURRENT_DESKTOP' and a toolkit
+      ;;   asks `XDG_SESSION_TYPE' what it is drawing on;
+      ;; - the display and the sockets are imported into the D-Bus activation
+      ;;   environment, which is what the flag waited on a shell to do, and what
+      ;;   a dbus-activated service reads before it starts;
+      ;; - the bus itself is the wrapper's, which starts one for a machine that
+      ;;   has no user manager.
+      (assert-true (niri-conf-occurs? "XDG_CURRENT_DESKTOP \"niri\"")
+        #:name "The session should name the desktop it is")
+      (assert-true (niri-conf-occurs? "XDG_SESSION_TYPE \"wayland\"")
+        #:name "and what kind of session it is")
+      (let ((imported (string-append "dbus-update-activation-environment"
+                                     " WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP"
+                                     " XDG_SESSION_TYPE NIRI_SOCKET")))
+        (assert-true (niri-conf-occurs? imported)
+          #:name "The display and the sockets should reach D-Bus activation"))
+      (assert-true (niri-conf-occurs? "command -v dbus-update-activation-environment")
+        #:name "A machine without the program should import nothing and say nothing")
+      (assert-true (parameterize ((init-system 'systemd))
+                     (niri-conf-occurs? "dbus-update-activation-environment --systemd"))
+        #:name "Under systemd the user manager's environment is imported too")
+      ;; The interfaces themselves are the other half: niri exports its
+      ;; screencast, screensaver, screenshot, introspect and keyboard-monitor
+      ;; objects only in a `--session' instance, and this is not one any more.
+      (assert-true (niri-conf-occurs? "dbus-interfaces-in-non-session-instances")
+        #:name "So the D-Bus services a session exports should be asked for"))
+
     (test "A Command's Backslash Survives Into The KDL String"
       ;; `niri validate' rejects `\'` and reads `\n` as a newline, while the
       ;; session's own commands quote with shell syntax: the agent's

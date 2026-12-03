@@ -49,8 +49,12 @@ the build finishes, beside the path of the artefact it belongs to.
   =/etc/tuigreet/config.toml=.  The prompt is text on a virtual terminal, so
   logging in needs no GPU, no EGL, no compositor and no toolkit: a machine
   whose graphics nothing drives is still a machine somebody can log into.  It
-  is keyboard-only, and it starts =niri --session=, because Void's init is
-  runit.  It shows the clock, a battery on the machines that have one, and the
+  is keyboard-only, and it starts =niri= as it is, because Void's init is runit
+  and because =niri --session= - the flag niri documents for that case - freezes
+  a Void console at its version and config lines (niri issue 2448).  What the
+  flag did, the session does: =heks-session= starts a session bus, and the
+  generated config exports the desktop and imports the display into D-Bus.  It
+  shows the clock, a battery on the machines that have one, and the
   last name typed - with one asterisk per keystroke of the password - and it is
   drawn in the same green ink on a dark screen as the wizards.  =greetd= owns
   the first console, so Void's getty for it is stopped; the gettys on the others
@@ -190,7 +194,7 @@ before anything is downloaded:
 | =root/etc/plymouth/plymouthd.conf= | which theme the daemon draws                     |
 | =root/etc/sv/plymouth-quit/run= | the service that ends the splash                     |
 | =root/etc/sv/agetty-tty1/down= | parks the getty on the console greetd takes        |
-| =root/usr/share/wayland-sessions/heks-niri.desktop= | the tiling session, started with =niri --session= |
+| =root/usr/share/wayland-sessions/heks-niri.desktop= | the tiling session, started with =niri= |
 | =root/usr/share/wayland-sessions/heks-labwc.desktop= | the floating session, started with =labwc= |
 | =root/etc/runit/core-services/12-heks-sessions.sh= | leaves the prompt one entry per session |
 | =root/etc/sysctl.d/60-heks-console.conf= | the console loglevel: errors and worse only |

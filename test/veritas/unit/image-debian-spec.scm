@@ -182,7 +182,7 @@
                                         greeter-session-wrapper))
           #:name "The session list is the tree's, on a system path")
         (assert-true (contains? (described niri)
-                                (format #f "Exec=~a niri --session"
+                                (format #f "Exec=~a niri"
                                         greeter-session-wrapper))
           #:name "Niri is offered, greyed out until a machine builds it")))
     (test "The Quickstart Says What To Do Next"

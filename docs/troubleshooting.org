@@ -126,12 +126,38 @@ the screen comes back to the prompt.
 
 #+begin_src shell
 niri validate
-niri --session
+niri
 #+end_src
 
 3. If the compositor starts and the desktop is empty, the failure is a surface
    rather than the session: run ~maak doctor~ from the terminal inside Niri, then
    ~maak home-reconfigure~ to re-render everything.
+
+** The session prints two lines and stops
+
+Niri says its version and the path of the config it read, and then nothing: no
+desktop, no keyboard, and the console cannot be switched back to.
+
+That is =niri --session= on Void, and the flag is the whole of it (niri issue
+2448).  It is not the config - a config Niri rejects is a line of its own, and
+the compositor still starts - and not the seat either: plain =niri= on the same
+machine, from the same prompt, logs in.  A machine installed before this tree
+knew that still has the flag in two files, and both have to go:
+
+#+begin_src shell
+sudo sed -i 's/ niri --session/ niri/' /usr/share/wayland-sessions/heks-niri.desktop
+grep Exec /usr/share/wayland-sessions/heks-niri.desktop
+#+end_src
+
+The session bus, the environment a D-Bus-activated service reads and the name the
+desktop gives itself were the flag's work; =heks-session= and the generated
+~config.kdl~ do them now.  On a machine installed before that, both files have
+the older shape, and two tasks rewrite them:
+
+#+begin_src shell
+maak install-image-tools    # heks-session, with the session bus
+maak install-niri           # config.kdl, with the desktop's own environment
+#+end_src
 
 A hand-edited ~config.kdl~ is the most common cause by a wide margin: Niri's
 validator is the only thing that knows what KDL it accepts, and a config it

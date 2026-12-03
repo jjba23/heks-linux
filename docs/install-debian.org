@@ -330,7 +330,7 @@ install brought:
 #+end_src
 
 Check: ~systemctl is-enabled greetd~ says ~enabled~, ~grep Exec
-/usr/share/wayland-sessions/heks-niri.desktop~ prints ~Exec=niri --session~, and
+/usr/share/wayland-sessions/heks-niri.desktop~ prints ~Exec=niri~, and
 ~grep user /etc/greetd/config.toml~ says =_greetd=.
 
 * 12. The four things that make a session a desktop

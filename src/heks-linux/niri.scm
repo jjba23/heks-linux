@@ -13,6 +13,7 @@
   #:use-module (heks-linux palette-picker)
   #:use-module (heks-linux wallpaper)
   #:use-module (heks-linux prelude)
+  #:use-module (heks-linux services)
   #:use-module (heks-linux session)
   #:use-module (heks-linux user-settings)
   #:use-module (scriba scriba)
@@ -66,7 +67,8 @@
                         niri-window-notify-filename
                         niri-window-notify-command
                         niri-window-notify-script
-                        niri-focus-policy
+                        niri-environment-import-command
+                        niri-debug-config
                         niri-fullscreen-apps
                         niri-maximized-apps
                         niri-floating-apps
@@ -901,6 +903,31 @@ is the session and not the machine that gets one watcher."
           (niri-script-dir)
           (niri-window-notify-filename)))
 
+(define (niri-environment-import-command)
+  "Return the command that hands D-Bus the environment of the session.
+
+It is what @code{niri --session} does itself, through a shell it waits on, and
+the session is started without that flag because the flag freezes a Void console
+(see @code{(heks-linux greeter)}).  @code{WAYLAND_DISPLAY} and the two sockets
+are set by niri in the environment of every program it starts, so a line in the
+startup list can read them - and it has to, because a service started by D-Bus
+activation does not inherit the environment of the session: it is started by the
+bus, out of the activation environment, and a portal host that cannot find the
+display is a screenshot dialog that never appears.
+
+@code{--systemd} is added when a user manager is the one starting services, so
+the import lands in the environment that manager hands them; requesting it on a
+machine without systemd is not asked of one."
+  (session-installed-command
+   (string-join
+    (append (list "dbus-update-activation-environment")
+            (if (eq? 'user-manager (user-service-manager))
+              (list "--systemd")
+              '())
+            (list "WAYLAND_DISPLAY" "DISPLAY" "XDG_CURRENT_DESKTOP"
+                  "XDG_SESSION_TYPE" "NIRI_SOCKET"))
+    " ")))
+
 (define* (niri-startup-programs #:key (palette (niri-palette))
                                 (sans-font (niri-sans-font))
                                 (mono-font (niri-mono-font))
@@ -909,9 +936,14 @@ is the session and not the machine that gets one watcher."
 
 The desktop's own programs are @code{(heks-linux session)}'s list, shared with
 the LabWC session; what Niri adds is the watcher for windows that open behind the
-focused one, because it reads Niri's own event stream.  @var{extra-startups}
-still comes first, so a machine's additions run before the desktop starts."
+focused one, because it reads Niri's own event stream, and the import of the
+session's environment into the D-Bus activation environment, which only a
+compositor with a D-Bus interface can arrange.  @var{extra-startups} still comes
+first, so a machine's additions run before the desktop starts."
   (append extra-startups
+          ;; First, so a service that a later entry starts by D-Bus activation
+          ;; has the display to draw on by the time it is asked for.
+          (list (niri-environment-import-command))
           (session-startup-programs)
           ;; A stacking session has no event stream to read: this one is Niri's.
           (if (niri-steal-focus?)
@@ -930,25 +962,32 @@ still comes first, so a machine's additions run before the desktop starts."
                                            #:extra-startups extra-startups))
                "\n"))
 
-(define* (niri-focus-policy)
-  "Return the @code{debug} block that keeps new windows from stealing the focus.
+(define* (niri-debug-config)
+  "Return the @code{debug} block this desktop asks for.
 
-Niri's default is a heuristic auto-focus, which is what this desktop does and
-what @code{niri-steal-focus?} true means: a window that maps while something is
-being typed into takes the keyboard with it.
-@code{strict-new-window-focus-policy} turns the heuristic off: only a window that
-activates itself with a valid xdg-activation token is focused, which is what a
-window launched from a keybinding or from the launcher does - niri hands a
-spawned command its token.  A window that merely turned up opens behind what is
-focused, and @code{heks-window-notify} announces it.
+Two options, one block: niri reads a config field once, so a second @code{debug}
+block would be a file it refuses.
 
-Nothing is emitted when @code{niri-steal-focus?} is true: niri's own default is
-then the answer, and a debug option saying \"use the default\" is one more line
-of the generated file to read."
-  (if (niri-steal-focus?)
-    '()
-    (list (rul 'debug
-               (dec 'strict-new-window-focus-policy #t)))))
+@code{dbus-interfaces-in-non-session-instances} is not a debugging choice here.
+Niri exports the objects a session is expected to carry - the screencast a portal
+host asks for, the screensaver, the screenshot, the introspect interface and the
+a11y keyboard monitor - only when it is started with @code{--session}, and this
+session is not (see @code{(heks-linux greeter)}).  The option is how a session
+that is one says so anyway.
+
+@code{strict-new-window-focus-policy} turns the default heuristic auto-focus off:
+only a window that activates itself with a valid xdg-activation token is focused,
+which is what a window launched from a keybinding or from the launcher does -
+niri hands a spawned command its token.  A window that merely turned up opens
+behind what is focused, and @code{heks-window-notify} announces it.  Nothing is
+emitted for it when @code{niri-steal-focus?} is true: niri's own default is then
+the answer, and a debug option saying \"use the default\" is one more line of the
+generated file to read."
+  (list (apply rul 'debug
+               (append (list (dec 'dbus-interfaces-in-non-session-instances #t))
+                       (if (niri-steal-focus?)
+                         '()
+                         (list (dec 'strict-new-window-focus-policy #t)))))))
 
 (define* (niri-blur-rules)
   "Return the list of KDL @code{window-rule} nodes that turn on background blur
@@ -1285,8 +1324,15 @@ gets a configuration without those rules instead of one with dead matches.
                      (serialize-bindings (niri-bindings))))
           ;; The variables every session exports, not only this compositor's:
           ;; on runit that is the agent's socket, because there is no user
-          ;; manager to read environment.d.
-          (let ((variables (session-environment)))
+          ;; manager to read environment.d.  The desktop names itself first:
+          ;; `niri --session' sets these two in its own environment, and the
+          ;; session is started without that flag (see (heks-linux greeter)), so
+          ;; they are written here, where every program niri starts inherits
+          ;; them - a portal picks its @file{niri-portals.conf} by the first one,
+          ;; and a toolkit asks the second what it is drawing on.
+          (let ((variables (append (list (cons "XDG_CURRENT_DESKTOP" "niri")
+                                         (cons "XDG_SESSION_TYPE" "wayland"))
+                                   (session-environment))))
             (if (null? variables)
               '()
               (list (rul 'environment
@@ -1294,7 +1340,7 @@ gets a configuration without those rules instead of one with dead matches.
                                 (dec (string->symbol (car variable))
                                      (cdr variable)))
                               variables)))))
-          (niri-focus-policy)
+          (niri-debug-config)
           (niri-blur-rules)
           (niri-layer-rules)
           ;; Which application a window is, said once per application: whether

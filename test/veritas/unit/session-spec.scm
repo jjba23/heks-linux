@@ -235,6 +235,26 @@ login that prints a shell error instead of a greeting."
           #:got (assoc-ref (session-environment) "PATH")
           #:name "The compositor's own environment does not replace that PATH")))
 
+    (test "The Session Runs On A Session Bus Of Its Own"
+      ;; Void has no user manager and nothing on it starts a session bus, so
+      ;; `dbus-update-activation-environment' has no bus to import the display
+      ;; into and every program that is started by D-Bus activation - a portal
+      ;; host, the keyring - has none to be started on.  The wrapper starts one
+      ;; for the session, and leaves a bus that is already there alone: on
+      ;; systemd the user manager's bus is the session's.
+      (let ((wrapper (session-wrapper-script)))
+        (assert-true (not (eq? #f (string-contains wrapper
+                                                   "dbus-run-session -- \"$@\"")))
+          #:name "The bus is started around the session, under the same wrapper")
+        (assert-true (not (eq? #f (string-contains wrapper
+                                                   "DBUS_SESSION_BUS_ADDRESS")))
+          #:name "A session that already has a bus keeps it")
+        (assert-true (not (eq? #f (string-contains wrapper
+                                                   "XDG_RUNTIME_DIR:-/nonexistent}/bus")))
+          #:name "And so does one whose bus is the socket a user manager listens on")
+        (assert-true (not (eq? #f (string-contains wrapper "command -v dbus-run-session")))
+          #:name "And a machine without the program starts no bus rather than no session")))
+
     (test "The Floating Session's Bar Carries The Window List"
       ;; The bar is one program and two files: the tiling session has a dock, so
       ;; a window list in the middle of its bar is the same windows twice.

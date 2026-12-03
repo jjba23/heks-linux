@@ -32,10 +32,20 @@
 ;; login, with a shell, on a machine whose session will not start.  That is not
 ;; a second display manager; it is the getty Void installed.
 ;;
-;; The session behind the prompt is @command{niri --session}, not
-;; @command{niri-session}: the latter is a systemd wrapper, and Void has runit.
-;; @code{niri --session} is what niri documents for a session manager that is
-;; not systemd, and it is what a display manager on Void launches.
+;; The session behind the prompt is @command{niri}, not @command{niri-session}
+;; and not @command{niri --session}.  @command{niri-session} is the wrapper for
+;; systemd and dinit, and Void runs runit.  The flag niri documents for what is
+;; left - @code{--session}, which imports the environment and starts niri's
+;; D-Bus services itself - stops on Void after its version and config lines:
+;; nothing is painted, the console keeps the last thing it printed and cannot be
+;; reached again (niri issue 2448, reported twice on Void with greetd and
+;; tuigreet).  Plain @command{niri} starts and logs in on the same machine.
+;;
+;; So the three things the flag does are the session's here, where a machine can
+;; see them: @file{heks-session} starts a session bus for a machine that has no
+;; user manager to start one, and the generated config exports the desktop and
+;; the session type and imports the display into the D-Bus activation
+;; environment.
 ;;
 ;; Two files are rendered here.  @file{/etc/greetd/config.toml} is which
 ;; program runs and where; @file{/etc/tuigreet/config.toml} is what it looks
@@ -94,9 +104,14 @@
 ;; is a shell script that looks for a service manager to hand the session to -
 ;; with neither of the two it knows, it prints "No systemd or dinit detected,
 ;; please use niri --session instead" and exits.  A session picked from the
-;; prompt would end where it started.  @code{niri --session} is niri's own flag
-;; for exactly this case: it imports the environment and starts niri's D-Bus
-;; services itself.
+;; prompt would end where it started.
+;;
+;; The flag that message names is not the answer on Void either: with
+;; @code{--session} niri stops after its version and config lines and holds the
+;; console, while the same machine starts plain @command{niri} and logs in (niri
+;; issue 2448).  What the flag is for is the session's now - the bus in
+;; @code{session-wrapper-script}, the environment in the generated config - so
+;; the command here is the compositor and nothing in front of it.
 ;;
 ;; Both commands are this tree's session wrapper: it puts the account's own
 ;; programs on the PATH and then hands the compositor its arguments, which is the
@@ -106,7 +121,7 @@
   "/usr/local/bin/heks-session")
 
 (define greeter-sessions
-  `(("Heks Niri" ,(format #f "~a niri --session" greeter-session-wrapper)
+  `(("Heks Niri" ,(format #f "~a niri" greeter-session-wrapper)
      "niri" "The scrollable tiling session")
     ("Heks LabWC" ,(format #f "~a labwc" greeter-session-wrapper)
      "labwc" "The floating session")))

@@ -362,21 +362,34 @@ presence check looks at its first word."
 (define (session-wrapper-script)
   "Return the wrapper a session is started through.
 
-It exists for one line: the @env{PATH}.  Every program this tree generates for
-the account lives in @file{~/.local/bin} - the capture stack, the palette picker,
-the dconf writers, the bar's menus, the window watcher - and the bindings, the
-menus and the bar name them by the bare name.  @file{~/.config/environment.d}
-puts that directory on the @env{PATH} where a user manager reads it, and Void has
-none, so the session itself has to.
+It exists for two lines: the @env{PATH}, and the session bus.  Every program this
+tree generates for the account lives in @file{~/.local/bin} - the capture stack,
+the palette picker, the dconf writers, the bar's menus, the window watcher - and
+the bindings, the menus and the bar name them by the bare name.
+@file{~/.config/environment.d} puts that directory on the @env{PATH} where a user
+manager reads it, and Void has none, so the session itself has to.
 
-The wrapper rather than a value in the compositor's own environment block,
-because a compositor's @code{environment} is a list of literals: writing the
-whole @env{PATH} there would replace the one the session was handed, and a
-machine whose store puts its own tools on the @env{PATH} - a guix or nix profile,
-a toolchain somebody exported - would lose them the moment they logged in.  This
-prepends two directories to whatever @env{PATH} it inherited and leaves the rest
-alone, and it is a shell, where @code{$PATH} is still a variable rather than a
-string somebody typed.
+The bus is there for the same reason.  systemd starts a user bus as part of
+starting a user; runit starts nothing of the sort, so on Void a session handed to
+greetd has no session bus at all: every program started by D-Bus activation - a
+portal host, the keyring - has none to be started on, and
+@command{dbus-update-activation-environment}, which is how the session tells D-Bus
+where the display is, answers that it cannot connect.  @command{dbus-run-session}
+starts one and ends it with the session, and it is only started when there is no
+bus to be found: the address, or the socket a user manager's bus listens on.
+Both are checked because a systemd session often leaves the address unset and
+lets every client default to @file{$XDG_RUNTIME_DIR/bus} - and a second bus under
+that one would leave the session's D-Bus clients, the portal among them, talking
+to a bus their managers are not on.
+
+Both are why this is a wrapper and not a value in the compositor's own
+environment block: a compositor's @code{environment} is a list of literals, so
+writing the whole @env{PATH} there would replace the one the session was handed,
+and a machine whose store puts its own tools on the @env{PATH} - a guix or nix
+profile, a toolchain somebody exported - would lose them the moment they logged
+in.  This prepends two directories to whatever @env{PATH} it inherited and leaves
+the rest alone, and it is a shell, where @code{$PATH} is still a variable rather
+than a string somebody typed.
 
 @code{~/.cargo/bin} is beside @file{.local/bin} because a program installed with
 @command{cargo install} lands in the second directory, which is the same pairing
@@ -390,9 +403,18 @@ string somebody typed.
 # own programs on the PATH and hands the compositor the arguments it was given.
 # It prepends and does not replace, so a PATH the session already had - a store's
 # profile, a toolchain somebody exported - is still there inside the session.
+#
+# The session also gets a D-Bus session bus when it does not have one, because
+# runit starts none and a session without one has no portals.
 
 PATH=\"$HOME/.local/bin:$HOME/.cargo/bin:$PATH\"
 export PATH
+
+if [ -z \"${DBUS_SESSION_BUS_ADDRESS:-}\" ] \\
+   && [ ! -S \"${XDG_RUNTIME_DIR:-/nonexistent}/bus\" ] \\
+   && command -v dbus-run-session >/dev/null 2>&1; then
+    exec dbus-run-session -- \"$@\"
+fi
 
 exec \"$@\"
 ")

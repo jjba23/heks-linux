@@ -1,6 +1,6 @@
 flowchart LR
   q1{"session up?"}
-  q1 -- "no" --> a1["Ctrl+Alt+F4<br/>niri validate<br/>niri --session"]
+  q1 -- "no" --> a1["Ctrl+Alt+F4<br/>niri validate<br/>niri"]
   q1 -- "yes" --> q2{"program or file?"}
   q2 -- "a program" --> b1["maak doctor<br/>the surface, its program<br/>and its package"]
   q2 -- "a file" --> q3{"matches the tree?"}

@@ -19,6 +19,7 @@
   #:use-module (veritas veritas)
   #:use-module (heks-linux greeter)
   #:use-module (ice-9 format)
+  #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-13)
   #:export (spec))
 
@@ -33,7 +34,7 @@
         #:got greeter-packages
         #:name "No compositor and no toolkit: a machine without a GPU can still be logged into"))
     (test "Greetd Starts The Terminal Prompt On The Session"
-      (assert-equal #:expect (format #f "tuigreet --cmd \"~a niri --session\""
+      (assert-equal #:expect (format #f "tuigreet --cmd \"~a niri\""
                                      greeter-session-wrapper)
         #:got (greeter-command)
         #:name "The session is passed as one argument, so a name with a space stays one name"))))
@@ -148,7 +149,7 @@
       ;; tuigreet passes the session to itself as one argument, and the inner
       ;; quotes have to survive TOML's own escaping or greetd runs a different
       ;; command from the one this module rendered.
-      (let ((expected (format #f "command = \"tuigreet --cmd \\\"~a niri --session\\\"\""
+      (let ((expected (format #f "command = \"tuigreet --cmd \\\"~a niri\\\"\""
                               greeter-session-wrapper)))
         (assert-true (contains? (greetd-config) expected)
           #:name "The escaped quotes are in the file greetd reads")))))
@@ -171,8 +172,16 @@
       ;; service manager to hand the session to: with neither of the two it
       ;; knows it prints "No systemd or dinit detected, please use niri
       ;; --session instead" and exits, so a session picked from the prompt would
-      ;; end where it started.  `niri --session' is niri's flag for exactly this
-      ;; case, and it is what greetd's own command uses.
+      ;; end where it started.
+      ;;
+      ;; The flag it names is not the answer either, on the machine this tree
+      ;; renders for: `niri --session' freezes the console on Void - the version
+      ;; and config lines stay on screen, the keyboard is held by a compositor
+      ;; that never painted, and the terminal cannot be reached again (niri
+      ;; issue 2448, reported on Void with greetd and tuigreet, twice).  Plain
+      ;; `niri' on the same machine starts and logs in.  What the flag did is the
+      ;; session's now: the bus in `heks-session' and the desktop's own
+      ;; environment in the generated config.
       (let ((entries (greeter-session-entries)))
         (assert-equal #:expect '("heks-niri.desktop" "heks-labwc.desktop")
           #:got (map car entries)
@@ -186,13 +195,19 @@
                       #:name (format #f "~a can be greyed out when its compositor is missing" (car entry))))
                   entries)
         (assert-true (contains? (assoc-ref entries "heks-niri.desktop")
-                                (format #f "Exec=~a niri --session"
+                                (format #f "Exec=~a niri"
                                         greeter-session-wrapper))
-          #:name "Niri is started through the wrapper, and imports the environment")
+          #:name "Niri is started through the wrapper, with no flag in front of it")
         (assert-true (contains? (assoc-ref entries "heks-labwc.desktop")
                                 (format #f "Exec=~a labwc"
                                         greeter-session-wrapper))
-          #:name "LabWC is the compositor itself, behind the same wrapper")))
+          #:name "LabWC is the compositor itself, behind the same wrapper")
+        (assert-equal #:expect 0
+          #:got (count (lambda (session)
+                         (not (eq? #f (string-contains (cadr session)
+                                                       "--session"))))
+                       greeter-sessions)
+          #:name "No session carries --session, which freezes a Void console")))
     (test "The Entry Lives Where A Prompt Reads It"
       ;; tuigreet runs as the greeter's account, with a home under /var/lib, so
       ;; an entry in a person's ~/.local/share is an entry no prompt can see.
