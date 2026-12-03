@@ -1252,6 +1252,23 @@ ask_identity")))
                                            "etc/runit/core-services/50-heks-firstboot.sh"))
         #:name "An install that finished the desktop leaves none: nothing to finish"))
 
+    (test "The Retry Asks The Network The Way The Wizard Did"
+      ;; The retry asked one question - `ping 1.1.1.1' - and ping is the one
+      ;; probe a network can refuse while the machine is online: a hotel, a
+      ;; campus, an ISP that filters ICMP.  On such a network every boot waited
+      ;; ten minutes and gave up, so the machine kept the home the medium carried
+      ;; and none of the stores, the tooling or the extras - a desktop that looks
+      ;; installed and is not.
+      (let ((firstboot (installed-file 'uefi
+                                       "etc/runit/core-services/50-heks-firstboot.sh"
+                                       #:offline? #t)))
+        (assert-true (contains? firstboot "nmcli -t -f STATE general")
+          #:name "NetworkManager is asked first, as the wizard asks it")
+        (assert-true (contains? firstboot "curl -fsS")
+          #:name "An HTTPS request answers where ICMP is filtered")
+        (assert-true (contains? firstboot "if online; then")
+          #:name "And the retry asks that one question, not a ping")))
+
     (test "The Account Administers The Machine When That Is The Answer"
       ;; wheel and sudoers' %wheel rule are two halves of one permission, so the
       ;; answer writes both or neither.  The rule is a drop-in in sudoers' own

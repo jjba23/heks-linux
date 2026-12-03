@@ -1698,13 +1698,13 @@ disk is written; without a network they are skipped, and:
     maak install-vm-guest
 installs them later.\" \\
         yes 'Yes: install them' \\
-        no 'No: leave this machine bare')\" || die 'cancelled'
+        no 'No: leave this machine bare')\" || cancel
     guest=\"$choice\"
     log \"this machine is a $name guest: guest tools $guest\"
 }
 
 ask_summary() {
-    local network_note='' target_line guest_line
+    local network_note='' target_line guest_line choice
     screen 'The plan'
     if ! network_ready; then
         network_note='
@@ -2213,9 +2213,10 @@ if [ \"$desktop_ready\" = 0 ]; then
     # NetworkManager is starting around now.  Ten minutes is a generous wait for
     # a connection that autoconnects, and the difference between an hour of
     # failing downloads and one that works.
+<network_ready>
     tries=0
     while [ \"$tries\" -lt 60 ]; do
-        if ping -c1 -W2 1.1.1.1 >/dev/null 2>&1; then
+        if online; then
             exec /usr/local/bin/heks-setup \"$account\"
         fi
         sleep 10
@@ -2426,6 +2427,10 @@ the layout names it prints are the plan's, not a sentence that says
                 ;; The wizard reads the hypervisor the way the task does; both
                 ;; come from (heks-linux virtual-machine)'s tables.
                 (cons 'vm_detection (virtual-machine-shell-detection))
+                ;; The first boot's retry asks the network the way the wizard
+                ;; asks it: one function, so a medium that could not finish the
+                ;; desktop does not give up on a machine that is online.
+                (cons 'network_ready (image-network-ready-shell))
                 (cons 'clone_commands (installer-clone-commands))
                 (cons 'theme (format #f "~a/~a" (image-share-dir)
                                      (image-dialog-theme-filename)))

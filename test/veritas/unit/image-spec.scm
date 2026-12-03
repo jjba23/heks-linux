@@ -785,6 +785,18 @@ it.  These cases follow the work to its new home rather than dropping it."
           ;; way to reach the stores.
           (assert-true (contains? setup "no network: guix and nix arrive over it")
             #:name "A machine with no network is told so in one sentence")
+          ;; And it asks that question the way the wizard does.  Ping used to be
+          ;; the only probe here, and ping is what a hotel, a campus or an ISP
+          ;; that filters ICMP refuses while the machine is online: the setup
+          ;; died at this phase on such a network, so the stores, the tooling and
+          ;; the render were skipped and the machine kept the home the medium
+          ;; carried - a desktop that looks installed and has nothing in it.
+          (assert-true (contains? setup "nmcli -t -f STATE general")
+            #:name "The connection NetworkManager made is the first answer")
+          (assert-true (contains? setup "curl -fsS")
+            #:name "An HTTPS request answers where ICMP is filtered")
+          (assert-true (contains? setup "online || die 'no network")
+            #:name "And the decision is one question, not one ping")
           ;; The medium carries the home this tree rendered at build time, and
           ;; this is where an installed machine gets it: before the network
           ;; phase, because that phase is where a machine with no network stops,

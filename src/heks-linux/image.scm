@@ -2522,6 +2522,40 @@ fi"
         (image-checkouts))
    "\n"))
 
+(define (image-network-ready-shell)
+  "Return the shell that answers whether this machine is online, as a function.
+
+Three probes, and the order is the answer.  NetworkManager first, because the
+manager that made the connection knows it has one even on a network that drops
+ICMP.  Then an HTTPS request to a resolver's own address, which no DNS failure
+and no captive portal's redirect can turn into a false yes, and which is the test
+a filtered-ICMP network passes.  `ping' last, for the connection something else
+brought up.
+
+Ping alone was the bug this replaces: `heks-setup' asked it at its first phase
+and stopped there on a network that filters ICMP - a hotel, a campus, an ISP -
+so the two stores, the tooling and the render were skipped and the machine kept
+the home the medium carried.  What is left behind looks installed and has
+nothing in it, which is a harder thing to read than a failed install.
+
+A machine with none of the three programs is given the benefit of the doubt:
+skipping the stores is not a thing to do to a machine that could have fetched
+them."
+  "online() {
+    # NetworkManager knows whether the connection it made is up.
+    command -v nmcli >/dev/null 2>&1 \\
+        && [ \"$(nmcli -t -f STATE general 2>/dev/null)\" = connected ] \\
+        && return 0
+    # An address rather than a name: this asks whether the network carries
+    # packets, not whether DNS answers, and a resolver keeps its own HTTPS door.
+    command -v curl >/dev/null 2>&1 \\
+        && curl -fsS --max-time 5 -o /dev/null https://1.1.1.1 >/dev/null 2>&1 \\
+        && return 0
+    # And the oldest question last, which is the one a filtered network lies to.
+    command -v ping >/dev/null 2>&1 || return 0
+    ping -c1 -W2 1.1.1.1 >/dev/null 2>&1
+}")
+
 (define (image-setup-script)
   "Return heks-setup: the stores, and the desktop, on the machine that will use them.
 
@@ -2588,10 +2622,10 @@ phase 'the network'
 # Both stores arrive over it, and this machine may well have been installed
 # without one: the installer runs this phase when the network is there and says
 # so when it is not, and a person runs it by hand later.  Asking first is what
-# turns ten minutes of failing downloads into one sentence.
-if command -v ping >/dev/null 2>&1 && ! ping -c1 -W2 1.1.1.1 >/dev/null 2>&1; then
-    die 'no network: guix and nix arrive over it - connect this machine, then run heks-setup again'
-fi
+# turns ten minutes of failing downloads into one sentence - and asking it the
+# way the wizard asks it is what keeps this phase off a working network that
+# filters ICMP.
+online || die 'no network: guix and nix arrive over it - connect this machine, then run heks-setup again'
 
 phase 'what the stores need'
 # Guix's installer builds as an unprivileged user through newuidmap and
