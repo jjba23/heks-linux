@@ -16,21 +16,21 @@
 [[file:logo.svg]]
 
 #+begin_quote
-*A heks is a witch.* Not the kind that hides her work: the kind that writes it
-down. Heks GNU/Linux is her grimoire — one small library of
-[[https://www.gnu.org/software/guile/][Guile Scheme]] modules that renders every
-file a desktop actually reads, from [[https://github.com/YaLTeR/niri][Niri]]'s
-tiling or [[https://labwc.github.io/][LabWC]]'s floating, to the ink on the bar.
+Not the kind of witch that hides her work but the kind that writes it
+down, declaratively.
+
+Heks GNU/Linux is her grimoire — a library of Lisp, s-expressions,  [[https://www.gnu.org/software/guile/][Guile Scheme]] modules that render every
+file a desktop actually reads, installers, automation, and more.
+
+From [[https://github.com/YaLTeR/niri][Niri]]'s tiling or [[https://labwc.github.io/][LabWC]]'s floating, to the ink on the bar, all the settings around it, all the packaging of useful programs pinned and declared reproducibly.
+
 No incantation you have to remember, no state you cannot read back.
 
-You change a parameter, the system is re-derived, and the same spell
+You *change a parameter, the system is re-derived as if it were magic*, and the same /spell/
 gives the same desktop on the next machine.
 
-It stands on *[[https://voidlinux.org/][Void]]* and
-*[[https://www.debian.org/][Debian]]*. Heks as in the witch, as in the magical
-one, the one who can bend the digital world with
-[[https://en.wikipedia.org/wiki/Lisp_(programming_language)][Lisp]]. The void is
-the ground she draws it on.
+It stands on *[[https://voidlinux.org/][Void]]* and *[[https://www.debian.org/][Debian]]*. Heks as in the witch, as in the magical
+one, the one who can bend the digital world with [[https://en.wikipedia.org/wiki/Lisp_(programming_language)][Lisp]]. The void is the ground she draws it on.
 #+end_quote
 
 *Heks is a Lisp program.* Every file the desktop reads — the compositor's
