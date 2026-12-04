@@ -160,8 +160,20 @@ scratch directory, so nothing outside it is written to."
                           (find-bash)
                           script mode dir answers)))
            (output (get-string-all port))
-           (status (close-pipe port)))
-      (cons (status:exit-val status) output))))
+           (status (close-pipe port))
+           (code (status:exit-val status)))
+      ;; A run that was meant to finish and did not says why here: the cases
+      ;; above read the output for their assertions, and a red pipeline with no
+      ;; sentence of the install's in it is a red pipeline somebody has to
+      ;; reproduce by hand.
+      (when (and (not (zero? code))
+              (string=? case-name "")
+              (not payload-broken?) (not no-kernel?) (not no-password?)
+              (not mounted) (not disk-size))
+        (format (current-error-port)
+                "~%heks-install: the fake install of ~a (~a) exited ~a.  Its record:~%~a~%"
+                mode layout code output))
+      (cons code output))))
 
 (define (firmware-entries-of mode)
   "Return the firmware entries the fake machine would keep after MODE's install.
