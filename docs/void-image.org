@@ -129,6 +129,14 @@ the build finishes, beside the path of the artefact it belongs to.
 - *The desktop's programs*: Bálkr, gagn, Gná, hittir, kveld, loka, Skýla,
   vindauga, Lambdock are packages this repository builds, and the image
   installs them; no Void repository carries them and no store is involved.
+- *The store*: GNU Guix, installed by the build from the project's own installer
+  and packed with the system, so =guix= answers on the installed machine's first
+  boot instead of after an hour of downloads.  Void packages nothing of Guix and
+  Debian packages a copy this tree does not use: the binary installation is the
+  one upstream publishes, and the daemon's runit service is this tree's because
+  the installer knows every init but this one.  What the medium does not carry is
+  the *pin* - =guix pull= of the channels this tree is tested against, which
+  =heks-setup= fetches on the machine.
 - *The projects*, cloned into =~/Hacking= at the branches the image was
   built from.
 - *Nothing left to guess*: the last phase of the build asks whether every path
@@ -240,8 +248,9 @@ shipped before those packages existed.
 =maak image= preflights for void-mklive, for about 25 GB free and for work a
 killed build may have left mounted, then builds.  It is not quick: a few hundred
 packages are fetched and both artefacts are compressed, so it wants the machine
-for a while and the disk for a small distribution.  The desktop's stores are not
-part of it - =heks-setup= installs those on the machine that keeps them.
+for a while and the disk for a small distribution.  The store is part of it and
+the store's pin is not: the build runs Guix's installer, and the channels this
+tree is tested against are the machine's own.
 
 The package install is asked twice, because a Void repository publishes its
 packages before the index that names them.  For the minutes in between, the index
@@ -535,11 +544,20 @@ the machine - different tools, different directories, a mount namespace each:
 `maak images` starts them both in one root shell, so the hour each spends
 compiling Emacs is one hour rather than two.
 
-The two stores are *not* built here: that is =heks-setup=, on the installed
-machine, and it is where the desktop is rendered.  Nix comes from its Void
-package and its own service; Guix comes from its upstream installer, which does
-not know runit, so the setup writes =/etc/sv/guix-daemon/run= itself.  Starting
-them is the one thing the setup and runit both do, so the setup asks runit first
+The store is built here and its pin is not.  Guix has no package on any of the
+three distributions, so the build runs the project's own installer inside the
+chroot - the same block `heks-setup` runs - and the medium carries the binary
+installation it leaves: `/gnu/store`, the build users, the build farms' keys, and
+`/usr/local/bin/guix`, which is the file that makes the command answer for every
+account on the machine's first boot.  The installer recognises four init systems
+and none of them is Void's, so it answers `unsupported init system` and installs
+anyway: the daemon's service is this tree's, `image-store-enable-lines` writes
+`/etc/sv/guix-daemon/run` and links it.  What the build does *not* do is
+`guix pull` the pinned channels - several gigabytes, and the machine's own, which
+is what `heks-setup` fetches on the first boot that has a network.
+
+Nix comes from its Void package and its own service.  Starting the daemons is the
+one thing the setup and runit both do, so the setup asks runit first
 - and only on the machine itself, which it tells apart from the installer's
 chroot by comparing the inode of =/= with the one behind =/proc/1/root=: inside
 the chroot the supervisor under =/run= belongs to the medium, and a daemon

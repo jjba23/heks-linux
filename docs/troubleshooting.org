@@ -44,11 +44,12 @@ The last question, and what to do when the answer is still not right:
 ** The first boot is building things, and the machine is busy
 
 A machine installed with no network has no desktop yet: the install skipped the
-stores and the render, and left a stage 1 script to finish the job.  The first
-boot that has a connection waits ten minutes for it, then runs =heks-setup= in
-the background - guix and nix come down, and the shell, the dock and every
+pin and the render, and left a stage 1 script to finish the job.  The first boot
+that has a connection waits ten minutes for it, then runs =heks-setup= in the
+background - the pinned channels come down, and the shell, the dock and every
 configuration file are built, which is an hour on a laptop and a few gigabytes
-of downloads.
+of downloads.  The store itself is on the medium, so =guix= answers even before
+that runs.
 
 That is expected, and it is visible rather than mysterious:
 

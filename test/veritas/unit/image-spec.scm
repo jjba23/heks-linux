@@ -1122,8 +1122,18 @@ is checked before the ISO is built around it."
           (assert-true (not (contains? (image-setup-script)
                                        "'runit did not start guix-daemon'"))
             #:name "And never asked once and given up on")
-          (assert-true (not (contains? config "guix pull"))
-            #:name "The build pulls nothing: the stores are the machine's own")
+          ;; The store's *pin* is the machine's: the medium installs Guix itself -
+          ;; one signed binary tarball, unpacked into /gnu/store - and never pulls
+          ;; the channels, which are several gigabytes and belong to the machine
+          ;; that keeps them.  A first boot with a network does the pull, and
+          ;; `heks-setup' finds the install already done.
+          (assert-true (not (contains? config "current/bin/guix pull"))
+            #:name "The build installs the store and pulls no channels")
+          (assert-true (contains? config "guix-install.sh")
+            #:name "The medium carries Guix, from the project's own installer")
+          (assert-true (contains? config
+                                  "if [ -x /var/guix/profiles/per-user/root/current-guix/bin/guix ]")
+            #:name "And asks whether it is already there before fetching it")
           (assert-true (contains? config ".bash_profile")
             #:name "The account's login shell reads its own rc")
           (assert-true (contains? iso "rootfs")

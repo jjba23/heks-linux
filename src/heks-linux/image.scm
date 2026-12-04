@@ -652,8 +652,10 @@ the dock this desktop's shelf rather than lambdock's fallback."
                                  #:perms 493)))))))
 
 ;; What the packed image must contain, as absolute paths and why.  These are the
-;; files the *build* writes: the desktop's own files are not here, because the
-;; stores that render them are not in the image.  See `image-rendered-paths'.
+;; files the *build* writes; the desktop's own files are in
+;; `image-rendered-paths' - they are rendered here, and they are rendered again
+;; by `heks-setup' on the machine.  The store is the odd one: the build installs
+;; it, and what it does not do is pull the pin.
 (define image-required-paths
   (append
    '(("/usr/local/bin/heks-install" . "the installer")
@@ -661,6 +663,11 @@ the dock this desktop's shelf rather than lambdock's fallback."
      ("/usr/local/bin/heks-render" . "the renderer")
      ("/usr/local/bin/heks-snapshot" . "the snapshots")
      ("/usr/local/bin/heks-help" . "the quickstart")
+     ;; The store travels with the medium: the build runs Guix's own installer,
+     ;; and these two files are what make it a store the machine can use - the
+     ;; command every account finds on its PATH, and the daemon runit starts.
+     ("/usr/local/bin/guix" . "the store, on every account's PATH")
+     ("/etc/sv/guix-daemon/run" . "the store's daemon, which runit starts at boot")
      ("/usr/local/bin/heks-session" . "the program a session starts through")
      ("/usr/local/lib/heks-linux/heks-install" . "the installer the medium runs")
      ("/usr/local/share/heks-linux/quickstart.txt" . "the quickstart page")
@@ -978,8 +985,10 @@ package, and the image installs it, so the system the medium unpacks has it."
 # Runs inside the target's chroot while the image is being built: as root, with
 # the network up and with no init system running - so it may write files and
 # enable the services the installed machine will start at boot.  Nothing here
-# starts a daemon: the stores are not built in this image, and `heks-setup' is
-# what brings them up on the machine that ends up with them.
+# starts a daemon.  Guix is the exception to `no store in this image': the build
+# runs the project's own installer, because a machine installed from this medium
+# should have `guix' on its first boot.  The *pin* is still the machine's, and
+# `heks-setup' is what pulls it.
 
 set -euo pipefail
 
@@ -1312,11 +1321,13 @@ It is rendered for the machine it will run on - Void, whose services runit
 starts - and not for the machine the build happens on: see
 @code{as-void-target}.
 
-What it does *not* do is build the two stores.  Guix and Nix are not in this
-image; `heks-setup' installs them on the installed machine, where they are that
-machine's and where the person installing it can see the download begin.  That is
-what keeps the medium small and the build a matter of minutes rather than hours:
-nothing here reaches the network but the three git clones."
+The store is the one network phase that is not a clone: Guix has no package on
+any of the three distributions, so the build runs the project's own installer and
+the medium carries the binary installation it leaves.  That is what makes `guix'
+answer on the first boot of a machine installed from this ISO.  What it does
+*not* do is pull the pin - the channels this tree is tested against are several
+gigabytes, they are the machine's own, and `heks-setup' fetches them there.  Nix
+is a package and is installed as one."
   (as-void-target image-config-script-body))
 
 (define (image-config-script-body)
@@ -1397,6 +1408,26 @@ else
     log 'the payload carries no home: the first login starts with niri defaults'
 fi
 
+phase \"the store\"
+# Guix is the one program of the desktop that no distribution packages, and the
+# medium carries it for the same reason it carries the bar: a machine installed
+# from this ISO should have `guix' on its first boot, not an hour of downloads
+# after it.  The build runs the project's own installer - the block `heks-setup'
+# runs as well - and gives runit the daemon, which the installer does not know.
+#
+# What is *not* here is the pin: `guix pull' of the channels this tree is tested
+# against is a machine's own, and several gigabytes of it.  A first boot with a
+# network does that, and `heks-setup' skips the install because the store is
+# already there.
+if [ -x /var/guix/profiles/per-user/root/current-guix/bin/guix ]; then
+    log 'the store is already here'
+else
+~a
+fi
+~a
+/usr/local/bin/guix --version \\
+    || die 'the store did not install: the medium would boot without guix'
+
 phase \"the editor, and the downloads beside it\"
 # GNU Emacs from master, not the release Void packages: native compilation ahead
 # of time, tree-sitter, and the pure GTK build that talks to the compositor
@@ -1448,6 +1479,7 @@ log \"the collection is in the home: the first login has a wallpaper\"
              (image-service-lines)
              user user user home home user home
              (image-home-dir) (image-home-dir) home user home
+             (image-guix-install-lines) (image-store-enable-lines)
              user home (image-checkout-lines) (image-wallpaper-clone-lines)
              (image-emacs-lines)
              user home user home)
@@ -2155,11 +2187,13 @@ This medium installs the desktop on a disk.  It changes nothing until you say
 so, and it carries everything the install itself needs - the disk tools, the
 system it unpacks, and the wizard.
 
-The desktop's own stores are the one thing it does not carry: guix and nix are a
-few gigabytes, and they are installed on the machine that will keep them, after
-the disk is written.  That is the phase that needs the network - and no network
-is not a failure: the install finishes, the machine boots, and heks-setup
-finishes the desktop once there is one.
+Guix travels with the medium: the build installs the binary installation the
+project publishes, so `guix' answers on the installed machine from its first
+boot.  What the medium does not carry is the pin - `guix pull` of the channels
+this tree is tested against, a few gigabytes the machine fetches for itself -
+and that is the phase that needs the network.  No network is not a failure: the
+install finishes, the machine boots with `guix' on it, and heks-setup finishes
+the desktop once there is one.  Nix is a package of the machine's own.
 
 Void's non-free repository is enabled before the machine boots: the microcode,
 the firmware a wireless card needs and the drivers main does not carry are one
@@ -2564,6 +2598,66 @@ done"]
     [else
       (error "image-store-enable-lines: unknown init system:" (init-system))]))
 
+(define (image-guix-install-lines)
+  "Return the shell that installs Guix, from the project's own installer.
+
+Guix has no package on any of the three distributions this tree installs onto,
+so it arrives the way the project publishes it: one script that fetches the
+signed binary tarball, unpacks it into @file{/gnu/store}, creates the build
+users, authorises the build farms' keys, and writes
+@file{/usr/local/bin/guix} and @file{/etc/profile.d/guix.sh} - the two files
+that make the command answer for every account.  What it does not write on this
+init is the service: it knows systemd, sysv, upstart and OpenRC, says
+@code{unsupported init system} on runit, and installs all the same.
+@code{image-store-enable-lines} is what gives runit the daemon.
+
+The medium runs this while it is built, so a machine installed from it has the
+store on its first boot rather than an hour of downloads after it;
+@code{heks-setup} runs the same text on a machine that does not have it yet, so
+a hand install, an older medium and the Debian payload arrive at one store.  It
+is the installer alone: the two callers guard it with the same test, and a
+machine whose store is already there answers in one line."
+  "# The installer is one shell script, and the host that publishes it is not the
+# host to fetch it from: git.savannah.gnu.org answered nothing at all on a
+# machine whose network worked, and a run died on it after a minute of waiting.
+# The mirror comes first and Savannah second - it is where the script is
+# published, so it is the fallback when the mirror is behind - and each one is
+# given ten seconds to connect rather than the kernel's eighty.
+guix_installer=/tmp/guix-install.sh
+rm -f \"$guix_installer\"
+for url in \\
+    \"https://codeberg.org/guix/guix/raw/branch/master/etc/guix-install.sh\" \\
+    \"https://git.savannah.gnu.org/cgit/guix.git/plain/etc/guix-install.sh\"
+do
+    log \"fetching the guix installer from $url\"
+    # `bash -n' is what says the download is a whole program: the last line of an
+    # installer is where the install happens, so half a file is not an error this
+    # run would report - it is an install that did nothing.
+    if curl -fsSL --connect-timeout 10 --max-time 120 \"$url\" -o \"$guix_installer\" \\
+       && bash -n \"$guix_installer\"; then
+        log \"the guix installer came from $url\"
+        break
+    fi
+    log \"$url did not answer with a shell script: trying the next one\"
+    rm -f \"$guix_installer\"
+done
+[ -s \"$guix_installer\" ] \\
+    || die 'no guix installer could be fetched: connect this machine, then run heks-setup again'
+# The installer reads one answer per question: return to continue, one per signing
+# key it cannot find, the build farms, and whether to write a Guix prompt into
+# every .bashrc.  An empty line is the yes it documents (`yes '' |
+# guix-install.sh'); the prompt question is always the last, and this desktop's
+# shell is heks-bash's, so that one is the no.  Its init detection answers
+# `unsupported init system' on Void and carries on: nothing here reads that line.
+#
+# shortcut: the answers are positional, so an installer that gains or loses a
+# question shifts every answer; read its questions again when it changes.
+printf '\\ny\\ny\\ny\\ny\\nn\\n' | bash \"$guix_installer\" \\
+    || log 'the guix installer stopped: the service below and the store check are what say whether it worked'
+log 'the guix installer is done'
+/var/guix/profiles/per-user/root/current-guix/bin/guix --version >/dev/null 2>&1 \\
+    || die 'the store did not install: the guix installer ran and left no guix to run'")
+
 (define (image-store-start-condition)
   "Return the shell condition that says this script has to start the stores itself.
 
@@ -2683,10 +2777,12 @@ them."
 (define (image-setup-script)
   "Return heks-setup: the stores, and the desktop, on the machine that will use them.
 
-This is the half of the build the medium does not carry.  Guix and Nix are not in
-the image - they are a few gigabytes a person downloading an installer should not
-have to fetch before they have a disk - so the machine that is installed installs
-them itself, once, and renders its own desktop.
+Guix travels with the medium - the build installs it - so this is the half of
+the build that the *pin* needs and the disk does not: `guix pull' of the channels
+this tree is tested against, and the render that reads them.  Nix is a package of
+the machine's own.  A machine installed from an older medium, or from a payload
+that never got a store, installs Guix here from the project's own installer - the
+same text the image build runs - and nothing else changes.
 
 The home the medium carries is handed to the account before any of that, and
 without clobbering a file the account already has: a machine whose medium carried
@@ -2775,43 +2871,7 @@ phase 'the stores'
 if [ -x /var/guix/profiles/per-user/root/current-guix/bin/guix ]; then
     log 'guix is already installed'
 else
-    # The installer is one shell script, and the host that publishes it is not
-    # the host to fetch it from: git.savannah.gnu.org answered nothing at all on
-    # a machine whose network worked, and a run died on it after a minute of
-    # waiting.  The mirror comes first and Savannah second - it is where the
-    # script is published, so it is the fallback when the mirror is behind - and
-    # each one is given ten seconds to connect rather than the kernel's eighty.
-    guix_installer=/tmp/guix-install.sh
-    rm -f \"$guix_installer\"
-    for url in \\
-        \"https://codeberg.org/guix/guix/raw/branch/master/etc/guix-install.sh\" \\
-        \"https://git.savannah.gnu.org/cgit/guix.git/plain/etc/guix-install.sh\"
-    do
-        log \"fetching the guix installer from $url\"
-        # `bash -n' is what says the download is a whole program: the last line of
-        # an installer is where the install happens, so half a file is not an error
-        # this run would report - it is an install that did nothing.
-        if curl -fsSL --connect-timeout 10 --max-time 120 \"$url\" -o \"$guix_installer\" \\
-           && bash -n \"$guix_installer\"; then
-            log \"the guix installer came from $url\"
-            break
-        fi
-        log \"$url did not answer with a shell script: trying the next one\"
-        rm -f \"$guix_installer\"
-    done
-    [ -s \"$guix_installer\" ] \\
-        || die 'no guix installer could be fetched: connect this machine, then run heks-setup again'
-    # The installer reads one answer per question: return to continue, one per
-    # signing key it cannot find, the build farms, and whether to write a Guix
-    # prompt into every .bashrc.  An empty line is the yes it documents
-    # (`yes '' | guix-install.sh'); the prompt question is always the last, and
-    # this desktop's shell is heks-bash's, so that one is the no.
-    #
-    # shortcut: the answers are positional, so an installer that gains or loses
-    # a question shifts every answer; read its questions again when it changes.
-    printf '\\ny\\ny\\ny\\ny\\nn\\n' | bash \"$guix_installer\" \\
-        || log 'the guix installer stopped at init detection: the runit service below is what starts the daemon'
-    log 'the guix installer is done'
+~a
 fi
 # Void's nix package ships the store's settings with the build users group in
 # them and the two commands this desktop installs with switched off.  A machine
@@ -3057,6 +3117,7 @@ log 'reboot to start the session the login prompt offers'
             user
             (image-home-dir)
             (image-home-dir)
+            (image-guix-install-lines)
             (image-store-enable-lines)
             (image-store-start-condition)
             (image-store-start-lines)

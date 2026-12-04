@@ -206,8 +206,9 @@ theme instead.
 
 #+begin_quote
 *Installing with no network works.*  Three things need the network and nothing
-else does: the desktop's own stores (guix and nix, a few gigabytes, installed on
-the machine instead of shipped in the medium), the extras you leave on, and the
+else does: the pinned Guile environment (the medium carries Guix itself, and
+=guix pull= of the channels this tree is tested against is a few gigabytes the
+machine fetches for itself), the extras you leave on, and the
 upgrade of the new system at the end.  The partitioner, the encryption, the
 unpacking, the boot loader and the resolver do not - the new system is given a
 resolver whether or not the medium ever had one, because a machine with no DHCP
