@@ -76,10 +76,15 @@ not worth an import for files this small."
   (if (string-contains text fragment) #t #f))
 
 (define (stub! root name text)
-  "Write an executable stub called NAME into ROOT/bin and return its path."
+  "Write an executable stub called NAME into ROOT/bin and return its path.
+
+The mode is set with @code{chmod} rather than by running @command{chmod}: a stub
+is written a few hundred times per run, and @code{system*} under the runner's
+output capture leaks a descriptor each time it is called - enough of them and
+the run hits the container's limit and every file after it fails."
   (let ((path (format #f "~a/bin/~a" root name)))
     (write-file! path text)
-    (system* "chmod" "755" path)
+    (chmod path #o755)
     path))
 
 ;; Every root a test rendered into.  Recordings left running would keep the

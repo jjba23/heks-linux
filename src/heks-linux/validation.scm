@@ -59,6 +59,12 @@ validators are invoked through @code{open-pipe*}, which searches @env{PATH}
 itself, and naming the program is what keeps the diagnostic readable."
   (and (program-on-path? program) program))
 
+(define (read-file-or-empty path)
+  "Return what @var{path} holds, or the empty string when it cannot be read."
+  (catch #t
+         (lambda () (call-with-input-file path get-string-all))
+         (lambda (key . args) "")))
+
 (define (run-validator program args contents)
   "Run @var{program} against @var{contents} written to a scratch file.
 
@@ -66,28 +72,41 @@ The validators take a path, not a standard input stream - `niri validate --confi
 and `xmllint --noout' both want a file - so the candidate is written beside the
 run and removed afterwards.  What the program says is what gets reported: a
 validator's own message names the line, which is the only part worth printing
-beside a file that was not written."
+beside a file that was not written.
+
+Both of the child's streams go to a second scratch file rather than to string
+ports.  @code{system*} hands a port it cannot pass to the child to
+@file{/dev/null} - so what was written through a string port never came back -
+and leaves that descriptor open in this process, one per port, per run.  A render
+validates a hundred files in one process, so that was a hundred descriptors
+leaked, and the pipeline's suite ran out of them."
   (let* ((path (format #f "/tmp/heks-validate-~a-~a"
                        (getpid) (random 1000000)))
-         (errors (open-output-string)))
+         (report-path (string-append path ".report")))
     (call-with-output-file path
                            (lambda (port) (display contents port)))
     (let ((status
-           (catch #t
-                  (lambda ()
-                    (with-error-to-port errors
-                                        (lambda ()
-                                          (apply system* program
-                                                 (append args (list path))))))
-                  (lambda (key . details)
-                    (format (current-error-port)
-                            "validation: could not run ~a: ~a ~a~%"
-                            program key details)
-                    #f))))
-      (catch #t (lambda () (delete-file path)) (lambda _ #f))
+           (call-with-output-file report-path
+                                  (lambda (report)
+                                    (let ((log (current-error-port)))
+                                      (parameterize ((current-output-port report)
+                                                     (current-error-port report))
+                                        (catch #t
+                                               (lambda ()
+                                                 (apply system* program
+                                                        (append args (list path))))
+                                               (lambda (key . details)
+                                                 (format log
+                                                         "validation: could not run ~a: ~a ~a~%"
+                                                         program key details)
+                                                 #f)))))))
+          (said (read-file-or-empty report-path)))
+      (for-each (lambda (file)
+                  (catch #t (lambda () (delete-file file)) (lambda _ #f)))
+                (list path report-path))
       (and status
         (not (zero? status))
-        (or (first-line (get-output-string errors))
+        (or (first-line said)
           (format #f "rejected by ~a" (basename program)))))))
 
 (define (first-line text)

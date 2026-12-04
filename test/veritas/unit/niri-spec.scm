@@ -132,7 +132,9 @@ program is started by naming an interpreter rather than through its shebang."
   "Write an executable stub called NAME into ROOT/bin and return its path."
   (let ((path (format #f "~a/bin/~a" root name)))
     (write-file! path text)
-    (system* "chmod" "755" path)
+    ;; `chmod' and not `system* "chmod"': the latter leaks a descriptor per call
+    ;; under the runner's output capture, and this spec writes many stubs.
+    (chmod path #o755)
     path))
 
 (define (opened-event id title app-id focused?)

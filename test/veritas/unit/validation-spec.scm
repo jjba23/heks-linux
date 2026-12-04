@@ -66,8 +66,42 @@
         #:got (validator-for "notes.txt" "/tmp")
         #:name "No validator is invented"))))
 
+(define (with-validator thunk)
+  "Call @var{thunk} with a stub @command{niri} in front of @env{PATH}.
+
+The stub refuses the file the way the real one does: a message on its standard
+error, naming the line, and a non-zero exit.  A validator is asked for its
+message and nothing else, so that message is what the stub is for."
+  (let* ((directory (format #f "/tmp/heks-validation-spec-~a" (getpid)))
+         (stub (format #f "~a/niri" directory))
+         (path (or (getenv "PATH") "")))
+    (dynamic-wind
+      (lambda ()
+        (unless (file-exists? directory)
+          (mkdir directory))
+        (unless (file-exists? stub)
+          (call-with-output-file stub
+                                 (lambda (port)
+                                   (display "#!/bin/sh\n" port)
+                                   (display "echo 'config.kdl:3: unexpected token' >&2\n"
+                                            port)
+                                   (display "exit 1\n" port)))
+          (chmod stub #o755))
+        (setenv "PATH" (string-append directory ":" path)))
+      thunk
+      (lambda () (setenv "PATH" path)))))
+
 (define (contents-suite)
   (suite "Checking contents"
+    (test "The Validator's Own Message Is The Reason"
+      ;; A reason that says only "rejected by niri" sends the reader back to the
+      ;; file they were already looking at.  What the program printed names the
+      ;; line, and it is the whole reason the check runs a subprocess at all.
+      (with-validator
+        (lambda ()
+          (assert-equal #:expect "config.kdl:3: unexpected token"
+            #:got (validate-config-contents "config.kdl" "/tmp" "(this is not kdl)\n")
+            #:name "The message the validator wrote is the reason"))))
     (test "A Guile File That Does Not Read Is Refused"
       (assert-true (string? (validate-config-contents "broken.scm" "/tmp" "(define x"))
         #:name "An unbalanced form is a reason"))
