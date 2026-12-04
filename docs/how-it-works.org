@@ -81,9 +81,10 @@ bar's
 ~settings.scm~, ~xmllint --noout~ for XML, ~bash -n~ for a generated script, and
 a plain read for Scheme and JSON. A file that fails is refused — the old file
 stays, the task fails, and the session that would have read it keeps working —
-instead of being written and discovered on the next login. A validator that is
-not installed skips its check rather than failing it, so a machine with part of
-the stack still renders the rest.
+instead of being written and discovered on the next login, and the reason it
+gives is the line the reader complained about, not the reader's name. A
+validator that is not installed skips its check rather than failing it, so a
+machine with part of the stack still renders the rest.
 
 ** Overrides: a profile is data, an override is code
 

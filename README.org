@@ -633,6 +633,16 @@ count.
 
 - *Try it and tell us what broke.* Include the command you ran and the generated
   file if it is relevant, and say which Void release you are on.
+- *Translate it.* The installer speaks Dutch, German, Spanish, French,
+  Portuguese, Russian, Japanese and Chinese, and English when nothing else
+  answers. Each of those is a file under `po/`, and none of them is finished: the
+  long explanation under each question is still English, and a language nobody
+  has started on yet is a welcome card in English on a machine that speaks
+  something else. If you speak one of the eight, the missing lines are yours to
+  write; if you speak one that is not there, a new `po/` file and one line in
+  `image-locales` is the whole change.
+  [[file:docs/contributing.org][The contributing page]] has the four steps and
+  what `maak test` checks afterwards.
 - *Improve the docs.* The README, the pages under ~docs/~, and
   [[file:HACKING.org][HACKING.org]] are all fair game.
 - *Add a module* for a tool you use every day, or *add a palette* and make sure

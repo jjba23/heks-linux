@@ -152,6 +152,46 @@ instead of failing an hour later; a machine with less than 4 GiB of memory gets 
 cheaper passphrase KDF (512 MiB instead of a gibibyte), because Argon2id that
 cannot allocate its memory in the initramfs is a machine that does not boot.
 
+** The languages the wizard speaks
+:PROPERTIES:
+:CUSTOM_ID: installer-languages
+:END:
+
+The language is asked first, because it is used twice: the answer is written to
+=/etc/locale.conf= with =.UTF-8= after it, so it is the machine's language from
+its first boot, and it is the language every screen after the question is drawn
+in.
+
+The medium carries eight catalogues:
+
+| *Language*  | *Locale to type* | *Catalogue*  |
+|-------------+------------------+--------------|
+| German      | =de_DE=          | =po/de.po=   |
+| Spanish     | =es_ES=          | =po/es.po=   |
+| French      | =fr_FR=          | =po/fr.po=   |
+| Dutch       | =nl_NL=          | =po/nl.po=   |
+| Portuguese  | =pt_PT=          | =po/pt.po=   |
+| Russian     | =ru_RU=          | =po/ru.po=   |
+| Japanese    | =ja_JP=          | =po/ja.po=   |
+| Chinese     | =zh_CN=          | =po/zh.po=   |
+
+The country is not the question: the catalogue is looked up by the language part
+of the locale, so =nl_BE= reads the Dutch one, =pt_BR= the Portuguese one, and
+any other =de_= or =fr_= locale reads German or French.  English is not in the
+table because it is the language the strings are written in - gettext's msgid -
+so =en_US=, and a language nobody has translated yet, are both English rather
+than an empty screen.  The fallback is per string, so a catalogue that covers
+half a screen is a screen in two languages, not a broken one.
+
+What the eight cover today is the wizard's own screens: the main menu, the
+language and screen questions, =Reboot=, and the message a cancelled install
+leaves.  The long explanation under each question is still English and falls back
+to it line by line, which is what a partial catalogue is for.  Dutch carries the
+desktop's welcome card as well, and that is what a fuller catalogue looks like.
+
+Adding a language is a =po= file, and
+[[file:contributing.org::#languages][the contributing page]] says how.
+
 ** What is checked before the disk is written, and after
 
 An install that erases a disk has one chance to be sure it should.  Three

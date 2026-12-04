@@ -90,6 +90,9 @@ the site serves, and a build that cannot generate the reference never reaches
 the copy.
 
 ** Languages
+:PROPERTIES:
+:CUSTOM_ID: languages
+:END:
 
 The prose this tree writes is translated in two places and one catalogue.  A
 surface rendered on the machine goes through `G_` at render time - the welcome
@@ -113,6 +116,47 @@ media copy - so the medium and the system installed from it read the same files.
 `image-locales` names the languages the medium carries.  A translation is a `po`
 file with the `msgstr`s somebody wrote; the template, `po/heks-linux.pot`,
 carries the installer's screens as well as the desktop's prose.
+
+The eight the medium carries today:
+
+| *Language*  | *File*       | *What is translated*                         |
+|-------------+--------------+----------------------------------------------|
+| German      | `po/de.po`   | The installer's screens                      |
+| Spanish     | `po/es.po`   | The installer's screens                      |
+| French      | `po/fr.po`   | The installer's screens                      |
+| Dutch       | `po/nl.po`   | The installer's screens and the welcome card |
+| Portuguese  | `po/pt.po`   | The installer's screens                      |
+| Russian     | `po/ru.po`   | The installer's screens                      |
+| Japanese    | `po/ja.po`   | The installer's screens                      |
+| Chinese     | `po/zh.po`   | The installer's screens                      |
+
+"The installer's screens" is the main menu, the language and screen questions,
+`Reboot`, and what a cancelled install says.  The long explanation under each
+question is not translated yet, in any of the eight, and a sentence that is not
+translated is that sentence in English - so these files are finished work that is
+also the place to start.  Dutch is the one that has moved past them, with the
+welcome card's title and rows: that is what a catalogue looks like once somebody
+keeps going.
+
+*** Adding a language
+
+1. Copy a neighbour rather than the template: `po/nl.po` and `po/de.po` are the
+   shape a file takes, and `po/heks-linux.pot` is every msgid there is to
+   translate - the installer's screens and the desktop's prose together.  Name
+   the file `po/<language>.po` with the language part of a locale (`pt`, `zh`,
+   `nl`), and set `Language:` in its header to the same two letters.
+2. Add `"<language>"` to `image-locales` in `src/heks-linux/image.scm`, which is
+   the list the payload's catalogues are built from.
+3. Compile it the way the build does, and read what the compiler says:
+   `msgfmt -o /tmp/xx.mo po/xx.po`.  `msgfmt` refuses a file whose header or
+   quoting is wrong, and that refusal is what fails the image build.
+4. Run `maak test`: the image spec asserts that every language `image-locales`
+   names has a compiled catalogue in the payload, and the installer spec asserts
+   the domain, the directory and the order of the questions.
+
+A partial file is a real contribution, and a `po` file on its own is a patch
+somebody can review: send it with `po/` changed and the one line around
+`image-locales`, and the rest of the diff is nothing.
 
 ** Where to read more
 
