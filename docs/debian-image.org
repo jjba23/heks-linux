@@ -216,7 +216,8 @@ that surprises people:
 - The first login's own files, under ~/usr/local/lib/heks-linux/home~ and
   rendered by the same modules the Void payload renders them with: the
   compositor's configuration, the shell's, the bar's and the launcher's, the
-  second session's, the notifications', the toolkit's and the dock's.  This
+  second session's, the notifications', the toolkit's, the dock's and the
+  welcome card.  This
   medium has no configuration phase of this tree's, so ~heks-setup~ copies them
   into the account before it reaches for the network - a Debian installed from a
   medium without them is a compositor with no keybindings until Guix answers.

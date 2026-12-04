@@ -73,6 +73,7 @@
   #:use-module (heks-linux skyla)
   #:use-module (heks-linux vindauga)
   #:use-module (heks-linux wallpaper)
+  #:use-module (heks-linux welcome)
   #:use-module (ice-9 format)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-13)
@@ -577,6 +578,11 @@ the dock this desktop's shelf rather than lambdock's fallback."
                         (gtk-dconf-script-dir (format #f "~a/.local/bin" dir))
                         (dconf-config-dir (format #f "~a/.local/bin" dir))
                         (lambdock-config-dir (format #f "~a/.config/lambdock" dir))
+                        ;; The card a session says hello with.  heill with no
+                        ;; file of this tree's draws its own built-in screen, so
+                        ;; this is the difference between the first login being
+                        ;; the desktop's greeting and being the program's demo.
+                        (welcome-config-dir (format #f "~a/.config/heill" dir))
                         (session-portals-dir
                          (format #f "~a/.config/xdg-desktop-portal" dir))
                         (session-path-dir (format #f "~a/.config/environment.d" dir))
@@ -594,7 +600,13 @@ the dock this desktop's shelf rather than lambdock's fallback."
                         (emacs-bridge-dir
                          (format #f "~a/.emacs.d" (image-user-home)))
                         (ssh-config-dir (format #f "~a/.ssh" (image-user-home)))
-                        (theme-picker-dir (format #f "~a/.local/bin" dir)))
+                        ;; The picker's *command* is written into the bar's file
+                        ;; and the card's, so it names the account's own script:
+                        ;; the payload's copy is written below, into the
+                        ;; payload, and a path to it is a path the machine does
+                        ;; not have.
+                        (theme-picker-dir
+                         (format #f "~a/.local/bin" (image-user-home))))
            (install-niri-config)
            (install-kitty-config)
            (install-balkr-config)
@@ -619,6 +631,7 @@ the dock this desktop's shelf rather than lambdock's fallback."
            ;; stays the builder's until a render on the machine writes the real
            ;; one.  The stack is an empty folder rather than a broken dock.
            (install-lambdock-config)
+           (install-welcome-config)
            (install-session-config)
            ;; The two scripts no surface writes for itself: the capture stack and
            ;; the palette picker.  They are written here rather than by their own
@@ -629,7 +642,14 @@ the dock this desktop's shelf rather than lambdock's fallback."
                                  #:dir (capture-script-dir)
                                  #:contents (capture-script)
                                  #:perms 493)
-           (install-palette-picker-config)))))))
+           ;; The picker is written here too, and for the same reason: its
+           ;; installer writes to `theme-picker-dir`, which is the account's
+           ;; path - the path the bar's file and the card name - and not the
+           ;; payload's.
+           (install-config-file! #:name (theme-picker-filename)
+                                 #:dir (format #f "~a/.local/bin" dir)
+                                 #:contents (make-theme-picker-script)
+                                 #:perms 493)))))))
 
 ;; What the packed image must contain, as absolute paths and why.  These are the
 ;; files the *build* writes: the desktop's own files are not here, because the
@@ -684,6 +704,12 @@ the dock this desktop's shelf rather than lambdock's fallback."
                "the wallpaper engine's settings")
          (cons (image-home-path ".config/vindauga/settings.scm")
                "the display studio's settings")
+         ;; The card a session greets its account with.  It is the first thing
+         ;; drawn and the last file anybody thinks of: heill with no file of
+         ;; this tree's draws its own built-in screen instead.
+         (cons (image-home-path
+                (format #f ".config/heill/~a" (welcome-config-filename)))
+               "the welcome card, which the session opens with")
          ;; The rest of the session's surfaces, rendered by the modules that
          ;; render every other file of the desktop: the second session the
          ;; prompt offers, the notifications, the toolkit and the dock.  Each

@@ -572,6 +572,9 @@ the phase is one wall clock, not the sum of two.
          (home (format #f "~a/root/usr/local/lib/heks-linux/~a"
                        directory (image-home-dir)))
          (config (image-config-script))
+         (card (format #f "~a/.config/heill/settings.scm" home))
+         (bar (format #f "~a/.config/balkr/settings.scm" home))
+         (picker (format #f "~a/.local/bin/heks-theme-menu" (image-user-home)))
          (niri (format #f "~a/.config/niri/config.kdl" home)))
     (list (assert-true (file-exists? niri)
             #:name "The compositor's configuration travels with the image")
@@ -595,6 +598,28 @@ the phase is one wall clock, not the sum of two.
             #:name "And the lock screen's")
           (assert-true (file-exists? (format #f "~a/.config/skyla/settings.scm" home))
             #:name "And the wallpaper engine's")
+          ;; The first thing a session says is heill's card, and heill with no
+          ;; file of this tree's draws its own built-in screen - a greeting and
+          ;; three rows about Guile and Wayland.  The card travels with the home
+          ;; for the bar's reason: a first login is before any store, and a
+          ;; machine whose setup never finished never renders on the machine at
+          ;; all, so the file the medium carries is the only one there is.
+          (assert-true (file-exists? card)
+            #:name "The welcome card travels, not heill's built-in screen")
+          (assert-true (contains? config
+                                  (format #f "check_path ~s"
+                                          (image-home-path
+                                           ".config/heill/settings.scm")))
+            #:name "And the build refuses an image that packed without it")
+          ;; The picker's row is an absolute path into the *account's* home, and
+          ;; the payload is rendered into a scratch directory: a file that named
+          ;; the directory it was rendered in would hand the machine a path that
+          ;; exists on nobody's disk.  The bar's palette glyph is the same row
+          ;; through the same function.
+          (assert-true (contains? (slurp-or-empty card) picker)
+            #:name "The card's picker row names the account's own script")
+          (assert-true (contains? (slurp-or-empty bar) picker)
+            #:name "And so does the bar's, which is the same command")
           ;; The engine's settings name pictures, and a picture that is not there
           ;; is a black background on the first login.  The collection travels
           ;; with the medium, so the desktop is dressed before the machine has
