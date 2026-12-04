@@ -445,7 +445,8 @@ runit machine is a script that did nothing and said nothing."
                      #:dir (format #f "/tmp/heks-image-admin-spec-~a" (getpid))))
          (rule (format #f "~a/root~a" directory (image-wheel-sudoers-path)))
          (text (and (file-exists? rule) (call-with-input-file rule get-string-all)))
-         (config (image-config-script)))
+         (config (image-config-script))
+         (rootfs (image-rootfs-script)))
     (list (assert-true (packaged? "sudo")
             #:name "The image carries sudo, which every install task in this tree runs")
           (assert-true (contains? text "%wheel ALL=(ALL:ALL) ALL")
@@ -455,6 +456,14 @@ runit machine is a script that did nothing and said nothing."
           (assert-equal #:expect 288
             #:got (stat:perms (stat rule))
             #:name "0440, the mode sudo accepts for a sudoers file, and the one a payload copy does not keep for itself")
+          ;; The render runs as the account that built the medium, and `cp -a'
+          ;; keeps that ownership: sudo skips an include directory that is not
+          ;; root's without a word (toke.c: "A missing or insecure include dir is
+          ;; not a fatal error"), so the rule is in the tarball and never read -
+          ;; and the installed account is told it is not in the sudoers file with
+          ;; the file right there.
+          (assert-true (contains? rootfs "chown -R root:root \"$work/etc/sudoers.d\"")
+            #:name "And the build hands sudo's include directory to root, or sudo skips it")
           (assert-true (contains? config
                                   (format #f "check_path ~s" (image-wheel-sudoers-path)))
             #:name "And the build checks that it is in the image it packs"))))
@@ -882,10 +891,15 @@ it.  These cases follow the work to its new home rather than dropping it."
           (assert-true (contains? setup "command -v newgidmap")
             #:name "The setup asks for the mapping tools the Guix installer needs")
           ;; The applications the keys open are the wizard's checklist, which a
-          ;; machine finished here never saw: the setup installs the same default,
-          ;; as the account, because half of them are user Flatpaks.
-          (assert-true (contains? setup "maak install-apps")
-            #:name "The setup installs the applications the desktop opens")
+          ;; machine finished here never saw: the setup installs the same default
+          ;; in its two halves.  The distribution's packages are the machine's and
+          ;; root installs them - as the account they went through sudo, which is
+          ;; a password prompt nobody at a first boot can answer - and the Flatpak
+          ;; ones are the account's.
+          (assert-true (contains? setup "task_as_root install-apps -- packages")
+            #:name "The setup installs the distribution's applications as root")
+          (assert-true (contains? setup "maak install-apps -- flatpak")
+            #:name "And the Flatpak ones as the account")
           ;; The shell and the editor too: two checkouts of their own, and this
           ;; path never sees the wizard's checklist.
           (assert-true (contains? setup "maak install-shell-emacs")
@@ -981,6 +995,38 @@ left alone, and it has to leave them alone."
      (assert-true (file-exists? (string-append dst "/fresh"))
        #:name "And a file it did not have arrived"))))
 
+(define (package-sets-manager managers)
+  "Return what the rendered manager function answers with MANAGERS on PATH.
+
+The function is run rather than read: which of `xbps', `apt' and `zypper' a
+machine answers with is a question about the machine, and these stubs are the
+machine.  A fresh directory per answer, so one case's stubs are not the next
+one's manager."
+  (let* ((dir (format #f "/tmp/heks-setup-manager-spec-~a-~a"
+                      (getpid)
+                      (if (null? managers) "none" (string-join managers "-"))))
+         (bin (format #f "~a/bin" dir))
+         (script (format #f "~a/detect.sh" dir)))
+    (unless (file-exists? dir) (mkdir dir))
+    (unless (file-exists? bin) (mkdir bin))
+    (for-each (lambda (name)
+                (let ((path (format #f "~a/~a" bin name)))
+                  (unless (file-exists? path)
+                    (call-with-output-file path
+                                           (lambda (port) (display "#!/bin/sh\n" port)))
+                    (chmod path #o755))))
+              managers)
+    (call-with-output-file script
+                           (lambda (port)
+                             (display (image-package-sets-manager) port)
+                             (newline port)
+                             (display "package_sets_task" port)
+                             (newline port)))
+    (let* ((port (open-input-pipe (format #f "PATH=~a /bin/sh ~a" bin script)))
+           (text (get-string-all port)))
+      (close-pipe port)
+      (string-trim-both text))))
+
 (define (packages-cases)
   "Return the cases for the package sets, the store, and the order they run in.
 
@@ -990,14 +1036,35 @@ and waited for before the render, so the wall clock is the longer of them rather
 than their sum.  These cases hold the script to that order, to the tags that keep
 one record readable when two jobs write it, and to the two failures being what
 they are - a line for a package set that did not install, a stop for a pull that
-did not happen."
+did not happen.
+
+They also hold the sets to the machine's own manager rather than the medium's:
+the task is chosen when the script runs, because the script also runs on a
+machine whose disk another distribution's installer wrote."
   (let* ((setup (parameterize ((init-system 'runit)) (image-setup-script)))
-         (sets (string-contains setup "maak install-xbps"))
+         (sets (string-contains setup "maak \"$task\""))
          (pull (string-contains setup "pull --channels=channels.scm"))
          (render (string-contains setup "heks-render")))
     (list
      (assert-true (contains? setup "phase 'the packages and the store'")
        #:name "The two jobs are a phase of their own")
+     (assert-true (contains? setup "command -v xbps-install")
+       #:name "The manager is asked where it is, not read from the medium")
+     (assert-true (and (contains? setup "printf 'install-apt\\n'")
+                    (contains? setup "printf 'install-zypper\\n'"))
+       #:name "And the three managers this tree has a backend for are its answers")
+     (assert-equal #:expect "install-xbps"
+       #:got (package-sets-manager '("xbps-install"))
+       #:name "A Void machine answers with the task its manager has")
+     (assert-equal #:expect "install-apt"
+       #:got (package-sets-manager '("apt-get"))
+       #:name "A Debian one answers with apt's, from the same script")
+     (assert-equal #:expect "install-zypper"
+       #:got (package-sets-manager '("zypper"))
+       #:name "And an openSUSE one with zypper's")
+     (assert-equal #:expect ""
+       #:got (package-sets-manager '())
+       #:name "A machine with none of the three answers with nothing")
      (assert-true (and sets pull (< sets pull))
        #:name "The package sets start before the pinned channels are pulled")
      (assert-true (and pull render (< pull render))
@@ -1009,7 +1076,7 @@ did not happen."
      (assert-true (contains? setup "wait \"$store_job\"")
        #:name "And so is the pull")
      (assert-true (contains? setup
-                             "the package sets did not install: run maak install-xbps")
+                             "the package sets did not install: run maak $task")
        #:name "A set that did not install is a line, not a dead setup")
      (assert-true (contains? setup "the pinned channels were not pulled")
        #:name "A pull that did not happen stops it, because nothing after can render"))))
@@ -1073,9 +1140,10 @@ these cases make, rather than one about the source."
 (define (setup-jobs-phase)
   "Return the shell of the setup script's two-job phase, as it renders.
 
-Rendered for a Void machine, which is the one the phase's own commands are
-written for here: the Debian rendering asks apt instead, and these cases stub the
-manager rather than run it."
+The phase asks the machine for its manager and the stubs below are what answers:
+an `xbps-install' on the PATH is a Void machine, and the task it runs is named
+from the same answer the machine gives - which is what makes these cases run the
+choice rather than read it."
   (let* ((script (parameterize ((init-system 'runit))
                    (image-setup-script)))
          (from (string-contains script "phase 'the packages and the store'"))
@@ -1306,8 +1374,8 @@ the session, the disk tools and the commands that finish the job - and
      ;; packages are on the machine.
      (assert-true (contains? setup "/etc/heks-linux/vm-guest-tools")
        #:name "The setup honours the guest tools the installer was asked for")
-     (assert-true (contains? setup "maak install-vm-guest")
-       #:name "By running the task that installs them")
+     (assert-true (contains? setup "task_as_root install-vm-guest")
+       #:name "By running the task that installs them, as root")
      (assert-true (contains? config "is it ready?")
        #:name "The build ends by asking whether it is finished")
      (assert-true (contains? config "$missing thing(s) missing")

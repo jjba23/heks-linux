@@ -109,7 +109,7 @@ do if it is interrupted.
 | ~maak install-xbps~    | Install the Void system package set.                       |
 | ~maak update-xbps~     | Sync and upgrade XBPS packages.                            |
 | ~maak install-apt~     | Install the Debian system package set (Debian 13 and newer). |
-| ~maak install-apps~    | Install the applications the desktop's keys open: browser, file manager, GIMP, OBS, and the Flatpak ones (Zen, Signal, Bruno, 1Password). |
+| ~maak install-apps~    | Install the applications the desktop's keys open: browser, file manager, GIMP, OBS, and the Flatpak ones (Zen, Signal, Bruno, 1Password).  ~-- packages~ or ~-- flatpak~ installs one half: the first is root's, the second the account's. |
 | ~maak install-shell-emacs~ | Install and configure the shell (heks-bash) and the editor (heks-emacs), with the distribution's Emacs when the machine has none. |
 | ~maak update-apt~      | Refresh apt's indexes and upgrade, without removing a package. |
 | ~maak install-zypper~  | Install the openSUSE system package set.                   |

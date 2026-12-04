@@ -72,6 +72,17 @@ started, so a daemon the supervisor has not taken over yet is asked for again
 rather than once; on a machine installed from an older medium, =sudo heks-setup
 <user>= in a session is the whole repair.
 
+A machine that has its desktop but none of its applications - no browser on
+=Super+I= - is one whose setup did not install them: a setup that ran as the
+account asked =sudo= for a password, and at a first boot there is no terminal to
+answer one, so the distribution's half was lost and the browser with it.  The
+two tasks that finish it need no more than a login:
+
+#+begin_src shell
+sudo maak install-xbps        # the package sets, if the setup never installed them
+maak install-apps             # the applications, in both halves
+#+end_src
+
 ** The machine does not boot after installing
 
 The install finished, the disk has a system on it, and the firmware answers with

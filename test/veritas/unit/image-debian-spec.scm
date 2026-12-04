@@ -209,13 +209,31 @@
       ;; runit service that draws it on a console.  The Debian medium has
       ;; Debian's installer and systemd, and a command that names either of the
       ;; Void ones is a command a person will try to run.
+      ;;
+      ;; The one script both media carry is `heks-setup', and it asks the machine
+      ;; for its manager - `xbps-install', `apt-get' or `zypper' - rather than
+      ;; carrying the medium's answer.  So the check is that no task is *run*
+      ;; against a manager this medium's machine does not have, not that the word
+      ;; never appears: a script that names the manager it will find is a script
+      ;; that finishes the job on whichever machine it runs.
       (let ((everything (string-join (map cdr (debian-description)) "\n")))
         (assert-true (not (contains? everything "/usr/local/bin/heks-install"))
           #:name "There is no wizard of this tree's on it")
-        (assert-true (not (contains? everything "xbps"))
-          #:name "And nothing asks Void for a package")
+        (assert-true (not (contains? everything "maak install-xbps"))
+          #:name "And nothing runs Void's package task")
+        (assert-true (contains? everything "if [ \"$task\" = install-apt ]")
+          #:name "Debian's index is refreshed by the half that installs its sets")
         (assert-true (not (contains? everything "/etc/sv/"))
-          #:name "And nothing writes a runit service")))))
+          #:name "And nothing writes a runit service")
+        ;; Void's administration right is `%wheel' in a drop-in under sudoers.d,
+        ;; and it is there because Void's own sudo ships that rule commented out.
+        ;; Debian's file grants `%sudo' and is not commented out, and its
+        ;; installer is what puts a user in that group: a copy of the Void rule
+        ;; here would be a file sudo reads and finds no such group for, which is
+        ;; the failure this tree's Void medium just spent a fix on.
+        (assert-true (not (any (lambda (path) (contains? path "sudoers"))
+                               (rendered-paths)))
+          #:name "And no sudoers file of this tree's: Debian's own grants the sudo group")))))
 
 (define (build-cases)
   (suite "The build script"
@@ -264,6 +282,25 @@
                       #:name (string-append script " is executable")))
                   (list (debian-config-filename) (debian-build-filename)
                         (debian-container-build-filename)))
+        ;; A file the medium's own files name as a command has to be one.
+        ;; The session entries' Exec line names /usr/local/bin/heks-session, and
+        ;; the quickstart's three commands name heks-setup: live-build copies the
+        ;; description as it stands, so a 0644 file is "Permission denied" at the
+        ;; login prompt and at the first `sudo heks-setup', with the file right
+        ;; there - the same machine the Void medium's sudoers bug made, one command
+        ;; later.
+        (for-each (lambda (program)
+                    (assert-true (access? (format #f "~a/~a" dir program) X_OK)
+                      #:name (string-append program " is a program, not a file")))
+                  (append
+                   (map (lambda (name)
+                          (format #f "config/includes.chroot/usr/local/bin/~a" name))
+                        '("heks-setup" "heks-render" "heks-help" "heks-session"))
+                   (list
+                    (format #f "config/includes.chroot/usr/local/lib/heks-linux/~a"
+                            (debian-setup-filename))
+                    (format #f "config/includes.chroot/usr/local/lib/heks-linux/~a"
+                            (image-payload-script-filename)))))
         (assert-equal #:expect '()
           #:got (remove (lambda (path)
                           (zero? (system* "sh" "-n"

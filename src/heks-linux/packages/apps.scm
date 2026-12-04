@@ -39,6 +39,8 @@
             apps-packages
             apps-flatpak
             apps-flatpakrefs
+            apps-distribution-plan
+            apps-flatpak-plan
             apps-install-plan
             install-apps))
 
@@ -74,39 +76,67 @@ machine that adds its own installs them in the same order twice."
   "Return the vendor @file{.flatpakref} URLs a workstation opens."
   (heks-linux-apps-flatpakrefs))
 
+(define (apps-distribution-plan)
+  "Return the command that installs the distribution's application packages.
+
+The distribution's packages are one command, because its manager takes every name
+at once.  They are the machine's, so this is the half that needs root."
+  (case (apps-distribution)
+    [(void) (list (xbps-install-args (apps-packages)))]
+    [(debian) (list (apt-install-args (apps-packages)))]))
+
+(define (apps-flatpak-plan)
+  "Return the commands that install the Flatpak applications, one each.
+
+The Flatpak applications are one command each, because Flatpak installs one
+application at a time, and the vendor refs are one command each for the same
+reason.  They are installed into the user installation, so this is the half that
+needs the account whose home they land in.
+
+A machine without Flatpak gets nothing here: the four programs the desktop opens
+by itself arrive with the distribution's half, and the third-party applications
+wait for the development set that carries Flatpak."
+  (if (program-on-path? "flatpak")
+    (append (map flatpak-install-args (heks-linux-apps-flatpak))
+            (map flatpakref-install-args (apps-flatpakrefs)))
+    '()))
+
 (define (apps-install-plan)
   "Return the commands that install a workstation's applications.
 
-The distribution's packages are one command, because its manager takes every
-name at once.  The Flatpak applications are one command each, because Flatpak
-installs one application at a time, and the vendor refs are one command each for
-the same reason.
+The distribution's half first and then the Flatpak one - which is also the order
+the setup runs them in, as its two owners."
+  (append (apps-distribution-plan)
+          (apps-flatpak-plan)))
 
-A machine without Flatpak gets the distribution half and nothing else: the four
-programs the desktop opens by itself arrive anyway, and the third-party
-applications wait for the development set that carries Flatpak."
-  (append
-   (case (apps-distribution)
-     [(void) (list (xbps-install-args (apps-packages)))]
-     [(debian) (list (apt-install-args (apps-packages)))])
-   (if (program-on-path? "flatpak")
-     (append (map flatpak-install-args (heks-linux-apps-flatpak))
-             (map flatpakref-install-args (apps-flatpakrefs)))
-     '())))
-
-(define (install-apps)
+(define* (install-apps #:key (distribution? #t) (flatpak? #t))
   "Install the applications this desktop's keys, dock and menus name.
 
 The distribution's first: a machine with no Flatpak still gets its browser, its
 file manager, its editor and its recorder, which are the ones the desktop opens
 by itself.  Then the Flatpak half, when Flatpak is there - and a machine that has
 not installed the development set yet is told once, rather than twice or
-silently."
-  (for-each (lambda (argv)
-              (run-package-command (car argv) (cdr argv)))
-            (apps-install-plan))
-  (unless (program-on-path? "flatpak")
-    (format #t "\nflatpak is not installed: the Flatpak applications are skipped.\n")
-    (format #t "Run maak install-xbps, then this task again.\n")))
+silently.
+
+@var{distribution?} and @var{flatpak?} select one half.  The halves are two
+privileges - the machine's packages are root's, the Flatpak ones are the account's
+- so a caller that has root and no terminal to answer a password on runs them
+separately, each as its own owner.  @code{heks-setup} does:
+
+@example
+maak install-apps -- packages
+maak install-apps -- flatpak
+@end example"
+  (when distribution?
+    (for-each (lambda (argv)
+                (run-package-command (car argv) (cdr argv)))
+              (apps-distribution-plan)))
+  (when flatpak?
+    (for-each (lambda (argv)
+                (run-package-command (car argv) (cdr argv)))
+              (apps-flatpak-plan))
+    (unless (program-on-path? "flatpak")
+      (format #t "\nflatpak is not installed: the Flatpak applications are skipped.\n")
+      (format #t "Run maak install-xbps, then this task again.\n"))))
 
 ;;; apps.scm ends here

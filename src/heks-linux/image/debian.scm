@@ -302,6 +302,11 @@ After the first boot, in three commands
   2. sudo apt-get install -y /var/lib/heks/debs/*.deb    # if it is not done
   3. sudo heks-setup <your-account>          # the stores, then the desktop
 
+If the first of them answers 'not in the sudoers file', Debian's installer made
+the account without the sudo group - it leaves it out when a root password is
+given.  Log in as root at the same console, where `usermod -aG sudo <you>'
+takes one command, and log back in: every command on this page needs it.
+
 heks-setup names each phase as it goes and writes the whole record to
 /var/log/heks-setup.log; Ctrl+Alt+F4 is a plain console while it runs.  When it
 says ready, log out and the prompt offers the two sessions.
@@ -679,14 +684,29 @@ live root - and the script that builds it.
    ;; offers, and a machine that builds Niri finds its entry already there.
    (debian-session-entries)))
 
+(define (debian-program? contents)
+  "Return whether @var{contents}, a file in the description, is a program.
+
+live-build copies @file{config/includes.chroot} onto the medium as it stands, so
+the mode a file is written with is the mode it has on the live system.  A file a
+shell starts begins with its @code{#!} line, and everything else the description
+holds is data a program reads.
+
+The mode used to come from a list of names, and the list missed the four
+wrappers and the two payload scripts: the medium shipped
+@file{/usr/local/bin/heks-session} at 0644, so the login prompt's own @code{Exec}
+line answered \"Permission denied\", and @command{sudo heks-setup} - the command
+the quickstart exists for - did the same.  A mode read off the file itself cannot
+go out of step with a file somebody added."
+  (string-prefix? "#!" contents))
+
 (define* (install-debian-image-config #:key (dir (debian-description-dir)))
   "Write the description into @var{dir} and return the directory.
 
-The two scripts are written executable: live-build runs @file{auto/config} by
-itself, and a mode that is not executable stops the build before its first
-package.  A path in the description is relative to @var{dir}, so a file under
-@file{config/includes.chroot} is written into that tree - live-build copies it
-onto the live root as it is.
+The programs are written executable and everything else 0644: live-build copies
+@file{config/includes.chroot} onto the medium as it stands, so a mode in the
+description is the mode on the live system, and nothing between the two puts one
+back.  @code{debian-program?} is what decides which is which.
 
 A @file{dist/deb} directory is copied in as well: `maak deb-build' leaves the
 collection's .deb files there, and a medium built after it carries them, so a
@@ -714,19 +734,7 @@ until Guix answers, which is the gap the Void medium closed at its own build."
                  #:name (basename path)
                  #:dir (format #f "~a/~a" dir (dirname path))
                  #:contents (cdr entry)
-                 #:perms
-                 (if (or (string=? path (debian-config-filename))
-                       (string=? path (debian-build-filename))
-                       (string=? path (debian-container-build-filename))
-                       ;; live-build runs a hook by executing it, and skips one
-                       ;; it cannot: a hook that is 0644 is a step nobody
-                       ;; notices is missing until the medium has no editor.
-                       (string-suffix? ".hook.chroot" path)
-                       ;; The build script the hook calls, and the payload
-                       ;; wrapper scripts, are programs.
-                       (string-suffix? (emacs-build-script-filename) path))
-                   493
-                   420))))
+                 #:perms (if (debian-program? (cdr entry)) 493 420))))
             (debian-description))
   ;; The first login's own files, at the path the Void payload carries them and
   ;; the same modules render them: this medium has no configuration phase to

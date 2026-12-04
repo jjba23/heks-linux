@@ -277,13 +277,14 @@ read the tree another left behind."
               #:disk-size 4294967296)
         (list "no-kernel" 'uefi #:case-name "no-kernel" #:no-kernel? #t)
         (list "no-password" 'uefi #:case-name "no-password"
-              #:no-password? #t)))
+              #:no-password? #t)
+        (list "no-wheel" 'uefi #:case-name "no-wheel" #:no-wheel? #t)))
 
 (define* (prepare-install mode
                           #:key (admin "yes") (layout "luks-btrfs") (swap "4")
                           (offline? #f) (case-name "")
                           (payload-broken? #f) (no-kernel? #f) (no-password? #f)
-                          (mounted #f) (disk-size #f))
+                          (no-wheel? #f) (mounted #f) (disk-size #f))
   "Write @var{mode}'s fake install into its own directory, and return the command
 that runs it, as a list of words.
 
@@ -320,6 +321,7 @@ test process can do on its own, and the run is one child of the whole file (see
                 (format #f "FAKE_PAYLOAD_BROKEN=~a" (if payload-broken? "1" "0"))
                 (format #f "FAKE_NO_KERNEL=~a" (if no-kernel? "1" "0"))
                 (format #f "FAKE_NO_PASSWORD=~a" (if no-password? "1" "0"))
+                (format #f "FAKE_NO_WHEEL=~a" (if no-wheel? "1" "0"))
                 (format #f "FAKE_MOUNTED=~a" (or mounted ""))
                 (format #f "FAKE_SIZE=~a"
                         (if disk-size (number->string disk-size) ""))
@@ -1651,9 +1653,22 @@ ask_identity")))
       (assert-equal #:expect 288
         #:got (installed-perms 'uefi "etc/sudoers.d/10-heks-wheel")
         #:name "0440: sudo reads a sudoers file no other way")
+      ;; The payload copies this tree's render, and `cp -a' carries the
+      ;; ownership of the account that ran the build - uid 1000, which inside the
+      ;; new system is the person who just asked to administer it.  sudo skips an
+      ;; include directory that is not root's and says nothing about it, so the
+      ;; rule is there and unread and the answer is "not in the sudoers file".
+      (assert-true (contains? (output-of 'uefi)
+                              (format #f "chown root:root ~a/target/etc/sudoers.d"
+                                      (scratch-of 'uefi)))
+        #:name "The include directory is handed to root, or sudo never reads the rule in it")
       (assert-equal #:expect 0
         #:got (exit-status 'mbr #:admin "no")
         #:name "An answer of no installs all the same")
+      (assert-true (contains? (output-of 'mbr #:admin "no")
+                              (format #f "chown root:root ~a/target/etc/sudoers.d"
+                                      (scratch-of 'mbr #:admin "no")))
+        #:name "And root's on that answer too: the account adds the files, not the directory")
       (assert-true (contains? (output-of 'mbr #:admin "no")
                               "chroot gpasswd -d joe wheel")
         #:name "It takes the account out of the group the image built it in")
@@ -1825,7 +1840,7 @@ printf 'guest=[%s]\\n' \"${guest:-}\"~%"
             #:name "A KVM guest is asked, and answering yes is remembered")
           (assert-true (contains? output "KVM/QEMU")
             #:name "The question names the hypervisor the way a person reads it")
-          (assert-true (contains? output "qemu-guest-agent")
+          (assert-true (contains? output "qemu-ga")
             #:name "And names the packages the task would install"))))
 
     (test "Bare Metal Is Asked Nothing"
@@ -2277,6 +2292,24 @@ die 'line 42: mkfs.btrfs -L heks /dev/mapper/cryptroot'"
           #:name "The install does not claim to be finished")
         (assert-true (contains? output "MISSING: a password on that account")
           #:name "The proof names the password that was never written")))
+
+    (test "An Account That Never Joined Wheel Is Not Called Installed"
+      ;; `usermod -aG' is one of the two commands whose failure the install
+      ;; forgives, because a payload with a group this tree does not know must
+      ;; not end an install that has already written the disk.  A `%wheel' rule
+      ;; for an account that is not in wheel is the file sudo reads and finds
+      ;; nobody for - the "not in the sudoers file" a person meets at the first
+      ;; `sudo' - so the group is the other half of the proof's question and not
+      ;; a footnote to it.
+      (let* ((result (refused-run "no-wheel" 'uefi))
+             (status (car result))
+             (output (cdr result)))
+        (assert-true (not (zero? status))
+          #:name "The install does not claim to be finished")
+        (assert-true (contains?
+                      output
+                      "MISSING: the sudo rule the administration answer asked for")
+          #:name "The proof names the administration right the account does not have")))
 
     (test "The Clock Is The Link The Install Made, Not A Zone This Medium Has"
       ;; `/etc/localtime` is an absolute link into the new system's own zoneinfo,

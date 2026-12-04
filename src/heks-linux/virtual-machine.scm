@@ -149,16 +149,33 @@ that is not a virtual machine.
 ;; `kvm' covers QEMU's own guest agent (the host asks it to freeze a filesystem
 ;; before a snapshot) and SPICE's agent (the clipboard and the display size, which
 ;; is the one a person notices).
+;;
+;; What each distribution carries is its own, and three of the names are not the
+;; obvious ones.  Void's QEMU agent is `qemu-ga' - the program's name, not the
+;; `qemu-guest-agent' every other distribution packages - and its VirtualBox
+;; guest is `virtualbox-ose-guest', the OSE build, which is one package holding
+;; VBoxService, VBoxClient and mount.vboxsf.  Debian splits that userspace in two:
+;; `virtualbox-guest-utils' is the service (the clock and the host's shutdown) and
+;; `virtualbox-guest-x11' carries VBoxClient, which is the clipboard and the
+;; display size - a guest with only the first cannot paste, and the second is
+;; named even though the session is Wayland, because Xwayland bridges the X11
+;; selection VBoxClient writes to the one the compositor reads.
+;;
+;; No row names a kernel-module package, and that is deliberate: Void's and
+;; Debian's kernels both build `vboxguest', `vboxsf' and `vboxvideo' as modules
+;; of their own (checked in the configs both ship), so there is nothing to compile
+;; and no headers to ask for.  A distribution that stops doing that is one whose
+;; row grows a `-dkms' name.
 (define virtual-machine-guest-packages
   (make-parameter
    '((xbps
-      (kvm "qemu-guest-agent" "spice-vdagent")
+      (kvm "qemu-ga" "spice-vdagent")
       (vmware "open-vm-tools")
-      (virtualbox "virtualbox-guest-utils"))
+      (virtualbox "virtualbox-ose-guest"))
      (apt
       (kvm "qemu-guest-agent" "spice-vdagent")
       (vmware "open-vm-tools" "open-vm-tools-desktop")
-      (virtualbox "virtualbox-guest-utils"))
+      (virtualbox "virtualbox-guest-utils" "virtualbox-guest-x11"))
      (zypper
       (kvm "qemu-guest-agent" "spice-vdagent")
       (vmware "open-vm-tools")
@@ -243,8 +260,14 @@ told so and neither is an error."
               (log-success s "the guest packages are installed")
               #t)
             (begin
-              (log-warning s "~a did not install: the distribution may spell it differently"
-                           (string-join failed ", "))
+              ;; The manager's own message is above this line and is the answer:
+              ;; a repository this machine has not enabled, or a name its
+              ;; distribution spells differently.  A guess at which of the two is
+              ;; what used to be printed here instead.
+              (log-warning s
+                           "~a did not install with ~a: what it said above is why"
+                           (string-join failed ", ")
+                           manager)
               #f)))])))
 
 ;; --- the same two answers, as shell ---------------------------------------

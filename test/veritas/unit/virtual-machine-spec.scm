@@ -124,23 +124,50 @@
 (define (package-cases)
   (suite "The Guest Packages"
     (test "Each Hypervisor Gets Its Own Guest Program"
-      (assert-equal #:expect '("qemu-guest-agent" "spice-vdagent")
+      ;; Void's names, which are the repository's and not the obvious ones: the
+      ;; QEMU agent is `qemu-ga' there, and the VirtualBox guest is the OSE build,
+      ;; one package holding the service and the client.  A name no repository
+      ;; carries installs nothing, which is exactly how this table was wrong.
+      (assert-equal #:expect '("qemu-ga" "spice-vdagent")
         #:got (virtual-machine-package-names 'xbps 'kvm)
         #:name "A KVM guest gets the host's agent and SPICE's")
       (assert-equal #:expect '("open-vm-tools")
         #:got (virtual-machine-package-names 'xbps 'vmware)
         #:name "A VMware guest gets VMware's tools, not QEMU's")
-      (assert-equal #:expect '("virtualbox-guest-utils")
+      (assert-equal #:expect '("virtualbox-ose-guest")
         #:got (virtual-machine-package-names 'xbps 'virtualbox)
-        #:name "A VirtualBox guest gets the additions"))
+        #:name "A VirtualBox guest gets the OSE guest package"))
+    (test "Debian's Guest Packages Are Debian's Names"
+      ;; Debian splits the VirtualBox userspace in two and names the QEMU agent
+      ;; the long way; its kernel carries the modules, so no row asks for headers.
+      (assert-equal #:expect '("qemu-guest-agent" "spice-vdagent")
+        #:got (virtual-machine-package-names 'apt 'kvm)
+        #:name "A KVM guest gets Debian's agent names")
+      (assert-equal #:expect '("open-vm-tools" "open-vm-tools-desktop")
+        #:got (virtual-machine-package-names 'apt 'vmware)
+        #:name "A VMware guest gets the tools and their desktop half")
+      (assert-equal #:expect '("virtualbox-guest-utils" "virtualbox-guest-x11")
+        #:got (virtual-machine-package-names 'apt 'virtualbox)
+        #:name "A VirtualBox guest gets the service and VBoxClient")
+      (for-each (lambda (manager)
+                  (for-each (lambda (kind)
+                              (assert-true
+                                (not (any (lambda (name)
+                                            (or (string=? name "linux-headers")
+                                              (string-suffix? "-dkms" name)))
+                                          (virtual-machine-package-names manager kind)))
+                                #:name (format #f "~a's ~a row asks for no module to build"
+                                               manager kind)))
+                            '(kvm vmware virtualbox)))
+                '(xbps apt)))
     (test "A Hypervisor With No Package Is Said, Not Guessed"
       ;; The vendor's own archive is the only source for some of these, and a
       ;; name no repository carries is an install that fails on its first line.
       (assert-equal #:expect #f
         #:got (virtual-machine-package-names 'xbps 'hyperv)
         #:name "Hyper-V's guest service is not a Void package this tree names")
-      (assert-true (not (eq? #f (virtual-machine-package-names 'apt 'kvm)))
-        #:name "Debian has its own spellings of the same two"))))
+      (assert-true (not (eq? #f (virtual-machine-package-names 'zypper 'kvm)))
+        #:name "openSUSE has its own spellings of the same two"))))
 
 (define (shell-cases)
   (suite "The Wizard Reads The Same Tables"

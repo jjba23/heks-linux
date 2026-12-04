@@ -895,7 +895,7 @@ profile that @code{pulled-guix} then names."
                                      "'((@(heks-linux packages xbps) install-xbps))'")
                                #:verbose? #t))
 
-(define (install-apps)
+(define (install-apps . halves)
   "Install the applications this desktop's keys, dock and menus name.
 
 The browser @kbd{Super+I} opens, the file manager @kbd{Super+B} opens, GIMP,
@@ -907,10 +907,30 @@ Flatpak applications on both.
 The wizard's checklist offers this on by default, because a desktop whose keys
 open nothing is not a desktop; a machine that unticked it, or installed before
 the item existed, is this one command from the same place.  See
-@code{(heks-linux packages apps)}."
-  (time-machine-manifest-shell (list "guile" "-L" "./src" "-c"
-                                     "'((@(heks-linux packages apps) install-apps))'")
-                               #:verbose? #t))
+@code{(heks-linux packages apps)}.
+
+@var{halves} names the half to install - @code{packages} for the distribution's
+own, @code{flatpak} for the account's - and is empty for both.  The two are two
+privileges, so a machine that has root and no terminal to answer a password on
+runs them one at a time, each as its own owner; @code{heks-setup} does.
+
+@example
+maak install-apps
+maak install-apps -- packages
+maak install-apps -- flatpak
+@end example"
+  ;; Only the names above reach the expression, and only as #t or #f: what a
+  ;; shell handed this task cannot become code here.
+  (let ((named (map string->symbol halves)))
+    (for-each (lambda (half)
+                (unless (memq half '(packages flatpak))
+                  (error "install-apps: neither `packages` nor `flatpak`:" half)))
+              named)
+    (run-heks-expression
+     (format #f "'((@(heks-linux packages apps) install-apps ~a))'"
+             (format #f "#:distribution? ~a #:flatpak? ~a"
+                     (if (or (null? named) (memq 'packages named)) "#t" "#f")
+                     (if (or (null? named) (memq 'flatpak named)) "#t" "#f"))))))
 
 (define (install-vm-guest)
   "Install the guest tools this machine's hypervisor wants.

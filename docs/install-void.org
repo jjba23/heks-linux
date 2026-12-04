@@ -237,11 +237,14 @@ One task asks the firmware which hypervisor this is and installs what it wants:
   maak install-vm-guest
 #+end_src
 
-| *Hypervisor* | *Void*                                |
-|--------------+---------------------------------------|
-| KVM/QEMU     | =qemu-guest-agent=, =spice-vdagent=    |
-| VMware       | =open-vm-tools=                        |
-| VirtualBox   | =virtualbox-guest-utils=               |
+| *Hypervisor* | *Void*                    | *Debian*                                              |
+|--------------+---------------------------+-------------------------------------------------------|
+| KVM/QEMU     | =qemu-ga=, =spice-vdagent= | =qemu-guest-agent=, =spice-vdagent=                    |
+| VMware       | =open-vm-tools=            | =open-vm-tools=, =open-vm-tools-desktop=               |
+| VirtualBox   | =virtualbox-ose-guest=     | =virtualbox-guest-utils=, =virtualbox-guest-x11=       |
+
+Neither kernel needs a module built: Void's and Debian's both carry =vboxguest=,
+=vboxsf= and =vboxvideo= as modules of their own.
 
 The hypervisor is read from =/sys/class/dmi/id=, so the task is the same task on
 every machine and asks nobody a question it can answer itself.  A machine that is

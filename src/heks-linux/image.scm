@@ -100,6 +100,7 @@
             image-installer-filename
             image-setup-filename
             image-setup-script
+            image-package-sets-manager
             image-network-ready-shell
             image-firstboot-service-filename
             image-firstboot-service-path
@@ -1884,6 +1885,14 @@ echo \"==> the payload\"
 # The whole overlay, the way mklive.sh is handed it: whatever config.sh reads has
 # been delivered here first, so the two cannot drift apart.
 cp -a \"$here/root/.\" \"$work/\"
+# `cp -a' carries the ownership of the account that rendered the overlay, and sudo
+# skips an include directory that is not root's - silently, toke.c: \"A missing or
+# insecure include dir is not a fatal error\".  A payload that ships the wheel rule
+# in a directory the install's account owns is a rule sudo never opens, and an
+# owner told they are not in the sudoers file with the file sitting right there.
+# The files the render writes under /etc are 0644 or 0755 and read by root, which
+# does not care who owns them; this one directory does.
+chown -R root:root \"$work/etc/sudoers.d\"
 install -D -m 644 \"$here/~a\" \"$work/usr/local/lib/heks-linux/~a\"
 
 echo \"==> config.sh, inside the target\"
@@ -2806,42 +2815,63 @@ machine that never installed it has nothing to start."
       (error "image-service-enabled-test: unknown init system:"
              (init-system))]))
 
-(define (image-package-sets-task)
-  "Return the task that installs this distribution's package sets.
+(define (image-package-sets-manager)
+  "Return the shell function that names this machine's package-sets task.
 
-Two media, two managers: a Void machine's sets are xbps's, a Debian machine's are
-apt's, and the setup script is rendered for the machine it will run on - a Debian
-medium naming `xbps-install' would be a command a person runs on a machine that
-does not have it.  The task is `maak' either way, so what the sets *are* stays in
-one place: @code{(heks-linux packages xbps)} and @code{(heks-linux packages apt)}."
-  (case (init-system)
-    [(runit) "install-xbps"]
-    [(systemd) "install-apt"]
-    [else (error "image-package-sets-task: unknown init system:" (init-system))]))
+The answer is the machine's, not the medium's.  It used to be the render's: a
+Void medium wrote `install-xbps' into the script and a Debian one wrote
+`install-apt', which is the right answer only while the script runs on the system
+its own medium installed - and `heks-setup' also runs on a machine whose disk
+another distribution's installer wrote, and on one whose medium predates this
+question.  So the manager is asked where it is, in the order this tree's backends
+are tried, and a machine with none of the three prints nothing.
+
+The task is `maak' either way, so what the sets *are* stays in one place:
+@code{(heks-linux packages xbps)}, @code{(heks-linux packages apt)} and
+@code{(heks-linux packages zypper)}."
+  "package_sets_task() {
+    if command -v xbps-install >/dev/null 2>&1; then printf 'install-xbps\\n'
+    elif command -v apt-get >/dev/null 2>&1; then printf 'install-apt\\n'
+    elif command -v zypper >/dev/null 2>&1; then printf 'install-zypper\\n'
+    fi
+}")
 
 (define (image-package-sets-lines)
   "Return the shell a package set is installed with.
 
-The index comes first on Debian, because the one a fresh install carries is the
-day it was installed: an install over it is a package that is not found, which is
-the failure `apt-get update' is run by hand for.  xbps syncs its own."
-  (case (init-system)
-    [(runit)
-     (format #f "cd \"$home/Hacking/heks-linux\" && maak ~a"
-             (image-package-sets-task))]
-    [(systemd)
-     (format #f "cd \"$home/Hacking/heks-linux\" && apt-get update >/dev/null && maak ~a"
-             (image-package-sets-task))]
-    [else
-      (error "image-package-sets-lines: unknown init system:" (init-system))]))
+Run time, not render time: see @code{image-package-sets-manager}.  The job names
+the store's own bin directory on its PATH first, because `maak' reaches for
+`guix' by name - the pull below names its binary for the same reason - and
+because this job runs as root, whose PATH at a first boot is the one the
+supervisor started this script with.
+
+The index comes first when apt is the manager, because the one a fresh install
+carries is the day it was installed: an install over it is a package that is not
+found, which is the failure `apt-get update' is run by hand for.  xbps syncs its
+own.  A machine with none of the three is a line in the record: nothing after this
+phase is a distribution package, so it is not a reason to stop."
+  "PATH=\"${guix_root%/*}:$PATH\"
+    task=\"$(package_sets_task)\"
+    if [ -z \"$task\" ]; then
+        echo 'no xbps, apt or zypper on this machine: the package sets are skipped'
+        exit 1
+    fi
+    echo \"installing the package sets with $task\"
+    if [ \"$task\" = install-apt ]; then apt-get update >/dev/null 2>&1 || true; fi
+    cd \"$home/Hacking/heks-linux\" && maak \"$task\"")
 
 (define (image-package-sets-report)
   "Return the line the setup writes when the package sets did not install.
 
-It names the task the machine's own manager answers to, so the command a person
-is told to run is one their machine has."
-  (format #f "log 'the package sets did not install: run maak ~a'"
-          (image-package-sets-task)))
+It names the task this machine's manager answers to, asked the way the job asked
+it, so the command a person is told to run is one the machine has - and a machine
+with no manager at all is told that, rather than sent to a task it cannot run.
+The line is a subshell because the template puts it after `||': a second statement
+there would report whether or not anything failed."
+  (string-append
+   "( task=\"$(package_sets_task)\"; if [ -n \"$task\" ]; then"
+   " log \"the package sets did not install: run maak $task\";"
+   " else log 'the package sets did not install: this machine has no manager'; fi )"))
 
 (define (image-checkout-clone-lines)
   "Return the shell that keeps the three checkouts current in the account's home.
@@ -2964,6 +2994,24 @@ user=\"${1:-~a}\"
 id -u \"$user\" >/dev/null 2>&1 || die \"no such account: $user\"
 home=\"$(getent passwd \"$user\" | cut -d: -f6)\"
 [ -n \"$home\" ] || die \"$user has no home directory\"
+
+# The store's own bin directory, named rather than looked for: an account that has
+# never pulled has no .config/guix/current/bin yet, and a PATH that depends on
+# /etc/profile.d having been read is a step that fails for a reason nobody sees.
+guix_root=/var/guix/profiles/per-user/root/current-guix/bin/guix
+# A task that changes the machine rather than the account is root's, and it is
+# run with that directory on PATH because `maak' reaches for `guix' by name - the
+# pull below names its binary for the same reason.  This is also what keeps the
+# setup askable-without-a-terminal: a task run as the account would raise a sudo
+# password prompt, and at a first boot there is nobody at the console to answer
+# one.
+task_as_root() {
+    (
+        PATH=\"${guix_root%/*}:$PATH\"
+        cd \"$home/Hacking/heks-linux\" || exit 1
+        maak \"$@\"
+    )
+}
 
 phase \"the desktop's files\"
 # The medium carries a home rendered at build time - the compositor's, the
@@ -3168,14 +3216,15 @@ phase 'the packages and the store'
 # programs come with the medium, and the applications the desktop's keys open
 # are installed from these.
 #
-# Both guix commands name their binary instead of looking for `guix' on a PATH:
-# an account that has never pulled has no .config/guix/current/bin yet, and a
-# PATH that depends on /etc/profile.d having been read is a step that fails for
-# a reason nobody can see.  Each job writes through `sed', so one record read by
-# two writers still says which of them said what, and both are reaped below
-# before anything is rendered: a render that reads a program while the packages
-# are being written is a render built out of halves.
-guix_root=/var/guix/profiles/per-user/root/current-guix/bin/guix
+~a
+# Both jobs avoid looking for `guix' on a PATH: the pull names its binary, and
+# the sets put that binary's own directory at the front of theirs - an account
+# that has never pulled has no .config/guix/current/bin yet, and a PATH that
+# depends on /etc/profile.d having been read is a step that fails for a reason
+# nobody can see.  Each job writes through `sed', so one record read by two
+# writers still says which of them said what, and both are reaped below before
+# anything is rendered: a render that reads a program while the packages are
+# being written is a render built out of halves.
 (
     ~a
 ) 2>&1 | sed -u 's/^/[packages] /' >>\"$LOG\" &
@@ -3209,14 +3258,23 @@ log 'rendering the desktop'
 # editor, the recorder, and the Flatpak ones the vendors and Flathub carry.
 # The wizard offers them on its checklist, which a machine finished here never
 # saw: an install that had no network when it ran left the extras unasked, so
-# the same default arrives here.  As the account, because half of them install
-# into its own Flatpak installation - as root they would land in root's.
+# the same default arrives here.
+#
+# Two owners, because the halves are two privileges.  The distribution's packages
+# are the machine's and root installs them; the Flatpak ones are the account's and
+# land in its home, so those run as the account.  As one task run as the account,
+# the machine's half went through sudo - which is a password prompt, and at a
+# first boot there is no terminal to answer one: the setup lost the browser and
+# the file manager silently.
+#
 # A failure is one line rather than a died setup: the desktop is rendered either
 # way, and `maak install-apps' is the command that finishes it.
 log 'installing the applications the desktop opens'
+task_as_root install-apps -- packages \\
+    || log 'the applications did not install: run maak install-apps -- packages'
 runuser -u \"$user\" -- bash -lc \\
-    \"cd \\\"\\$HOME/Hacking/heks-linux\\\" && maak install-apps\" \\
-    || log 'the applications did not install: run maak install-apps'
+    \"cd \\\"\\$HOME/Hacking/heks-linux\\\" && maak install-apps -- flatpak\" \\
+    || log 'the Flatpak applications did not install: run maak install-apps -- flatpak'
 
 # The shell and the editor are two checkouts of their own, and this is the same
 # default the wizard's checklist offers: a machine that finished its setup here
@@ -3231,11 +3289,12 @@ runuser -u \"$user\" -- bash -lc \\
 # A machine that asked for its hypervisor's guest tools while the disk was being
 # written and had no network to fetch them with gets them here: the installer
 # leaves the answer in a file rather than in a sentence, and the file goes when
-# the tools are on the machine.
+# the tools are on the machine.  As root, because they are the machine's packages
+# and nothing about them is the account's - which is the same reason this line
+# used not to ask a password it had no way of answering.
 if [ -e /etc/heks-linux/vm-guest-tools ]; then
     log 'installing the guest tools this machine asked for during the install'
-    if runuser -u \"$user\" -- bash -lc \\
-        \"cd \\\"\\$HOME/Hacking/heks-linux\\\" && maak install-vm-guest\"; then
+    if task_as_root install-vm-guest; then
         rm -f /etc/heks-linux/vm-guest-tools
     else
         log 'the guest tools did not install: run maak install-vm-guest'
@@ -3307,6 +3366,7 @@ log 'reboot to start the session the login prompt offers'
             (image-store-start-condition)
             (image-store-start-lines)
             (image-checkout-clone-lines)
+            (image-package-sets-manager)
             (image-package-sets-lines)
             (image-package-sets-report)
             (image-payload-script-filename)

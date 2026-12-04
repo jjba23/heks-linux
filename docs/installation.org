@@ -223,7 +223,8 @@ in =/boot=, a boot menu whose root UUID is the one this install made, a containe
 in the command line when the layout has one, an fstab whose every UUID names a
 device on the disk, the account with its home and its shell, a password actually
 written into =shadow= - the one thing Void's =pam_permit= =chpasswd= stack will
-silently not do - the sudo rule the administration answer asked for, the swap
+silently not do - the sudo rule the administration answer asked for and the
+account inside the group that rule names, the swap
 file, the host name, the clock, the language, and the desktop's answers in the
 account's home.  Each is one line in the record, =ok= or =MISSING=, and a missing
 one stops the install while the console still belongs to it rather than handing
@@ -319,10 +320,16 @@ package: enabling it installs nothing by itself.
    Amsterdam.
 6. *Builds the store and renders the desktop* - =heks-setup=: Guix is not in the
    image, so the machine that will keep it installs it, then renders the
-   account's desktop with it, then installs the applications the desktop's keys
-   open (=maak install-apps=: the browser, the file manager, GIMP, OBS and the
-   vendor Flatpaks) - the same default the wizard's checklist offers, for a
-   machine that never reached the checklist.  Nix is optional and is installed
+   account's desktop with it, then installs the machine's package sets with the
+   manager it finds - =install-xbps=, =install-apt= or =install-zypper=, asked
+   when the script runs rather than when the medium was built - and then the
+   applications the desktop's keys open (=maak install-apps=: the browser, the
+   file manager, GIMP, OBS and the vendor Flatpaks), the same default the
+   wizard's checklist offers, for a machine that never reached the checklist.
+   The applications are installed in their two halves and by their two owners -
+   the distribution's packages as root, the Flatpak ones as the account whose
+   home they land in - so nothing here waits for a password: at a first boot
+   there is no terminal to answer one.  Nix is optional and is installed
    only when the
    machine has it: the desktop's own programs are packages, not a store's.  This is the phase that needs the
    network, and it is the one that takes real time.  Guix's installer asks its

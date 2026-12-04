@@ -404,6 +404,14 @@ chroot() {
                         { print }' "$root/etc/passwd" > "$root/etc/passwd.new"
                     mv "$root/etc/passwd.new" "$root/etc/passwd" ;;
                 groups)
+                    # FAKE_NO_WHEEL is the `usermod' the installer forgives: it
+                    # fails, the `|| true' beside it carries on, and the account
+                    # never joins the group the sudoers rule names.  It is the
+                    # install that used to report itself finished with a rule
+                    # nobody could use.
+                    if [ "${FAKE_NO_WHEEL:-0}" = 1 ]; then
+                        return 1
+                    fi
                     for group in $(printf '%s' "$groups" | tr ',' ' '); do
                         # An `&&' here would be a function that returns 1 when the
                         # account is not already in the group - which, under the

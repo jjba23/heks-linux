@@ -212,6 +212,16 @@ command line, the toolchain and the fonts Debian carries - including
 
 Check: ~command -v labwc kitty greetd tuigreet waybar rofi~ prints six paths.
 
+A virtual machine wants its hypervisor's guest tools as well, and that is one
+task rather than a list to copy: ~maak install-vm-guest~ reads the hypervisor out
+of the firmware and installs Debian's packages for it - =qemu-guest-agent= and
+=spice-vdagent= under KVM, =open-vm-tools= and =open-vm-tools-desktop= under
+VMware, and =virtualbox-guest-utils= with =virtualbox-guest-x11= under
+VirtualBox, the second of which is the package VBoxClient comes in.  Nothing is
+compiled: Debian's kernel carries =vboxguest=, =vboxsf= and =vboxvideo= as
+modules of its own.  The task needs root, and it is the one command on this page
+that a first boot of the medium runs by itself.
+
 Two things the list names and Debian 13 has no package for, which are steps 7 and
 8: Niri and the editor.
 
@@ -588,6 +598,11 @@ the channels, copies the first login's files into the home and renders the
 desktop.  It does not build Niri and it does not build the editor: steps 8 and 10
 are the same on that machine as on this page, because they are builds and not
 installs.
+
+If ~sudo~ answers =not in the sudoers file=, the account is not in ~sudo~: the
+Debian installer leaves it out when a root password is given.  From root at the
+same console, ~usermod -aG sudo <your-account>~, and log back in - every command
+here needs it.
 
 * Updating
 

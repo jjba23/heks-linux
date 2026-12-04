@@ -2262,12 +2262,30 @@ account_has_a_password() {
          } END { exit !found }' \"$target/etc/shadow\" 2>/dev/null
 }
 # `sudo' reads the drop-in, not the file it ships, so the answer to `does this
-# account administer the machine' is the presence of that file.
+# account administer the machine' is the presence of that file - and the name of
+# the account inside the group its rule names, which is the other half.  The rule
+# alone is not the right: a `%wheel' rule for an account that is not in wheel is
+# the file sudo reads and finds nobody for, which is the \"not in the sudoers
+# file\" a person meets at their first `sudo' - and the install forgives a
+# `usermod -aG' that fails, so a machine was handed over with the rule in place
+# and no right to use it.
+account_is_in_wheel() {
+    local name
+    name=\"$(account_name)\"
+    [ -n \"$name\" ] || return 1
+    awk -F: -v name=\"$name\" \\
+        '$1 == \"wheel\" {
+             count = split($4, member, \",\")
+             for (i = 1; i <= count; i++) {
+                 if (member[i] == name) found = 1
+             }
+         } END { exit !found }' \"$target/etc/group\" 2>/dev/null
+}
 wheel_rule_is_what_was_answered() {
     if [ \"$admin\" = yes ]; then
-        [ -s \"$target/etc/sudoers.d/10-heks-wheel\" ]
+        [ -s \"$target/etc/sudoers.d/10-heks-wheel\" ] && account_is_in_wheel
     else
-        [ ! -e \"$target/etc/sudoers.d/10-heks-wheel\" ]
+        [ ! -e \"$target/etc/sudoers.d/10-heks-wheel\" ] && ! account_is_in_wheel
     fi
 }
 # The swap file lives on the root filesystem, where fstab starts it: one that is
@@ -2695,8 +2713,19 @@ rootpass=\"\"
 # while the install reported nothing wrong.  It is not a NOPASSWD rule: sudo asks
 # for the account's own password, which is what makes this an administration
 # right rather than a machine anybody at the keyboard can change.
+#
+# The directory is handed to root first.  `sudo' skips an include directory that
+# is not root's and does not say so - toke.c: \"A missing or insecure include dir
+# is not a fatal error\" - so the rule sits in a file sudo never opens, and the
+# answer is the same \"not in the sudoers file\" the drop-in was written to end.
+# The payload carries this directory with the ownership of the account that
+# rendered it: uid 1000, which on the new machine is the person who answered yes.
+# `install -d' leaves an existing directory's owner alone, so this chown is the
+# line that decides it, and it runs on both answers: the account adds files it is
+# given, never the directory they are read from.
+install -d -m 755 \"$target/etc/sudoers.d\"
+chown root:root \"$target/etc/sudoers.d\"
 if [ \"$admin\" = yes ]; then
-    install -d -m 755 \"$target/etc/sudoers.d\"
     # Replaced rather than overwritten: the payload carries this file already,
     # 0440, and a file nobody can write is not a file a `>' can open - not even
     # for its owner, which is what an install run as root is.  A new file is also
