@@ -59,7 +59,8 @@
 ;; switching the palette repaints the terminal with everything else.  The
 ;; selection band is mixed from the text colour rather than borrowed from
 ;; @code{background-l}, which is an elevation tone too close to the background to
-;; read as a selection; its ink is chosen by contrast measurement.  Kitty resolves glyph fallbacks through fontconfig, so
+;; read as a selection; its ink is chosen by contrast measurement.  Kitty
+;; resolves glyph fallbacks through fontconfig, so
 ;; no fallback list is spelled here: @file{fontconfig.scm} is the one place that
 ;; decides them.  The background opacity follows the palette's
 ;; @code{terminal-opacity}, the same fraction the other surfaces use for their

@@ -548,7 +548,9 @@ refuses half its list."
   (if (not available?)
     (begin
       (format (current-error-port)
-              "nix is not installed: the tooling it carries is not either; run maak install-nix-packages on a machine that has it\n")
+              (string-append
+               "nix is not installed: the tooling it carries is not either; "
+               "run maak install-nix-packages on a machine that has it\n"))
       '())
     (let ((present (nix-profile))
           (failed '()))
@@ -582,7 +584,9 @@ refuses half its list."
         (if (null? missing)
           (format #t "\nThe nix profile carries every package in (heks-linux-nix).\n")
           (format (current-error-port)
-                  "~a did not install~%; the profile carries the rest, and maak install-nix-packages finishes it\n"
+                  (string-append
+                   "~a did not install~%; the profile carries the rest, and "
+                   "maak install-nix-packages finishes it\n")
                   (string-join missing ", ")))
         missing))))
 
