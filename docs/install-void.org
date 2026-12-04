@@ -273,6 +273,82 @@ Check: ~xbps-query -l | grep -E 'balkr|gagn|gna|hittir|kveld|loka|skyla|vindauga
 lists ten packages, and ~command -v balkr hittir vindauga lambdock maak~ prints
 five paths.
 
+** The nine programs, and what each one is for
+
+Nine of the ten are the desktop's own programs; ~maak~ is the runner that
+installed them.  Each is one process with one job and one settings file, and the
+programs a session starts are a list rather than a guess - which is why the two
+distributions' installs run the same commands here:
+
+| *Program* | *What it is*                                                  | *Comes from*                                                                    | *Its settings*                    |
+|-----------+---------------------------------------------------------------+---------------------------------------------------------------------------------+-----------------------------------|
+| Bálkr     | the bar: the readings, the shelf behind the chevron and the session menu's clicks | the session, at login; Waybar only on a machine without it                      | =~/.config/balkr/settings.scm=, =labwc-settings.scm= |
+| gagn      | the desktop cards: clock, calendar, weather, notes, stocks    | the session, at login                                                           | =~/.config/gagn/settings.scm=     |
+| Gná       | the notifications, their centre, and the HUD a media key asks for | the session, at login                                                       | =~/.config/gna/settings.scm=      |
+| hittir    | the launcher, the window switcher, the clipboard and the session menu | a key: ~hittir --launcher~, ~--mode window~, ~--mode clipboard~, ~--session-menu~ | =~/.config/hittir/settings.scm= |
+| kveld     | the night light                                               | the session, at login                                                           | =~/.config/kveld/settings.scm=    |
+| loka      | the lock screen                                               | ~Mod+l~                                                                         | =~/.config/loka/settings.scm=     |
+| Skýla     | the wallpaper engine, with its own control verbs and its picker | the session, at login                                                         | =~/.config/skyla/settings.scm=    |
+| vindauga  | the display studio                                            | ~Mod+Shift+P~, ~W-S-p~, or the bar's monitor mark                               | =~/.config/vindauga/settings.scm= |
+| Lambdock  | the dock                                                      | the session, at login; the floating session does not start it (its bar is the window list) | =~/.config/lambdock/settings.scm= |
+
+A program that is not in the list is not missing: hittir, loka and vindauga are
+opened when they are asked for, so nothing starts them at login and nothing keeps
+them running.  The session asks the @env{PATH} for each of the others and starts
+what it finds, which is the same list on a machine this tree assembled and on one
+somebody installed a distribution onto.
+
+** Configuring one of them
+
+Every file in that table is rendered from this tree - step 12 writes all nine at
+once - and a narrower target is a task of its own:
+
+#+begin_src shell
+  maak install-balkr        # install-gagn, install-gna, install-hittir,
+                            # install-kveld, install-loka, install-skyla,
+                            # install-vindauga, install-lambdock
+#+end_src
+
+Each writes that one program's file and touches nothing else, which is what a
+machine wants after changing a single setting.  Nothing has to be restarted
+afterwards: every one of the nine watches its own file and rebuilds a quarter of
+a second after the render writes it.
+
+=~/.config/<program>/settings.scm= is the renderer's file and the next render
+replaces it, so a machine's own answers go beside it, in =~/.config/heks-linux/=:
+
+#+begin_src scheme
+;; ~/.config/heks-linux/balkr-settings.scm
+(balkr-bar-height 40)
+#+end_src
+
+The override is read *before* the bar's file is written, so that value is what
+the next render produces.  The name follows the program - =gagn-settings.scm=,
+=gna-settings.scm=, =hittir-settings.scm=, =kveld-settings.scm=,
+=loka-settings.scm=, =skyla-settings.scm=, =vindauga-settings.scm=,
+=lambdock-settings.scm= - and =local-settings.scm= holds the settings the session
+shares, among them the list of programs a session starts, which is a list a
+machine owns.
+
+What each file accepts is that program's own: [[file:desktop.org][the desktop
+page]] names it, from the bar's rows and its shelf to Skýla's verbs, the night
+light's hours, the lock screen's prompt and the studio's countdown.  A verb is
+the fastest way to check a program is alive and listening - ~skyla next~ should
+swap the wallpaper, ~kveld --toggle~ should warm and cool the screen, and
+~gna --show~ should open the notification centre.
+
+Check, after step 12, that all nine files are there and all nine programs are on
+the @env{PATH}:
+
+#+begin_src shell
+  ls ~/.config/{balkr,gagn,gna,hittir,kveld,loka,skyla,vindauga,lambdock}/settings.scm
+  command -v balkr gagn gna hittir kveld loka skyla vindauga lambdock
+#+end_src
+
+Nine paths and then nine more: a name missing from the first line is a program
+whose settings file no render wrote, and one missing from the second is a package
+that is not installed.
+
 * 7. The editor
 
 GNU Emacs from master, with native compilation, tree-sitter and the pure GTK
