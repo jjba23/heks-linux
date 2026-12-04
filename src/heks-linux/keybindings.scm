@@ -85,6 +85,7 @@
   #:use-module (heks-linux hittir)
   #:use-module (heks-linux palette-picker)
   #:use-module (heks-linux session)
+  #:use-module (heks-linux welcome)
   #:export (binding keybinding?
                     keybinding-id
                     keybinding-label
@@ -1210,7 +1211,19 @@ reader types anyway."
             #:label "Restart the Emacs daemon"
             #:emacs "Mod+Ctrl+e"
             #:cua "Mod+Ctrl+e"
-            #:run (emacs-daemon-restart-command))))
+            #:run (emacs-daemon-restart-command))
+   ;; The welcome screen is a session's own greeting, and a greeting that can
+   ;; only be seen once is a page nobody finds again.  The chord shows it now,
+   ;; dismissed or not, which is the one thing the session's startup cannot do:
+   ;; `heill --reset' brings it back for every login, this one for a minute.
+   ;; `Mod+h' rather than a shifted key: the card is the help screen, and the
+   ;; shifted `Mod+Shift+h' is labwc's shade, which is a window, not this.
+   (binding 'welcome
+            #:group 'system
+            #:label "Show the welcome screen"
+            #:emacs "Mod+h"
+            #:cua "Mod+h"
+            #:run (welcome-show-command))))
 
 ;;; ====== Reading the table ======
 

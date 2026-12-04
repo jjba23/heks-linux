@@ -15,27 +15,52 @@ thing from the keyboard, so the card is also the cheatsheet.
 
 The program is not this tree's.  What this tree owns is the *settings file* it
 draws: ~src/heks-linux/welcome.scm~ renders
-~/.config/heill/settings.scm~, and ~maak install-welcome~ writes it.
+~/.config/heill/settings.scm~, and ~maak install-welcome~ writes it.  The
+session starts it at login - ~heill --config~, without ~--show~, so a machine
+that ticked the checkbox gets no card - and @kbd{Mod+h} shows it again.
 
 * The rows
 
-| Section | Row | Does |
-|---------+-----+------|
-| Start here | The manual | opens [[file:index.org][docs/index.org]] |
-| | Installation, step by step | opens [[file:installation.org][docs/installation.org]] |
-| | The command deck | opens [[file:commands.org][docs/commands.org]] |
-| | Keybindings | opens [[file:keybindings.org][docs/keybindings.org]] |
-| The desktop | The launcher ~Super+Space~ | runs ~hittir --launcher~ |
-| | Pick a palette ~Super+Shift+C~ | runs the palette picker |
-| | Pick a wallpaper ~Super+Shift+W~ | runs ~skyla pick~ |
-| | The displays ~Super+Shift+P~ | runs ~vindauga~ |
-| | The session menu | runs ~hittir --session-menu~ |
-| If something is off | When it does not work | opens [[file:troubleshooting.org][docs/troubleshooting.org]] |
-| | Report a bug | opens the issue tracker |
+| Section | Row | Does | The filter finds it by |
+|---------+-----+------+------------------------|
+| Start here | The manual | opens [[file:index.org][docs/index.org]] | manual, docs, help, pages |
+| | Installation, step by step | opens [[file:installation.org][docs/installation.org]] | install, requirements, medium |
+| | The command deck | opens [[file:commands.org][docs/commands.org]] | maak, tasks, commands, terminal |
+| | Keybindings | opens [[file:keybindings.org][docs/keybindings.org]] | keys, chords, shortcuts |
+| The desktop | The launcher ~Super+Space~ | runs ~hittir --launcher~ | apps, search, files, clipboard |
+| | Pick a palette ~Super+Shift+C~ | runs the palette picker | colour, theme, look, style |
+| | Pick a wallpaper ~Super+Shift+W~ | runs ~skyla pick~ | wallpaper, background, picture |
+| | The displays ~Super+Shift+P~ | runs ~vindauga~ | monitors, screens, resolution |
+| | The session menu | runs ~hittir --session-menu~ | logout, lock, power, reboot |
+| If something is off | When it does not work | opens [[file:troubleshooting.org][docs/troubleshooting.org]] | broken, problem, error |
+| | Report a bug | opens the issue tracker | bug, issue, report, feedback |
 
-The rows are data in one module, so a machine that wants a different screen
-writes one: an override in ~$XDG_CONFIG_HOME/heks-linux/welcome-settings.scm~
-can replace the whole list, and ~maak install-welcome~ renders it.
+* Typing at it
+
+The card is a menu that can be typed at, and the filter searches the label, the
+description *and* the row's keywords - which is the column above and the reason
+it exists: =colour= finds *Pick a palette*, a row whose label never says the
+word, and =monitors= finds *The displays*.  Every word has to match, so
+=pick wall= narrows to *Pick a wallpaper*, a section whose rows are all filtered
+away takes its heading with it, and a query that matches nothing says so instead
+of drawing an empty card.
+
+| Key | What it does |
+|-----+--------------|
+| any character | starts or extends the filter, wherever the focus is |
+| ~↑~ / ~↓~ | walk the rows the filter is drawing |
+| ~Enter~ | run the focused row, or the first match |
+| ~Esc~ | clear the filter; on an empty filter, close the card |
+| ~Tab~ | the same walk, through the rows in the card's order |
+
+Every row closes the card as it runs, so what it opened is what is on screen
+afterwards.  One row is offered once: *Installation, step by step* is written to
+~$XDG_STATE_HOME/heill/used~ the first time it runs, because a machine is
+installed once.  ~heill --reset-used~ offers it again.
+
+The rows are data in one module, and the words and switches below are values a
+machine sets.  A screen this tree does not draw is a different settings file, and
+heill takes one with ~--config~.
 
 * The material
 
@@ -49,7 +74,7 @@ A palette switch re-renders the file: ~(welcome welcome)~ is in
 ~theme-surfaces~ in ~maak.scm~, which is what ~maak install-theme~ and the
 palette picker walk.
 
-* Ending it
+* Ending it, and getting it back
 
 The footer's checkbox is *Never show this again*.  It writes a marker under
 ~$XDG_STATE_HOME/heill/dismissed~, which is machine state rather than
@@ -61,9 +86,13 @@ heill --dismiss   # never show it at login again
 heill --show      # show it now, dismissed or not
 #+end_src
 
+@kbd{Mod+h} runs the last one, so the way back to a card that was closed hours
+ago is a chord rather than a terminal.  It is in
+[[file:keybindings.org][the keybinding page]] with the rest of the session's
+chords, and it is the one binding that reaches this surface.
+
 A machine that should never show it at all says so in its render instead - the
-~#:show-at-login #f~ that ~welcome-settings~ carries - and then no marker is
-involved at all.
+~welcome-show-at-login?~ parameter below - and then no marker is involved at all.
 
 * When it does not appear
 
@@ -75,20 +104,39 @@ involved at all.
   the notification it sent before this screen existed, so a machine without the
   collection's programs is still greeted.
 - *The marker is there.*  ~heill --reset~, or delete
-  ~$XDG_STATE_HOME/heill/dismissed~.
+  ~$XDG_STATE_HOME/heill/dismissed~.  @kbd{Mod+h} shows it without touching the
+  marker, which is the answer when you only want to look at it once.
 - *The settings file is not there.*  ~maak install-welcome~ writes it; until
   then heill draws its own built-in screen, which is a greeting and three rows
   about Guile and Wayland.
-- *The file does not read.*  ~heill --check-config --config
-  ~/.config/heill/settings.scm~ names every row that would be left out and
-  every address that names no scheme.  The card still appears when it does not
-  pass: a broken row is a row, not a login without a screen.
+- *The file does not read.*  ~maak install-welcome~ runs
+  ~heill --check-config~ on what it wrote, so a render that produced a row a card
+  cannot draw fails at the terminal that ran it rather than at the next login.  A
+  machine without heill is not checked - the check is heill's own reader - and a
+  file edited by hand is checked by the same command:
+  ~heill --check-config --config ~/.config/heill/settings.scm~ names every row
+  it would leave out and every key nothing reads.
 
 * Changing it, and turning it off
 
-| You want | Do |
-|----------+----|
-| a different greeting | override ~welcome-settings~ with your own ~(heill! #:greeting ...)~, then ~maak install-welcome~ |
-| fewer rows | the same, with your own ~#:sections~ |
-| no screen on this machine | ~#:show-at-login #f~ in that override, or tick the checkbox once |
-| a different palette's material | nothing: it is the palette's by construction |
+The words and the switches are parameters, so an override is a value rather than
+a function:
+
+#+begin_src scheme
+;; ~/.config/heks-linux/welcome-settings.scm
+(welcome-greeting "Welkom bij de Heks-Linux-sessie")
+(welcome-subtitle "Heill is Oudnoords voor heil, en voor heel.")
+(welcome-show-at-login? #f)     ; never at login; Mod+h still shows it
+(welcome-timeout-seconds 25)    ; close itself after 25 seconds, 0 is off
+#+end_src
+
+Then ~maak install-welcome~, which renders and checks it in one go.
+
+| You want | Set |
+|----------+-----|
+| a different greeting, subtitle or wordmark | ~welcome-greeting~, ~welcome-subtitle~, ~welcome-title~ |
+| a wider or taller card | ~welcome-card-width~, ~welcome-card-height~ (heill caps them at 1600 and 1400) |
+| no screen at login, with the chord still working | ~welcome-show-at-login?~ ~#f~ |
+| a card that closes itself | ~welcome-timeout-seconds~, and any key stops the clock |
+| a look the palette cannot say | ~welcome-extra-css~, appended after heill's stylesheet |
+| fewer rows, or different ones | the rows are this tree's data in ~src/heks-linux/welcome.scm~; a screen that is somebody else's is a different settings file, given to heill with ~--config~ |

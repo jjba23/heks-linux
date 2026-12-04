@@ -145,6 +145,39 @@
       (assert-true (mentions? "Super+Shift+W")
         #:name "The wallpaper row should carry its chord"))
 
+    (test "Every row answers the filter's words, not only its label"
+      (assert-equal #:expect
+        '()
+        #:got (filter (lambda (row)
+                        (let ((keywords (assoc-ref row 'keywords)))
+                          (or (not keywords) (null? keywords))))
+                      (row-rows))
+        #:name
+        "A row with no keyword is a row the filter can only find by its label")
+      (assert-true
+        (if (find (lambda (row) (member "colour" (assoc-ref row 'keywords)))
+                  (row-rows))
+          #t
+          #f)
+        #:name "`colour' should find the palette row, whose label never says it")
+      (assert-true
+        (if (find (lambda (row) (member "monitors" (assoc-ref row 'keywords)))
+                  (row-rows))
+          #t
+          #f)
+        #:name "`monitors' should find the display studio"))
+
+    (test "The day-one row is offered once, and it is the only one"
+      (let ((once (filter (lambda (row) (assoc-ref row 'once)) (row-rows))))
+        (assert-equal #:expect 1
+          #:got (length once)
+          #:name "One row asks to be shown once")
+        (assert-true
+          (if (string-contains (assoc-ref (car once) 'label) "Installation")
+            #t
+            #f)
+          #:name "And it is the page a machine reads on its first day")))
+
     (test "Every page a row opens is a page this tree ships"
       (assert-equal #:expect
         '()
@@ -156,8 +189,56 @@
                                        (row-rows))))
         #:name "A row should not open a page that moved"))))
 
+(define (screen-value key)
+  "Return the value @var{key} has in the @code{(heill! ...)} form.
+
+The screen is a keyword list rather than an alist, so this walks it two at a
+time: a render is checked by reading it, not by finding a substring of it."
+  (let loop ((items (cdr (settings))))
+    (cond
+      [(or (null? items) (null? (cdr items))) #f]
+      [(eq? (car items) key) (cadr items)]
+      [else (loop (cddr items))])))
+
+(define machine-suite
+  (suite "What a machine may answer for itself"
+    (test "The words are the machine's when it names them"
+      (parameterize ((welcome-greeting "Welkom bij de sessie"))
+        (assert-equal #:expect "Welkom bij de sessie"
+          #:got (screen-value #:greeting)
+          #:name "A greeting an override names is the one rendered"))
+      (parameterize ((welcome-subtitle "Een ondertitel"))
+        (assert-equal #:expect "Een ondertitel"
+          #:got (screen-value #:subtitle)
+          #:name "And so is a subtitle"))
+      (parameterize ((welcome-title "Hallo"))
+        (assert-equal #:expect "Hallo"
+          #:got (screen-value #:title)
+          #:name "And the wordmark above both")))
+
+    (test "The three switches of heill's screen are reachable"
+      (parameterize ((welcome-show-at-login? #f)
+                     (welcome-timeout-seconds 25)
+                     (welcome-extra-css "card { border-width: 2px; }"))
+        (assert-equal #:expect #f
+          #:got (screen-value #:show-at-login)
+          #:name
+          "A machine that never wants the screen says so without a marker")
+        (assert-equal #:expect "card { border-width: 2px; }"
+          #:got (screen-value #:extra-css)
+          #:name "An extra stylesheet reaches the card")
+        (assert-equal #:expect 25
+          #:got (screen-value #:timeout)
+          #:name "A countdown a machine asks for is the one rendered"))
+      (assert-equal #:expect #t
+        #:got (screen-value #:show-at-login)
+        #:name "And the screen is at login again by default")
+      (assert-equal #:expect 0
+        #:got (screen-value #:timeout)
+        #:name "And it never closes itself unasked"))))
+
 (define command-suite
-  (suite "The command a session runs"
+  (suite "The commands a machine runs"
     (test "It names the file this module renders"
       (assert-true
         (if (string-suffix? (format #f "/~a" (welcome-config-filename))
@@ -171,9 +252,19 @@
       (assert-equal #:expect
         (format #f "heill --config ~a" (welcome-installed-path))
         #:got (welcome-command)
-        #:name "The command should name the file rather than the default"))))
+        #:name "The command should name the file rather than the default"))
+
+    (test "A key shows the card that was dismissed, and a task reads it back"
+      (assert-equal #:expect
+        (format #f "heill --show --config ~a" (welcome-installed-path))
+        #:got (welcome-show-command)
+        #:name "`--show' is what overrides the answer a person gave the card")
+      (assert-equal #:expect
+        (format #f "heill --check-config --config ~a" (welcome-installed-path))
+        #:got (welcome-check-command)
+        #:name "`--check-config' is what names a row a card cannot draw"))))
 
 (define (spec)
-  (veritas-run file-suite rows-suite command-suite))
+  (veritas-run file-suite rows-suite machine-suite command-suite))
 
 ;;; welcome-spec.scm ends here

@@ -148,9 +148,11 @@ binding is a fact about the compositor's table rather than about the file."
                  #:module 'welcome
                  #:installer 'install-welcome-config
                  ;; The welcome screen is heill's: this module renders the one
-                 ;; settings file it draws, and the session starts it at login
-                 ;; rather than a key reaching it.
-                 #:readers '(("heill" . "heill")))
+                 ;; settings file it draws, the session starts it at login, and
+                 ;; the chord is the way back to a card that was closed - or
+                 ;; dismissed - hours ago.
+                 #:readers '(("heill" . "heill"))
+                 #:reach '("heill --show"))
         (surface 'hittir
                  #:module 'hittir
                  #:installer 'install-hittir-config

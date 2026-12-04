@@ -17,6 +17,7 @@
 | ~loka.scm~                   | The lock screen's colours, clock and prompt.                | ~maak install-loka~          |
 | ~skyla.scm~                  | The wallpaper engine's collection, interval and transitions. | ~maak install-skyla~         |
 | ~vindauga.scm~               | The display studio's theme, accent and the guard on every applied arrangement. | ~maak install-vindauga~      |
+| ~welcome.scm~                | The welcome screen heill draws: its sections, rows, keywords and the words a machine answers. | ~maak install-welcome~       |
 | ~waybar.scm~                 | The bar a machine without Bálkr draws with: JSONC config, stylesheet and the menus behind its items. | ~maak reconfigure~           |
 | ~rofi.scm~                   | The launcher it opens: config, theme, the power menu and the palette picker. | ~maak reconfigure~           |
 | ~kitty.scm~                  | Kitty config, palette, and the Emacs key layer.            | ~maak install-kitty~         |

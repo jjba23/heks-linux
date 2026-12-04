@@ -7,10 +7,10 @@
 # stack, Guile and the Wayland client libraries and nothing else.  There is no
 # daemon behind it: it draws one card, answers it and exits.
 #
-# Copied from heill's own tree at v0.2.0 by this repository, so a build of the
+# Copied from heill's own tree at v0.2.1 by this repository, so a build of the
 # image and a build of its .deb read one checkout instead of whatever upstream
 # is at today.  The checksum is the one `sha256sum` gives for the GitHub
-# archive of v0.2.0.
+# archive of v0.2.1.
 pkgname=heill
 version=0.2.1
 revision=1

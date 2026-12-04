@@ -662,9 +662,24 @@ the ambient next to the label."
   (run-heks-install-config-script 'gna))
 
 (define (install-welcome)
-  "Install the welcome screen's configuration."
+  "Install the welcome screen's configuration, and read it back with heill.
+
+heill is the program that draws this file, and `--check-config' is it saying what
+a card cannot draw: a row with neither a command nor an address, an address with
+no scheme, a key the settings language does not have.  Those are findings this
+renderer cannot make about its own output - it wrote the file rather than read
+it - and a machine override is where they happen, which is why the check runs
+here: the moment somebody edited one and wants to know whether it reads.
+
+A machine without heill is neither checked nor complained about.  The screen is
+a package of the collection, and a checkout that has not built it still renders
+the file the medium carries."
   (mkdir-p (~ "~a/.config/heill" home))
-  (run-heks-install-config-script 'welcome))
+  (run-heks-install-config-script 'welcome)
+  (when (command-on-path? "heill" (getenv "PATH"))
+    (run (list "heill" "--check-config" "--config"
+               (~ "~a/.config/heill/settings.scm" home))
+         #:verbose? #t)))
 
 (define (install-hittir)
   "Install the launcher's configuration."

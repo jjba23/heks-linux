@@ -176,6 +176,7 @@ Lock it, leave it, restart what it runs, and ask it what a key does.
 | Ctrl+Alt+Escape | Let the focused window take the keyboard |
 | Mod+Ctrl+W | Restart the desktop's own programs |
 | Mod+Ctrl+E | Restart the Emacs daemon |
+| Mod+H | Show the welcome screen |
 
 * The floating session, in the CUA layout
 
@@ -321,6 +322,7 @@ Lock it, leave it, restart what it runs, and ask it what a key does.
 | Mod+Escape | Let the focused window take the keyboard |
 | Mod+Ctrl+W | Restart the desktop's own programs |
 | Mod+Ctrl+E | Restart the Emacs daemon |
+| Mod+H | Show the welcome screen |
 
 * How a chord is written
 

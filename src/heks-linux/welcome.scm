@@ -43,7 +43,11 @@
                            welcome-section
                            welcome-doc-url welcome-installed-path
                            welcome-card-width welcome-card-height
-                           welcome-command))
+                           welcome-title welcome-greeting welcome-subtitle
+                           welcome-show-at-login? welcome-timeout-seconds
+                           welcome-extra-css
+                           welcome-command welcome-show-command
+                           welcome-check-command))
 
 (define s
   (scriba-auto-logger))
@@ -55,6 +59,40 @@
 
 (define welcome-card-height
   (make-parameter 760))
+
+;; The words, and the three switches of heill's own screen, as a machine answers
+;; them.  They are parameters because that is what an override file can set -
+;; `(welcome-show-at-login? #f)' in ~/.config/heks-linux/welcome-settings.scm is
+;; a value this render reads, while a redefined procedure in the same file would
+;; be a function the declarative module had already compiled away.
+;;
+;; The three words default to #f and are answered at render time rather than
+;; here: a translated string comes from the catalogue `maak home-reconfigure'
+;; compiles at the start of its render, which is after this module is loaded, so
+;; a default computed in this file would always be the English one.
+(define welcome-title
+  (make-parameter #f))
+
+(define welcome-greeting
+  (make-parameter #f))
+
+(define welcome-subtitle
+  (make-parameter #f))
+
+;; #f is the settings file that never wants the screen - heill's own answer for
+;; it, so no dismissal marker is involved and `heill --reset' does not undo it.
+(define welcome-show-at-login?
+  (make-parameter #t))
+
+;; Seconds before the card closes itself; 0 is off, and it is off by default.  A
+;; welcome screen may hurry; it may not vanish while somebody is reading it, and
+;; a number here is a machine saying it wants the hurry.
+(define welcome-timeout-seconds
+  (make-parameter 0))
+
+;; Appended after heill's own stylesheet, for the look a palette cannot say.
+(define welcome-extra-css
+  (make-parameter ""))
 
 (define welcome-config-filename
   (make-parameter "settings.scm"))
@@ -72,17 +110,25 @@ opens the same words the site serves."
   (format #f "https://github.com/jjba23/heks-linux/blob/trunk/docs/~a" page))
 
 (define* (welcome-row label description #:key (hint #f) (icon #f) (command #f)
-                      (url #f))
+                      (url #f) (keywords '()) (once? #f))
   "Return one row of the screen, as the alist heill decodes.
 
 Exactly one of @var{command} and @var{url} is named: a row either runs the
 tree's own verb or opens a page.  @var{hint} is the chord that does the same
 thing from the keyboard, drawn as a keycap - which is how a welcome screen
-teaches the bindings it is a shortcut for."
+teaches the bindings it is a shortcut for.
+
+@var{keywords} are the words the card's filter finds this row by, and they are
+the reason the filter is worth typing at: a row labelled *Pick a palette* answers
+@code{colour} and @code{theme}, words its label never says.  @var{once?} asks
+heill to hide the row after it has been run, which is what a day-one page wants -
+the installation guide is read on the first login, not the hundredth."
   (append (list (cons 'label label)
                 (cons 'description description)
                 (cons 'icon icon)
                 (cons 'hint hint)
+                (cons 'keywords keywords)
+                (cons 'once once?)
                 (cons 'command command)
                 (cons 'url url))))
 
@@ -111,18 +157,31 @@ which is the one question a welcome screen usually forgets."
      (welcome-row (G_ "The manual")
                   (G_ "Every page, and where to start.")
                   #:icon "help-browser-symbolic"
+                  #:keywords (list (G_ "manual") (G_ "docs") (G_ "help")
+                                   (G_ "pages"))
                   #:url (welcome-doc-url "index.org"))
      (welcome-row (G_ "Installation, step by step")
                   (G_ "The requirements, the seven lines and the live medium.")
                   #:icon "system-software-install-symbolic"
+                  ;; The one row that is for the first day: what it answers is
+                  ;; done once, and a card that keeps offering it is a card
+                  ;; nobody reads after the first week.  `heill --reset-used'
+                  ;; offers it again.
+                  #:once? #t
+                  #:keywords (list (G_ "install") (G_ "installation")
+                                   (G_ "requirements") (G_ "medium"))
                   #:url (welcome-doc-url "installation.org"))
      (welcome-row (G_ "The command deck")
                   (G_ "Every Maak task, and when to reach for it.")
                   #:icon "utilities-terminal-symbolic"
+                  #:keywords (list (G_ "maak") (G_ "tasks") (G_ "commands")
+                                   (G_ "terminal"))
                   #:url (welcome-doc-url "commands.org"))
      (welcome-row (G_ "Keybindings")
                   (G_ "Every chord this session binds, one page per application.")
                   #:icon "input-keyboard-symbolic"
+                  #:keywords (list (G_ "keys") (G_ "chords") (G_ "shortcuts")
+                                   (G_ "keyboard"))
                   #:url (welcome-doc-url "keybindings.org"))))
    (welcome-section
     (G_ "The desktop")
@@ -133,25 +192,40 @@ which is the one question a welcome screen usually forgets."
                   (G_ "Applications, windows, files and the clipboard.")
                   #:hint "Super+Space"
                   #:icon "system-search-symbolic"
+                  #:keywords (list (G_ "apps") (G_ "applications") (G_ "search")
+                                   (G_ "windows") (G_ "files")
+                                   (G_ "clipboard"))
                   #:command "hittir --launcher")
      (welcome-row (G_ "Pick a palette")
                   (G_ "Repaints the desktop, the bar and Emacs in a second.")
                   #:hint "Super+Shift+C"
                   #:icon "preferences-desktop-theme-symbolic"
+                  ;; The row's label says palette and its filter has to answer
+                  ;; the word people actually type.
+                  #:keywords (list (G_ "colour") (G_ "color") (G_ "theme")
+                                   (G_ "themes") (G_ "look") (G_ "style"))
                   #:command (palette-picker-command))
      (welcome-row (G_ "Pick a wallpaper")
                   (G_ "The whole collection, with a preview of the choice.")
                   #:hint "Super+Shift+W"
                   #:icon "preferences-desktop-wallpaper-symbolic"
+                  #:keywords (list (G_ "wallpaper") (G_ "background")
+                                   (G_ "picture") (G_ "image") (G_ "skyla"))
                   #:command "skyla pick")
      (welcome-row (G_ "The displays")
                   (G_ "Arrange the monitors, and keep the layout that works.")
                   #:hint "Super+Shift+P"
                   #:icon "video-display-symbolic"
+                  #:keywords (list (G_ "monitors") (G_ "screens")
+                                   (G_ "display") (G_ "resolution")
+                                   (G_ "vindauga"))
                   #:command "vindauga")
      (welcome-row (G_ "The session menu")
                   (G_ "About this system, the ways in and the ways out.")
                   #:icon "system-shutdown-symbolic"
+                  #:keywords (list (G_ "logout") (G_ "log out") (G_ "lock")
+                                   (G_ "power") (G_ "reboot") (G_ "shutdown")
+                                   (G_ "suspend"))
                   #:command "hittir --session-menu")))
    (welcome-section
     (G_ "If something is off")
@@ -161,10 +235,14 @@ which is the one question a welcome screen usually forgets."
      (welcome-row (G_ "When it does not work")
                   (G_ "The failures that happen, and the page for each.")
                   #:icon "dialog-warning-symbolic"
+                  #:keywords (list (G_ "broken") (G_ "problem")
+                                   (G_ "troubleshooting") (G_ "error"))
                   #:url (welcome-doc-url "troubleshooting.org"))
      (welcome-row (G_ "Report a bug")
                   (G_ "A report with the command you ran is worth ten without it.")
                   #:icon "dialog-information-symbolic"
+                  #:keywords (list (G_ "bug") (G_ "issue") (G_ "report")
+                                   (G_ "feedback"))
                   #:url "https://github.com/jjba23/heks-linux/issues")))))
 
 (define (welcome-row-form row)
@@ -172,15 +250,19 @@ which is the one question a welcome screen usually forgets."
 
 A key the row did not name is left out rather than printed as @code{#f}, so the
 file reads like one a person wrote: a row that opens a page has no command in
-it, and saying so with nothing is clearer than saying it with @code{#f}."
+it, and saying so with nothing is clearer than saying it with @code{#f}.  A key
+that carries a form of its own - the keywords are a list, @code{#:once} is a
+boolean - is printed as that form rather than as a string."
   (cons 'row
         (apply append
                (map (lambda (key)
                       (let ((value (assoc-ref row key)))
-                        (if value
-                          (list (symbol->keyword key) value)
-                          '())))
-                    '(label description hint icon command url)))))
+                        (cond
+                          [(not value) '()]
+                          [(eq? key 'keywords) (list #:keywords (list 'quote value))]
+                          [(eq? key 'once) (list #:once value)]
+                          [else (list (symbol->keyword key) value)])))
+                    '(label description hint icon keywords once command url)))))
 
 (define (welcome-sections-form)
   "Render the screen's sections as the @code{(section ...)} forms heill reads."
@@ -199,11 +281,17 @@ it, and saying so with nothing is clearer than saying it with @code{#f}."
 veil and the opacity - and @var{sans-font} its face; both default to what the
 desktop wears.  The ink is measured against the pane rather than assumed, and
 the pane is drawn at the palette's surface opacity raised to a floor of 0.92: a
-welcome screen is read once, in a hurry, over whatever is behind it."
+welcome screen is read once, in a hurry, over whatever is behind it.
+
+The words are the parameters' when a machine has set one, and this tree's
+translated ones otherwise - see `welcome-greeting' for why the default is
+answered here rather than in its definition."
   `(heill!
-    #:title "Heill!"
-    #:greeting ,(G_ "Welcome to the Heks-Linux session")
-    #:subtitle ,(G_ "Heill is Old Norse for hail, and for being whole.")
+    #:title ,(or (welcome-title) "Heill!")
+    #:greeting ,(or (welcome-greeting)
+                  (G_ "Welcome to the Heks-Linux session"))
+    #:subtitle ,(or (welcome-subtitle)
+                  (G_ "Heill is Old Norse for hail, and for being whole."))
     #:skin (skin #:background ,(get-color palette 'background)
                  #:foreground ,(readable-ink
                                 (get-color palette 'background)
@@ -223,7 +311,9 @@ welcome screen is read once, in a hurry, over whatever is behind it."
     #:close ,(G_ "Let's go")
     #:width ,(welcome-card-width)
     #:height ,(welcome-card-height)
-    #:show-at-login #t))
+    #:timeout ,(welcome-timeout-seconds)
+    #:extra-css ,(welcome-extra-css)
+    #:show-at-login ,(welcome-show-at-login?)))
 
 (define* (welcome-config #:key (palette (heks-linux-palette))
                          (sans-font (heks-linux-sans-font)))
@@ -268,6 +358,26 @@ machine that keeps its settings somewhere else is still a machine this module
 rendered for.  The dismissal marker is not consulted here: heill answers that
 itself, and a session that asked first would be a second copy of the answer."
   (format #f "heill --config ~a" (welcome-installed-path)))
+
+(define (welcome-show-command)
+  "Return the command that shows the screen now, dismissed or not.
+
+The session's own command leaves the answer to heill; this one overrides it,
+which is what the keybinding that reopens the card wants: a machine that ticked
+*Never show this again* still has a way back that is not
+@command{heill --reset} in a terminal.  The file is named for
+`welcome-command`'s reason."
+  (format #f "heill --show --config ~a" (welcome-installed-path)))
+
+(define (welcome-check-command)
+  "Return the command that reads the rendered file and names what a card cannot draw.
+
+@command{--check-config} decodes the file the way the card does and reports every
+row with neither a command nor an address, every address with no scheme, and
+every key the language does not have - the findings a renderer cannot see,
+because it wrote the file rather than reading it.  It exits non-zero when there
+is one, so `maak install-welcome' can run it as a check rather than as a report."
+  (format #f "heill --check-config --config ~a" (welcome-installed-path)))
 
 (define* (install-welcome-config)
   "Write the welcome screen's settings file to @code{welcome-config-dir}.
