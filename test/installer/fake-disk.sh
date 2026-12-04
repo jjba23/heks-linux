@@ -56,8 +56,8 @@ mkdir -p "$scratch/devs" "$scratch/stash" "$scratch/bin"
 # else.  `dialog' is deliberately not among them, so the wizard takes the plain
 # path - one question, one line of stdin - which is what a person on a medium
 # without dialog sees.
-for tool in awk basename cat chmod dirname grep install ln ls mkdir mktemp mv rm \
-            sed sync tar tee touch tr; do
+for tool in awk basename cat chmod dirname grep head install ln ls mkdir mktemp mv \
+            rm sed stat sync tar tee touch tr wc; do
     found=$(command -v "$tool") \
         || { printf 'fake-disk: %s is not on PATH\n' "$tool" >&2; exit 1; }
     ln -sf "$found" "$scratch/bin/$tool"
@@ -236,6 +236,17 @@ btrfs() {
 # The identifiers a filesystem would report, one per device the layout makes.
 blkid() {
     local what=UUID device
+    # `blkid -U UUID' is the question the installer's proof asks: does the UUID
+    # this fstab mounts name a device that is here.  The three identifiers the
+    # fake disk reports are the three it answers with.
+    case "$*" in
+        *" -U "*)
+            case "$*" in
+                *5555-root*|*1111-boot*|*2222-esp*) printf '/dev/fake\n' ;;
+                *) return 2 ;;
+            esac
+            return 0 ;;
+    esac
     case " $* " in *" TYPE "*) what=TYPE ;; esac
     device="$(last "$@")"
     if [ "$what" = TYPE ]; then
@@ -299,6 +310,10 @@ lsblk() {
         # cannot answer from its answers.
         *PKNAME*) printf '%s\n' "$(basename "$fake_disk")" ;;
         *SIZE*) printf '%s\n' "$fake_size" ;;
+        # What is mounted from a device - the question the preflight asks before
+        # it lets the disk be written.  Empty is the normal answer, and the one
+        # case that sets FAKE_MOUNTED is a disk somebody is using.
+        *MOUNTPOINT*) if [ -n "${FAKE_MOUNTED:-}" ]; then printf '%s\n' "$FAKE_MOUNTED"; fi ;;
         *) : ;;
     esac
 }
@@ -317,15 +332,36 @@ chroot() {
                 -u) printf '%s\n' "$fake_uid"; return 0 ;;
                 -g) printf '%s\n' "$fake_gid"; return 0 ;;
             esac ;;
-        # `chpasswd' is the one command here whose input is a pipe: the
-        # installer hands it the account and the password on stdin.  A stub
-        # that exits without reading closes the pipe under the writer, and
-        # under `pipefail' the writer's SIGPIPE - an exit of 141 nobody asked
-        # for - is the install dying in a phase it had already finished.  It
-        # happened one full run in a dozen and never on a quiet machine: the
-        # writer only loses the race when it is scheduled after this exits.
+        # `chpasswd' reads `account:password' on stdin and writes the hash into
+        # the target's shadow.  The stub models that write, and models it
+        # *only* as far as a spec can see it: the image ships a locked hash, the
+        # installer's `-c SHA512' is what replaces it, and an install that
+        # walked Void's `pam_permit' stack instead would leave the `!' there.
+        # That was a real bug of this installer's - every prompt refused every
+        # password - and this is where a test can say so.
         chpasswd)
-            cat > /dev/null ;;
+            # FAKE_NO_PASSWORD is the install that walked Void's `pam_permit'
+            # stack: it exits 0 having written nothing, and the account keeps the
+            # locked hash.  That is the failure the proof has to catch.
+            if [ "${FAKE_NO_PASSWORD:-0}" = 1 ]; then
+                cat > /dev/null
+                printf 'chroot chpasswd (wrote nothing)\n'
+                return 0
+            fi
+            local line name hash
+            while IFS=: read -r name _; do
+                [ -n "$name" ] || continue
+                hash='$6$fake$hash'
+                if [ -f "$root/etc/shadow" ]; then
+                    awk -F: -v name="$name" -v hash="$hash" 'BEGIN { OFS = ":" }
+                        $1 == name { $2 = hash }
+                        { print }' "$root/etc/shadow" > "$root/etc/shadow.new"
+                    mv "$root/etc/shadow.new" "$root/etc/shadow"
+                else
+                    printf '%s:%s:19000::::::\n' "$name" "$hash" >> "$root/etc/shadow"
+                fi
+            done
+            printf 'chroot chpasswd\n' ;;
         # `grub-install' is the one command here whose *effect* the boot tests
         # are about: the loader it writes is the file the firmware looks for, so
         # the stub writes it into the tree the installer mounted - a loader
@@ -333,6 +369,115 @@ chroot() {
         # keeps, which is the bug that model exists for.  The firmware's own
         # entries are recorded beside the disk, with a stale one seeded, because
         # that is what a machine that has been installed before has.
+        # The account's own database is the thing the installer's proof reads, so
+        # the commands that rewrite it are modelled on the files rather than
+        # stubbed into nothing: `usermod -l' renames the account in passwd,
+        # shadow and group, `usermod -d' points it at its home, `groupmod -n'
+        # renames the group, and `gpasswd -d' takes the name out of one.  An
+        # install that never renamed the account would leave a shadow entry the
+        # new name does not have - which is the "no password" the proof exists to
+        # catch.
+        usermod)
+            local original="$*" mode='' new_name='' new_home='' name='' groups='' word
+            while [ $# -gt 0 ]; do
+                case "$1" in
+                    -l) mode=login; new_name=$2; shift 2 ;;
+                    -d) mode=home; new_home=$2; shift 2 ;;
+                    -aG) mode=groups; groups=$2; shift 2 ;;
+                    -m) shift ;;
+                    -*) shift ;;
+                    *) name=$1; shift ;;
+                esac
+            done
+            case "$mode" in
+                login)
+                    for file in passwd shadow group; do
+                        [ -f "$root/etc/$file" ] || continue
+                        sed -i "s/^$name:/$new_name:/" "$root/etc/$file"
+                    done ;;
+                home)
+                    if [ -n "$name" ] && [ -d "$root/home/$name" ]; then
+                        mv "$root/home/$name" "$root$new_home"
+                    fi
+                    awk -F: -v name="$name" -v home="$new_home" 'BEGIN { OFS = ":" }
+                        $1 == name { $6 = home }
+                        { print }' "$root/etc/passwd" > "$root/etc/passwd.new"
+                    mv "$root/etc/passwd.new" "$root/etc/passwd" ;;
+                groups)
+                    for group in $(printf '%s' "$groups" | tr ',' ' '); do
+                        # An `&&' here would be a function that returns 1 when the
+                        # account is not already in the group - which, under the
+                        # harness's `set -e', is the install stopping in a phase
+                        # that had already succeeded.
+                        if grep -q "^$group:.*[[:space:],:]$name\\b" "$root/etc/group"; then
+                            continue
+                        fi
+                        awk -F: -v group="$group" -v name="$name" 'BEGIN { OFS = ":" }
+                            $1 == group { $4 = ($4 == "" ? name : $4 "," name) }
+                            { print }' "$root/etc/group" > "$root/etc/group.new"
+                        mv "$root/etc/group.new" "$root/etc/group"
+                    done ;;
+            esac
+            printf 'chroot %s\n' "$original" ;;
+        groupmod)
+            local original="$*" new_name='' old_name=''
+            while [ $# -gt 0 ]; do
+                case "$1" in
+                    -n) new_name=$2; shift 2 ;;
+                    -*) shift ;;
+                    *) old_name=$1; shift ;;
+                esac
+            done
+            sed -i "s/^$old_name:/$new_name:/" "$root/etc/group"
+            printf 'chroot %s\n' "$original" ;;
+        gpasswd)
+            local original="$*" who='' group=''
+            case "${1:-}" in
+                -d) who=$2; group=$3 ;;
+                *) group=$2; who=$3 ;;
+            esac
+            awk -F: -v group="$group" -v who="$who" 'BEGIN { OFS = ":" }
+                $1 == group {
+                    members = ""
+                    count = split($4, list, ",")
+                    for (i = 1; i <= count; i++) {
+                        if (list[i] == who) continue
+                        members = (members == "" ? list[i] : members "," list[i])
+                    }
+                    $4 = members
+                }
+                { print }' "$root/etc/group" > "$root/etc/group.new"
+            mv "$root/etc/group.new" "$root/etc/group"
+            printf 'chroot %s\n' "$original" ;;
+        # `grub-mkconfig -o FILE' writes the menu from /etc/default/grub and the
+        # kernels in /boot - the two things it reads on a real machine.  The
+        # installer's proof asks whether the menu names the root UUID it made, so
+        # the stub has to write what a real one would write, from the file the
+        # installer wrote a phase earlier.
+        grub-mkconfig)
+            local original="$*" out='' word cmdline kernel
+            for word in "$@"; do
+                case "$word" in
+                    -o) ;;
+                    /*) out=$word ;;
+                esac
+            done
+            [ -n "$out" ] || out=/boot/grub/grub.cfg
+            # The installer writes the command line into GRUB_CMDLINE_LINUX_DEFAULT,
+            # which is the one a real grub-mkconfig puts on the default entry;
+            # GRUB_CMDLINE_LINUX reaches every entry and is read second.
+            cmdline="$(sed -n \
+                -e 's/^GRUB_CMDLINE_LINUX_DEFAULT="\(.*\)"/\1/p' \
+                -e 's/^GRUB_CMDLINE_LINUX="\(.*\)"/\1/p' \
+                "$root/etc/default/grub" 2>/dev/null | head -1)"
+            kernel="$(ls "$root"/boot/vmlinuz* 2>/dev/null | head -1)"
+            kernel=${kernel#"$root"}
+            mkdir -p "$(dirname "$root$out")"
+            {
+                printf 'menuentry %s {\n' "Heks GNU/Linux"
+                [ -z "$kernel" ] || printf '  linux %s %s\n' "$kernel" "$cmdline"
+            } > "$root$out"
+            printf 'chroot %s\n' "$original" ;;
         grub-install)
             local efi_dir='' entry_id=heks removable=0 word
             for word in "$@"; do
@@ -441,6 +586,24 @@ medium() {
                 var/log; do
         mkdir -p "$rootfs/$tree"
     done
+    # The boot files the installer's proof looks for: a kernel and an initramfs
+    # are what a boot menu can name, and a payload without them is a disk that
+    # would not boot.  The names are Void's.  FAKE_NO_KERNEL leaves the kernel
+    # out, which is the payload the proof has to refuse.
+    printf 'fake kernel\n' > "$rootfs/boot/vmlinuz-6.6.0-heks"
+    if [ "${FAKE_NO_KERNEL:-0}" = 1 ]; then
+        rm -f "$rootfs/boot/vmlinuz-6.6.0-heks"
+    fi
+    printf 'fake initramfs\n' > "$rootfs/boot/initramfs-6.6.0-heks.img"
+    # The account the medium builds, as the target's own database holds it: the
+    # id the `id' stub reports, a home and a shell, and - in shadow - a locked
+    # hash, which is what the image ships and what `chpasswd -c SHA512' is there
+    # to replace.  A spec can therefore say whether the password was written.
+    printf 'root:x:0:0:root:/root:/bin/bash\nheks:x:1000:1000:Heks:/home/heks:/bin/bash\n' \
+        > "$rootfs/etc/passwd"
+    printf 'root:!:19000::::::\nheks:!:19000::::::\n' > "$rootfs/etc/shadow"
+    printf 'root:x:0:\nwheel:x:10:heks\nheks:x:1000:\n' > "$rootfs/etc/group"
+    mkdir -p "$rootfs/home/heks"
     # What Void's sudo ships, as sudo spells it: the wheel line commented out,
     # and `(ALL:ALL)' - the installer may not depend on this wording, which is
     # why it writes a drop-in instead of editing this file.
@@ -466,6 +629,13 @@ medium() {
     # tar reads back either way.
     install -d -m 755 "$(dirname "$payload")"
     tar -cf "$payload" -C "$rootfs" .
+    # Three ways a medium disappoints a person, each of which the installer has
+    # to refuse *before* it erases anything: a payload that cannot be read as a
+    # tarball, one with no kernel in it (so the machine would not boot), and - in
+    # the `chpasswd' stub below - a password that was never written.
+    if [ "${FAKE_PAYLOAD_BROKEN:-0}" = 1 ]; then
+        printf 'this is not a tarball\n' > "$payload"
+    fi
 }
 
 # --- the install ------------------------------------------------------------

@@ -152,6 +152,38 @@ instead of failing an hour later; a machine with less than 4 GiB of memory gets 
 cheaper passphrase KDF (512 MiB instead of a gibibyte), because Argon2id that
 cannot allocate its memory in the initramfs is a machine that does not boot.
 
+** What is checked before the disk is written, and after
+
+An install that erases a disk has one chance to be sure it should.  Three
+questions come before the first byte changes, and each of them is a failure this
+wizard has met:
+
+| *Checked*                                                     | *Why it is asked here*                                          |
+|---------------------------------------------------------------+------------------------------------------------------------------|
+| The system on the medium reads as a tarball, and holds the parts the install uses | A payload that cannot be unpacked is a disk erased for nothing.  The listing is one pass over the medium, and it is also what says how big the system is. |
+| Nothing of the target is mounted or in use                    | =wipefs= on a mounted device does not fail: it succeeds, and the kernel goes on serving the mount from a table that is no longer on the disk.  The screen names the mountpoint it saw, and the way out. |
+| The target holds the system and the swap file                 | A copy that stops halfway is the worst place for an install to stop.  The message carries both numbers - what the layout leaves for the system, and what the medium's unpacks to. |
+
+When the install stops, the same care goes into leaving the machine as a second
+attempt wants it: the target is unmounted and the container closed before the
+failure is reported, so a re-run meets a disk it recognises instead of a
+=wipefs= on a busy device.  That is said in the record, and the failure names the
+phase it happened in - ="phase 4/12, the disk"= - because a line number and a
+command name are facts about the script, not about the install.
+
+Nothing is called finished until it is: the last phase is *the proof*, and it
+reads the tree that is about to become the machine.  A kernel and an initramfs
+in =/boot=, a boot menu whose root UUID is the one this install made, a container
+in the command line when the layout has one, an fstab whose every UUID names a
+device on the disk, the account with its home and its shell, a password actually
+written into =shadow= - the one thing Void's =pam_permit= =chpasswd= stack will
+silently not do - the sudo rule the administration answer asked for, the swap
+file, the host name, the clock, the language, and the desktop's answers in the
+account's home.  Each is one line in the record, =ok= or =MISSING=, and a missing
+one stops the install while the console still belongs to it rather than handing
+over a machine that will not boot.
+
+
 #+begin_quote
 *The passphrase is typed on a US keyboard at boot.*  The initramfs asks before
 any keymap is loaded, so a passphrase entered on a French or German layout here
@@ -308,7 +340,10 @@ starts and timed when it ends.  The same lines are drawn as they are written in 
 box that follows the log - ~dialog --tailboxbg~ - so a long install is watched
 rather than stared at, and a medium without =dialog= keeps the plain console it
 already falls back to.  That is also what the log holds, so an install read
-afterwards says what it did rather than only what it finished.
+afterwards says what it did rather than only what it finished, and it ends with
+what the hour went on: every phase with its own duration, and the total.  An
+install that takes forty minutes is mostly the desktop's stores and the copy, and
+a record that names both is what tells a slow machine from a disk that is failing.
 A phase that
 fails takes the box down first, stops the install, names the command that failed
 on the screen and waits for a key before it hands the console back, so a failure

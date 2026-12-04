@@ -103,21 +103,25 @@ script whose shebang names it cannot start, so bash is spelled out from
           [else (loop (cdr dirs))])))
 
 (define* (scratch-of mode #:key (admin "yes") (layout "luks-btrfs") (swap "4")
-                     (offline? #f))
+                     (offline? #f) (case-name ""))
   "Return the directory a fake install of @var{mode} writes everything in.
 
 The answers that change what the install does - who administers the machine,
 which layout it writes, and how much swap it makes - get a directory of their
 own: those answers run different commands, and a case about one of them must not
 read the tree another left behind."
-  (format #f "/tmp/heks-installer-~a-~a~a~a~a~a" (getpid) mode
+  (format #f "/tmp/heks-installer-~a-~a~a~a~a~a~a" (getpid) mode
           (if (string=? layout "luks-btrfs") "" (string-append "-" layout))
           (if (string=? admin "yes") "" (string-append "-" admin))
           (if (string=? swap "4") "" (string-append "-swap" swap))
-          (if offline? "-offline" "")))
+          (if offline? "-offline" "")
+          (if (string=? case-name "") "" (string-append "-" case-name))))
 
-(define* (install-run mode #:key (admin "yes") (layout "luks-btrfs") (swap "4")
-                      (offline? #f))
+(define* (install-run mode
+                      #:key (admin "yes") (layout "luks-btrfs") (swap "4")
+                      (offline? #f) (case-name "")
+                      (payload-broken? #f) (no-kernel? #f) (no-password? #f)
+                      (mounted #f) (disk-size #f))
   "Run @var{mode}'s install on the fake disk, and return @code{(STATUS . OUTPUT)}.
 
 @var{output} is everything the run printed, stderr folded in: the mount lines in
@@ -125,7 +129,7 @@ the order they were mounted, the commands run inside the new system, and the
 sentence a failure gave.  The script is rendered with every path under the
 scratch directory, so nothing outside it is written to."
   (let* ((dir (scratch-of mode #:admin admin #:layout layout #:swap swap
-                          #:offline? offline?))
+                          #:offline? offline? #:case-name case-name))
          (script (format #f "~a/heks-install" dir))
          (answers (format #f "~a/answers" dir)))
     ;; A scratch directory left by an earlier run - of this process or of one
@@ -146,8 +150,14 @@ scratch directory, so nothing outside it is written to."
     (call-with-output-file answers
                            (lambda (port) (display "\n\n\n" port)))
     (let* ((port (open-input-pipe
-                  (format #f "FAKE_ADMIN=~a FAKE_LAYOUT=~a FAKE_SWAP=~a FAKE_OFFLINE=~a ~a test/installer/fake-disk.sh ~a ~a ~a ~a 2>&1"
-                          admin layout swap (if offline? "1" "0") (find-bash)
+                  (format #f "FAKE_ADMIN=~a FAKE_LAYOUT=~a FAKE_SWAP=~a FAKE_OFFLINE=~a FAKE_PAYLOAD_BROKEN=~a FAKE_NO_KERNEL=~a FAKE_NO_PASSWORD=~a FAKE_MOUNTED=~a FAKE_SIZE=~a ~a test/installer/fake-disk.sh ~a ~a ~a ~a 2>&1"
+                          admin layout swap (if offline? "1" "0")
+                          (if payload-broken? "1" "0")
+                          (if no-kernel? "1" "0")
+                          (if no-password? "1" "0")
+                          (or mounted "")
+                          (if disk-size (number->string disk-size) "")
+                          (find-bash)
                           script mode dir answers)))
            (output (get-string-all port))
            (status (close-pipe port)))
@@ -165,15 +175,30 @@ place a spec can ask what the machine would boot from."
 
 (define install-runs (make-hash-table))
 
-(define* (install-result mode #:key (admin "yes") (layout "luks-btrfs") (swap "4")
-                         (offline? #f))
+(define* (install-result mode
+                         #:key (admin "yes") (layout "luks-btrfs") (swap "4")
+                         (offline? #f) (case-name "")
+                         (payload-broken? #f) (no-kernel? #f) (no-password? #f)
+                         (mounted #f) (disk-size #f))
   "Return @var{mode}'s install run for these answers, running it once and remembering it."
-  (let ((key (format #f "~a-~a-~a-~a-~a" mode admin layout swap offline?)))
+  (let ((key (format #f "~a-~a-~a-~a-~a-~a" mode admin layout swap offline? case-name)))
     (or (hash-ref install-runs key)
       (let ((result (install-run mode #:admin admin #:layout layout #:swap swap
-                                 #:offline? offline?)))
+                                 #:offline? offline? #:case-name case-name
+                                 #:payload-broken? payload-broken?
+                                 #:no-kernel? no-kernel?
+                                 #:no-password? no-password?
+                                 #:mounted mounted #:disk-size disk-size)))
         (hash-set! install-runs key result)
         result))))
+
+(define* (refused-run case-name mode #:key (mounted #f) (disk-size #f))
+  "Return @code{(STATUS . OUTPUT)} of CASE-NAME's run, which must not reach the disk."
+  (install-result mode #:case-name case-name
+                  #:payload-broken? (string=? case-name "broken-payload")
+                  #:no-kernel? (string=? case-name "no-kernel")
+                  #:no-password? (string=? case-name "no-password")
+                  #:mounted mounted #:disk-size disk-size))
 
 (define* (exit-status mode #:key (admin "yes") (layout "luks-btrfs") (swap "4")
                       (offline? #f))
@@ -1836,6 +1861,88 @@ die 'line 42: mkfs.btrfs -L heks /dev/mapper/cryptroot'"
         (assert-true (contains? console "--noclear")
           #:name "And the getty keeps it on the screen")))))
 
+(define (preflight-suite)
+  (suite "Before The Disk Is Written"
+    (test "A Payload That Cannot Be Read Stops The Install Before It Erases"
+      ;; The worst shape a failure can have: a disk erased, and then the system
+      ;; that was going to go on it turns out to be unreadable.
+      (let* ((result (refused-run "broken-payload" 'uefi))
+             (status (car result))
+             (output (cdr result)))
+        (assert-true (not (zero? status))
+          #:name "The install does not go on")
+        (assert-true (contains? output "cannot be read as a tarball")
+          #:name "It says the medium is damaged")
+        (assert-true (contains? output "in phase 1 (the payload)")
+          #:name "And names the phase it stopped in")
+        (assert-true (not (contains? output "parted -s"))
+          #:name "Nothing on the disk was written")))
+
+    (test "A Disk Something Is Mounted From Is Refused, With The Mountpoint"
+      ;; `wipefs' on a mounted device does not fail: it succeeds, and the kernel
+      ;; goes on serving the mount from a table that is no longer on the disk.
+      (let* ((result (refused-run "busy-disk" 'uefi #:mounted "/mnt/backup"))
+             (status (car result))
+             (output (cdr result)))
+        (assert-true (not (zero? status))
+          #:name "The install does not go on")
+        (assert-true (contains? output "is in use")
+          #:name "It says the disk is in use")
+        (assert-true (contains? output "/mnt/backup")
+          #:name "And names the mountpoint that is using it")
+        (assert-true (not (contains? output "parted -s"))
+          #:name "Nothing on the disk was written")))
+
+    (test "A Target Too Small For The System Is Refused, With Both Numbers"
+      ;; A copy that stops halfway is the worst place for an install to stop.
+      (let* ((result (refused-run "small-disk" 'uefi #:disk-size 4294967296))
+             (status (car result))
+             (output (cdr result)))
+        (assert-true (not (zero? status))
+          #:name "The install does not go on")
+        (assert-true (contains? output "leaves")
+          #:name "It says what the target leaves for the system")
+        (assert-true (contains? output "unpacked")
+          #:name "And what the system needs")
+        (assert-true (not (contains? output "parted -s"))
+          #:name "Nothing on the disk was written")))))
+
+(define (proof-suite)
+  (suite "After The Disk Is Written"
+    (test "A System With No Kernel Is Not Called Installed"
+      (let* ((result (refused-run "no-kernel" 'uefi))
+             (status (car result))
+             (output (cdr result)))
+        (assert-true (not (zero? status))
+          #:name "The install does not claim to be finished")
+        (assert-true (contains? output "MISSING: a kernel in /boot")
+          #:name "The proof names what a booting machine needs and does not have")
+        (assert-true (contains? output "'the proof'")
+          #:name "And says which phase found it")
+        (assert-true (contains? output "the target is unmounted again")
+          #:name "The machine is left as a second attempt wants it")))
+
+    (test "An Account With No Password Is Not Called Installed"
+      ;; Void's `chage' PAM stack is `pam_permit': `chpasswd' without `-c SHA512'
+      ;; walks it, returns 0 and writes nothing, and every prompt goes on refusing
+      ;; every password.  This is the check that says so.
+      (let* ((result (refused-run "no-password" 'uefi))
+             (status (car result))
+             (output (cdr result)))
+        (assert-true (not (zero? status))
+          #:name "The install does not claim to be finished")
+        (assert-true (contains? output "MISSING: a password on that account")
+          #:name "The proof names the password that was never written")))
+
+    (test "A Real Install Passes The Proof And Says What It Spent"
+      (let ((output (output-of 'uefi)))
+        (assert-true (contains? output "the proof passes")
+          #:name "Every check the proof makes passes on a whole system")
+        (assert-true (contains? output "what it spent it on:")
+          #:name "The record ends with the phases")
+        (assert-true (contains? output "  the disk: ")
+          #:name "Each with its own duration")))))
+
 (define (spec)
   ;; Both installs run before the suite, in this process rather than inside a
   ;; fiber: the runner runs the cases concurrently, and two installs forked from
@@ -1848,6 +1955,14 @@ die 'line 42: mkfs.btrfs -L heks /dev/mapper/cryptroot'"
   (install-result 'uefi #:layout "existing")
   (install-result 'uefi #:swap "0")
   (install-result 'uefi #:offline? #t)
+  ;; The runs the preflight and the proof are about: each is one answer a person
+  ;; can give or one thing a medium can be, and each has to stop the install
+  ;; before it erases anything - or refuse to call the disk a machine.
+  (refused-run "broken-payload" 'uefi)
+  (refused-run "busy-disk" 'uefi #:mounted "/mnt/backup")
+  (refused-run "small-disk" 'uefi #:disk-size 4294967296)
+  (refused-run "no-kernel" 'uefi)
+  (refused-run "no-password" 'uefi)
   (veritas-run (boot-suite) (mount-suite) (layout-suite) (localization-suite)
     (keymap-suite)
     (safety-suite)
@@ -1855,4 +1970,6 @@ die 'line 42: mkfs.btrfs -L heks /dev/mapper/cryptroot'"
     (disk-suite) (extras-suite) (guest-suite) (offline-suite) (network-suite)
     (run-suite)
     (stopped-suite)
+    (preflight-suite)
+    (proof-suite)
     (hand-holding-suite)))

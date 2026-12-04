@@ -1887,6 +1887,266 @@ fi)\" \\
 }
 ")
 
+(define (installer-preflight-lines)
+  "Return the questions asked before the first byte of the disk changes.
+
+Three of them, and each one is a failure this installer has met: a payload that
+cannot be read, which is a disk erased for nothing; a disk with something
+mounted on it, which is a `wipefs' that succeeds while the kernel goes on
+serving the old data from its cache; and a target too small for the system it is
+about to receive, which is a copy that stops halfway.
+
+They are here, in the phases before the disk's, because the value of a check is
+what it costs when it fails.  Before the write it costs a screen; after it costs
+the machine."
+  "
+# --- before the disk ----------------------------------------------------------
+# The size a payload takes once it is unpacked.  An xz payload says so in its own
+# index, which is a seek rather than a read; anything else - another
+# compression, or none, which is what a tree-built medium carries - is counted by
+# its own length.
+payload_unpacked_size() {
+    local bytes=''
+    if [ -r \"$payload\" ] && command -v xz >/dev/null 2>&1; then
+        bytes=\"$(xz --robot --list \"$payload\" 2>/dev/null \\
+            | awk -F'\\t' '$1 == \"totals\" { print $5; exit }')\"
+    fi
+    if [ -z \"$bytes\" ] && [ -r \"$payload\" ]; then
+        bytes=\"$(stat -c %s \"$payload\" 2>/dev/null)\"
+    fi
+    printf '%s\\n' \"${bytes:-0}\"
+}
+
+# A number of bytes as a person reads it: the units in the log are the ones the
+# screens use, so `4.2 GiB' here and `32 GiB' in the disk menu mean the same
+# thing.
+size_label() {
+    awk -v bytes=\"${1:-0}\" 'BEGIN {
+        if (bytes >= 1073741824) printf \"%.1f GiB\", bytes / 1073741824
+        else if (bytes >= 1048576) printf \"%.0f MiB\", bytes / 1048576
+        else printf \"%d bytes\", bytes
+    }'
+}
+
+# The system this medium carries is readable, is a tarball, and holds the parts
+# the install goes on to use - checked in one pass over it, because a listing of
+# a couple of gigabytes is a read and three listings are three reads.  The
+# failure this prevents is the worst shape a failure can have: a disk erased, and
+# then the system that was going to go on it turns out to be unreadable.
+payload_check() {
+    local listing entries needed
+    [ -r \"$payload\" ] || die \"the installed system is not on this medium ($payload)\"
+    listing=\"$(mktemp \"${TMPDIR:-/tmp}/heks-payload.XXXXXX\")\"
+    if ! tar -tf \"$payload\" >\"$listing\" 2>/dev/null; then
+        rm -f \"$listing\"
+        die \"the system on this medium cannot be read as a tarball
+($payload): the medium is damaged - write it again.\"
+    fi
+    entries=\"$(wc -l <\"$listing\")\"
+    # A directory is listed with its trailing slash by every tar that makes one,
+    # so the two spellings are the same answer.
+    for needed in ./etc ./usr ./boot ./usr/local/bin/heks-setup; do
+        if ! grep -qx -- \"$needed\" \"$listing\" &&
+            ! grep -qx -- \"$needed/\" \"$listing\"; then
+            rm -f \"$listing\"
+            die \"the system on this medium has no $needed in it
+The medium is incomplete: write it again.\"
+        fi
+    done
+    rm -f \"$listing\"
+    log \"the payload reads: $(size_label \"$(payload_unpacked_size)\"), $entries files\"
+}
+
+# Nothing of the target may be in use.  The disk menu refuses the disk this
+# medium is running from; this refuses one somebody is using - mounted in another
+# console while the questions were answered, or holding a swap partition - and
+# says which mountpoint it saw, because `wipefs' on a mounted device does not
+# fail: it succeeds, and the kernel keeps serving the mount from a table that is
+# no longer on the disk.
+target_check() {
+    local device=\"$1\" mounted mounted_in
+    mounted_in=\"$(lsblk -no MOUNTPOINT \"$device\" 2>/dev/null \\
+        | grep -v '^[[:space:]]*$' | head -1 || true)\"
+    if [ -n \"$mounted_in\" ]; then
+        die \"$device is in use: something from it is mounted at $mounted_in
+Unmount it (umount -R \"$mounted_in\") in another console, then run
+heks-install again.  Nothing on the disk has been written.\"
+    fi
+    if command -v swapon >/dev/null 2>&1 &&
+        swapon --show=NAME --noheadings 2>/dev/null | grep -q \"^$device\"; then
+        die \"$device holds a swap partition that is in use
+Turn it off (swapoff -a) in another console, then run heks-install again.
+Nothing on the disk has been written.\"
+    fi
+    log \"nothing of $device is mounted or in use\"
+}
+
+# The target has to hold what is coming.  The number is the payload unpacked,
+# plus the swap file, plus a gigabyte of room, and it is compared against what
+# the layout leaves for the root filesystem rather than against the whole disk:
+# an encrypted UEFI disk gives two gigabytes to the ESP and /boot before the
+# system gets a byte.  A machine that is short is refused here, with both
+# numbers, instead of stopping in the middle of a copy an hour from now.
+room_check() {
+    local device=\"$1\" wanted available needed
+    wanted=\"$(payload_unpacked_size)\"
+    available=\"$(lsblk -dbno SIZE \"$device\" 2>/dev/null | head -1)\"
+    if [ -z \"$available\" ]; then
+        log \"the size of $device cannot be read: the room is not checked\"
+        return 0
+    fi
+    if [ \"$layout\" != existing ]; then
+        case \"$mode\" in
+            uefi) available=$((available - 2147483648)) ;;
+            *) available=$((available - 1073741824)) ;;
+        esac
+    fi
+    needed=$((wanted + swap * 1073741824 + 1073741824))
+    if [ \"$available\" -lt \"$needed\" ]; then
+        die \"$target_label leaves $(size_label \"$available\") for the system
+and this medium's is $(size_label \"$wanted\") unpacked.  The swap file alone is
+${swap} GiB.  Use a bigger disk, a smaller swap file, or the unencrypted layout
+- which gives /boot one gigabyte instead of two.  Nothing has been written.\"
+    fi
+    log \"the room: $(size_label \"$available\") for $(size_label \"$wanted\") and ${swap} GiB\"
+}
+")
+
+(define (installer-proof-lines)
+  "Return the check that runs before the install calls itself done.
+
+Every line here is a way an install has finished and left a machine that could
+not be used: no kernel the boot menu names, a menu that names a root UUID
+nothing has, an fstab whose devices are not on the disk, an account whose
+password was never written - which is what Void's `pam_permit' chpasswd stack
+did before `-c SHA512' - and a `sudo' rule missing for an account that was told
+it administers the machine.
+
+The hard ones stop the install, because an install that says it is done and is
+not leaves a person with no console to read the log on.  They are one line each,
+so the record and the console both name what is missing."
+  "
+# --- the proof ----------------------------------------------------------------
+# check DESCRIPTION COMMAND [ARGUMENT ...]: run it, say one line about it, and
+# count the ones that are missing.  Nothing here writes: it reads the tree that
+# is about to become the machine.
+proof_failures=0
+check() {
+    local description=\"$1\"
+    shift
+    if \"$@\" >/dev/null 2>&1; then
+        log \"  ok $description\"
+        return 0
+    fi
+    log \"  MISSING: $description\"
+    proof_failures=$((proof_failures + 1))
+    # A check that returns non-zero would be the ERR trap's business, and the
+    # install would stop on the first missing thing with the rest unread.  It
+    # answers with its own count instead.
+    return 0
+}
+
+# The files the boot menu names.  The payload carries them and the update may
+# have replaced them, so what is asked is whether there is one, not which.
+# A glob that matches nothing is passed through as itself, which is why the
+# answer is the first name that exists rather than an `ls' that would fail on
+# the second pattern whatever the first found.
+has_kernel() {
+    local candidate
+    for candidate in \"$target\"/boot/vmlinuz* \"$target\"/boot/Image*; do
+        if [ -e \"$candidate\" ]; then
+            return 0
+        fi
+    done
+    return 1
+}
+has_initramfs() {
+    local candidate
+    for candidate in \"$target\"/boot/initramfs-*.img \"$target\"/boot/initrd*; do
+        if [ -e \"$candidate\" ]; then
+            return 0
+        fi
+    done
+    return 1
+}
+# The menu names a root by UUID, and the UUID is the one this install made.  A
+# menu that names nothing is a machine that boots to a grub prompt; one that
+# names another disk's UUID boots into an initramfs with no root to find.
+menu_names_the_root() {
+    grep -q \"root=UUID=$root_uuid\" \"$target/boot/grub/grub.cfg\" 2>/dev/null
+}
+menu_names_the_container() {
+    if [ \"$layout\" != luks-btrfs ]; then
+        return 0
+    fi
+    grep -q \"rd.luks.uuid=$luks_uuid\" \"$target/boot/grub/grub.cfg\" 2>/dev/null
+}
+# Every UUID fstab mounts has to name a device that is here.  One digit wrong in
+# a UUID is a machine that drops to an emergency shell at its first boot.
+fstab_devices_exist() {
+    local uuid
+    while read -r uuid; do
+        [ -n \"$uuid\" ] || continue
+        blkid -U \"$uuid\" >/dev/null 2>&1 || return 1
+    done < <(sed -n 's/^UUID=\\([^[:space:]]*\\).*/\\1/p' \"$target/etc/fstab\")
+}
+# The account, by the id the target's own database gave it: the name was changed
+# a phase ago and the payload's file may still carry the old one.
+account_name() {
+    awk -F: -v id=\"$user_id\" '$3 == id { print $1; exit }' \"$target/etc/passwd\" 2>/dev/null
+}
+account_has_a_home() {
+    awk -F: -v id=\"$user_id\" \\
+        '$3 == id && $6 != \"\" && $7 != \"\" {
+             found = 1
+         } END { exit !found }' \"$target/etc/passwd\" 2>/dev/null
+}
+# shadow's second field: empty, or starting with `!' or `*', is an account no
+# password opens - and that is the account the install was just given a
+# password for.
+account_has_a_password() {
+    local name
+    name=\"$(account_name)\"
+    [ -n \"$name\" ] || return 1
+    awk -F: -v name=\"$name\" \\
+        '$1 == name && $2 != \"\" && $2 !~ /^[!*]/ {
+             found = 1
+         } END { exit !found }' \"$target/etc/shadow\" 2>/dev/null
+}
+# `sudo' reads the drop-in, not the file it ships, so the answer to `does this
+# account administer the machine' is the presence of that file.
+wheel_rule_is_what_was_answered() {
+    if [ \"$admin\" = yes ]; then
+        [ -s \"$target/etc/sudoers.d/10-heks-wheel\" ]
+    else
+        [ ! -e \"$target/etc/sudoers.d/10-heks-wheel\" ]
+    fi
+}
+# The swap file lives on the root filesystem, where fstab starts it: one that is
+# not there is a boot that logs a failure every time.
+swap_file_is_there() {
+    if [ \"$swap\" -gt 0 ]; then
+        [ -s \"$target/swap\" ]
+    else
+        return 0
+    fi
+}
+hostname_is_set() {
+    [ -s \"$target/etc/hostname\" ]
+}
+clock_is_set() {
+    [ -e \"$target/etc/localtime\" ]
+}
+language_is_set() {
+    [ -s \"$target/etc/locale.conf\" ]
+}
+# The desktop's answers were handed to the account, without which its first login
+# renders a desktop in somebody else's city.
+answers_belong_to_the_account() {
+    [ -f \"$target$home/.config/heks-linux/local-settings.scm\" ]
+}
+")
+
 (define (installer-run-lines)
   "Return the phases that carry the answers out, and the entry point.
 
@@ -1895,6 +2155,10 @@ them and then calls it.  The split is what lets the spec run the phases: the
 fake disk sources this script and calls @code{work} with the answers set,
 instead of answering every screen with a keyboard that is not there."
   "
+<preflight>
+
+<proof>
+
 # --- the work -----------------------------------------------------------------
 # The phases, in the order they must run.  They speak in this script's own
 # variables: $disk and $mode from the answers, $target for the mount point,
@@ -1903,8 +2167,15 @@ work() {
 # From here on the disk is written: a cancellation is a failure from this line,
 # and the box that follows the log is up for as long as the work is.
 writing=1
+# An interruption is a failure with a name, not a signal that kills the script
+# with the log window still drawing: a closed terminal, a Ctrl+C, a hangup on
+# the console.  Before this line those keys belong to the screens and to dialog,
+# which is why the trap is set here and not at the top of the file.
+trap 'die \"interrupted (SIGINT/SIGTERM/SIGHUP)\"' INT TERM HUP
 start_log_window
+log \"Heks GNU/Linux <version> (<arch>): heks-install\"
 log \"installing: $layout on $(partition_summary)\"
+log \"  firmware: $mode\"
 log \"  hostname: $hostname\"
 log \"  clock: $timezone\"
 log \"  language: $locale\"
@@ -1939,10 +2210,28 @@ if [ \"$layout\" = existing ]; then
 fi
 
 phase 'the payload'
-[ -r \"$payload\" ] || die \"the installed system is not on this medium ($payload)\"
+payload_check
+
+phase 'the target'
+# Swap first, and before the table is written rather than after it: a swap
+# partition whose signature has already been wiped cannot be turned off, and
+# `swapoff -a' on a medium that has no swap is a no-op.
+swapoff -a || log 'swap could not be turned off: a target holding swap would fail to be written'
+if [ \"$layout\" = existing ]; then
+    target_check \"$root_part\"
+    room_check \"$root_part\"
+else
+    target_check \"$disk\"
+    room_check \"$disk\"
+fi
+log \"the target: $(disk_details \"$root_part\")\"
 
 phase 'the disk'
 <mount_commands>
+# From here the target is a mounted tree, and a failure has something to put
+# back: `die' unmounts it and closes the container so a second attempt starts
+# from a machine it recognises.  A failure before this line has nothing to undo.
+disk_ready=1
 
 phase 'the system'
 step 'unpacking the installed system (a few minutes)' tar -xpf \"$payload\" -C \"$target\"
@@ -2428,12 +2717,45 @@ else
     log 'no network: the new system keeps the packages the medium carries'
 fi
 
+phase 'the proof'
+# The last phase that can stop the install, and the only one that asks whether
+# the machine it has just made is the machine it said it made.  Everything below
+# this line is the screen that says goodbye; a failure here is a disk that would
+# not have booted, said while the console still belongs to the installer.
+check 'a kernel in /boot' has_kernel
+check 'an initramfs in /boot' has_initramfs
+check 'a boot menu naming the root it made' menu_names_the_root
+check 'a boot menu naming the container it made' menu_names_the_container
+check 'an fstab whose devices are on the disk' fstab_devices_exist
+check \"the account $user_name, with a home and a shell\" account_has_a_home
+check 'a password on that account' account_has_a_password
+check 'the sudo rule the administration answer asked for' wheel_rule_is_what_was_answered
+check 'the swap file fstab mounts' swap_file_is_there
+check 'the host name' hostname_is_set
+check 'the clock' clock_is_set
+check 'the language' language_is_set
+check \"the desktop answers, in the account's home\" answers_belong_to_the_account
+if [ \"$proof_failures\" -gt 0 ]; then
+    die \"$proof_failures thing(s) a booting machine needs are missing
+The lines above name them, and the record has the rest.  The disk is not the
+machine it was meant to be, so this install does not call itself finished.\"
+fi
+log 'the proof passes: kernel, initramfs, boot menu, fstab, account, password'
+
 phase 'done'
 # The box goes before the last screen is drawn over it, and the total is the
 # last thing the record says: what an install costs on this machine is the one
-# number a person compares next time.
+# number a person compares next time.  The parts are listed with it - an hour is
+# mostly the desktop's stores and the copy, and knowing which is what tells a
+# slow machine from a disk that is failing.  `done' is not one of them: entering
+# the phase closed the proof's clock, and a last row saying zero seconds is a row
+# nobody needs.
 stop_log_window
 log \"the install took $(elapsed $((SECONDS - install_started)))\"
+log 'what it spent it on:'
+for part in ${phase_times[@]+\"${phase_times[@]}\"}; do
+    log \"  ${part% *}: $(elapsed \"${part##* }\")\"
+done
 sync
 umount -R \"$target\" || true
 cryptsetup close cryptroot || true
@@ -2631,6 +2953,13 @@ the layout names it prints are the plan's, not a sentence that says
                 (cons 'dracut_plain (installer-dracut-conf #:encrypted? #f))
                 (cons 'bootloader_id (installer-bootloader-id))
                 (cons 'placeholder placeholder)
+                ;; What the record says it is, and where the two blocks of shell
+                ;; the phases call live: the checks before the disk, and the
+                ;; proof after it.
+                (cons 'version (image-version))
+                (cons 'arch (xbps-arch))
+                (cons 'preflight (installer-preflight-lines))
+                (cons 'proof (installer-proof-lines))
                 (cons 'swap (number->string (installer-swap-size)))
                 ;; The boot menu's defaults, with this install's kernel command
                 ;; line where they belong.  `$cmdline' is left as the shell
@@ -2690,11 +3019,24 @@ elapsed() {
 }
 # The phases are numbered, and every banner carries how long everything before
 # it took: a screen that says \"phase 3/9, 2m10s\" is what tells a slow step from
-# a stuck one, and the number keeps meaning after the log window is gone.
+# a stuck one, and the number keeps meaning after the log window is gone.  Each
+# phase's own duration is kept as it closes, so the record ends with what the
+# install spent its hour on rather than leaving somebody to subtract timestamps.
 steps=0
 install_started=$SECONDS
+phase_name=''
+phase_started=$SECONDS
+phase_times=()
+phase_close() {
+    if [ -n \"$phase_name\" ]; then
+        phase_times+=(\"$phase_name $((SECONDS - phase_started))\")
+    fi
+}
 phase() {
+    phase_close
     steps=$((steps + 1))
+    phase_name=\"$*\"
+    phase_started=$SECONDS
     log ''
     log \"========== phase $steps/<phase_total>: $* (elapsed $(elapsed)) ==========\"
 }
@@ -2758,16 +3100,52 @@ Run heks-install again when you are ready.\"
 # and on the screen, because a wizard that vanishes leaves a person with a login
 # prompt and half a disk, with nothing to say what happened.  The screen waits
 # for the acknowledgement, so the last thing on the console is the failure.
+#
+# What it also does is put the machine back the way a second attempt wants to
+# find it: the target unmounted and the container closed.  A disk that is half
+# written and still mounted is a retry that fails somewhere nobody can explain -
+# `wipefs` on a mounted device, a `mount` whose mountpoint is busy - and the
+# person reads a second failure that has nothing to do with the first.  The
+# cleanup says what it managed, and a cleanup failure is not a second failure.
+cleaning=0
 die() {
     stop_log_window
-    log \"FAILED: $*\" >&2
+    # The phase is part of what failed: `line 1187' is a fact about the script,
+    # and `the disk' is a fact about the install.  A person reading the console
+    # needs the second one to know whether the disk was touched.
+    if [ \"${phase_name}\" != '' ]; then
+        log \"FAILED in phase $steps/<phase_total> '$phase_name': $*\" >&2
+    else
+        log \"FAILED: $*\" >&2
+    fi
     log \"the whole record is $LOG\" >&2
-    # The same two lines again, without `log''s ceremony: the log window set
+    # The same lines again, without `log''s ceremony: the log window set
     # `console_log' to 0 while it was up, and the box below is the other place a
     # person can read this.  A failure that reaches neither is a console that
     # becomes a shell prompt with no reason on it.
-    printf 'heks-install: the install stopped: %s\\n' \"$*\" >&2
+    if [ \"${phase_name}\" != '' ]; then
+        printf 'heks-install: the install stopped in phase %s (%s): %s\\n' \\
+            \"$steps\" \"$phase_name\" \"$*\" >&2
+    else
+        printf 'heks-install: the install stopped: %s\\n' \"$*\" >&2
+    fi
     printf 'heks-install: the whole record is %s\\n' \"$LOG\" >&2
+    if [ \"${disk_ready:-0}\" = 1 ] && [ \"$cleaning\" = 0 ]; then
+        cleaning=1
+        log 'putting the machine back the way a second attempt wants it'
+        if umount -R \"$target\" >/dev/null 2>&1; then
+            log 'the target is unmounted again'
+        else
+            log \"the target could not be unmounted: umount -R $target\"
+        fi
+        if cryptsetup status cryptroot >/dev/null 2>&1; then
+            if cryptsetup close cryptroot 2>/dev/null; then
+                log 'the container is closed again'
+            else
+                log 'the container could not be closed: cryptsetup close cryptroot'
+            fi
+        fi
+    fi
     if command -v ui_msg >/dev/null 2>&1; then
         ui_msg \"The install stopped.
 
