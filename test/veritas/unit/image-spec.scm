@@ -40,6 +40,7 @@
   #:use-module (ice-9 ftw)
   #:use-module (ice-9 popen)
   #:use-module (ice-9 regex)
+  #:use-module (ice-9 string-fun)
   #:use-module (ice-9 textual-ports)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-13)
@@ -895,7 +896,7 @@ it.  These cases follow the work to its new home rather than dropping it."
           (assert-true (contains? setup
                                   "apt-get install -y --no-install-recommends uidmap")
             #:name "And installs Debian's package for them when apt is the manager")
-          (assert-true (contains? setup "log 'pulling the pinned channels'")
+          (assert-true (contains? setup "echo 'pulling the pinned channels'")
             #:name "The long steps say when they start, so a slow one reads as slow")
           ;; Void packages nix itself, so its daemon lives in /usr/bin and
           ;; /nix/var/nix/profiles/default is the empty directory the official
@@ -923,45 +924,250 @@ it.  These cases follow the work to its new home rather than dropping it."
             #:name "Which runs the same task a person runs")
           (assert-true (contains? render "maak install-nix-packages")
             #:name "And fills the shell's store")
+          ;; Not fatal: the store is where the development tooling comes from and
+          ;; the desktop is rendered by then, so a store that says no is a line in
+          ;; the log and not a render that stops.
+          (assert-true (contains? render
+                                  "|| echo 'the nix packages did not install: run maak install-nix-packages'")
+            #:name "A store that says no does not stop the render")
           (assert-true (contains? render "maak install-wallpaper-files")
             #:name "The wallpapers are part of the render, not a second script")
           (assert-true (contains? render "maak install-emacs-config")
-            #:name "So is the editor's configuration"))))
+            #:name "So is the editor's configuration")
+          ;; ble.sh before the configuration that sources it: what heks-bash
+          ;; renders is a .bashrc with a line that loads ~/.local/share/blesh,
+          ;; and the other order leaves every session opening on a missing file.
+          (assert-true (let ((sh (string-contains render "maak install-ble-sh"))
+                             (bash (string-contains render "maak install-bash")))
+                         (and sh bash (< sh bash)))
+            #:name "The line editor is installed before the shell that reads it"))))
 
-(test "A Home The Account Already Has Does Not Stop The Setup"
-  ;; The failure this pins happened on a machine installed from the medium:
-  ;; the desktop's files were copied, every file the account already had was
-  ;; reported skipped, and the phase died on the copy's exit status - so the
-  ;; render, the applications and the shell never ran, and the machine looked
-  ;; installed with almost nothing on it.  The command the script runs has to
-  ;; pass with files it left alone, and it has to leave them alone.
+(define (home-copy-cases)
+  "Return the cases for handing the medium's home to the account.
+
+The failure these pin happened on a machine installed from the medium: the
+desktop's files were copied, every file the account already had was reported
+skipped, and the phase died on the copy's exit status - so the render, the
+applications and the shell never ran, and the machine looked installed with
+almost nothing on it.  The command the script runs has to pass with files it
+left alone, and it has to leave them alone."
   (let* ((dir (format #f "/tmp/heks-home-copy-~a" (getpid)))
          (src (string-append dir "/src"))
          (dst (string-append dir "/dst"))
-         (line (or (find (lambda (each) (contains? each "--skip-old-files"))
+         (line (or (find (lambda (each)
+                           (contains? each "tar -C /usr/local/lib/heks-linux/home"))
                          (string-split (image-setup-script) #\newline))
                  ""))
          (command (string-replace-substring
                    line "/usr/local/lib/heks-linux/home" src)))
-    (mkdir dir)
-    (mkdir src)
-    (mkdir dst)
-    (call-with-output-file (string-append src "/fresh")
-                           (lambda (port) (display "new" port)))
-    (call-with-output-file (string-append src "/kept")
-                           (lambda (port) (display "new" port)))
-    (call-with-output-file (string-append dst "/kept")
-                           (lambda (port) (display "old" port)))
-    (assert-equal #:expect 0
-      #:got (status:exit-val
-             (system* "bash" "-c"
-                      (format #f "set -euo pipefail; home=~a; ~a" dst command)))
-      #:name "The copy passes with a file it left alone")
-    (assert-equal #:expect "old"
-      #:got (call-with-input-file (string-append dst "/kept") get-string-all)
-      #:name "The account's own file is the one that stayed")
-    (assert-true (file-exists? (string-append dst "/fresh"))
-      #:name "And a file it did not have arrived")))
+    (for-each (lambda (path) (unless (file-exists? path) (mkdir path)))
+              (list dir src dst))
+    (for-each (lambda (path contents)
+                (call-with-output-file path
+                                       (lambda (port) (display contents port))))
+              (list (string-append src "/fresh")
+                    (string-append src "/kept")
+                    (string-append dst "/kept"))
+              '("new" "new" "old"))
+    (list
+     (assert-equal #:expect 0
+       #:got (status:exit-val
+              (system* "bash" "-c"
+                       (format #f "set -euo pipefail; home=~a; ~a" dst command)))
+       #:name "The copy passes with a file it left alone")
+     (assert-equal #:expect "old"
+       #:got (call-with-input-file (string-append dst "/kept") get-string-all)
+       #:name "The account's own file is the one that stayed")
+     (assert-true (file-exists? (string-append dst "/fresh"))
+       #:name "And a file it did not have arrived"))))
+
+(define (packages-cases)
+  "Return the cases for the package sets, the store, and the order they run in.
+
+The sets are what a machine whose install had no network is most missing, and
+they share nothing with the store but the network: the two are started together
+and waited for before the render, so the wall clock is the longer of them rather
+than their sum.  These cases hold the script to that order, to the tags that keep
+one record readable when two jobs write it, and to the two failures being what
+they are - a line for a package set that did not install, a stop for a pull that
+did not happen."
+  (let* ((setup (parameterize ((init-system 'runit)) (image-setup-script)))
+         (sets (string-contains setup "maak install-xbps"))
+         (pull (string-contains setup "pull --channels=channels.scm"))
+         (render (string-contains setup "heks-render")))
+    (list
+     (assert-true (contains? setup "phase 'the packages and the store'")
+       #:name "The two jobs are a phase of their own")
+     (assert-true (and sets pull (< sets pull))
+       #:name "The package sets start before the pinned channels are pulled")
+     (assert-true (and pull render (< pull render))
+       #:name "And the render waits for both of them")
+     (assert-true (contains? setup "'s/^/[packages] /'")
+       #:name "Each job's output is tagged, because two of them share the record")
+     (assert-true (contains? setup "wait \"$packages_job\"")
+       #:name "The package sets are waited for")
+     (assert-true (contains? setup "wait \"$store_job\"")
+       #:name "And so is the pull")
+     (assert-true (contains? setup
+                             "the package sets did not install: run maak install-xbps")
+       #:name "A set that did not install is a line, not a dead setup")
+     (assert-true (contains? setup "the pinned channels were not pulled")
+       #:name "A pull that did not happen stops it, because nothing after can render"))))
+
+;; --- the two jobs, as they run ----------------------------------------------
+;;
+;; The cases above read the script; these run the phase.  Its two commands are
+;; replaced by stubs on the PATH that say when they ran and take a moment about
+;; it, which is what makes "at once" a fact about the clock rather than a claim
+;; about the source.
+
+(define (stub-script name)
+  "Return the shell of a stub called @var{name} that says when it ran."
+  (format #f "#!/bin/sh
+printf '~a start %s\\n' \"$(date +%s%N)\" >> \"$HEKS_TIMES\"
+sleep 0.6
+printf '~a end %s\\n' \"$(date +%s%N)\" >> \"$HEKS_TIMES\"
+[ ! -e \"$HEKS_FAIL/~a\" ]
+" name name name))
+
+(define (job-intervals text)
+  "Return each call the stubs recorded as @code{(name start . end)}.
+
+A stub opens an interval when it starts and closes it when it ends, so two
+intervals that overlap are two commands that ran at once - which is the claim
+these cases make, rather than one about the source."
+  (let loop ((lines (filter (lambda (line) (not (string-null? line)))
+                            (string-split text #\newline)))
+             (open '())
+             (done '()))
+    (if (null? lines)
+      (reverse done)
+      (let* ((parts (string-split (car lines) #\space))
+             (name (car parts))
+             (phase (cadr parts))
+             (stamp (string->number (caddr parts))))
+        (if (string=? phase "start")
+          (loop (cdr lines) (cons (cons name stamp) open) done)
+          (let ((began (assoc name open)))
+            (loop (cdr lines)
+                  (remove (lambda (each) (eq? each began)) open)
+                  (if began
+                    (cons (cons name (cons (cdr began) stamp)) done)
+                    done))))))))
+
+(define (intervals-overlap? one other)
+  "Return @code{#t} when the two @code{(name start . end)} call at once."
+  (and (< (cadr one) (cddr other)) (< (cadr other) (cddr one))))
+
+(define (install-stubs dir)
+  "Write the three stubs the phase calls into @var{dir} and return it."
+  (for-each (lambda (name)
+              (let ((path (format #f "~a/~a" dir name)))
+                (call-with-output-file path
+                                       (lambda (port)
+                                         (display (stub-script name) port)))
+                (chmod path #o755)))
+            '("maak" "runuser" "xbps-install"))
+  dir)
+
+(define (setup-jobs-phase)
+  "Return the shell of the setup script's two-job phase, as it renders.
+
+Rendered for a Void machine, which is the one the phase's own commands are
+written for here: the Debian rendering asks apt instead, and these cases stub the
+manager rather than run it."
+  (let* ((script (parameterize ((init-system 'runit))
+                   (image-setup-script)))
+         (from (string-contains script "phase 'the packages and the store'"))
+         (to (and from (string-contains (substring script from)
+                                        "phase 'the desktop'"))))
+    (if to (substring script from (+ from to)) "")))
+
+(define* (run-setup-jobs dir #:key (fail '()))
+  "Run the two-job phase with @var{dir}'s stubs, and return its exit status.
+
+@var{fail} names the stubs that answer failure.  The harness is the script's own
+preamble and nothing else: the phase runs under the same `set -euo pipefail',
+the same `log', `phase' and `die', and two stubs that write to one record."
+  (let* ((bin (format #f "~a/bin" dir))
+         (times (format #f "~a/times" dir))
+         (log (format #f "~a/log" dir))
+         (markers (format #f "~a/fail" dir)))
+    (unless (file-exists? dir) (mkdir dir))
+    (unless (file-exists? bin)
+      (mkdir bin)
+      (install-stubs bin))
+    (unless (file-exists? markers) (mkdir markers))
+    (for-each (lambda (name)
+                (call-with-output-file (format #f "~a/~a" markers name)
+                                       (lambda (port) (display "" port))))
+              fail)
+    (status:exit-val
+     (system* "bash" "-c"
+              (format #f "set -euo pipefail
+export HEKS_TIMES=~a HEKS_FAIL=~a
+PATH=~a:\"$PATH\"
+LOG=~a
+log() { printf '[heks-setup] %s\\n' \"$*\" | tee -a \"$LOG\"; }
+phase() { log ''; log \"========== $* ==========\"; }
+die() { log \"FAILED: $*\"; log \"the whole record is $LOG\"; exit 1; }
+home=~a
+user=testuser
+guix_root=/stub/guix
+mkdir -p \"$home/Hacking/heks-linux\"
+~a
+log 'the phase finished'
+" times markers bin log (format #f "~a/home" dir) (setup-jobs-phase))))))
+
+(define (jobs-cases)
+  "Return the cases that run the two jobs, rather than read them."
+  (let* ((dir (format #f "/tmp/heks-setup-jobs-~a" (getpid)))
+         (times (lambda () (if (file-exists? (format #f "~a/times" dir))
+                             (call-with-input-file (format #f "~a/times" dir)
+                                                   get-string-all)
+                             "")))
+         (log-of (lambda () (if (file-exists? (format #f "~a/log" dir))
+                              (call-with-input-file (format #f "~a/log" dir)
+                                                    get-string-all)
+                              "")))
+         (status (run-setup-jobs dir))
+         (calls (job-intervals (times)))
+         (sets (filter (lambda (call) (string=? (car call) "maak")) calls))
+         (store (filter (lambda (call) (string=? (car call) "runuser")) calls)))
+    (list
+     (assert-equal #:expect 0 #:got status
+       #:name "The phase passes when both jobs do")
+     (assert-true (pair? sets)
+       #:name "The package sets ran")
+     (assert-true (pair? store)
+       #:name "And the store did too")
+     (assert-true
+       (any (lambda (installing)
+              (any (lambda (pulled) (intervals-overlap? installing pulled))
+                   store))
+            sets)
+       #:name "At the same time: the sets were still going when the pull ran")
+     (assert-true (contains? (log-of) "the phase finished")
+       #:name "And the phase finished")
+     ;; A package set that fails is a line in the record: the desktop renders
+     ;; without it, and the command to run is named.
+     (let ((failed (run-setup-jobs dir #:fail '("maak"))))
+       (append
+        (list
+         (assert-equal #:expect 0 #:got failed
+           #:name "A failed package set does not stop the setup")
+         (assert-true (contains? (log-of)
+                                 "the package sets did not install: run maak install-xbps")
+           #:name "It is named, with the command that finishes it"))
+        ;; A pull that fails leaves nothing to render, so the setup stops - after
+        ;; both jobs have been waited for, so the record says what each did.
+        (let ((pulled (run-setup-jobs dir #:fail '("runuser"))))
+          (list
+           (assert-equal #:expect 1 #:got pulled
+             #:name "A failed pull stops the setup")
+           (assert-true (contains? (log-of)
+                                   "the pinned channels were not pulled")
+             #:name "With a line that says which half failed"))))))))
 
 (define (store-cases)
   "Return the cases for the two stores the desktop is built from.
@@ -985,6 +1191,12 @@ after the first reboot is one that worked once, on the day it was installed."
      (assert-true (contains? setup
                              "git clone https://github.com/jjba23/heks-bash.git")
        #:name "And the shell's checkout is cloned from it")
+     ;; A checkout the medium carried has the task list of the day the medium was
+     ;; built, and the tasks a setup runs are the checkout's own: the machine that
+     ;; needs heks-bash's `install-ble-sh' is the one that has never heard of it.
+     (assert-true (contains? setup
+                             "git -C \\\"\\$HOME/Hacking/heks-bash\\\" pull --ff-only")
+       #:name "A checkout that is there is fast-forwarded before its tasks run")
      ;; Void's `nix' package writes a nix.conf with the build users group in it
      ;; and nothing else, so `nix profile add .#balkr' - the command every task
      ;; that installs the bar runs - stops with a message about an
@@ -2223,6 +2435,9 @@ image is for their own machine flips one parameter."
     (test "The Machine Has A Log To Write To" (logging-cases))
     (test "The Prompt Offers Every Session" (session-list-cases))
     (test "The Desktop Is Rendered As Its Owner" (session-cases))
+    (test "The Medium's Home Is Given Without Clobbering" (home-copy-cases))
+    (test "The Package Sets And The Pull Run Together" (packages-cases))
+    (test "The Two Jobs Overlap, And Only The Pull Is Fatal" (jobs-cases))
     (test "Both Stores Are Installed And Started" (store-cases))
     (test "The Guix Installer Is Fetched Until A Host Answers" (installer-fetch-cases))
     (test "The Build Checks Itself" (finish-cases))

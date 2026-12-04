@@ -2060,11 +2060,18 @@ if ! id -u \"$user\" >/dev/null 2>&1; then
 fi
 
 runuser -u \"$user\" -- bash -lc 'cd $HOME/Hacking/heks-linux && maak home-reconfigure'
+# ble.sh before the configuration that reads it: heks-bash renders a .bashrc with
+# a line that loads ~/.local/share/blesh, and the other order leaves every
+# session opening on a missing file.
+runuser -u \"$user\" -- bash -lc 'cd $HOME/Hacking/heks-bash && maak install-ble-sh'
 runuser -u \"$user\" -- bash -lc 'cd $HOME/Hacking/heks-bash && maak install-bash'
 runuser -u \"$user\" -- bash -lc 'cd $HOME/Hacking/heks-linux && maak install-icon-files'
 runuser -u \"$user\" -- bash -lc 'cd $HOME/Hacking/heks-linux && maak install-wallpaper-files'
 runuser -u \"$user\" -- bash -lc 'cd $HOME/Hacking/heks-emacs && maak install-emacs-config'
-runuser -u \"$user\" -- bash -lc 'cd $HOME/Hacking/heks-linux && maak install-nix-packages'
+# Not fatal: the store is where the development tooling comes from, and a
+# machine whose desktop is already rendered is not a machine to stop for it.
+runuser -u \"$user\" -- bash -lc 'cd $HOME/Hacking/heks-linux && maak install-nix-packages' \\
+    || echo 'the nix packages did not install: run maak install-nix-packages' >&2
 
 echo \"Heks GNU/Linux is rendered: log out and back in to see it.\"
 " user)))
@@ -2799,26 +2806,78 @@ machine that never installed it has nothing to start."
       (error "image-service-enabled-test: unknown init system:"
              (init-system))]))
 
+(define (image-package-sets-task)
+  "Return the task that installs this distribution's package sets.
+
+Two media, two managers: a Void machine's sets are xbps's, a Debian machine's are
+apt's, and the setup script is rendered for the machine it will run on - a Debian
+medium naming `xbps-install' would be a command a person runs on a machine that
+does not have it.  The task is `maak' either way, so what the sets *are* stays in
+one place: @code{(heks-linux packages xbps)} and @code{(heks-linux packages apt)}."
+  (case (init-system)
+    [(runit) "install-xbps"]
+    [(systemd) "install-apt"]
+    [else (error "image-package-sets-task: unknown init system:" (init-system))]))
+
+(define (image-package-sets-lines)
+  "Return the shell a package set is installed with.
+
+The index comes first on Debian, because the one a fresh install carries is the
+day it was installed: an install over it is a package that is not found, which is
+the failure `apt-get update' is run by hand for.  xbps syncs its own."
+  (case (init-system)
+    [(runit)
+     (format #f "cd \"$home/Hacking/heks-linux\" && maak ~a"
+             (image-package-sets-task))]
+    [(systemd)
+     (format #f "cd \"$home/Hacking/heks-linux\" && apt-get update >/dev/null && maak ~a"
+             (image-package-sets-task))]
+    [else
+      (error "image-package-sets-lines: unknown init system:" (init-system))]))
+
+(define (image-package-sets-report)
+  "Return the line the setup writes when the package sets did not install.
+
+It names the task the machine's own manager answers to, so the command a person
+is told to run is one their machine has."
+  (format #f "log 'the package sets did not install: run maak ~a'"
+          (image-package-sets-task)))
+
 (define (image-checkout-clone-lines)
-  "Return the shell that makes sure the three checkouts are in the account's home.
+  "Return the shell that keeps the three checkouts current in the account's home.
 
 A machine installed from this tree's own medium has them: the rootfs carries the
 repositories, and `heks-render' runs `maak' inside them.  A machine installed by
 another distribution's installer - Debian's, with this tree's payload dropped on
 top - has nothing, and a person who runs `heks-setup' there should not have to
-know which of the two machines they are on.  So the check is a clone: a checkout
-that is not there is fetched, into the same three directories the medium uses,
-from the upstream this module names."
+know which of the two machines they are on.  So a checkout that is not there is
+cloned, into the same three directories the medium uses, from the upstream this
+module names.
+
+One that is there is fast-forwarded, because the tasks this script runs are the
+checkout's own: a checkout the medium carried has the task list of the day the
+medium was built, and the machine that needs a task added since - heks-bash's
+`install-ble-sh', say - is exactly the one that has never heard of it.  A pull
+that cannot happen is a line rather than a failure: no network, or a tree
+somebody edited, still leaves the copy the rest of the script runs."
   (string-join
    (map (lambda (checkout)
           (format #f "if [ ! -d \"$home/Hacking/~a/.git\" ]; then
     log \"cloning ~a into $home/Hacking/~a\"
     runuser -u \"$user\" -- bash -lc \"install -d \\\"\\$HOME/Hacking\\\" && git clone ~a/~a.git \\\"\\$HOME/Hacking/~a\\\"\"
+else
+    log \"updating ~a in $home/Hacking/~a\"
+    runuser -u \"$user\" -- bash -lc \"git -C \\\"\\$HOME/Hacking/~a\\\" pull --ff-only\" \\
+        || log \"~a could not be updated: this runs the copy that is there\"
 fi"
                   (car checkout)
                   (car checkout)
                   (car checkout)
                   (image-upstream)
+                  (car checkout)
+                  (car checkout)
+                  (car checkout)
+                  (car checkout)
                   (car checkout)
                   (car checkout)))
         (image-checkouts))
@@ -3073,18 +3132,10 @@ for program in balkr gagn gna hittir kveld loka skyla vindauga lambdock; do
     fi
 done
 
-phase 'the desktop'
-# As the account, because that is whose profile and whose home these are: a home
-# rendered by root is a home the desktop cannot write to.
-# Each step says when it starts.  A pull of the pinned channels is minutes of
-# download and a render is an hour of builds, and a console that shows nothing
-# cannot tell a slow step from a stuck one.
-# Both guix commands name their binary instead of looking for `guix' on a PATH:
-# an account that has never pulled has no .config/guix/current/bin yet, and a
-# PATH that depends on /etc/profile.d having been read is a step that fails for
-# a reason nobody can see.
-guix_root=/var/guix/profiles/per-user/root/current-guix/bin/guix
-# The checkouts the render runs inside; see image-checkout-clone-lines.
+phase 'the checkouts'
+# The three checkouts the rest of this script runs inside.  Before anything that
+# runs a task: `maak' is one, and the channel file the pull trusts is in the
+# first of them.
 ~a
 # The channel list this machine trusts, written before the pull that needs it.
 # Guix asks whether a channel with an introduction is one of the account's
@@ -3099,17 +3150,58 @@ runuser -u \"$user\" -- install -D -m 644 \\
     \"$home/Hacking/heks-linux/channels.scm\" \\
     \"$home/.config/guix/trusted-channels.scm\"
 log 'the channels this machine pulls are the pinned ones, and trusted'
-log 'pulling the pinned channels'
-runuser -u \"$user\" -- bash -lc \"cd \\\"\\$HOME/Hacking/heks-linux\\\" && $guix_root pull --channels=channels.scm\"
 # The task runner is the medium's own package - built from packaging/void/maak
 # or dist/deb at the version this checkout pins - so it is not installed from
 # Guix as well: a second maak in the account's profile is the one a login shell
-# finds first, at whatever version the pinned channel happens to carry.  Guile
-# is the one thing from the store here; the render runs the packaged maak.
-log 'installing guile into the account'
-runuser -u \"$user\" -- bash -lc \"\\$HOME/.config/guix/current/bin/guix install guile\"
+# finds first, at whatever version the pinned channel happens to carry.  It is
+# checked here rather than at the render because both jobs below are tasks too.
 command -v maak >/dev/null 2>&1 \\
-    || die 'maak is not installed: this medium carries it as a package (Void: it is in the image; Debian: apt-get install -y /var/lib/heks/debs/*.deb), and the render needs it'
+    || die 'maak is not installed: this medium carries it as a package (Void: it is in the image; Debian: apt-get install -y /var/lib/heks/debs/*.deb), and the packages and the render need it'
+
+phase 'the packages and the store'
+# Two jobs that share nothing but the network: the distribution's package sets
+# through its own manager and its own database, and the pinned channels through
+# the store.  Run one after the other they cost their sum; started together they
+# cost the longer of the two, which on the run that has both to do is minutes
+# rather than an hour.  The sets are started first because they are what a
+# machine whose install never had a network is most missing - the session's own
+# programs come with the medium, and the applications the desktop's keys open
+# are installed from these.
+#
+# Both guix commands name their binary instead of looking for `guix' on a PATH:
+# an account that has never pulled has no .config/guix/current/bin yet, and a
+# PATH that depends on /etc/profile.d having been read is a step that fails for
+# a reason nobody can see.  Each job writes through `sed', so one record read by
+# two writers still says which of them said what, and both are reaped below
+# before anything is rendered: a render that reads a program while the packages
+# are being written is a render built out of halves.
+guix_root=/var/guix/profiles/per-user/root/current-guix/bin/guix
+(
+    ~a
+) 2>&1 | sed -u 's/^/[packages] /' >>\"$LOG\" &
+packages_job=$!
+(
+    echo 'pulling the pinned channels'
+    runuser -u \"$user\" -- bash -lc \"cd \\\"\\$HOME/Hacking/heks-linux\\\" && $guix_root pull --channels=channels.scm\" &&
+        echo 'installing guile into the account' &&
+        runuser -u \"$user\" -- bash -lc \"\\$HOME/.config/guix/current/bin/guix install guile\"
+) 2>&1 | sed -u 's/^/[store] /' >>\"$LOG\" &
+store_job=$!
+packages_status=0
+wait \"$packages_job\" || packages_status=1
+store_status=0
+wait \"$store_job\" || store_status=1
+# The store is what the render reads: a pull that did not happen leaves nothing
+# to render, so this one is fatal where the package sets are not.
+[ \"$store_status\" = 0 ] \\
+    || die 'the pinned channels were not pulled: run heks-setup again when the store answers'
+[ \"$packages_status\" = 0 ] \\
+    || ~a
+
+phase 'the desktop'
+# As the account, because that is whose profile and whose home these are: a home
+# rendered by root is a home the desktop cannot write to.  And after both jobs,
+# because the render reads the programs they write.
 log 'rendering the desktop'
 /usr/local/bin/~a \"$user\"
 
@@ -3215,6 +3307,8 @@ log 'reboot to start the session the login prompt offers'
             (image-store-start-condition)
             (image-store-start-lines)
             (image-checkout-clone-lines)
+            (image-package-sets-lines)
+            (image-package-sets-report)
             (image-payload-script-filename)
             (image-service-enabled-test)
             (image-rendered-verify-lines)

@@ -89,6 +89,8 @@
                         nix-profile-elements-of
                         nix-backend
                         nix-argv
+                        install-nix-package
+                        install-nix-package-list
                         install-nix-packages))
 
 ;;; --- Declaring a package ---
@@ -296,15 +298,19 @@ They come before the subcommand, which is where @command{nix} reads them.
 
 ;;; The database clients no openSUSE repository packages.  postgresql, mariadb
 ;;; and valkey are in the Zypper list; these read the same servers from a shell
-;;; (pgcli, mycli, usql), from a window (dbeaver) or not at all (duckdb,
-;;; sqlite-utils).  No server is installed from here: a database is a service
-;;; the machine runs, not a dotfile this configuration renders.
+;;; (pgcli), from a window (dbeaver) or not at all (sqlite-utils).  No server is
+;;; installed from here: a database is a service the machine runs, not a dotfile
+;;; this configuration renders.
+;;;
+;;; mycli, usql and duckdb are named and commented, not deleted: a profile is
+;;; built from every attribute in this list, so one the store cannot resolve is a
+;;; profile that does not build at all.  They come back the day it can.
 (define heks-linux-database-nix
   (make-parameter (list (nix-package "pgcli")
-                        (nix-package "mycli")
-                        (nix-package "usql")
+                        ;; (nix-package "mycli")
+                        ;; (nix-package "usql")
                         (nix-package "dbeaver-bin")
-                        (nix-package "duckdb")
+                        ;; (nix-package "duckdb")
                         (nix-package "sqlite-utils"))))
 
 ;;; The Scheme and Lisp tooling openSUSE lacks: the two Guile modules it has no
@@ -509,8 +515,13 @@ a @code{-N} suffix - see @code{nix-profile-name}."
 first - so the flags the tasks depend on travel with every command."
   (run-package-command (car args) (cdr args)))
 
-(define (install-nix-package-list packages)
-  "Install @var{packages} into the current Nix profile.
+(define (install-nix-package package)
+  "Install @var{package} into the profile, and answer whether it went in."
+  (run-nix (apply nix-argv (nix-add-args package))))
+
+(define* (install-nix-package-list packages #:key (available? (nix-installed?))
+                                   (install install-nix-package))
+  "Install @var{packages} into the current Nix profile, and answer what failed.
 
 A package the profile already holds is skipped, because
 @command{nix profile add} refuses one that is there and the task has to be
@@ -523,22 +534,31 @@ and @code{gifski-1} - which is what the migration leaves behind, because
 @command{nix profile add} appends @code{-1} to a name that is taken - counts as
 holding one package and hands both copies to the removal.
 
-A failure is reported at the end with every attribute that did not install,
-rather than stopping at the first one: the network is usually what went wrong,
-and the rest of the list is still wanted."
-  (if (not (nix-installed?))
-    (error "install-nix-package-list: nix is not on PATH")
+Nothing here is fatal, and that is the point of the signature.  A machine with
+no store is a machine whose desktop still comes from Guix and the distribution,
+and a package that will not install is one entry in a profile that keeps the
+rest: the list is walked to its end, every attribute that failed is named once
+on stderr with the command that finishes it, and the failed ones are answered so
+a caller can say so - the setup that runs this has already rendered a desktop by
+then, and a store that says no must not undo it.
+
+@var{available?} and @var{install} are arguments rather than calls so the
+installer can be driven without a store - see the cases that hand it one that
+refuses half its list."
+  (if (not available?)
+    (begin
+      (format (current-error-port)
+              "nix is not installed: the tooling it carries is not either; run maak install-nix-packages on a machine that has it\n")
+      '())
     (let ((present (nix-profile))
           (failed '()))
-      (define (install package)
-        (let ((attribute (nix-package-attribute package)))
-          (unless (run-nix (apply nix-argv (nix-add-args package)))
-            (set! failed (cons attribute failed)))))
       (for-each (lambda (package)
                   (let* ((attribute (nix-package-attribute package))
                          (elements (nix-profile-elements-of present attribute)))
                     (cond
-                      [(null? elements) (install package)]
+                      [(null? elements)
+                       (unless (install package)
+                         (set! failed (cons attribute failed)))]
                       [(every (lambda (element)
                                 (string=? (cdr element) nix-registry-origin))
                               elements)
@@ -552,15 +572,19 @@ and the rest of the list is still wanted."
                                    (run-nix (append (nix-argv "profile" "remove")
                                                     (list (car element)))))
                                  elements)
-                       (install package)]
+                       (unless (install package)
+                         (set! failed (cons attribute failed)))]
                       [else
                         (format #t "~a is already in the nix profile\n"
                                 attribute)])))
                 packages)
-      (unless (null? failed)
-        (error "install-nix-package-list: could not install:"
-               (reverse failed)))
-      (format #t "\nThe nix profile carries every package in (heks-linux-nix).\n"))))
+      (let ((missing (reverse failed)))
+        (if (null? missing)
+          (format #t "\nThe nix profile carries every package in (heks-linux-nix).\n")
+          (format (current-error-port)
+                  "~a did not install~%; the profile carries the rest, and maak install-nix-packages finishes it\n"
+                  (string-join missing ", ")))
+        missing))))
 
 (define nix-backend
   (package-backend 'nix

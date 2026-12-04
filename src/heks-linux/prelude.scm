@@ -17,6 +17,8 @@
   #:use-module (heks-linux profile)
   #:use-module (heks-linux validation)
   #:export (G_ setup-i18n text-domain locale-directory
+               system-locale-directory
+               catalogue-compiler
                install-locale-catalogue
                shell-single-quote
                shell-double-quote
@@ -107,14 +109,47 @@ written, because a translation is not worth failing a render over."
          (lambda (key . args)
            (format #t "error setting i18n up: ~a: ~a" key args))))
 
+(define system-locale-directory
+  (make-parameter "/usr/share/locale"))
+
+;; The compiler a catalogue is built with.  A parameter so a caller can ask for
+;; one that is not there - the test of what a machine without `msgfmt' keeps -
+;; without taking the whole process's PATH away from the threads beside it.
+(define catalogue-compiler
+  (make-parameter "msgfmt"))
+
+(define (on-path? program)
+  "Return @code{#t} when @var{program} is an executable on @env{PATH}."
+  (let ((path (getenv "PATH")))
+    (and path
+      (any (lambda (directory)
+             (let ((candidate (format #f "~a/~a" directory program)))
+               (and (file-exists? candidate) (access? candidate X_OK))))
+           (string-split path #\:)))))
+
+(define (shipped-catalogue language target)
+  "Copy the catalogue the medium installed for @var{language} to @var{target}.
+
+A machine has the compiled catalogues already - the image build puts them in
+@file{/usr/share/locale} and the payload carries them - and a render that has no
+@command{msgfmt} can take that one instead of writing one.  It is the same
+catalogue, compiled at the release the machine was installed from."
+  (let ((shipped (format #f "~a/~a/LC_MESSAGES/~a.mo"
+                         (system-locale-directory) language text-domain)))
+    (and (file-exists? shipped)
+      (begin (copy-file shipped target) #t))))
+
 (define* (install-locale-catalogue #:key (source-dir "po")
                                    (target-dir (locale-directory)))
   "Compile every @file{.po} in @var{source-dir} into @var{target-dir}.
 
 Each catalogue lands at @file{TARGET/LANG/LC_MESSAGES/heks-linux.mo}, the layout
 @code{bindtextdomain} reads.  The compile is @command{msgfmt} from GNU
-gettext, which is part of the development manifest, and a catalogue that does
-not compile stops the run rather than leaving a session half-translated."
+gettext, which is part of the development and render manifests; a machine
+without it - a render is not a development machine - keeps the catalogue the
+medium shipped, which is the same one compiled on the day it was installed.  A
+catalogue that will not compile still stops the run: that is a broken source,
+not a missing tool."
   (for-each (lambda (file)
               (let* ((language (substring file 0 (- (string-length file) 3)))
                      (source (format #f "~a/~a" source-dir file))
@@ -126,16 +161,18 @@ not compile stops the run rather than leaving a session half-translated."
                      ;; and a directory walk for it.
                      (current? (and (file-exists? target)
                                  (>= (stat:mtime (stat target))
-                                     (stat:mtime (stat source)))))
-                     (status (and (not current?)
-                               (begin
-                                 (ensure-directory-tree!
-                                  (format #f "~a/~a/LC_MESSAGES"
-                                          target-dir language))
-                                 (system* "msgfmt" "-o" target source)))))
-                (when (and (not current?)
-                        (not (and status (zero? status))))
-                  (error "install-locale-catalogue: msgfmt failed:" file))))
+                                     (stat:mtime (stat source))))))
+                (unless current?
+                  (ensure-directory-tree!
+                   (format #f "~a/~a/LC_MESSAGES" target-dir language))
+                  (if (on-path? (catalogue-compiler))
+                    (unless (zero? (system* (catalogue-compiler) "-o" target source))
+                      (error "install-locale-catalogue: msgfmt failed:" file))
+                    (unless (shipped-catalogue language target)
+                      (format (current-error-port)
+                              "no msgfmt and no catalogue for ~a: the rendered ~
+prose is English~%"
+                              language))))))
             (if (file-exists? source-dir)
               (scandir source-dir
                        (lambda (name)

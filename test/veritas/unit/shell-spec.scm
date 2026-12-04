@@ -90,9 +90,9 @@ stub @command{emacs} in front of the real path, or one with nothing in it."
       ;; so the editor a machine has is the editor it keeps.
       (with-emacs #t
                   (lambda ()
-                    (assert-equal #:expect 2
+                    (assert-equal #:expect 3
                       #:got (length (shell-install-plan))
-                      #:name "Only the two configurations are left to install"))))))
+                      #:name "Only the line editor and the two configurations are left"))))))
 
 (define (plan-cases)
   (suite "The Plan Is What Gets Run"
@@ -103,18 +103,24 @@ stub @command{emacs} in front of the real path, or one with nothing in it."
                       #:name "The task runner takes the checkout's directory")
                     (assert-true (plan-occurs? "heks-bash install-bash")
                       #:name "The shell is heks-bash's own install")
+                    (assert-true (plan-occurs? "heks-bash install-ble-sh")
+                      #:name "And the line editor it sources is installed first")
                     (assert-true (plan-occurs? "heks-emacs install-emacs-config")
                       #:name "And the editor's configuration is heks-emacs'"))))
     (test "The Shell Comes Before The Editor's Configuration"
       ;; The editor's configuration reads the shell's environment files for the
       ;; paths it puts on PATH; installing them the other way round leaves a
-      ;; configuration that is right a login later.
+      ;; configuration that is right a login later.  And ble.sh comes before the
+      ;; configuration that sources it: heks-bash renders a .bashrc with a line
+      ;; that loads it, and the other order opens every session on a missing file
+      ;; until somebody runs the other task.
       (with-emacs #t
                   (lambda ()
                     (let ((lines (plan-lines)))
-                      (assert-true (and (contains? (car lines) "heks-bash")
-                                     (contains? (cadr lines) "heks-emacs"))
-                        #:name "Two commands, the shell first")))))))
+                      (assert-true (and (contains? (car lines) "install-ble-sh")
+                                     (contains? (cadr lines) "install-bash")
+                                     (contains? (caddr lines) "heks-emacs"))
+                        #:name "Three commands: ble.sh, the shell, then the editor")))))))
 
 (define (spec)
   (veritas-run (package-cases) (plan-cases)))

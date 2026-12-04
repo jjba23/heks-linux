@@ -61,7 +61,7 @@ are grouped below.
 | ~maak install-bash-bridge~ | Install the Bash bridge.                                               |
 | ~maak install-containers-config~ | Render the Podman registries and policy files.                  |
 | ~maak install-distrobox~   | Render the .deb box manifest and the ~heks-deb~ program.                |
-| ~maak install-icon-files~  | Install Tela icons (every colour and brightness). The cursors are Adwaita's, which GTK already brings. |
+| ~maak install-icon-files~  | Install Tela icons (every colour and brightness). Skips when the pinned tag is already installed; delete =~/.config/tela-icons= to force it. The cursors are Adwaita's, which GTK already brings. |
 | ~maak install-wallpaper-files~ | Clone the wallpaper collection.                                   |
 
 ** The image commands

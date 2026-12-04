@@ -76,6 +76,60 @@ exit 0
                               (if (eof-object? line) (reverse lines) (loop (read-line port) (cons line lines))))))
     '()))
 
+(define (read-text path)
+  "Return the whole of @var{path} as one string."
+  (call-with-input-file path
+                        (lambda (port)
+                          (let loop ((line (read-line port)) (lines '()))
+                            (if (eof-object? line)
+                              (string-concatenate (reverse lines))
+                              (loop (read-line port)
+                                    (cons (string-append line "\n") lines)))))))
+
+(define (without-comments text)
+  "Return @var{text} without its comment lines.
+
+What the manifest says and what it says about itself are different: the comment
+that explains why an Emacs is not in a render's shell names the Emacs, and a
+case that searched the file for the word would find it there."
+  (string-join (remove (lambda (line)
+                         (string-prefix? ";" (string-trim line char-whitespace?)))
+                       (string-split text #\newline))
+               "\n"))
+
+(define (render-shell-cases)
+  "Return the cases for the shell a render runs in.
+
+A machine rendering its own home used to build the development manifest first -
+the test suite, the formatter, the documentation tools and an Emacs with PGTK -
+and it stopped on a channel package whose checkout would not fetch: an hour of
+work that had nothing to do with the desktop, failing before the first
+configuration file was written.  The render asks for its own manifest now, and
+these cases hold it to what that manifest is for."
+  (let* ((manifest (without-comments (read-text ((@@ (maak) render-manifest)))))
+         (tasks (read-text "maak.scm")))
+    (list
+     (assert-equal #:expect "manifest-render.scm"
+       #:got ((@@ (maak) render-manifest))
+       #:name "A render names its own manifest")
+     (assert-true (file-exists? ((@@ (maak) render-manifest)))
+       #:name "Which the tree carries")
+     (assert-true
+       (let ((compile (string-contains
+                       tasks
+                       "(time-machine-render-shell (list \"sh\" \"-c\"")))
+         (and compile (number? compile)))
+       #:name "And the compile a reconfigure runs first asks for it")
+     (assert-equal #:expect '()
+       #:got (remove (lambda (needle) (string-contains manifest needle))
+                     '("guile-3.0-latest" "guile-json-4" "guile-lib"
+                       "jtf:guile-scriba" "gnu-gettext"))
+       #:name "It carries the compiler, the modules' libraries and msgfmt")
+     (assert-equal #:expect '()
+       #:got (filter (lambda (needle) (string-contains manifest needle))
+                     '("emacs-pgtk" "guile-veritas" "sift" "guile-dokgen" "guile-dbi"))
+       #:name "And nothing a render has no use for"))))
+
 (define (asked-for-a-password log)
   "Return the calls in LOG that ran a command rather than asking `-n'."
   (remove (lambda (call) (string=? call "-n true")) (calls log)))
@@ -158,5 +212,10 @@ exit 0
             #:got (asked-for-a-password (cdr fake))
             #:name "No password, because this machine already had one"))))))
 
+(define (render-shell)
+  (suite "The Shell A Render Runs In"
+    (test "A Render Asks For Its Own Manifest, Not The Development One"
+      (render-shell-cases))))
+
 (define (spec)
-  (veritas-run (nothing-to-ask) (answers) (asked-once)))
+  (veritas-run (nothing-to-ask) (answers) (asked-once) (render-shell)))

@@ -470,6 +470,11 @@ reconfigure writes.  Every file goes through a compiler that parses it and its
 imports from scratch - work that splits cleanly - so the files are cut into
 groups and compiled side by side, and the task fails if any worker did.
 
+It asks for the render shell, not the development one: what compiling needs is
+the compiler and the libraries the modules import, and see
+@file{manifest-render.scm} for why the difference matters to a machine that is
+rendering its own home.
+
 What it no longer does is compile a tree that has not changed: a reconfigure runs
 this first, and a reconfigure whose sources are untouched has nothing to compile."
   (let ((stale (compile-targets)))
@@ -483,9 +488,25 @@ this first, and a reconfigure whose sources are untouched has nothing to compile
         (log-info "compile: ~a of ~a module(s) need it"
                   (length stale)
                   (length (compile-source-files)))
-        (time-machine-manifest-shell (list "sh" "-c"
-                                           (format #f "'~a'"
-                                                   (compile-script groups))))))))
+        (time-machine-render-shell (list "sh" "-c"
+                                         (format #f "'~a'"
+                                                 (compile-script groups))))))))
+
+;; The shell a render runs in.  Named rather than spelled at each call site, so
+;; the spec can read which manifest a render asks for; see
+;; @file{manifest-render.scm} for what is in it and what is deliberately not.
+(define render-manifest
+  (make-parameter "manifest-render.scm"))
+
+(define* (time-machine-render-shell cmd-parts #:key (verbose? #f))
+  "Run @var{cmd-parts} in the pinned render shell.
+
+The pin is the project's own @file{channels.scm}, and the manifest is
+@code{render-manifest}: the compiler, the modules' libraries and @command{msgfmt},
+not the test suite and the editor."
+  (time-machine-manifest-shell cmd-parts
+                               #:manifest (render-manifest)
+                               #:verbose? verbose?))
 
 ;;; Run @var{cmd-parts} in the pinned manifest shell, but inside a Guix
 ;;; container.  A plain `guix shell' (even with --pure) inherits the caller's

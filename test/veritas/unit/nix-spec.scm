@@ -22,6 +22,10 @@
   #:use-module (srfi srfi-1)
   #:export (spec))
 
+(define (contains? text fragment)
+  "Return @code{#t} when @var{text} has @var{fragment} in it."
+  (not (eq? #f (string-contains text fragment))))
+
 (define (attributes packages)
   (map nix-package-attribute packages))
 
@@ -264,20 +268,22 @@
         (assert-true (contains-attribute? names "clojure-lsp")
           #:name "Clojure's server is declared too")))
 
-    (test "The Database Tooling openSUSE Lacks Is Declared"
+    (test "The Database Tooling The Store Can Resolve Is Declared"
+      ;; A profile is built from every attribute in the list, so one the store
+      ;; cannot resolve stops the profile rather than the package.  mycli, usql
+      ;; and duckdb are therefore named and commented in the list, and this case
+      ;; holds them out as deliberately as it holds the rest in.
       (let ((names (attributes (heks-linux-nix))))
         (assert-true (contains-attribute? names "pgcli")
           #:name "The PostgreSQL shell is declared")
-        (assert-true (contains-attribute? names "mycli")
-          #:name "And the MySQL one")
-        (assert-true (contains-attribute? names "usql")
-          #:name "And the database-agnostic shell")
         (assert-true (contains-attribute? names "dbeaver-bin")
           #:name "The GUI client is declared")
-        (assert-true (contains-attribute? names "duckdb")
-          #:name "The analytics database is declared")
         (assert-true (contains-attribute? names "sqlite-utils")
-          #:name "And the SQLite command line")))
+          #:name "And the SQLite command line")
+        (assert-equal #:expect '()
+          #:got (filter (lambda (name) (contains-attribute? names name))
+                        '("mycli" "usql" "duckdb"))
+          #:name "And the three the store cannot resolve stay out of the profile")))
 
     (test "The Scheme Tooling openSUSE Lacks Is Declared"
       (let ((names (attributes (heks-linux-nix))))
@@ -339,8 +345,53 @@
                       (attributes (heks-linux-nix)) "zls")
           #:name "A machine can add a server of its own")))))
 
+(define (install-cases)
+  (suite "A Store That Says No"
+    (test "A Package That Will Not Install Is Named, And The Rest Go In"
+      ;; The failure that matters is the one that must not stop the script: a
+      ;; store whose attribute will not build is one entry in a profile, and the
+      ;; setup that runs this has already rendered a desktop.  Walk the list to
+      ;; its end, name what failed once on stderr, and answer it to the caller.
+      (let* ((tried '())
+             (refused "b-two")
+             (said (open-output-string))
+             (answer
+              (parameterize ((current-error-port said))
+                (install-nix-package-list
+                 (list (nix-package "a-one")
+                       (nix-package refused)
+                       (nix-package "c-three"))
+                 #:available? #t
+                 #:install (lambda (package)
+                             (let ((attribute (nix-package-attribute package)))
+                               (set! tried (cons attribute tried))
+                               (not (string=? attribute refused))))))))
+        (assert-equal #:expect '("c-three" "b-two" "a-one")
+          #:got tried
+          #:name "Every package was still offered after one was refused")
+        (assert-equal #:expect '("b-two")
+          #:got answer
+          #:name "The one that failed is the answer, not an error")
+        (assert-true (contains? (get-output-string said) "b-two did not install")
+          #:name "And it is said on stderr, once")
+        (assert-true (contains? (get-output-string said) "maak install-nix-packages")
+          #:name "With the command that finishes it")))
+
+    (test "A Machine With No Store Is A Line, Not A Failure"
+      ;; The desktop's programs are Guix's and the distribution's; the store is
+      ;; the tooling.  A setup on a machine without it must carry on.
+      (let ((said (open-output-string)))
+        (assert-equal #:expect '()
+          #:got (parameterize ((current-error-port said))
+                  (install-nix-package-list (list (nix-package "pgcli"))
+                                            #:available? #f))
+          #:name "Nothing failed, and nothing was installed")
+        (assert-true (contains? (get-output-string said) "nix is not installed")
+          #:name "The record says why the profile is short")))))
+
 (define (spec)
-  (veritas-run (declaration-suite)
+  (veritas-run (install-cases)
+    (declaration-suite)
     (installable-suite)
     (profile-suite)
     (catalog-suite)

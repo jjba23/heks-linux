@@ -244,7 +244,35 @@ with a regular file?"
         (install-locale-catalogue #:target-dir target)
         (assert-true (file-exists? (format #f "~a/nl/LC_MESSAGES/~a.mo"
                                            target text-domain))
-          #:name "po/nl.po should compile into the domain's catalogue")))))
+          #:name "po/nl.po should compile into the domain's catalogue")))
+
+    (test "A Render With No msgfmt Keeps The Catalogue The Medium Shipped"
+      ;; A machine renders its own home and it is not a development machine:
+      ;; gettext's compiler is in the render shell, but the render itself runs in
+      ;; the machine's own environment, and a reconfigure that died on a missing
+      ;; `msgfmt' would be a desktop that never got rendered.  What it cannot
+      ;; compile, it takes from the catalogue the image build already installed.
+      (let* ((shipped (format #f "~a/shipped" scratch-dir))
+             (target (format #f "~a/fallback" scratch-dir))
+             (languages '("de" "es" "fr" "ja" "nl" "pt" "ru" "zh")))
+        (for-each (lambda (language)
+                    (let ((where (format #f "~a/~a/LC_MESSAGES" shipped language)))
+                      (ensure-directory-tree! where)
+                      (call-with-output-file (format #f "~a/~a.mo" where text-domain)
+                                             (lambda (port)
+                                               (display "the medium's catalogue" port)))))
+                  languages)
+        ;; The compiler is a name that is on no PATH rather than a PATH with
+        ;; nothing on it: the suite runs its files beside each other, and an
+        ;; environment one of them rewrites is an environment the others read.
+        (parameterize ((system-locale-directory shipped)
+                       (catalogue-compiler "msgfmt-this-tree-has-not-installed"))
+          (install-locale-catalogue #:target-dir target))
+        (assert-equal #:expect "the medium's catalogue"
+          #:got (call-with-input-file (format #f "~a/nl/LC_MESSAGES/~a.mo"
+                                              target text-domain)
+                                      get-string-all)
+          #:name "The catalogue the machine already has is the one it keeps")))))
 
 (define (spec)
   (veritas-run prelude-suite))

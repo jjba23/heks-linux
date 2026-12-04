@@ -652,7 +652,10 @@ the palettes close enough to a named theme to be worth an exception.
 The icon theme is the one surface with a colour table of its own: ~cyan~ and
 ~lime~ take the nearest Tela variant, and an accent Tela cannot answer raises.
 Every colour and brightness is installed whole by ~maak install-icon-files~, so
-every palette's variant is already on disk when it is asked for.
+every palette's variant is already on disk when it is asked for.  That task is a
+no-op on a machine that has the set: the tag it rendered is stamped beside the
+checkout in =~/.config/tela-icons=, and a stamp that names a different tag - or a
+theme someone deleted - is what makes it run again.
 
 Add it to ~palette-registry~ and both the module's ~#:export~ list and
 ~user-settings.scm~'s documented list of valid palettes. Then:

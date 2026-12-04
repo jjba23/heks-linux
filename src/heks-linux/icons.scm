@@ -26,6 +26,12 @@
 ;; nothing fails the build instead of shipping a desktop whose icons fall back
 ;; to hicolor.
 ;;
+;; The task installs once per tag and not once per run: the tag it rendered is
+;; stamped beside the checkout, and the stamp plus each theme's index.theme is
+;; what says the set is already there.  The pin keeps its meaning, because a
+;; bumped tag is a different stamp and installs again; deleting the checkout
+;; directory is how a run is forced.
+;;
 ;;; Code:
 
 (define-module (heks-linux icons)
@@ -33,6 +39,7 @@
   #:use-module (heks-linux prelude)
   #:use-module (ice-9 exceptions)
   #:use-module (ice-9 ftw)
+  #:use-module (ice-9 rdelim)
   #:use-module (srfi srfi-1)
   #:use-module (scriba scriba)
   #:use-module (scriba auto)
@@ -43,8 +50,11 @@
             tela-icon-theme
             tela-icon-themes
             tela-icon-repository
+            tela-icon-tag
             tela-icon-checkout-dir
             tela-icon-dir
+            record-tela-icons-installed!
+            tela-icons-installed?
             install-tela-icons))
 
 (define s
@@ -164,21 +174,69 @@ returning a name nothing installs."
 ;; copy: it is run with `-a' for every colour and writes every brightness
 ;; itself.
 
-(define (tela-icon-checkout-dir)
-  "Return the directory the pinned Tela icon checkout lives in."
-  (format #f "~a/.config/tela-icons" (or (getenv "HOME") "/tmp")))
+;; The two directories the install touches, as parameters so that a spec or a
+;; re-render can point them at a scratch directory.  The first is this module's
+;; own checkout, beside the dotfiles; the second is where the themes land - GTK
+;; searches it before the profile, which is what makes the themes here win over a
+;; copy a previous install left behind.
 
-(define (tela-icon-dir)
-  "Return the user icon directory the Tela themes are installed into.
-GTK searches this before the profile, which is what makes the themes here win
-over a copy a previous install left behind."
-  (format #f "~a/.local/share/icons" (or (getenv "HOME") "/tmp")))
+(define tela-icon-checkout-dir
+  (make-parameter (format #f "~a/.config/tela-icons" (or (getenv "HOME") "/tmp"))))
+
+(define tela-icon-dir
+  (make-parameter (format #f "~a/.local/share/icons" (or (getenv "HOME") "/tmp"))))
 
 (define (path-exists? path)
   "Return @code{#t} when @var{path} exists, without following a dangling link."
   (catch 'system-error
          (lambda () (lstat path) #t)
          (lambda _ #f)))
+
+(define (tela-icon-tag)
+  "Return the released tag @code{tela-icon-repository} pins."
+  (caddr tela-icon-repository))
+
+;; The stamp that says which tag was rendered, beside the checkout.  It is
+;; written after upstream's installer returns, so a run that died halfway leaves
+;; none, and a tag bump leaves one that names another tag.
+(define (tela-icon-stamp-file)
+  (format #f "~a/installed-tag" (tela-icon-checkout-dir)))
+
+(define* (record-tela-icons-installed! #:key (tag (tela-icon-tag)))
+  "Write the stamp that says @var{tag}'s Tela set has been rendered.
+
+The stamp is the whole memory this module keeps.  @code{tela-icons-installed?}
+reads it back, and the tag it holds is what makes a bumped pin install again
+instead of being skipped forever.
+
+@example
+(record-tela-icons-installed! #:tag \"2020-01-01\")
+@end example"
+  (install-config-file! #:name "installed-tag"
+                        #:dir (tela-icon-checkout-dir)
+                        #:contents tag))
+
+(define (tela-icons-installed?)
+  "Return @code{#t} when the Tela set this module pins is already on disk.
+
+Two questions, both cheap.  Does the stamp name the tag this module pins - which
+is what stops every @command{maak install-icon-files} and every
+@command{maak home-reconfigure} from cloning and rendering forty-five themes
+again - and does every theme still have the @file{index.theme} GTK reads a
+directory as a theme by.  A directory that exists and holds nothing is not an
+installation, so the check is on the file rather than on the directory.
+
+@example
+(tela-icons-installed?)
+@end example"
+  (and (let ((stamp (and (path-exists? (tela-icon-stamp-file))
+                      (call-with-input-file (tela-icon-stamp-file)
+                                            read-line))))
+         (and (string? stamp) (string=? stamp (tela-icon-tag))))
+    (every (lambda (theme)
+             (path-exists? (format #f "~a/~a/index.theme"
+                                   (tela-icon-dir) theme)))
+           (tela-icon-themes))))
 
 (define (delete-tree path)
   "Remove @var{path} and everything below it; a missing path is not an error."
@@ -214,7 +272,7 @@ over a copy a previous install left behind."
                        "-a" "-d" (tela-icon-dir)))))
 
 (define (install-tela-icons)
-  "Install every Tela theme at the tag this module pins.
+  "Install every Tela theme at the tag this module pins, once.
 
 Both the colour and the brightness variants are installed whole: the palettes
 derive a theme from their accent and their light or dark classification, so the
@@ -223,16 +281,30 @@ happens.  The checkout is shallow and pinned, and upstream's installer renders
 the themes into @file{~/.local/share/icons} - the directory GTK searches before
 the profile - so the installed artwork cannot drift from the tag written here.
 
+The task is a no-op on a machine that has the set: the tag it rendered is
+stamped beside the checkout, and a stamp that names this pin plus every theme's
+@file{index.theme} is what says there is nothing to do.  A bump of the tag is a
+different stamp, so the artwork follows the pin; deleting the checkout directory
+is how a run is forced.
+
 Tela is the only icon theme here and Adwaita - which
 the desktop already has - is the only cursor set, so stale artwork that shadows
 the installed set is exactly what keeps a switch from happening."
-  (log-info s "Installing Tela icon themes")
-  (ensure-directory-tree! (tela-icon-checkout-dir))
-  (ensure-directory-tree! (tela-icon-dir))
-  ;; Remove the themes this module owns before installing, so a variant a later
-  ;; tag drops does not linger and answer a name upstream no longer ships.
-  (for-each (lambda (theme)
-              (delete-tree (format #f "~a/~a" (tela-icon-dir) theme)))
-            (tela-icon-themes))
-  (install-tela-repository! tela-icon-repository)
-  (log-success s "Installed Tela icon themes"))
+  (cond
+    [(tela-icons-installed?)
+     (log-info s (format #f "Tela icon themes are already installed at ~a"
+                         (tela-icon-tag)))]
+    [else
+      (log-info s "Installing Tela icon themes")
+      (ensure-directory-tree! (tela-icon-checkout-dir))
+      (ensure-directory-tree! (tela-icon-dir))
+      ;; Remove the themes this module owns before installing, so a variant a later
+      ;; tag drops does not linger and answer a name upstream no longer ships.
+      (for-each (lambda (theme)
+                  (delete-tree (format #f "~a/~a" (tela-icon-dir) theme)))
+                (tela-icon-themes))
+      (install-tela-repository! tela-icon-repository)
+      ;; Last, and only after the installer returned: the stamp is what the next
+      ;; run reads to decide that there is nothing left to do.
+      (record-tela-icons-installed!)
+      (log-success s "Installed Tela icon themes")]))
