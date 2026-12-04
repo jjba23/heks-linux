@@ -1814,22 +1814,31 @@ echo \"==> the packages xbps does not put in a base\"
 #
 # which reads like a package that does not exist and is a mirror in the middle
 # of a publish.  Nothing in this description is wrong when it happens, and it
-# is not a reason to lose an hour of downloads, so the install is asked twice:
-# the second attempt drops the index the chroot cached, which makes the sync
-# fetch the one written after the packages were, and the artifacts already
-# downloaded are reused.  A real failure - a name xbps has never carried - is
-# still a failure, and the message below says which of the two it was.
+# is not a reason to lose an hour of downloads, so the install is asked three
+# times, five seconds apart and then ten: an attempt drops the index the chroot
+# cached, which makes the next sync fetch the one written after the packages
+# were, and the artifacts already downloaded are reused.  A mirror that is
+# merely having a bad minute - the same host answered `502' to the Guix
+# download on the run that produced this - is what the wait is for.  A real
+# failure - a name xbps has never carried - is still a failure, and the message
+# below says which of the two it was.
 packages=\"$(tr '\\n' ' ' < \"$here/~a\")\"
-if ! chroot \"$work\" xbps-install -Suy --yes $packages; then
-    echo \"==> the install stopped: asking the mirror for its index again\" >&2
-    rm -f \"$work\"/var/db/xbps/*-repodata*
-    chroot \"$work\" xbps-install -Suy --yes $packages || {
-        echo \"FAILED: the packages did not install, either time.\" >&2
+attempt=1
+while :; do
+    if chroot \"$work\" xbps-install -Suy --yes $packages; then
+        break
+    fi
+    if [ \"$attempt\" -ge 3 ]; then
+        echo \"FAILED: the packages did not install, three times.\" >&2
         echo \"  If the error names a version the repository no longer carries, the\" >&2
         echo \"  mirror is still mid-publish: wait a few minutes and build again.\" >&2
         exit 1
-    }
-fi
+    fi
+    echo \"==> the index is dropped: asking the mirror again in $((attempt * 5))s\" >&2
+    rm -f \"$work\"/var/db/xbps/*-repodata*
+    sleep $((attempt * 5))
+    attempt=$((attempt + 1))
+done
 
 echo \"==> the packages this collection builds\"
 # The collection's programs and maak are Void packages, and `maak xbps-build'
@@ -2675,27 +2684,48 @@ machine whose store is already there answers in one line."
 # host to fetch it from: git.savannah.gnu.org answered nothing at all on a
 # machine whose network worked, and a run died on it after a minute of waiting.
 # The mirror comes first and Savannah second - it is where the script is
-# published, so it is the fallback when the mirror is behind - and each one is
-# given ten seconds to connect rather than the kernel's eighty.
+# published, so it is the fallback when the mirror is behind.
+#
+# Both of them also fail the way a network does rather than the way a file
+# server does: one run met `curl: (92) HTTP/2 stream 1 reset by server' from
+# Codeberg and a `502' from Savannah a second apart, and a build an hour into
+# its downloads ended there with a message that read like a broken tree.  So
+# each host is asked three times before the next one is tried, two seconds
+# apart and then four; curl retries the failures it knows are transient
+# itself, `--retry-all-errors' covers the ones it does not, and the loop is
+# what keeps one host's bad minute from ending the build.
 guix_installer=/tmp/guix-install.sh
-rm -f \"$guix_installer\"
-for url in \\
-    \"https://codeberg.org/guix/guix/raw/branch/master/etc/guix-install.sh\" \\
-    \"https://git.savannah.gnu.org/cgit/guix.git/plain/etc/guix-install.sh\"
-do
-    log \"fetching the guix installer from $url\"
-    # `bash -n' is what says the download is a whole program: the last line of an
-    # installer is where the install happens, so half a file is not an error this
-    # run would report - it is an install that did nothing.
-    if curl -fsSL --connect-timeout 10 --max-time 120 \"$url\" -o \"$guix_installer\" \\
-       && bash -n \"$guix_installer\"; then
-        log \"the guix installer came from $url\"
-        break
-    fi
-    log \"$url did not answer with a shell script: trying the next one\"
-    rm -f \"$guix_installer\"
-done
-[ -s \"$guix_installer\" ] \\
+guix_installer_urls=\"
+https://codeberg.org/guix/guix/raw/branch/master/etc/guix-install.sh
+https://git.savannah.gnu.org/cgit/guix.git/plain/etc/guix-install.sh
+\"
+fetch_guix_installer() {
+    local attempt url
+    for url in $guix_installer_urls; do
+        for attempt in 1 2 3; do
+            rm -f \"$guix_installer\"
+            log \"fetching the guix installer from $url, attempt $attempt of 3\"
+            # `bash -n' is what says the download is a whole program: the last
+            # line of an installer is where the install happens, so half a file
+            # is not an error this run would report - it is an install that did
+            # nothing.
+            if curl -fsSL --connect-timeout 10 --max-time 120 \\
+                    --retry 2 --retry-delay 2 --retry-connrefused \\
+                    --retry-all-errors \"$url\" -o \"$guix_installer\" \\
+               && bash -n \"$guix_installer\"; then
+                log \"the guix installer came from $url\"
+                return 0
+            fi
+            log \"$url did not answer with a shell script\"
+            if [ \"$attempt\" -lt 3 ]; then
+                sleep $((attempt * 2))
+            fi
+        done
+        log \"$url is not serving it: trying the next host\"
+    done
+    return 1
+}
+fetch_guix_installer \\
     || die 'no guix installer could be fetched: connect this machine, then run heks-setup again'
 # The installer reads one answer per question: return to continue, one per signing
 # key it cannot find, the build farms, and whether to write a Guix prompt into

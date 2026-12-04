@@ -370,14 +370,18 @@ The image does not carry a prompt of its own: it carries what
             #:name "And grows with xbps inside the target")
           ;; A repository publishes its packages before the index that names
           ;; them, and an install caught in between asks for a version whose
-          ;; files are already gone: the build asked twice, dropping the index
-          ;; the chroot cached so the second sync fetches the one written after
-          ;; the packages were.
+          ;; files are already gone: the build drops the index the chroot cached,
+          ;; so the next sync fetches the one written after the packages were,
+          ;; and asks again.  Three tries rather than two, five seconds apart and
+          ;; then ten: the same mirror that answered `502' on a Guix download
+          ;; answered one to the package index too, and the wait costs less than
+          ;; the hour of downloads an attempt has behind it.
           (assert-true (contains? rootfs "rm -f \"$work\"/var/db/xbps/*-repodata*")
             #:name "A failed install drops the index the mirror served")
-          (assert-equal #:expect 2
-            #:got (how-many rootfs "xbps-install -Suy --yes $packages")
-            #:name "And asks for the packages a second time")
+          (assert-true (contains? rootfs "\"$attempt\" -ge 3")
+            #:name "And the packages are asked for three times, not twice")
+          (assert-true (contains? rootfs "xbps-install -Suy --yes $packages")
+            #:name "From one loop, so a retry cannot be a copy that drifts")
           (assert-true (contains? rootfs "chroot \"$work\" /bin/bash /usr/local/lib/heks-linux/config.sh")
             #:name "Where the configuration phase runs"))))
 
@@ -1493,6 +1497,97 @@ echo \"nothing left mounted\"
       (list (assert-true (contains? output "nothing left mounted")
               #:name "A tree `umount -R' leaves behind is detached")))))
 
+(define (installer-fetch-cases)
+  "Return the cases for the fetch that brings the Guix installer.
+
+The build fetches one shell script from one of two hosts, and the run that
+produced this spec met two transient failures in a row: Codeberg reset the
+stream (`curl: (92) HTTP/2 stream 1 reset by server`) and Savannah answered
+`502`, and a build that had been going for an hour stopped on a network that
+worked.  So a host is asked three times before the next one is tried, and this
+is what drives that policy: the fetch comes out of the rendered script and is
+run with `curl' stubbed to fail the way those two hosts did - the policy is the
+subject, not the network."
+  (let* ((directory (format #f "/tmp/heks-image-fetch-spec-~a" (getpid)))
+         (driver (string-append directory "/driver.sh"))
+         (script (image-config-script))
+         (from (string-contains script "fetch_guix_installer() {"))
+         (to (and from (string-contains script "\n}" from)))
+         (function (and to (substring script from (+ 2 to)))))
+    (catch 'system-error (lambda () (mkdir directory)) (lambda (key . args) #f))
+    (call-with-output-file driver
+                           (lambda (port)
+                             (format port "#!/bin/bash
+# Written by (veritas unit image-spec): the Guix installer's fetch, against a
+# mirror that fails the way Codeberg and Savannah did.
+set -euo pipefail
+here=\"~a\"
+first_fails=\"$1\"
+second_fails=\"$2\"
+asked=\"$here/asked.log\"
+: > \"$asked\"
+guix_installer=\"$here/guix-install.sh\"
+guix_installer_urls=\"https://first.example/guix-install.sh
+https://second.example/guix-install.sh\"
+log() { echo \"log: $*\"; }
+# The wait between attempts is the shell's business, not this script's: a test
+# that sat through it would take half a minute to say what it already knows.
+sleep() { :; }
+# `curl' is handed a URL and a -o path by the fetch, and answers 22 - the status
+# curl gives an HTTP error - once it has been asked as many times as this test
+# says.  Each call is recorded, so the number of attempts is a fact and not a
+# guess.
+curl() {
+    local previous=\"\" argument url=\"\" target=\"\"
+    for argument in \"$@\"; do
+        case \"$argument\" in
+            http*) url=\"$argument\" ;;
+        esac
+        if [ \"$previous\" = -o ]; then target=\"$argument\"; fi
+        previous=\"$argument\"
+    done
+    echo \"$url\" >> \"$asked\"
+    local count
+    count=$(grep -c \"^$url\\$\" \"$asked\" || true)
+    case \"$url\" in
+        *first.example*)
+            if [ \"$count\" -le \"$first_fails\" ]; then return 22; fi ;;
+        *second.example*)
+            if [ \"$count\" -le \"$second_fails\" ]; then return 22; fi ;;
+    esac
+    printf '#!/bin/sh\\nexit 0\\n' > \"$target\"
+}
+~a
+if fetch_guix_installer; then
+    echo \"outcome: fetched\"
+else
+    echo \"outcome: gave up\"
+fi
+echo \"first asked $(grep -c '^https://first' \"$asked\" || true) times\"
+echo \"second asked $(grep -c '^https://second' \"$asked\" || true) times\"
+"
+                                     directory function)))
+    (let ((run (lambda (first-fails second-fails)
+                 (let* ((port (open-input-pipe
+                               (format #f "bash ~a ~a ~a 2>&1"
+                                       driver first-fails second-fails)))
+                        (output (get-string-all port)))
+                   (close-pipe port)
+                   output))))
+      (let ((third-try (run 2 0))
+            (next-host (run 99 0))
+            (nothing (run 99 99)))
+        (list (assert-true (contains? third-try "came from https://first.example")
+                #:name "A host that fails twice is asked a third time")
+              (assert-true (contains? next-host "came from https://second.example")
+                #:name "A host that never answers leaves the next one the installer")
+              (assert-true (contains? next-host "first asked 3 times")
+                #:name "And it was asked three times before that")
+              (assert-true (contains? nothing "outcome: gave up")
+                #:name "With every host failing, the fetch fails rather than pretending")
+              (assert-true (contains? nothing "second asked 3 times")
+                #:name "After giving the last host its three tries"))))))
+
 (define (leftover-cases)
   "Return the cases for the build this replaced.
 
@@ -2085,6 +2180,7 @@ image is for their own machine flips one parameter."
     (test "The Prompt Offers Every Session" (session-list-cases))
     (test "The Desktop Is Rendered As Its Owner" (session-cases))
     (test "Both Stores Are Installed And Started" (store-cases))
+    (test "The Guix Installer Is Fetched Until A Host Answers" (installer-fetch-cases))
     (test "The Build Checks Itself" (finish-cases))
     (test "The Medium Installs Itself" (installer-cases))
     (test "The Medium Boots Into The Installer" (live-cases))
