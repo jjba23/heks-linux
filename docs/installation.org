@@ -129,8 +129,12 @@ on a shell instead, or you cancelled and want it back:
 
 Then it shows what it is about to do and asks once more.  Nothing is written
 before that answer, and a whole-disk layout is only touched after the disk's name
-is typed out: one menu entry is one keystroke away from the wrong disk.  The
-confirmation and the summary name the disk the way the menu did - size, bus,
+is typed out: one menu entry is one keystroke away from the wrong disk.  That
+screen asks for the word until it is given it - anything else comes back with the
+answer that arrived and a line saying nothing has been written, because a
+mistyped confirmation that ended the wizard would leave a shell prompt where an
+explanation belongs - and Escape is the way out of it, which says the same thing.
+The confirmation and the summary name the disk the way the menu did - size, bus,
 model, table and contents - because that is the screen where noticing that this
 is the wrong disk still costs nothing.  The layout that mounts your own
 partitions says so instead: nothing there is formatted or erased.
@@ -308,7 +312,15 @@ afterwards says what it did rather than only what it finished.
 A phase that
 fails takes the box down first, stops the install, names the command that failed
 on the screen and waits for a key before it hands the console back, so a failure
-is read where it happens instead of looked for afterwards.  When it finishes, its
+is read where it happens instead of looked for afterwards.  It is said twice on
+purpose: the same two lines - what stopped, and where the record is - are printed
+on the console without the box, because the log window silences the console for
+as long as it is up.  And the console the wizard runs on belongs to a service:
+when the wizard exits non-zero, the last lines of the record and the path to the
+rest are printed before the shell that follows it starts, and the getty keeps
+them on the screen rather than clearing it - a failure nobody can read is the
+same as no message at all.
+When it finishes, its
 last screen offers to power the machine off: remove the medium first, and the
 next thing that boots is the disk - the passphrase question on the console, then
 the login prompt.  Declining leaves you at the console.

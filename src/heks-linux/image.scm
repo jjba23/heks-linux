@@ -1987,9 +1987,19 @@ exec >/dev/tty1 2>&1 </dev/tty1
 # Critical and above still reach the console; everything else stays in dmesg.
 dmesg -n 3
 if [ -x /usr/local/bin/heks-install ]; then
-    /usr/local/bin/heks-install
+    # A wizard that stops leaves this console to a shell, and a shell on a
+    # console that was just cleared is the failure with its reason erased - the
+    # one thing somebody staring at an empty prompt needs to read.  The last
+    # lines of the record are printed first, and `--noclear' below keeps them
+    # under the prompt instead of wiping the screen.
+    /usr/local/bin/heks-install || {
+        printf '\\nThe install stopped before it finished.\\n'
+        printf 'The whole record is /var/log/heks-install.log:\\n\\n'
+        tail -n 20 /var/log/heks-install.log 2>/dev/null || true
+        printf '\\nA shell is next on this console.  heks-install runs the wizard again.\\n\\n'
+    }
 fi
-exec agetty --autologin anon 38400 tty1
+exec agetty --noclear --autologin anon 38400 tty1
 ")
 
 (define (image-live-consoles)

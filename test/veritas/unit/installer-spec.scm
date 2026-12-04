@@ -1721,6 +1721,121 @@ printf 'guest=[%s]\\n' \"${guest:-}\"~%"
         (assert-true (contains? wizard "empty line keeps it")
           #:name "An input says that an empty line keeps the default")))))
 
+(define* (drive-the-wizard body #:key (name "case") (answers '("ERASE")))
+  "Run BODY in bash with the rendered wizard sourced, and return (STATUS . OUTPUT).
+
+The wizard enters through `main' only when it is executed, so sourcing it gives
+its functions and none of its questions: `ui_input', `ui_msg', `disk_details'
+and `cancel' are replaced here, and everything else - the loop that asks again,
+the word that is compared, the failure that is printed - is the code the medium
+runs.  @var{answers} is the queue the fake input screen reads, one per line, from
+a file rather than from an array: a question is asked inside a command
+substitution, and a counter kept there would be incremented in a subshell and
+forgotten - which is an infinite loop, not a test."
+  (let* ((dir (format #f "/tmp/heks-installer-drive-~a-~a" (getpid) name))
+         (wizard (format #f "~a/heks-install" dir))
+         (driver (format #f "~a/drive" dir))
+         (queue (format #f "~a/answers" dir)))
+    (system* "rm" "-rf" dir)
+    (catch #t (lambda () (mkdir dir)) (lambda arguments #f))
+    (call-with-output-file wizard
+                           (lambda (port)
+                             (parameterize ((installer-target (format #f "~a/target" dir))
+                                            (installer-log (format #f "~a/log" dir))
+                                            (installer-lock (format #f "~a/lock" dir))
+                                            (installer-payload-dir (format #f "~a/payload" dir)))
+                               (display (installer-script) port))))
+    (call-with-output-file queue
+                           (lambda (port)
+                             (for-each (lambda (answer) (format port "~a\n" answer)) answers)))
+    (call-with-output-file driver
+                           (lambda (port)
+                             (format port "#!/bin/bash
+# The wizard's functions without the questions.  `id' and `flock' are stubbed
+# because the script refuses to run as anybody but root, and a test is nobody;
+# the screens are the answers file, read one line per question.
+set -uo pipefail
+id() { case \"${1:-}\" in -un|-nu) printf 'root\\n' ;; *) printf 'uid=0\\n' ;; esac; }
+flock() { :; }
+. \"$1\"
+queue=~a
+ui_input() {
+    local answer
+    [ -s \"$queue\" ] || return 1
+    answer=\"$(sed -n '1p' \"$queue\")\"
+    sed -i '1d' \"$queue\"
+    printf '%s\\n' \"$answer\"
+}
+ui_msg() { printf 'MSG: %s\\n' \"$1\"; }
+disk_details() { printf 'vda  32 GiB\\n'; }
+cancel() { printf 'CANCELLED\\n'; exit 99; }
+~a
+"
+                                     queue body)))
+    (let* ((port (open-input-pipe
+                  (format #f "~a ~a ~a 2>&1" (find-bash) driver wizard)))
+           (output (get-string-all port))
+           (status (close-pipe port)))
+      (cons (status:exit-val status) output))))
+
+(define (stopped-suite)
+  (suite "What A Stopped Wizard Says"
+    (test "A Mistyped Confirmation Is Asked Again, Not Taken As An Exit"
+      ;; The screen that erases a disk asks for the disk's name, and any answer
+      ;; that is not the word used to end the wizard: the console came back with
+      ;; a shell on it, nothing written and nothing said.
+      (let* ((result (drive-the-wizard
+                      "type_confirm /dev/vda
+printf 'CONFIRMED\\n'"
+                      #:name "confirmation"
+                      #:answers '("yes" "ERASE")))
+             (status (car result))
+             (output (cdr result)))
+        (assert-equal #:expect 0
+          #:got status
+          #:name "The wizard kept going after the wrong word")
+        (assert-true (contains? output "CONFIRMED")
+          #:name "The word on the second screen is the confirmation")
+        (assert-true (contains? output "MSG:")
+          #:name "The screen that came back said something")
+        (assert-true (contains? output "'yes'")
+          #:name "And named the answer it was given")))
+
+    (test "A Failure Says Why Even With The Log Window Up"
+      ;; `console_log' is 0 for as long as the tail box is drawing, and the log
+      ;; lines a failure wrote went there: the box was the only witness, and a
+      ;; console that becomes a shell prompt has to be told why.
+      (let* ((result (drive-the-wizard
+                      "console_log=0
+die 'line 42: mkfs.btrfs -L heks /dev/mapper/cryptroot'"
+                      #:name "failure"
+                      #:answers '()))
+             (status (car result))
+             (output (cdr result)))
+        (assert-equal #:expect 1
+          #:got status
+          #:name "A failure is still a failure")
+        (assert-true (contains? output "heks-install: the install stopped: line 42")
+          #:name "The console is told what stopped, and where")
+        (assert-true (contains? output "heks-install: the whole record is")
+          #:name "And where the rest of it is written")))
+
+    (test "Nothing Exits The Wizard Because A Question Was Left"
+      (let ((wizard (script))
+            (console (image-live-installer-service)))
+        (assert-true (not (contains? wizard "not confirmed: nothing was written"))
+          #:name "A mistyped confirmation is not an exit any more")
+        (assert-true (contains? wizard "the confirmation was answered")
+          #:name "The retry names the answer that brought it back")
+        (assert-true (contains? wizard "|| cancel")
+          #:name "Leaving a screen is a cancel, which says nothing was written")
+        (assert-true (contains? console "The install stopped before it finished.")
+          #:name "The console says why the shell is there")
+        (assert-true (contains? console "/var/log/heks-install.log")
+          #:name "It names the record")
+        (assert-true (contains? console "--noclear")
+          #:name "And the getty keeps it on the screen")))))
+
 (define (spec)
   ;; Both installs run before the suite, in this process rather than inside a
   ;; fiber: the runner runs the cases concurrently, and two installs forked from
@@ -1739,4 +1854,5 @@ printf 'guest=[%s]\\n' \"${guest:-}\"~%"
     (finish-suite)
     (disk-suite) (extras-suite) (guest-suite) (offline-suite) (network-suite)
     (run-suite)
+    (stopped-suite)
     (hand-holding-suite)))

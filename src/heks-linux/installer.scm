@@ -717,6 +717,10 @@ for asked in $questions; do
 done
 ask_count=0
 screen_title='Heks GNU/Linux'
+# Whether the one question that changes the count has already been counted: a
+# person who comes back from the summary is not one question shorter than the
+# wizard, so `ask_layout' subtracts the half it does not ask exactly once.
+layout_counted=0
 
 # screen TITLE: the title this question wears, in $screen_title.
 
@@ -1091,7 +1095,10 @@ partition_details() {
 }
 
 # One menu entry is one keystroke away from the wrong disk; the name is the one
-# answer that cannot be given by accident.
+# answer that cannot be given by accident.  A wrong answer is asked again rather
+# than taken as a refusal: a wizard that exits on a mistyped confirmation leaves
+# the console to a shell prompt with nothing written and nothing said, which
+# reads as a crash - and is what this screen did before it asked twice.
 type_confirm() {
     local disk=\"$1\" wanted answer details
     wanted=\"$(basename \"$disk\")\"
@@ -1099,11 +1106,25 @@ type_confirm() {
     # the moment to notice that the 476 GiB Samsung is not the 32 GiB stick
     # somebody meant to use.
     details=\"$(disk_details \"$disk\")\"
-    answer=\"$(ui_input \"Erase $wanted\" \\
-        \"$details
+    while :; do
+        answer=\"$(ui_input \"Erase $wanted\" \\
+            \"$details
 
-This ERASES $wanted and everything on it: the partition table, every filesystem and the data in them.  Type ERASE to continue.\" \"\")\" || return 1
-    [ \"$answer\" = ERASE ]
+This ERASES $wanted and everything on it: the partition table, every filesystem and the data in them.  Type ERASE to continue.\" \"\")\" || cancel
+        if [ \"$answer\" = ERASE ]; then
+            return 0
+        fi
+        # Said in the record as well as on the screen: the reason the question is
+        # back is the answer it was given, and a person who typed the word into
+        # the wrong window deserves to see what arrived.
+        log \"the confirmation was answered '$answer': nothing is written, asking again\"
+        ui_msg \"This screen needs ERASE, in capitals.  It was given:
+
+    '$answer'
+
+Nothing has been written: $wanted still holds everything it held.  Answer this
+screen with the word, or leave it with Escape - leaving writes nothing.\"
+    done
 }
 ")
 
@@ -1272,7 +1293,7 @@ main_menu() {
         install 'Guided install: this wizard picks the disk, you answer the rest' \\
         manual 'A fully manual install: fdisk or cfdisk, then unpack it yourself' \\
         shell 'A shell on the live medium' \\
-        reboot 'Reboot')\" || exit 0
+        reboot 'Reboot')\" || cancel
     case \"$choice\" in
         install) ;;
         manual) manual_guide; exec bash -li ;;
@@ -1332,8 +1353,13 @@ ask_layout() {
         <layout_items>)\" || cancel
     layout=\"$choice\"
     # Every run asks exactly one of \"the disk\" and \"the partitions\": the count
-    # is the list minus the half of that question this layout does not ask.
-    ask_total=$((ask_total - 1))
+    # is the list minus the half of that question this layout does not ask.  Once
+    # per run, not once per pass: coming back here from the summary is a second
+    # answer to the same question, not a shorter wizard.
+    if [ \"$layout_counted\" = 0 ]; then
+        ask_total=$((ask_total - 1))
+        layout_counted=1
+    fi
     log \"the layout: $layout\"
 }
 
@@ -2456,7 +2482,11 @@ if [ \"$layout\" = existing ]; then
     ask_partitions
 else
     ask_disk
-    type_confirm \"$disk\" || { log 'not confirmed: nothing was written'; exit 0; }
+    # The confirmation is its own loop: a mistyped word is a screen that asks
+    # again, and the only way out of it is Escape, which cancels with the
+    # message that says nothing was written.  It does not exit the wizard - a
+    # wizard that disappears here is a shell prompt and no answer.
+    type_confirm \"$disk\"
 fi
 ask_network
 # The passphrase opens the container, so only the layout with one asks for it.
@@ -2732,6 +2762,12 @@ die() {
     stop_log_window
     log \"FAILED: $*\" >&2
     log \"the whole record is $LOG\" >&2
+    # The same two lines again, without `log''s ceremony: the log window set
+    # `console_log' to 0 while it was up, and the box below is the other place a
+    # person can read this.  A failure that reaches neither is a console that
+    # becomes a shell prompt with no reason on it.
+    printf 'heks-install: the install stopped: %s\\n' \"$*\" >&2
+    printf 'heks-install: the whole record is %s\\n' \"$LOG\" >&2
     if command -v ui_msg >/dev/null 2>&1; then
         ui_msg \"The install stopped.
 
