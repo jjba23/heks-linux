@@ -14,8 +14,554 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-msgid "Heks GNU/Linux installer"
-msgstr "Heks GNU/Linux 安装程序"
+msgid "Capture failed"
+msgstr "截屏失败"
+
+msgid "missing: %s"
+msgstr "缺少：%s"
+
+msgid "missing: a recorder (wl-screenrec or wf-recorder)"
+msgstr "缺少：录像工具（wl-screenrec 或 wf-recorder）"
+
+msgid "missing: an annotation editor (satty, swappy or gimp)"
+msgstr "缺少：标注编辑器（satty、swappy 或 gimp）"
+
+msgid "optional: gifski (ffmpeg encodes the GIF without it)"
+msgstr "可选：gifski（没有它，GIF 由 ffmpeg 编码）"
+
+msgid "every capture tool is installed"
+msgstr "所有截屏工具都已安装"
+
+msgid "install with: maak install-zypper and maak install-nix-packages"
+msgstr "安装方式：maak install-zypper 和 maak install-nix-packages"
+
+msgid "Welcome to the Heks-Linux power user session"
+msgstr "欢迎进入 Heks-Linux 高级用户会话"
+
+msgid "Enter and explore, for the cosmos of computation is yours to command."
+msgstr "由此进入并探索，计算的宇宙任你调用。"
+
+msgid "Start here"
+msgstr "从这里开始"
+
+msgid "The manual, in the order a new machine needs it."
+msgstr "手册，按一台新机器所需的顺序排列。"
+
+msgid "The manual"
+msgstr "手册"
+
+msgid "Every page, and where to start."
+msgstr "每一页，以及该从哪里开始。"
+
+msgid "manual"
+msgstr "手册"
+
+msgid "docs"
+msgstr "文档"
+
+msgid "help"
+msgstr "帮助"
+
+msgid "pages"
+msgstr "页面"
+
+msgid "Installation, step by step"
+msgstr "安装，一步一步"
+
+msgid "The requirements, the seven lines and the live medium."
+msgstr "前提条件、那七行命令和实时介质。"
+
+msgid "install"
+msgstr "安装"
+
+msgid "installation"
+msgstr "安装过程"
+
+msgid "requirements"
+msgstr "前提条件"
+
+msgid "medium"
+msgstr "介质"
+
+msgid "The command deck"
+msgstr "命令台"
+
+msgid "Every Maak task, and when to reach for it."
+msgstr "每一个 Maak 任务，以及什么时候该用它。"
+
+msgid "maak"
+msgstr "maak"
+
+msgid "tasks"
+msgstr "任务"
+
+msgid "commands"
+msgstr "命令"
+
+msgid "terminal"
+msgstr "终端"
+
+msgid "Keybindings"
+msgstr "键位绑定"
+
+msgid "Every chord this session binds, one page per application."
+msgstr "本会话绑定的每个组合键，每个应用一页。"
+
+msgid "keys"
+msgstr "按键"
+
+msgid "chords"
+msgstr "组合键"
+
+msgid "shortcuts"
+msgstr "快捷键"
+
+msgid "keyboard"
+msgstr "键盘"
+
+msgid "The desktop"
+msgstr "桌面"
+
+msgid ""
+"Each row runs the thing it names, and the chord beside it does the same."
+msgstr "每一行运行它所命名的东西，旁边的组合键做同一件事。"
+
+msgid "A terminal"
+msgstr "终端"
+
+msgid "A shell on this machine: the tasks, logs and fixes."
+msgstr "这台机器上的 shell：任务、日志和修复。"
+
+msgid "shell"
+msgstr "shell"
+
+msgid "console"
+msgstr "控制台"
+
+msgid "kitty"
+msgstr "kitty"
+
+msgid "logs"
+msgstr "日志"
+
+msgid "command line"
+msgstr "命令行"
+
+msgid "The launcher"
+msgstr "启动器"
+
+msgid "Applications, windows, files and the clipboard."
+msgstr "应用、窗口、文件和剪贴板。"
+
+msgid "apps"
+msgstr "应用"
+
+msgid "applications"
+msgstr "应用程序"
+
+msgid "search"
+msgstr "搜索"
+
+msgid "windows"
+msgstr "窗口"
+
+msgid "files"
+msgstr "文件"
+
+msgid "clipboard"
+msgstr "剪贴板"
+
+msgid "Pick a palette"
+msgstr "选一套配色"
+
+msgid "Repaints the desktop, the bar and Emacs in a second."
+msgstr "一秒内重绘桌面、状态栏和 Emacs。"
+
+msgid "colour"
+msgstr "颜色"
+
+msgid "color"
+msgstr "颜色"
+
+msgid "theme"
+msgstr "主题"
+
+msgid "themes"
+msgstr "主题"
+
+msgid "look"
+msgstr "外观"
+
+msgid "style"
+msgstr "风格"
+
+msgid "Pick a wallpaper"
+msgstr "选一张壁纸"
+
+msgid "The whole collection, with a preview of the choice."
+msgstr "整个合集，附带所选壁纸的预览。"
+
+msgid "wallpaper"
+msgstr "壁纸"
+
+msgid "background"
+msgstr "背景"
+
+msgid "picture"
+msgstr "图片"
+
+msgid "image"
+msgstr "图像"
+
+msgid "skyla"
+msgstr "skyla"
+
+msgid "The displays"
+msgstr "显示器"
+
+msgid "Arrange the monitors, and keep the layout that works."
+msgstr "排列显示器，并保留可用的布局。"
+
+msgid "monitors"
+msgstr "显示器"
+
+msgid "screens"
+msgstr "屏幕"
+
+msgid "display"
+msgstr "显示"
+
+msgid "resolution"
+msgstr "分辨率"
+
+msgid "vindauga"
+msgstr "vindauga"
+
+msgid "The session menu"
+msgstr "会话菜单"
+
+msgid "About this system, the ways in and the ways out."
+msgstr "关于这个系统，进来的方式和出去的方式。"
+
+msgid "logout"
+msgstr "注销"
+
+msgid "log out"
+msgstr "注销"
+
+msgid "lock"
+msgstr "锁定"
+
+msgid "power"
+msgstr "电源"
+
+msgid "reboot"
+msgstr "重启"
+
+msgid "shutdown"
+msgstr "关机"
+
+msgid "suspend"
+msgstr "睡眠"
+
+msgid "If something is off"
+msgstr "如果有什么不对劲"
+
+msgid "Where to look before changing anything."
+msgstr "动手改之前先看哪里。"
+
+msgid "The quickstart, offline"
+msgstr "快速入门，离线"
+
+msgid "What the medium prints: install, stores, boot."
+msgstr "介质会打印什么：安装、存储、启动。"
+
+msgid "quickstart"
+msgstr "快速入门"
+
+msgid "offline"
+msgstr "离线"
+
+msgid "first boot"
+msgstr "首次启动"
+
+msgid "stores"
+msgstr "存储"
+
+msgid "setup"
+msgstr "设置"
+
+msgid "When it does not work"
+msgstr "出问题的时候"
+
+msgid "The failures that happen, and the page for each."
+msgstr "会遇到的故障，以及各自对应的页面。"
+
+msgid "broken"
+msgstr "损坏"
+
+msgid "problem"
+msgstr "问题"
+
+msgid "troubleshooting"
+msgstr "故障排查"
+
+msgid "error"
+msgstr "错误"
+
+msgid "Report a bug"
+msgstr "报告缺陷"
+
+msgid "A report with the command you ran is worth ten without it."
+msgstr "带上你运行的命令的报告，胜过十份不带的。"
+
+msgid "bug"
+msgstr "缺陷"
+
+msgid "issue"
+msgstr "问题"
+
+msgid "report"
+msgstr "报告"
+
+msgid "feedback"
+msgstr "反馈"
+
+msgid "Welcome to the Heks-Linux session"
+msgstr "欢迎进入 Heks-Linux 会话"
+
+msgid "Heill is Old Norse for hail, and for being whole."
+msgstr "Heill 是古诺斯语里的“致敬”，也指“完整”。"
+
+msgid "Never show this again"
+msgstr "不再显示这条消息"
+
+msgid "Let's go"
+msgstr "出发"
+
+msgid "Installing Heks GNU/Linux"
+msgstr "正在安装 Heks GNU/Linux"
+
+msgid ""
+"Nothing has been written.\n"
+"\n"
+"The disk was not touched, and this machine is still the medium it booted from.\n"
+"Run heks-install again when you are ready."
+msgstr "没有写入任何内容。\n\n磁盘未被改动，这台机器仍是它启动时的介质。\n准备好后请重新运行 heks-install。"
+
+msgid ""
+"The install stopped.\n"
+"\n"
+"$*\n"
+"\n"
+"Nothing after this point ran, and ${target_label:-the disk} may be half written.  The\n"
+"whole record is $LOG: read it, then run heks-install again."
+msgstr "安装已中止。\n"
+"\n"
+"$*\n"
+"\n"
+"此后的步骤都没有运行，${target_label:-the disk} 可能只写入了一半。\n"
+"完整记录在 $LOG 中：先读它，然后再次运行 heks-install。"
+
+msgid ""
+"heks-install partitions a disk and writes another system: run it as root"
+msgstr "heks-install 会对磁盘分区并写入另一个系统：请以 root 运行"
+
+msgid "UEFI (recommended)"
+msgstr "UEFI（推荐）"
+
+msgid "Legacy MBR (no EFI firmware)"
+msgstr "传统 MBR（无 EFI 固件）"
+
+msgid "One disk, encrypted (LUKS2 + BTRFS), everything on it erased"
+msgstr "单块磁盘，加密（LUKS2 + BTRFS），其上的一切都会被擦除"
+
+msgid "One disk, unencrypted (BTRFS), everything on it erased"
+msgstr "单块磁盘，不加密（BTRFS），其上的一切都会被擦除"
+
+msgid "Partitions I have already made - nothing is erased"
+msgstr "我自己分好的分区 — 不会擦除任何东西"
+
+msgid "press enter to continue "
+msgstr "按回车继续 "
+
+msgid "choice: "
+msgstr "选择： "
+
+msgid "keep which? (tags separated by spaces, empty for the defaults) "
+msgstr "保留哪些？（标签以空格分隔，留空则用默认值） "
+
+msgid "(empty line keeps it: %s)\\n"
+msgstr "（空行表示保留：%s）\\n"
+
+msgid "Wireless"
+msgstr "无线"
+
+msgid "Which network?"
+msgstr "哪个网络？"
+
+msgid "A network this list does not show"
+msgstr "列表里没有的网络"
+
+msgid "The network's name (SSID)."
+msgstr "网络的名称（SSID）。"
+
+msgid "Password for $ssid."
+msgstr "$ssid 的密码。"
+
+msgid ""
+"Could not join $ssid.\n"
+"\n"
+"Check the password and that the network is in range: the wizard tries again when\n"
+"you pick a network."
+msgstr "无法连接 $ssid。\n"
+"\n"
+"请检查密码，并确认网络在覆盖范围内：再次选择网络时，\n"
+"向导会重试。"
+
+msgid "empty"
+msgstr "空"
+
+msgid "Erase $wanted"
+msgstr "擦除 $wanted"
+
+msgid ""
+"$details\n"
+"\n"
+"This ERASES $wanted and everything on it: the partition table, every filesystem and the data in them.  Type ERASE to continue."
+msgstr "$details\n"
+"\n"
+"这会擦除 $wanted 及其上的一切：分区表、每个文件系统以及其中的数据。输入 ERASE 继续。"
+
+msgid ""
+"This screen needs ERASE, in capitals.  It was given:\n"
+"\n"
+"    '$answer'\n"
+"\n"
+"Nothing has been written: $wanted still holds everything it held.  Answer this\n"
+"screen with the word, or leave it with Escape - leaving writes nothing."
+msgstr "这个屏幕需要大写的 ERASE。收到的是：\n"
+"\n"
+"    '$answer'\n"
+"\n"
+"没有写入任何内容：$wanted 仍保有它原有的一切。用这个词回答这个\n"
+"屏幕，或用 Escape 离开 — 离开不会写入任何东西。"
+
+msgid "The screens"
+msgstr "屏幕"
+
+msgid ""
+"How should these screens be drawn?  Nothing here changes what is installed."
+msgstr "这些屏幕应如何绘制？  这里的选择不会改变安装的内容。"
+
+msgid "Plain text: one line per question, no boxes"
+msgstr "纯文本：每个问题一行，没有边框"
+
+msgid "High contrast: white ink on black"
+msgstr "高对比度：黑底白字"
+
+msgid ""
+"Welcome to Heks GNU/Linux.\n"
+"\n"
+"This medium puts the desktop on a disk of your choosing, and it carries\n"
+"everything the install needs: the disk tools, the system it unpacks, and this\n"
+"wizard.  Take your time, there is nothing here that hurries you.\n"
+"\n"
+"This wizard asks for what it cannot know - the layout, the firmware, the disk or\n"
+"the partitions, the network when the machine has none, the disk passphrase and\n"
+"the swap file, the timezone, the language, the keyboard, the host name, the user\n"
+"and its password, whether that account administers the machine, and root's\n"
+"password - and defaults the rest, and then that disk holds one encrypted BTRFS\n"
+"system with this desktop on it.  On a virtual machine it also asks whether to\n"
+"install the guest tools the hypervisor wants.  The screen titles count them for\n"
+"you.\n"
+"\n"
+"The network is the only one you can skip: a cable, or a wireless\n"
+"network and its password, because the steps below that fetch are fetched over\n"
+"it.  That connection travels to the new system, so the machine is online the\n"
+"first time it boots.\n"
+"\n"
+"The disk is ERASED: everything on it goes.\n"
+"The passphrase is asked once, at boot, by the initramfs.\n"
+"The clock and the language are yours, not the medium's.\n"
+"The account is the one the desktop was rendered for, renamed.\n"
+"Root's password is replaced here: the image arrives with void-mklive's published\n"
+"one, which is not a password on a machine you have installed.\n"
+"\n"
+"After the disk is written it installs the two stores the desktop runs on - guix\n"
+"and nix, a few gigabytes - and renders the desktop for your account.  That is the\n"
+"one step the install cannot do offline: with no network the machine still\n"
+"installs and boots, and heks-setup finishes the job when you are online.  With\n"
+"one, it also upgrades the new system to what the repositories carry, so the first\n"
+"boot is not spent downloading what already exists.\n"
+"\n"
+"The medium can also leave the new system ready with the rest of the projects,\n"
+"the package sets, the applications the desktop's keys open and the editor, if you\n"
+"want them - that list comes before anything is written.\n"
+"\n"
+"Moving around: Enter takes an answer, Tab and the arrow keys move between fields,\n"
+"and Escape leaves the question.  Leaving before the last screen writes nothing -\n"
+"the screen says so - and after it the disk is being written and the install stops\n"
+"where it is.  The last screen can take you back to the questions instead, so a\n"
+"host name typed wrong costs one screen rather than the whole wizard.\n"
+"\n"
+"Nothing on this screen needs a mouse, and nothing is hidden: Ctrl+Alt+F2 is a\n"
+"shell on this medium, and the whole record of an install is written to\n"
+"$LOG as it happens.\n"
+"\n"
+"Lost?  Type heks-help in a shell: it opens the quickstart this medium carries."
+msgstr "欢迎使用 Heks GNU/Linux。\n"
+"\n"
+"这个介质把桌面装到你选定的磁盘上，并且带着\n"
+"安装所需的一切：磁盘工具、它解包的系统，以及这个\n"
+"向导。慢慢来，这里没有什么在催你。\n"
+"\n"
+"这个向导会问它无法知道的东西 — 布局、固件、磁盘或\n"
+"分区、机器没有网络时的网络、磁盘口令和\n"
+"交换文件、时区、语言、键盘、主机名、用户\n"
+"及其密码、该账户是否管理这台机器，以及 root 的\n"
+"密码 — 其余取默认值，然后那块磁盘上就装有一个加密的\n"
+"BTRFS 系统，上面跑着这套桌面。在虚拟机上它还会问\n"
+"是否安装 hypervisor 想要的客户机工具。屏幕标题会为你\n"
+"计数。\n"
+"\n"
+"网络是唯一可以跳过的一项：一根网线，或者一个无线\n"
+"网络和它的密码，因为下面那些需要下载的步骤要靠它\n"
+"完成。这条连接也会带到新系统上，所以机器第一次启动时\n"
+"就已在线上。\n"
+"\n"
+"磁盘会被擦除：其上的东西都会消失。\n"
+"口令只在启动时由 initramfs 问一次。\n"
+"时钟和语言由你决定，不是介质的。\n"
+"账户是这套桌面为之渲染的那个，只是改了名。\n"
+"root 的密码在这里被替换：镜像自带的是 void-mklive 公布\n"
+"的那个密码，在你自己装好的机器上它不算密码。\n"
+"\n"
+"磁盘写完后，它会安装桌面所依赖的两个存储 — guix\n"
+"和 nix，几 GB — 并为你的账户渲染桌面。这是安装\n"
+"唯一无法离线完成的一步：没有网络时机器照样\n"
+"安装并启动，等你在线上时由 heks-setup 收尾。有网络时，\n"
+"它还会把新系统升级到仓库里现有的内容，这样第一次\n"
+"启动就不用再下载已有的东西。\n"
+"\n"
+"介质还可以让新系统预先带好其余项目、\n"
+"软件包集合、桌面按键打开的应用以及编辑器（如果你要它们）—\n"
+"那份清单会在写入任何东西之前出现。\n"
+"\n"
+"操作方式：Enter 取一个答案，Tab 和方向键在字段之间移动，\n"
+"Escape 离开这个问题。在最后一个屏幕之前离开不会写入任何东西 —\n"
+"屏幕会这么说 — 而在它之后，磁盘正在被写入，安装就停在\n"
+"那里。最后一个屏幕可以把你带回问题，所以主机名\n"
+"敲错只花一个屏幕，而不是整个向导。\n"
+"\n"
+"这个屏幕不需要鼠标，也没有隐藏的东西：Ctrl+Alt+F2 是\n"
+"这个介质上的一个 shell，而一次安装的完整记录会随时写进\n"
+"$LOG。\n"
+"\n"
+"迷路了？在 shell 里输入 heks-help：它会打开这个介质自带的快速入门。"
+
+msgid "Heks GNU/Linux"
+msgstr "Heks GNU/Linux"
 
 msgid "Install the desktop on this machine, or work from the medium first."
 msgstr "在这台机器上安装桌面，或先从介质中开始工作。"
@@ -32,31 +578,528 @@ msgstr "在实时介质上打开 shell"
 msgid "Reboot"
 msgstr "重启"
 
+msgid ""
+"A fully manual install.\n"
+"\n"
+"Nothing on this medium does any of this for you - and nothing needs to, because\n"
+"it is a short list of commands.  The installation page of the heks-linux\n"
+"repository has the whole chapter, comments and failure modes included.\n"
+"\n"
+"  1. Partition: cfdisk /dev/sdX draws the disk; fdisk /dev/sdX is the one that\n"
+"     exists on everything.  The wizard's own layout is a 1 GiB EFI System\n"
+"     Partition, a 1 GiB /boot and the rest for /; on an MBR disk the boot flag\n"
+"     goes on the first partition.\n"
+"\n"
+"  2. Filesystems, and a container if you want one:\n"
+"\n"
+"       mkfs.vfat -F32 /dev/sdX1\n"
+"       mkfs.ext4 -L boot /dev/sdX2\n"
+"       mkfs.btrfs -L heks /dev/sdX3     # or mkfs.ext4\n"
+"       cryptsetup luksFormat /dev/sdX3  # only if you want encryption\n"
+"       cryptsetup open /dev/sdX3 cryptroot\n"
+"\n"
+"  3. Mount it and unpack the system this medium carries:\n"
+"\n"
+"       mount /dev/mapper/cryptroot /mnt     # or the partition itself\n"
+"       mkdir -p /mnt/boot && mount /dev/sdX2 /mnt/boot\n"
+"       mkdir -p /mnt/boot/efi && mount /dev/sdX1 /mnt/boot/efi\n"
+"       tar -xpf <payload> -C /mnt\n"
+"\n"
+"  4. Finish it inside the unpacked system: /etc/fstab, /etc/default/grub,\n"
+"     /etc/dracut.conf.d, the hostname, the clock, the account - and then\n"
+"     grub-install, grub-mkconfig and xbps-reconfigure -fa with /proc, /sys and\n"
+"     /dev bound in.\n"
+"\n"
+"heks-help opens the quickstart this medium carries, and the repository's\n"
+"installation page is the long version of the four steps above."
+msgstr "完全手动的安装。\n"
+"\n"
+"这个介质不替你做这里的任何一步 — 也不需要，因为\n"
+"它就是一小串命令。heks-linux 仓库的安装页有整章\n"
+"的说明，注释和出错的情形都包括。\n"
+"\n"
+"  1. 分区：cfdisk /dev/sdX 会画出磁盘；fdisk /dev/sdX 是\n"
+"     到处都有的那个。向导自己的布局是 1 GiB 的 EFI 系统\n"
+"     分区、1 GiB 的 /boot，其余给 /；在 MBR 磁盘上启动标志\n"
+"     放在第一个分区。\n"
+"\n"
+"  2. 文件系统，以及一个容器（如果你想要）：\n"
+"\n"
+"       mkfs.vfat -F32 /dev/sdX1\n"
+"       mkfs.ext4 -L boot /dev/sdX2\n"
+"       mkfs.btrfs -L heks /dev/sdX3     # 或者 mkfs.ext4\n"
+"       cryptsetup luksFormat /dev/sdX3  # 只有需要加密时才加\n"
+"       cryptsetup open /dev/sdX3 cryptroot\n"
+"\n"
+"  3. 挂载它，并解包这个介质所带的系统：\n"
+"\n"
+"       mount /dev/mapper/cryptroot /mnt     # 或者直接用分区本身\n"
+"       mkdir -p /mnt/boot && mount /dev/sdX2 /mnt/boot\n"
+"       mkdir -p /mnt/boot/efi && mount /dev/sdX1 /mnt/boot/efi\n"
+"       tar -xpf <payload> -C /mnt\n"
+"\n"
+"  4. 在解包好的系统里收尾：/etc/fstab、/etc/default/grub、\n"
+"     /etc/dracut.conf.d、主机名、时钟、账户 — 然后\n"
+"     grub-install、grub-mkconfig 和 xbps-reconfigure -fa，并把 /proc、/sys 和\n"
+"     /dev 绑定进去。\n"
+"\n"
+"heks-help 会打开这个介质所带的快速入门，仓库的\n"
+"安装页是上面四步的完整版本。"
+
+msgid "The layout"
+msgstr "布局"
+
+msgid ""
+"What should the installed system look like?  The first two write a partition table of their own and erase everything on the disk you pick; the third mounts partitions you made yourself and writes nothing."
+msgstr "装好的系统应该是什么样子？前两种会自己写分区表，并擦除你所选磁盘上的一切；第三种挂载你自己建好的分区，不写入任何东西。"
+
+msgid "Which partition is /"
+msgstr "哪个分区是 /"
+
+msgid ""
+"The root filesystem: the partition you made for /, already formatted.  Nothing on these screens formats or erases it."
+msgstr "根文件系统：你为 / 建好的那个分区，已经格式化。这些屏幕上的操作不会格式化或擦除它。"
+
+msgid "Which partition is /boot"
+msgstr "哪个分区是 /boot"
+
+msgid ""
+"The partition that holds the kernel and initramfs: it is mounted at /boot, inside the root you just chose."
+msgstr "存放内核和 initramfs 的分区：它挂载在 /boot，就在你刚选定的根里面。"
+
+msgid "Which partition is the ESP"
+msgstr "哪个分区是 ESP"
+
+msgid "The EFI System Partition: FAT32, and the firmware boots from it."
+msgstr "EFI 系统分区：FAT32，固件从它启动。"
+
+msgid "The swap file"
+msgstr "交换文件"
+
+msgid ""
+"The swap file the new system gets, in GiB.  0 is a machine with no swap.\n"
+"\n"
+"It is /swap on the root filesystem and it starts at boot from fstab.  It is not configured for hibernation: resuming from a swap file needs the file's own offset on the kernel command line, and that offset changes the day the file is remade."
+msgstr "新系统会得到的交换文件，单位 GiB。0 表示这台机器不用交换。\n"
+"\n"
+"它是根文件系统上的 /swap，启动时由 fstab 启用。它没有为休眠配置：从交换文件恢复需要把该文件自己的偏移量写在内核命令行上，而文件一旦重建，那个偏移量就变了。"
+
+msgid ""
+"'$answer' is not a size.\n"
+"\n"
+"Whole gibibytes, as digits: 4 is four, 0 is no swap at all."
+msgstr "'$answer' 不是大小。\n"
+"\n"
+"整数 GiB，用数字写：4 就是 4，0 表示完全不用交换。"
+
+msgid "Firmware"
+msgstr "固件"
+
+msgid ""
+"This machine booted from $default_mode.  The disk is laid out for the firmware it booted from."
+msgstr "这台机器从 $default_mode 启动。磁盘按它启动所用的固件来布局。"
+
+msgid "Where should it live?"
+msgstr "它应该装在哪里？"
+
+msgid ""
+"The whole disk is used: everything on it is erased.\n"
+"\n"
+"Size, bus, model, table and contents are what the machine reports about each disk."
+msgstr "整块磁盘都会被使用：其上的一切都会被擦除。\n"
+"\n"
+"大小、总线、型号、分区表和内容，都是机器对每块磁盘的报告。"
+
+msgid ""
+"$disk is ${size_gib:-0} GiB.\n"
+"\n"
+"The encrypted BTRFS layout needs at least 8 GiB before there is room for the\n"
+"system, so this disk cannot hold it.  Choose another one."
+msgstr "$disk 是 ${size_gib:-0} GiB。\n"
+"\n"
+"加密的 BTRFS 布局至少需要 8 GiB 才有放系统的余地，\n"
+"所以这块磁盘装不下。请另选一块。"
+
+msgid ""
+"$disk is ${size_gib} GiB.\n"
+"\n"
+"The system fits and little else will: the desktop's own packages are a few\n"
+"gigabytes.  The install is not stopped, it is just going to be a small machine."
+msgstr "$disk 是 ${size_gib} GiB。\n"
+"\n"
+"系统放得下，别的就放不下多少了：桌面自己的包就有几个\n"
+"GB。安装不会停下，只是这台机器会比较小。"
+
+msgid "The internet"
+msgstr "网络"
+
+msgid ""
+"This medium carries no NetworkManager, so the wizard cannot bring a network up for you.\n"
+"\n"
+"Everything except the desktop stores installs without one: carry on, or set it up\n"
+"in a shell (ip link, dhcpcd) and the wizard will use it."
+msgstr "这个介质上没有 NetworkManager，所以向导无法替你启用网络。\n"
+"\n"
+"除了桌面所需的存储，别的都能在没有网络时安装：可以继续，或者\n"
+"在 shell 里配好（ip link、dhcpcd），向导会使用它。"
+
+msgid ""
+"No wired and no wireless interface on this machine.\n"
+"\n"
+"Everything except the desktop stores installs without a network."
+msgstr "这台机器上没有有线接口，也没有无线接口。\n"
+"\n"
+"除了桌面所需的存储，别的都能在没有网络时安装。"
+
+msgid ""
+"Everything except the desktop stores installs without a network.  Bring one up first?\n"
+"\n"
+"A wireless network asks for its name and password; a cable only has to be plugged in."
+msgstr "除了桌面所需的存储，别的都能在没有网络时安装。要先启用网络吗？\n"
+"\n"
+"无线网络会问名称和密码；有线只要有网线插上就行。"
+
+msgid ""
+"The machine is on the network.\n"
+"\n"
+"The stores and the extras will be fetched during the install; the connection\n"
+"travels to the new system as well, so the machine is online when it boots."
+msgstr "这台机器已接入网络。\n"
+"\n"
+"存储和附加项会在安装过程中下载；这条连接也会带到\n"
+"新系统，所以机器启动时就在线。"
+
+msgid ""
+"$choice has no address yet.\n"
+"\n"
+"Check the cable, or pick the interface again - a wireless network is asked for\n"
+"its name and its password.  Carrying on without a network is also an answer:\n"
+"everything except the desktop stores installs offline."
+msgstr "$choice 还没有地址。\n"
+"\n"
+"检查网线，或者重新选择接口 — 无线网络会问它的\n"
+"名称和密码。在没有网络的情况下继续也是一种答案：\n"
+"除了桌面所需的存储，别的都能离线安装。"
+
+msgid "Encryption"
+msgstr "加密"
+
+msgid ""
+"Passphrase for the disk.  It is asked once, at boot, and typed there with a US keyboard: use letters and digits you can find blind."
+msgstr "磁盘的口令。它只在启动时被问一次，并且在那里用 US 键盘输入：请使用闭着眼也能摸到的字母和数字。"
+
+msgid "The passphrase is shorter than 8 characters."
+msgstr "口令短于 8 个字符。"
+
+msgid "The same passphrase again."
+msgstr "再输入一次同样的口令。"
+
+msgid "The two passphrases differ."
+msgstr "两次输入的口令不同。"
+
+msgid "Nothing here matches %s."
+msgstr "这里没有任何一项匹配 %s。"
+
+msgid "Type part of a name to narrow the list."
+msgstr "输入名称的一部分来缩小列表。"
+
+msgid "%s (%s matches)"
+msgstr "%s（%s 项匹配）"
+
+msgid "Narrow the list"
+msgstr "缩小列表"
+
+msgid "Type part of a name to narrow the list; an empty one keeps it whole."
+msgstr "输入名称的一部分来缩小列表；留空则保持完整列表。"
+
+msgid "The clock"
+msgstr "时钟"
+
+msgid "Which zone is this machine in?"
+msgstr "这台机器在哪个时区？"
+
+msgid ""
+"'$answer' is not a timezone.\n"
+"\n"
+"The list is /usr/share/zoneinfo, and a name there is a continent and a city:\n"
+"Europe/Amsterdam, America/Sao_Paulo, Asia/Tokyo - or UTC for a clock that never\n"
+"moves."
+msgstr "'$answer' 不是时区。\n"
+"\n"
+"列表在 /usr/share/zoneinfo，其中的名字是一个大洲和一个城市：\n"
+"Europe/Amsterdam、America/Sao_Paulo、Asia/Tokyo — 或者 UTC，用于永不\n"
+"移动的时钟。"
+
 msgid "The language"
 msgstr "语言"
 
-msgid "The screens"
-msgstr "屏幕"
-
-msgid "How should these screens be drawn?  Nothing here changes what is installed."
-msgstr "这些屏幕应如何绘制？  这里的选择不会改变安装的内容。"
-
-msgid "Plain text: one line per question, no boxes"
-msgstr "纯文本：每个问题一行，没有边框"
-
-msgid "High contrast: white ink on black"
-msgstr "高对比度：黑底白字"
+msgid "Which language does this machine speak?"
+msgstr "这台机器说哪种语言？"
 
 msgid ""
-"Nothing has been written.\n"
+"The language the system speaks, as a locale name: a lowercase language, an underscore and a capitalised country.  $locale is what this desktop is built for.\n"
 "\n"
-"The disk was not touched, and this machine is still the medium it booted from.\n"
-"Run heks-install again when you are ready."
-msgstr ""
-"没有写入任何内容。\n"
+"It is written to /etc/locale.conf with .UTF-8 after it, which is what every program reads."
+msgstr "系统所说的语言，用 locale 名称表示：小写的语言、一个下划线，以及首字母大写的国家。$locale 是这套桌面为之构建的值。\n"
 "\n"
-"磁盘未被改动，这台机器仍是它启动时的介质。\n"
-"准备好后请重新运行 heks-install。"
+"它会写入 /etc/locale.conf，后面加上 .UTF-8，所有程序读的就是这个。"
+
+msgid "Heks GNU/Linux installer"
+msgstr "Heks GNU/Linux 安装程序"
+
+msgid "Heks GNU/Linux ($ask_count/$ask_total)"
+msgstr "Heks GNU/Linux（$ask_count/$ask_total）"
 
 msgid "Tab = move   Enter = take it   Esc = leave"
 msgstr "Tab = 移动   Enter = 确认   Esc = 退出"
+
+msgid ""
+"'$answer' is not a locale.\n"
+"\n"
+"Two lowercase letters, an underscore and two capitals: nl_NL, en_US, de_DE,\n"
+"pt_PT."
+msgstr "'$answer' 不是 locale。\n"
+"\n"
+"两个小写字母、一个下划线、两个大写字母：nl_NL、en_US、de_DE、\n"
+"pt_PT。"
+
+msgid "The keyboard"
+msgstr "键盘"
+
+msgid "Which layout does this keyboard have?"
+msgstr "这个键盘是哪种布局？"
+
+msgid ""
+"'$answer' is not a keymap.\n"
+"\n"
+"The list is /usr/share/kbd/keymaps, and a name there is the layout's own:\n"
+"us, fr, de, es, pt-latin1."
+msgstr "'$answer' 不是 keymap。\n"
+"\n"
+"列表在 /usr/share/kbd/keymaps，其中的名字就是布局自己的名字：\n"
+"us、fr、de、es、pt-latin1。"
+
+msgid "Hostname"
+msgstr "主机名"
+
+msgid "The name this machine answers to: letters, digits, dots and dashes."
+msgstr "这台机器应答的名字：字母、数字、点和短横线。"
+
+msgid ""
+"'$answer' is not a hostname.\n"
+"\n"
+"Letters, digits, dots and dashes, starting with a letter or a digit:\n"
+"heks-linux, box, workstation.local."
+msgstr "'$answer' 不是主机名。\n"
+"\n"
+"字母、数字、点和短横线，以字母或数字开头：\n"
+"heks-linux、box、workstation.local。"
+
+msgid "User"
+msgstr "用户"
+
+msgid ""
+"The account the desktop was rendered for: lowercase letters, digits, underscore and dash."
+msgstr "这套桌面为之渲染的账户：小写字母、数字、下划线和短横线。"
+
+msgid ""
+"'$answer' is not a user name.\n"
+"\n"
+"Lowercase letters, digits, underscore and dash, starting with a letter or an\n"
+"underscore, at most 32 characters: joe, joe_b, heks-1."
+msgstr "'$answer' 不是用户名。\n"
+"\n"
+"小写字母、数字、下划线和短横线，以字母或下划线开头，最多 32 个\n"
+"字符：joe、joe_b、heks-1。"
+
+msgid "User password"
+msgstr "用户密码"
+
+msgid "Password for $user_name."
+msgstr "$user_name 的密码。"
+
+msgid "An empty password is not a password."
+msgstr "空密码不算密码。"
+
+msgid "The same password again."
+msgstr "再输入一次同样的密码。"
+
+msgid "The two passwords differ."
+msgstr "两次输入的密码不同。"
+
+msgid "Administration"
+msgstr "管理"
+
+msgid ""
+"Should $user_name administer this machine?\n"
+"\n"
+"Yes is what a desktop's owner wants: sudo runs from the first login, and it asks\n"
+"for $user_name's own password - the one typed a moment ago - every time.\n"
+"\n"
+"No leaves root's password as the only way in.  Either way the account gets the\n"
+"device groups its hardware needs, and either way nothing here is passwordless."
+msgstr "要让 $user_name 管理这台机器吗？\n"
+"\n"
+"桌面机器的所有者会选“是”：从第一次登录起就能用 sudo，而它每次都会\n"
+"问 $user_name 自己的密码 — 就是刚才输入的那个。\n"
+"\n"
+"选“否”则只剩 root 的密码可以进来。无论选哪个，这个账户都会得到\n"
+"其硬件需要的设备组；也无论选哪个，这里没有一处是无密码的。"
+
+msgid "Root account"
+msgstr "root 账户"
+
+msgid ""
+"Password for root.  The desktop account administers this machine through sudo; this one is the way back in when that account cannot log in.\n"
+"\n"
+"It is typed here rather than left as the image carries it: void-mklive sets root to the published password voidlinux, which is not a password at all on a machine anybody can reach a console of."
+msgstr "root 的密码。桌面账户通过 sudo 管理这台机器；当那个账户无法登录时，这个密码是回来的路。\n"
+"\n"
+"它在这里输入，而不是沿用镜像自带的值：void-mklive 把 root 设为公布的密码 voidlinux，而在任何够得着控制台的机器上，那根本不算密码。"
+
+msgid "A few last things"
+msgstr "最后几件事"
+
+msgid ""
+"What else should the new system be ready with?\n"
+"\n"
+"The first is the cheap one; the three below it pull from the network, and the\n"
+"account's password is asked again by sudo while they run."
+msgstr "新系统还应该准备好什么？\n"
+"\n"
+"第一项代价很小；它下面三项要从网络取用，运行过程中 sudo 会再问一次\n"
+"该账户的密码。"
+
+msgid "Clone the desktop programs into ~/Hacking"
+msgstr "把桌面程序克隆到 ~/Hacking"
+
+msgid "Install the workstation package sets (network, a few GB)"
+msgstr "安装工作站软件包集合（联网，几 GB）"
+
+msgid "Install the desktop applications (browser, files, GIMP, OBS, vault)"
+msgstr "安装桌面应用（浏览器、文件管理器、GIMP、OBS、密码库）"
+
+msgid "Configure the shell and the editor (Emacs, heks-bash, heks-emacs)"
+msgstr "配置 shell 和编辑器（Emacs、heks-bash、heks-emacs）"
+
+msgid "Install the ECA assistant the editor runs (network)"
+msgstr "安装编辑器所用的 ECA 助手（联网）"
+
+msgid "Install the Flatpak applications (Flathub, a few GB)"
+msgstr "安装 Flatpak 应用（Flathub，几 GB）"
+
+msgid "Build Emacs master with PGTK (network, about an hour)"
+msgstr "用 PGTK 构建 Emacs master（联网，大约一小时）"
+
+msgid "The virtual machine"
+msgstr "虚拟机"
+
+msgid ""
+"This machine is a $name guest, and this tree knows no package\n"
+"that makes it a better one.\n"
+"\n"
+"The guest tools for this hypervisor are the vendor's own archive rather than a\n"
+"package, so there is nothing here to install.  Everything else about the install\n"
+"is the same."
+msgstr "这台机器是 $name 客户机，而这套代码里没有哪个软件包\n"
+"能让它更好用。\n"
+"\n"
+"这个 hypervisor 的客户机工具是厂商自己的归档，而不是\n"
+"软件包，所以这里没有可装的东西。安装的其他部分\n"
+"都一样。"
+
+msgid ""
+"This machine is a $name guest.\n"
+"\n"
+"The guest tools are what makes a guest comfortable: the clipboard and the\n"
+"display size the host is told about, the clock kept in step with it, and a\n"
+"shutdown the host can ask for.  The packages are $packages, installed after the\n"
+"disk is written; without a network they are skipped, and:\n"
+"    maak install-vm-guest\n"
+"installs them later."
+msgstr "这台机器是 $name 客户机。\n"
+"\n"
+"客户机工具让客户机用起来顺手：剪贴板、\n"
+"告诉宿主要用的显示尺寸、与宿主同步的时钟，以及\n"
+"宿主可以请求的关机。软件包是 $packages，在磁盘写完后安装；\n"
+"没有网络时它们会被跳过，之后用：\n"
+"    maak install-vm-guest\n"
+"安装它们。"
+
+msgid "Layout:"
+msgstr "布局："
+
+msgid "Firmware:"
+msgstr "固件："
+
+msgid "Target:"
+msgstr "目标："
+
+msgid "Swap file:"
+msgstr "交换文件："
+
+msgid "Hostname:"
+msgstr "主机名："
+
+msgid "User:"
+msgstr "用户："
+
+msgid "The plan"
+msgstr "计划"
+
+msgid ""
+"No network here: the install finishes without it, and the stores and the desktop are set up after the first boot, with heks-setup."
+msgstr "这里没有网络：安装会在没有网络的情况下完成，存储和桌面在第一次启动之后由 heks-setup 配置。"
+
+msgid "Guest tools:"
+msgstr "客户机工具："
+
+msgid "Install with this plan?"
+msgstr "按这个计划安装？"
+
+msgid "Timezone:"
+msgstr "时区："
+
+msgid "Locale:"
+msgstr "语言环境："
+
+msgid "Keyboard:"
+msgstr "键盘："
+
+msgid "Admin:"
+msgstr "管理员："
+
+msgid "Also:"
+msgstr "另外："
+
+msgid "Nothing is formatted and nothing is erased: the partitions are yours."
+msgstr "不格式化，也不擦除：这些分区是你自己的。"
+
+msgid "Everything on %s is destroyed.\\n"
+msgstr "%s 上的一切都会被毁掉。\\n"
+
+msgid "Write the disk: the plan above is what it gets"
+msgstr "写入磁盘：它得到的就是上面的计划"
+
+msgid "Change an answer: back to the questions, nothing written yet"
+msgstr "改一个答案：回到问题，还没有写入任何东西"
+
+msgid "Quit: nothing is written"
+msgstr "退出：不会写入任何东西"
+
+msgid "Heks GNU/Linux is installed on $target_label."
+msgstr "Heks GNU/Linux 已安装在 $target_label 上。"
+
+msgid ""
+"Remove the medium before starting the machine again: the passphrase is asked once, by the initramfs."
+msgstr "再次启动机器前请取出介质：口令只在启动时由 initramfs 问一次。"
+
+msgid ""
+"If the desktop was not set up here: the machine finishes it by itself at the first boot that has a network, and heks-setup $user_name finishes it by hand."
+msgstr "如果桌面没有在这里配置好：机器会在第一次有网络的启动时自行完成，也可以由 heks-setup $user_name 手工完成。"
+
+msgid "The whole install is recorded in $LOG."
+msgstr "整个安装过程都记录在 $LOG 中。"
+
+msgid "Power the machine off now?"
+msgstr "现在就关机吗？"

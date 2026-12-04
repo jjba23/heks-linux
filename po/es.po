@@ -14,38 +14,333 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-msgid "Heks GNU/Linux installer"
-msgstr "Instalador de Heks GNU/Linux"
+msgid "Capture failed"
+msgstr "La captura falló"
 
-msgid "Install the desktop on this machine, or work from the medium first."
-msgstr "Instala el escritorio en esta máquina, o trabaja primero desde el medio."
+msgid "missing: %s"
+msgstr "falta: %s"
 
-msgid "Guided install: this wizard picks the disk, you answer the rest"
-msgstr "Instalación guiada: este asistente elige el disco, tú respondes el resto"
+msgid "missing: a recorder (wl-screenrec or wf-recorder)"
+msgstr "falta: un grabador (wl-screenrec o wf-recorder)"
 
-msgid "A fully manual install: fdisk or cfdisk, then unpack it yourself"
-msgstr "Instalación totalmente manual: fdisk o cfdisk, y luego descomprime tú mismo"
+msgid "missing: an annotation editor (satty, swappy or gimp)"
+msgstr "falta: un editor de anotaciones (satty, swappy o gimp)"
 
-msgid "A shell on the live medium"
-msgstr "Una shell en el medio en vivo"
+msgid "optional: gifski (ffmpeg encodes the GIF without it)"
+msgstr "opcional: gifski (ffmpeg codifica el GIF sin él)"
 
-msgid "Reboot"
-msgstr "Reiniciar"
+msgid "every capture tool is installed"
+msgstr "todas las herramientas de captura están instaladas"
 
-msgid "The language"
-msgstr "El idioma"
+msgid "install with: maak install-zypper and maak install-nix-packages"
+msgstr "instala con: maak install-zypper y maak install-nix-packages"
 
-msgid "The screens"
+msgid "Welcome to the Heks-Linux power user session"
+msgstr "Bienvenido a la sesión de usuario avanzado de Heks-Linux"
+
+msgid "Enter and explore, for the cosmos of computation is yours to command."
+msgstr "Entra y explora, porque el cosmos de la computación está a tus órdenes."
+
+msgid "Start here"
+msgstr "Empieza aquí"
+
+msgid "The manual, in the order a new machine needs it."
+msgstr "El manual, en el orden en que lo necesita una máquina nueva."
+
+msgid "The manual"
+msgstr "El manual"
+
+msgid "Every page, and where to start."
+msgstr "Todas las páginas, y por dónde empezar."
+
+msgid "manual"
+msgstr "manual"
+
+msgid "docs"
+msgstr "documentación"
+
+msgid "help"
+msgstr "ayuda"
+
+msgid "pages"
+msgstr "páginas"
+
+msgid "Installation, step by step"
+msgstr "La instalación, paso a paso"
+
+msgid "The requirements, the seven lines and the live medium."
+msgstr "Los requisitos, las siete líneas y el medio en vivo."
+
+msgid "install"
+msgstr "instalar"
+
+msgid "installation"
+msgstr "instalación"
+
+msgid "requirements"
+msgstr "requisitos"
+
+msgid "medium"
+msgstr "medio"
+
+msgid "The command deck"
+msgstr "El panel de comandos"
+
+msgid "Every Maak task, and when to reach for it."
+msgstr "Cada tarea de Maak, y cuándo usarla."
+
+msgid "maak"
+msgstr "maak"
+
+msgid "tasks"
+msgstr "tareas"
+
+msgid "commands"
+msgstr "comandos"
+
+msgid "terminal"
+msgstr "terminal"
+
+msgid "Keybindings"
+msgstr "Atajos de teclado"
+
+msgid "Every chord this session binds, one page per application."
+msgstr "Cada atajo que enlaza esta sesión, una página por aplicación."
+
+msgid "keys"
+msgstr "teclas"
+
+msgid "chords"
+msgstr "atajos"
+
+msgid "shortcuts"
+msgstr "atajos"
+
+msgid "keyboard"
+msgstr "teclado"
+
+msgid "The desktop"
+msgstr "El escritorio"
+
+msgid ""
+"Each row runs the thing it names, and the chord beside it does the same."
+msgstr "Cada fila ejecuta lo que nombra, y el atajo que tiene al lado hace lo mismo."
+
+msgid "A terminal"
+msgstr "Una terminal"
+
+msgid "A shell on this machine: the tasks, logs and fixes."
+msgstr "Una shell en esta máquina: las tareas, los registros y los arreglos."
+
+msgid "shell"
+msgstr "shell"
+
+msgid "console"
+msgstr "consola"
+
+msgid "kitty"
+msgstr "kitty"
+
+msgid "logs"
+msgstr "registros"
+
+msgid "command line"
+msgstr "línea de comandos"
+
+msgid "The launcher"
+msgstr "El lanzador"
+
+msgid "Applications, windows, files and the clipboard."
+msgstr "Aplicaciones, ventanas, archivos y el portapapeles."
+
+msgid "apps"
+msgstr "aplicaciones"
+
+msgid "applications"
+msgstr "aplicaciones"
+
+msgid "search"
+msgstr "búsqueda"
+
+msgid "windows"
+msgstr "ventanas"
+
+msgid "files"
+msgstr "archivos"
+
+msgid "clipboard"
+msgstr "portapapeles"
+
+msgid "Pick a palette"
+msgstr "Elige una paleta"
+
+msgid "Repaints the desktop, the bar and Emacs in a second."
+msgstr "Repinta el escritorio, la barra y Emacs en un segundo."
+
+msgid "colour"
+msgstr "color"
+
+msgid "color"
+msgstr "color"
+
+msgid "theme"
+msgstr "tema"
+
+msgid "themes"
+msgstr "temas"
+
+msgid "look"
+msgstr "aspecto"
+
+msgid "style"
+msgstr "estilo"
+
+msgid "Pick a wallpaper"
+msgstr "Elige un fondo"
+
+msgid "The whole collection, with a preview of the choice."
+msgstr "Toda la colección, con una previsualización de la elección."
+
+msgid "wallpaper"
+msgstr "fondo de pantalla"
+
+msgid "background"
+msgstr "fondo"
+
+msgid "picture"
+msgstr "imagen"
+
+msgid "image"
+msgstr "imagen"
+
+msgid "skyla"
+msgstr "skyla"
+
+msgid "The displays"
 msgstr "Las pantallas"
 
-msgid "How should these screens be drawn?  Nothing here changes what is installed."
-msgstr "¿Cómo se dibujan estas pantallas?  Nada de esto cambia lo que se instala."
+msgid "Arrange the monitors, and keep the layout that works."
+msgstr "Ordena los monitores y guarda la disposición que funciona."
 
-msgid "Plain text: one line per question, no boxes"
-msgstr "Texto plano: una línea por pregunta, sin cajas"
+msgid "monitors"
+msgstr "monitores"
 
-msgid "High contrast: white ink on black"
-msgstr "Alto contraste: tinta blanca sobre negro"
+msgid "screens"
+msgstr "pantallas"
+
+msgid "display"
+msgstr "pantalla"
+
+msgid "resolution"
+msgstr "resolución"
+
+msgid "vindauga"
+msgstr "vindauga"
+
+msgid "The session menu"
+msgstr "El menú de sesión"
+
+msgid "About this system, the ways in and the ways out."
+msgstr "Sobre este sistema, las formas de entrar y las de salir."
+
+msgid "logout"
+msgstr "cerrar sesión"
+
+msgid "log out"
+msgstr "cerrar sesión"
+
+msgid "lock"
+msgstr "bloquear"
+
+msgid "power"
+msgstr "energía"
+
+msgid "reboot"
+msgstr "reiniciar"
+
+msgid "shutdown"
+msgstr "apagar"
+
+msgid "suspend"
+msgstr "suspender"
+
+msgid "If something is off"
+msgstr "Si algo va mal"
+
+msgid "Where to look before changing anything."
+msgstr "Dónde mirar antes de cambiar nada."
+
+msgid "The quickstart, offline"
+msgstr "El inicio rápido, sin conexión"
+
+msgid "What the medium prints: install, stores, boot."
+msgstr "Lo que imprime el medio: instalación, almacenes, arranque."
+
+msgid "quickstart"
+msgstr "inicio rápido"
+
+msgid "offline"
+msgstr "sin conexión"
+
+msgid "first boot"
+msgstr "primer arranque"
+
+msgid "stores"
+msgstr "almacenes"
+
+msgid "setup"
+msgstr "configuración"
+
+msgid "When it does not work"
+msgstr "Cuando no funciona"
+
+msgid "The failures that happen, and the page for each."
+msgstr "Los fallos que ocurren, y la página de cada uno."
+
+msgid "broken"
+msgstr "roto"
+
+msgid "problem"
+msgstr "problema"
+
+msgid "troubleshooting"
+msgstr "solución de problemas"
+
+msgid "error"
+msgstr "error"
+
+msgid "Report a bug"
+msgstr "Informa de un fallo"
+
+msgid "A report with the command you ran is worth ten without it."
+msgstr "Un informe con el comando que ejecutaste vale diez sin él."
+
+msgid "bug"
+msgstr "fallo"
+
+msgid "issue"
+msgstr "incidencia"
+
+msgid "report"
+msgstr "informe"
+
+msgid "feedback"
+msgstr "comentarios"
+
+msgid "Welcome to the Heks-Linux session"
+msgstr "Bienvenido a la sesión de Heks-Linux"
+
+msgid "Heill is Old Norse for hail, and for being whole."
+msgstr "Heill es nórdico antiguo para «salve», y para estar entero."
+
+msgid "Never show this again"
+msgstr "No mostrar esto otra vez"
+
+msgid "Let's go"
+msgstr "Vamos"
+
+msgid "Installing Heks GNU/Linux"
+msgstr "Instalando Heks GNU/Linux"
 
 msgid ""
 "Nothing has been written.\n"
@@ -58,5 +353,788 @@ msgstr ""
 "El disco no se tocó, y esta máquina sigue siendo el medio con el que arrancó.\n"
 "Ejecuta heks-install otra vez cuando quieras."
 
+msgid ""
+"The install stopped.\n"
+"\n"
+"$*\n"
+"\n"
+"Nothing after this point ran, and ${target_label:-the disk} may be half written.  The\n"
+"whole record is $LOG: read it, then run heks-install again."
+msgstr ""
+"La instalación se detuvo.\n"
+"\n"
+"$*\n"
+"\n"
+"Nada de lo que venía después se ejecutó, y ${target_label:-the disk} puede estar a medias.  El\n"
+"registro completo está en $LOG: léelo y luego ejecuta heks-install otra vez."
+
+msgid ""
+"heks-install partitions a disk and writes another system: run it as root"
+msgstr "heks-install particiona un disco y escribe otro sistema: ejecútalo como root"
+
+msgid "UEFI (recommended)"
+msgstr "UEFI (recomendado)"
+
+msgid "Legacy MBR (no EFI firmware)"
+msgstr "MBR heredado (sin firmware EFI)"
+
+msgid "One disk, encrypted (LUKS2 + BTRFS), everything on it erased"
+msgstr "Un disco, cifrado (LUKS2 + BTRFS), todo lo que hay en él se borra"
+
+msgid "One disk, unencrypted (BTRFS), everything on it erased"
+msgstr "Un disco, sin cifrar (BTRFS), todo lo que hay en él se borra"
+
+msgid "Partitions I have already made - nothing is erased"
+msgstr "Particiones que ya he creado: no se borra nada"
+
+msgid "press enter to continue "
+msgstr "pulsa Intro para continuar "
+
+msgid "choice: "
+msgstr "elección: "
+
+msgid "keep which? (tags separated by spaces, empty for the defaults) "
+msgstr "¿cuáles conservar? (etiquetas separadas por espacios, vacío para los valores por defecto) "
+
+msgid "(empty line keeps it: %s)\\n"
+msgstr "(una línea vacía lo conserva: %s)\\n"
+
+msgid "Wireless"
+msgstr "Inalámbrica"
+
+msgid "Which network?"
+msgstr "¿Qué red?"
+
+msgid "A network this list does not show"
+msgstr "Una red que esta lista no muestra"
+
+msgid "The network's name (SSID)."
+msgstr "El nombre de la red (SSID)."
+
+msgid "Password for $ssid."
+msgstr "Contraseña para $ssid."
+
+msgid ""
+"Could not join $ssid.\n"
+"\n"
+"Check the password and that the network is in range: the wizard tries again when\n"
+"you pick a network."
+msgstr ""
+"No se pudo conectar a $ssid.\n"
+"\n"
+"Comprueba la contraseña y que la red esté al alcance: el asistente lo intenta otra vez cuando\n"
+"eliges una red."
+
+msgid "empty"
+msgstr "vacío"
+
+msgid "Erase $wanted"
+msgstr "Borrar $wanted"
+
+msgid ""
+"$details\n"
+"\n"
+"This ERASES $wanted and everything on it: the partition table, every filesystem and the data in them.  Type ERASE to continue."
+msgstr ""
+"$details\n"
+"\n"
+"Esto BORRA $wanted y todo lo que hay en él: la tabla de particiones, cada sistema de archivos y los datos que contienen.  Escribe ERASE para continuar."
+
+msgid ""
+"This screen needs ERASE, in capitals.  It was given:\n"
+"\n"
+"    '$answer'\n"
+"\n"
+"Nothing has been written: $wanted still holds everything it held.  Answer this\n"
+"screen with the word, or leave it with Escape - leaving writes nothing."
+msgstr ""
+"Esta pantalla necesita ERASE, en mayúsculas.  Se recibió:\n"
+"\n"
+"    '$answer'\n"
+"\n"
+"No se ha escrito nada: $wanted sigue conteniendo todo lo que contenía.  Responde esta\n"
+"pantalla con la palabra, o sal de ella con Escape: salir no escribe nada."
+
+msgid "The screens"
+msgstr "Las pantallas"
+
+msgid ""
+"How should these screens be drawn?  Nothing here changes what is installed."
+msgstr ""
+"¿Cómo se dibujan estas pantallas?  Nada de esto cambia lo que se instala."
+
+msgid "Plain text: one line per question, no boxes"
+msgstr "Texto plano: una línea por pregunta, sin cajas"
+
+msgid "High contrast: white ink on black"
+msgstr "Alto contraste: tinta blanca sobre negro"
+
+msgid ""
+"Welcome to Heks GNU/Linux.\n"
+"\n"
+"This medium puts the desktop on a disk of your choosing, and it carries\n"
+"everything the install needs: the disk tools, the system it unpacks, and this\n"
+"wizard.  Take your time, there is nothing here that hurries you.\n"
+"\n"
+"This wizard asks for what it cannot know - the layout, the firmware, the disk or\n"
+"the partitions, the network when the machine has none, the disk passphrase and\n"
+"the swap file, the timezone, the language, the keyboard, the host name, the user\n"
+"and its password, whether that account administers the machine, and root's\n"
+"password - and defaults the rest, and then that disk holds one encrypted BTRFS\n"
+"system with this desktop on it.  On a virtual machine it also asks whether to\n"
+"install the guest tools the hypervisor wants.  The screen titles count them for\n"
+"you.\n"
+"\n"
+"The network is the only one you can skip: a cable, or a wireless\n"
+"network and its password, because the steps below that fetch are fetched over\n"
+"it.  That connection travels to the new system, so the machine is online the\n"
+"first time it boots.\n"
+"\n"
+"The disk is ERASED: everything on it goes.\n"
+"The passphrase is asked once, at boot, by the initramfs.\n"
+"The clock and the language are yours, not the medium's.\n"
+"The account is the one the desktop was rendered for, renamed.\n"
+"Root's password is replaced here: the image arrives with void-mklive's published\n"
+"one, which is not a password on a machine you have installed.\n"
+"\n"
+"After the disk is written it installs the two stores the desktop runs on - guix\n"
+"and nix, a few gigabytes - and renders the desktop for your account.  That is the\n"
+"one step the install cannot do offline: with no network the machine still\n"
+"installs and boots, and heks-setup finishes the job when you are online.  With\n"
+"one, it also upgrades the new system to what the repositories carry, so the first\n"
+"boot is not spent downloading what already exists.\n"
+"\n"
+"The medium can also leave the new system ready with the rest of the projects,\n"
+"the package sets, the applications the desktop's keys open and the editor, if you\n"
+"want them - that list comes before anything is written.\n"
+"\n"
+"Moving around: Enter takes an answer, Tab and the arrow keys move between fields,\n"
+"and Escape leaves the question.  Leaving before the last screen writes nothing -\n"
+"the screen says so - and after it the disk is being written and the install stops\n"
+"where it is.  The last screen can take you back to the questions instead, so a\n"
+"host name typed wrong costs one screen rather than the whole wizard.\n"
+"\n"
+"Nothing on this screen needs a mouse, and nothing is hidden: Ctrl+Alt+F2 is a\n"
+"shell on this medium, and the whole record of an install is written to\n"
+"$LOG as it happens.\n"
+"\n"
+"Lost?  Type heks-help in a shell: it opens the quickstart this medium carries."
+msgstr ""
+"Bienvenido a Heks GNU/Linux.\n"
+"\n"
+"Este medio pone el escritorio en el disco que elijas, y lleva consigo\n"
+"todo lo que la instalación necesita: las herramientas de disco, el sistema que\n"
+"desempaqueta y este asistente.  Tómate tu tiempo, nada aquí te apura.\n"
+"\n"
+"Este asistente pregunta lo que no puede saber -la disposición, el firmware, el disco o\n"
+"las particiones, la red cuando la máquina no tiene ninguna, la frase de paso del\n"
+"disco y el archivo de intercambio, la zona horaria, el idioma, el teclado, el nombre\n"
+"del host, el usuario y su contraseña, si esa cuenta administra la máquina, y la\n"
+"contraseña de root- y pone los valores por defecto al resto, y entonces ese disco contiene un\n"
+"sistema BTRFS cifrado con este escritorio dentro.  En una máquina virtual también pregunta si\n"
+"instalar las herramientas de invitado que quiere el hipervisor.  Los títulos de las\n"
+"pantallas los cuentan por ti.\n"
+"\n"
+"La red es lo único que puedes saltarte: un cable, o una red\n"
+"inalámbrica y su contraseña, porque los pasos de abajo que descargan lo hacen a través\n"
+"de ella.  Esa conexión viaja también al sistema nuevo, así que la máquina está en línea la\n"
+"primera vez que arranca.\n"
+"\n"
+"El disco es BORRADO: todo lo que hay en él se va.\n"
+"La frase de paso se pide una vez, al arrancar, desde el initramfs.\n"
+"El reloj y el idioma son tuyos, no del medio.\n"
+"La cuenta es aquella para la que se generó el escritorio, con otro nombre.\n"
+"La contraseña de root se reemplaza aquí: la imagen llega con la que publica\n"
+"void-mklive, que no es una contraseña en una máquina que has instalado.\n"
+"\n"
+"Después de escribir el disco instala los dos almacenes sobre los que corre el escritorio - guix\n"
+"y nix, unos gigabytes - y genera el escritorio para tu cuenta.  Es el\n"
+"único paso que la instalación no puede hacer sin conexión: sin red la máquina igualmente\n"
+"se instala y arranca, y heks-setup termina la labor cuando estés en línea.  Con\n"
+"red, además actualiza el sistema nuevo a lo que traen los repositorios, así que el primer\n"
+"arranque no se pasa descargando lo que ya existe.\n"
+"\n"
+"El medio también puede dejar el sistema nuevo listo con el resto de los proyectos,\n"
+"los conjuntos de paquetes, las aplicaciones que abren los atajos del escritorio y el editor, si\n"
+"los quieres: esa lista viene antes de que se escriba nada.\n"
+"\n"
+"Para moverte: Intro acepta una respuesta, Tab y las flechas se mueven entre campos,\n"
+"y Escape deja la pregunta.  Salir antes de la última pantalla no escribe nada, y\n"
+"la pantalla lo dice; después de ella el disco se está escribiendo y la instalación se detiene\n"
+"donde está.  La última pantalla puede devolverte a las preguntas, así que un\n"
+"nombre de host mal escrito cuesta una pantalla en vez del asistente entero.\n"
+"\n"
+"Nada en esta pantalla necesita un ratón, y nada está oculto: Ctrl+Alt+F2 es una\n"
+"shell en este medio, y todo el registro de una instalación se escribe en\n"
+"$LOG a medida que ocurre.\n"
+"\n"
+"¿Perdido?  Escribe heks-help en una shell: abre el inicio rápido que trae este medio."
+
+msgid "Heks GNU/Linux"
+msgstr "Heks GNU/Linux"
+
+msgid "Install the desktop on this machine, or work from the medium first."
+msgstr ""
+"Instala el escritorio en esta máquina, o trabaja primero desde el medio."
+
+msgid "Guided install: this wizard picks the disk, you answer the rest"
+msgstr ""
+"Instalación guiada: este asistente elige el disco, tú respondes el resto"
+
+msgid "A fully manual install: fdisk or cfdisk, then unpack it yourself"
+msgstr ""
+"Instalación totalmente manual: fdisk o cfdisk, y luego descomprime tú mismo"
+
+msgid "A shell on the live medium"
+msgstr "Una shell en el medio en vivo"
+
+msgid "Reboot"
+msgstr "Reiniciar"
+
+msgid ""
+"A fully manual install.\n"
+"\n"
+"Nothing on this medium does any of this for you - and nothing needs to, because\n"
+"it is a short list of commands.  The installation page of the heks-linux\n"
+"repository has the whole chapter, comments and failure modes included.\n"
+"\n"
+"  1. Partition: cfdisk /dev/sdX draws the disk; fdisk /dev/sdX is the one that\n"
+"     exists on everything.  The wizard's own layout is a 1 GiB EFI System\n"
+"     Partition, a 1 GiB /boot and the rest for /; on an MBR disk the boot flag\n"
+"     goes on the first partition.\n"
+"\n"
+"  2. Filesystems, and a container if you want one:\n"
+"\n"
+"       mkfs.vfat -F32 /dev/sdX1\n"
+"       mkfs.ext4 -L boot /dev/sdX2\n"
+"       mkfs.btrfs -L heks /dev/sdX3     # or mkfs.ext4\n"
+"       cryptsetup luksFormat /dev/sdX3  # only if you want encryption\n"
+"       cryptsetup open /dev/sdX3 cryptroot\n"
+"\n"
+"  3. Mount it and unpack the system this medium carries:\n"
+"\n"
+"       mount /dev/mapper/cryptroot /mnt     # or the partition itself\n"
+"       mkdir -p /mnt/boot && mount /dev/sdX2 /mnt/boot\n"
+"       mkdir -p /mnt/boot/efi && mount /dev/sdX1 /mnt/boot/efi\n"
+"       tar -xpf <payload> -C /mnt\n"
+"\n"
+"  4. Finish it inside the unpacked system: /etc/fstab, /etc/default/grub,\n"
+"     /etc/dracut.conf.d, the hostname, the clock, the account - and then\n"
+"     grub-install, grub-mkconfig and xbps-reconfigure -fa with /proc, /sys and\n"
+"     /dev bound in.\n"
+"\n"
+"heks-help opens the quickstart this medium carries, and the repository's\n"
+"installation page is the long version of the four steps above."
+msgstr ""
+"Una instalación completamente manual.\n"
+"\n"
+"Nada en este medio hace nada de esto por ti, y nada tiene que hacerlo, porque\n"
+"es una lista corta de comandos.  La página de instalación del repositorio\n"
+"heks-linux tiene el capítulo entero, comentarios y modos de fallo incluidos.\n"
+"\n"
+"  1. Particiona: cfdisk /dev/sdX dibuja el disco; fdisk /dev/sdX es el que\n"
+"     existe en todas partes.  La disposición del propio asistente es una EFI System\n"
+"     Partition de 1 GiB, un /boot de 1 GiB y el resto para /; en un disco MBR la\n"
+"     marca de arranque va en la primera partición.\n"
+"\n"
+"  2. Sistemas de archivos, y un contenedor si quieres uno:\n"
+"\n"
+"       mkfs.vfat -F32 /dev/sdX1\n"
+"       mkfs.ext4 -L boot /dev/sdX2\n"
+"       mkfs.btrfs -L heks /dev/sdX3     # o mkfs.ext4\n"
+"       cryptsetup luksFormat /dev/sdX3  # solo si quieres cifrado\n"
+"       cryptsetup open /dev/sdX3 cryptroot\n"
+"\n"
+"  3. Móntalo y desempaqueta el sistema que trae este medio:\n"
+"\n"
+"       mount /dev/mapper/cryptroot /mnt     # o la partición misma\n"
+"       mkdir -p /mnt/boot && mount /dev/sdX2 /mnt/boot\n"
+"       mkdir -p /mnt/boot/efi && mount /dev/sdX1 /mnt/boot/efi\n"
+"       tar -xpf <payload> -C /mnt\n"
+"\n"
+"  4. Termínalo dentro del sistema desempaquetado: /etc/fstab, /etc/default/grub,\n"
+"     /etc/dracut.conf.d, el nombre del host, el reloj, la cuenta, y después\n"
+"     grub-install, grub-mkconfig y xbps-reconfigure -fa con /proc, /sys y\n"
+"     /dev montados dentro.\n"
+"\n"
+"heks-help abre el inicio rápido que trae este medio, y la página de instalación\n"
+"del repositorio es la versión larga de los cuatro pasos de arriba."
+
+msgid "The layout"
+msgstr "La disposición"
+
+msgid ""
+"What should the installed system look like?  The first two write a partition table of their own and erase everything on the disk you pick; the third mounts partitions you made yourself and writes nothing."
+msgstr "¿Cómo debe quedar el sistema instalado?  Las dos primeras escriben una tabla de particiones propia y borran todo lo que hay en el disco que elijas; la tercera monta particiones que hiciste tú y no escribe nada."
+
+msgid "Which partition is /"
+msgstr "¿Qué partición es /"
+
+msgid ""
+"The root filesystem: the partition you made for /, already formatted.  Nothing on these screens formats or erases it."
+msgstr "El sistema de archivos raíz: la partición que hiciste para /, ya formateada.  Nada en estas pantallas la formatea ni la borra."
+
+msgid "Which partition is /boot"
+msgstr "¿Qué partición es /boot"
+
+msgid ""
+"The partition that holds the kernel and initramfs: it is mounted at /boot, inside the root you just chose."
+msgstr "La partición que contiene el kernel y el initramfs: se monta en /boot, dentro de la raíz que acabas de elegir."
+
+msgid "Which partition is the ESP"
+msgstr "¿Qué partición es la ESP"
+
+msgid "The EFI System Partition: FAT32, and the firmware boots from it."
+msgstr "La EFI System Partition: FAT32, y el firmware arranca desde ella."
+
+msgid "The swap file"
+msgstr "El archivo de intercambio"
+
+msgid ""
+"The swap file the new system gets, in GiB.  0 is a machine with no swap.\n"
+"\n"
+"It is /swap on the root filesystem and it starts at boot from fstab.  It is not configured for hibernation: resuming from a swap file needs the file's own offset on the kernel command line, and that offset changes the day the file is remade."
+msgstr ""
+"El archivo de intercambio que recibe el sistema nuevo, en GiB.  0 es una máquina sin swap.\n"
+"\n"
+"Es /swap en el sistema de archivos raíz y se activa al arrancar desde fstab.  No está configurado para hibernar: reanudar desde un archivo de intercambio necesita el desplazamiento del propio archivo en la línea de comandos del kernel, y ese desplazamiento cambia el día que el archivo se rehace."
+
+msgid ""
+"'$answer' is not a size.\n"
+"\n"
+"Whole gibibytes, as digits: 4 is four, 0 is no swap at all."
+msgstr ""
+"'$answer' no es un tamaño.\n"
+"\n"
+"Gibibytes enteros, en dígitos: 4 son cuatro, 0 es ningún swap."
+
+msgid "Firmware"
+msgstr "Firmware"
+
+msgid ""
+"This machine booted from $default_mode.  The disk is laid out for the firmware it booted from."
+msgstr "Esta máquina arrancó desde $default_mode.  El disco se dispone para el firmware con el que arrancó."
+
+msgid "Where should it live?"
+msgstr "¿Dónde debe vivir?"
+
+msgid ""
+"The whole disk is used: everything on it is erased.\n"
+"\n"
+"Size, bus, model, table and contents are what the machine reports about each disk."
+msgstr ""
+"Se usa el disco entero: todo lo que hay en él se borra.\n"
+"\n"
+"El tamaño, el bus, el modelo, la tabla y el contenido son lo que la máquina informa de cada disco."
+
+msgid ""
+"$disk is ${size_gib:-0} GiB.\n"
+"\n"
+"The encrypted BTRFS layout needs at least 8 GiB before there is room for the\n"
+"system, so this disk cannot hold it.  Choose another one."
+msgstr ""
+"$disk tiene ${size_gib:-0} GiB.\n"
+"\n"
+"La disposición cifrada BTRFS necesita al menos 8 GiB antes de que haya sitio para el\n"
+"sistema, así que este disco no lo puede contener.  Elige otro."
+
+msgid ""
+"$disk is ${size_gib} GiB.\n"
+"\n"
+"The system fits and little else will: the desktop's own packages are a few\n"
+"gigabytes.  The install is not stopped, it is just going to be a small machine."
+msgstr ""
+"$disk tiene ${size_gib} GiB.\n"
+"\n"
+"El sistema cabe y poco más cabrá: los paquetes del propio escritorio son unos pocos\n"
+"gigabytes.  La instalación no se detiene, solo va a ser una máquina pequeña."
+
+msgid "The internet"
+msgstr "Internet"
+
+msgid ""
+"This medium carries no NetworkManager, so the wizard cannot bring a network up for you.\n"
+"\n"
+"Everything except the desktop stores installs without one: carry on, or set it up\n"
+"in a shell (ip link, dhcpcd) and the wizard will use it."
+msgstr ""
+"Este medio no trae NetworkManager, así que el asistente no puede levantar una red por ti.\n"
+"\n"
+"Todo salvo los almacenes del escritorio se instala sin red: sigue adelante, o levántala\n"
+"en una shell (ip link, dhcpcd) y el asistente la usará."
+
+msgid ""
+"No wired and no wireless interface on this machine.\n"
+"\n"
+"Everything except the desktop stores installs without a network."
+msgstr ""
+"No hay ninguna interfaz de cable ni inalámbrica en esta máquina.\n"
+"\n"
+"Todo salvo los almacenes del escritorio se instala sin red."
+
+msgid ""
+"Everything except the desktop stores installs without a network.  Bring one up first?\n"
+"\n"
+"A wireless network asks for its name and password; a cable only has to be plugged in."
+msgstr ""
+"Todo salvo los almacenes del escritorio se instala sin red.  ¿Levantar una antes?\n"
+"\n"
+"Una red inalámbrica pide su nombre y su contraseña; un cable solo hay que enchufarlo."
+
+msgid ""
+"The machine is on the network.\n"
+"\n"
+"The stores and the extras will be fetched during the install; the connection\n"
+"travels to the new system as well, so the machine is online when it boots."
+msgstr ""
+"La máquina está en la red.\n"
+"\n"
+"Los almacenes y los extras se descargan durante la instalación; la conexión\n"
+"también viaja al sistema nuevo, así que la máquina está en línea cuando arranca."
+
+msgid ""
+"$choice has no address yet.\n"
+"\n"
+"Check the cable, or pick the interface again - a wireless network is asked for\n"
+"its name and its password.  Carrying on without a network is also an answer:\n"
+"everything except the desktop stores installs offline."
+msgstr ""
+"$choice todavía no tiene dirección.\n"
+"\n"
+"Revisa el cable, o elige la interfaz otra vez - a una red inalámbrica se le pide\n"
+"su nombre y su contraseña.  Seguir sin red también es una respuesta:\n"
+"todo salvo los almacenes del escritorio se instala sin conexión."
+
+msgid "Encryption"
+msgstr "Cifrado"
+
+msgid ""
+"Passphrase for the disk.  It is asked once, at boot, and typed there with a US keyboard: use letters and digits you can find blind."
+msgstr "Frase de paso para el disco.  Se pide una vez, al arrancar, y se escribe allí con un teclado US: usa letras y dígitos que puedas encontrar a ciegas."
+
+msgid "The passphrase is shorter than 8 characters."
+msgstr "La frase de paso tiene menos de 8 caracteres."
+
+msgid "The same passphrase again."
+msgstr "La misma frase de paso otra vez."
+
+msgid "The two passphrases differ."
+msgstr "Las dos frases de paso son distintas."
+
+msgid "Nothing here matches %s."
+msgstr "Aquí no hay nada que coincida con %s."
+
+msgid "Type part of a name to narrow the list."
+msgstr "Escribe parte de un nombre para acotar la lista."
+
+msgid "%s (%s matches)"
+msgstr "%s (%s coincidencias)"
+
+msgid "Narrow the list"
+msgstr "Acotar la lista"
+
+msgid "Type part of a name to narrow the list; an empty one keeps it whole."
+msgstr "Escribe parte de un nombre para acotar la lista; una vacía la deja entera."
+
+msgid "The clock"
+msgstr "El reloj"
+
+msgid "Which zone is this machine in?"
+msgstr "¿En qué zona está esta máquina?"
+
+msgid ""
+"'$answer' is not a timezone.\n"
+"\n"
+"The list is /usr/share/zoneinfo, and a name there is a continent and a city:\n"
+"Europe/Amsterdam, America/Sao_Paulo, Asia/Tokyo - or UTC for a clock that never\n"
+"moves."
+msgstr ""
+"'$answer' no es una zona horaria.\n"
+"\n"
+"La lista es /usr/share/zoneinfo, y un nombre de ahí es un continente y una ciudad:\n"
+"Europe/Amsterdam, America/Sao_Paulo, Asia/Tokyo - o UTC para un reloj que nunca\n"
+"se mueve."
+
+msgid "The language"
+msgstr "El idioma"
+
+msgid "Which language does this machine speak?"
+msgstr "¿Qué idioma habla esta máquina?"
+
+msgid ""
+"The language the system speaks, as a locale name: a lowercase language, an underscore and a capitalised country.  $locale is what this desktop is built for.\n"
+"\n"
+"It is written to /etc/locale.conf with .UTF-8 after it, which is what every program reads."
+msgstr ""
+"El idioma que habla el sistema, como nombre de locale: un idioma en minúsculas, un guion bajo y un país con mayúscula inicial.  $locale es aquel para el que está hecho este escritorio.\n"
+"\n"
+"Se escribe en /etc/locale.conf con .UTF-8 detrás, que es lo que lee cada programa."
+
+msgid "Heks GNU/Linux installer"
+msgstr "Instalador de Heks GNU/Linux"
+
+msgid "Heks GNU/Linux ($ask_count/$ask_total)"
+msgstr "Heks GNU/Linux ($ask_count/$ask_total)"
+
 msgid "Tab = move   Enter = take it   Esc = leave"
 msgstr "Tab = moverse   Intro = aceptar   Esc = salir"
+
+msgid ""
+"'$answer' is not a locale.\n"
+"\n"
+"Two lowercase letters, an underscore and two capitals: nl_NL, en_US, de_DE,\n"
+"pt_PT."
+msgstr ""
+"'$answer' no es un locale.\n"
+"\n"
+"Dos letras minúsculas, un guion bajo y dos mayúsculas: nl_NL, en_US, de_DE,\n"
+"pt_PT."
+
+msgid "The keyboard"
+msgstr "El teclado"
+
+msgid "Which layout does this keyboard have?"
+msgstr "¿Qué disposición tiene este teclado?"
+
+msgid ""
+"'$answer' is not a keymap.\n"
+"\n"
+"The list is /usr/share/kbd/keymaps, and a name there is the layout's own:\n"
+"us, fr, de, es, pt-latin1."
+msgstr ""
+"'$answer' no es un mapa de teclado.\n"
+"\n"
+"La lista es /usr/share/kbd/keymaps, y un nombre de ahí es el de la propia disposición:\n"
+"us, fr, de, es, pt-latin1."
+
+msgid "Hostname"
+msgstr "Nombre del host"
+
+msgid "The name this machine answers to: letters, digits, dots and dashes."
+msgstr "El nombre al que responde esta máquina: letras, dígitos, puntos y guiones."
+
+msgid ""
+"'$answer' is not a hostname.\n"
+"\n"
+"Letters, digits, dots and dashes, starting with a letter or a digit:\n"
+"heks-linux, box, workstation.local."
+msgstr ""
+"'$answer' no es un nombre de host.\n"
+"\n"
+"Letras, dígitos, puntos y guiones, empezando por una letra o un dígito:\n"
+"heks-linux, box, workstation.local."
+
+msgid "User"
+msgstr "Usuario"
+
+msgid ""
+"The account the desktop was rendered for: lowercase letters, digits, underscore and dash."
+msgstr "La cuenta para la que se generó el escritorio: letras minúsculas, dígitos, guion bajo y guion."
+
+msgid ""
+"'$answer' is not a user name.\n"
+"\n"
+"Lowercase letters, digits, underscore and dash, starting with a letter or an\n"
+"underscore, at most 32 characters: joe, joe_b, heks-1."
+msgstr ""
+"'$answer' no es un nombre de usuario.\n"
+"\n"
+"Letras minúsculas, dígitos, guion bajo y guion, empezando por una letra o un\n"
+"guion bajo, como mucho 32 caracteres: joe, joe_b, heks-1."
+
+msgid "User password"
+msgstr "Contraseña del usuario"
+
+msgid "Password for $user_name."
+msgstr "Contraseña para $user_name."
+
+msgid "An empty password is not a password."
+msgstr "Una contraseña vacía no es una contraseña."
+
+msgid "The same password again."
+msgstr "La misma contraseña otra vez."
+
+msgid "The two passwords differ."
+msgstr "Las dos contraseñas son distintas."
+
+msgid "Administration"
+msgstr "Administración"
+
+msgid ""
+"Should $user_name administer this machine?\n"
+"\n"
+"Yes is what a desktop's owner wants: sudo runs from the first login, and it asks\n"
+"for $user_name's own password - the one typed a moment ago - every time.\n"
+"\n"
+"No leaves root's password as the only way in.  Either way the account gets the\n"
+"device groups its hardware needs, and either way nothing here is passwordless."
+msgstr ""
+"¿Debe $user_name administrar esta máquina?\n"
+"\n"
+"Sí es lo que quiere el dueño de un escritorio: sudo funciona desde el primer inicio de sesión, y pide\n"
+"la propia contraseña de $user_name - la que escribiste hace un momento - cada vez.\n"
+"\n"
+"No deja la contraseña de root como única forma de entrar.  En los dos casos la cuenta recibe los\n"
+"grupos de dispositivos que necesita su hardware, y en los dos casos nada aquí está sin contraseña."
+
+msgid "Root account"
+msgstr "Cuenta de root"
+
+msgid ""
+"Password for root.  The desktop account administers this machine through sudo; this one is the way back in when that account cannot log in.\n"
+"\n"
+"It is typed here rather than left as the image carries it: void-mklive sets root to the published password voidlinux, which is not a password at all on a machine anybody can reach a console of."
+msgstr ""
+"Contraseña para root.  La cuenta del escritorio administra esta máquina mediante sudo; esta es la forma de volver a entrar cuando esa cuenta no puede iniciar sesión.\n"
+"\n"
+"Se escribe aquí en vez de dejarla como viene en la imagen: void-mklive pone root con la contraseña publicada voidlinux, que no es una contraseña en una máquina cuya consola cualquiera puede alcanzar."
+
+msgid "A few last things"
+msgstr "Unas últimas cosas"
+
+msgid ""
+"What else should the new system be ready with?\n"
+"\n"
+"The first is the cheap one; the three below it pull from the network, and the\n"
+"account's password is asked again by sudo while they run."
+msgstr ""
+"¿Con qué más debe quedar listo el sistema nuevo?\n"
+"\n"
+"La primera es la barata; las tres de debajo tiran de la red, y sudo vuelve a pedir\n"
+"la contraseña de la cuenta mientras se ejecutan."
+
+msgid "Clone the desktop programs into ~/Hacking"
+msgstr "Clonar los programas del escritorio en ~/Hacking"
+
+msgid "Install the workstation package sets (network, a few GB)"
+msgstr "Instalar los conjuntos de paquetes de la estación de trabajo (red, unos GB)"
+
+msgid "Install the desktop applications (browser, files, GIMP, OBS, vault)"
+msgstr "Instalar las aplicaciones del escritorio (navegador, archivos, GIMP, OBS, caja fuerte)"
+
+msgid "Configure the shell and the editor (Emacs, heks-bash, heks-emacs)"
+msgstr "Configurar la shell y el editor (Emacs, heks-bash, heks-emacs)"
+
+msgid "Install the ECA assistant the editor runs (network)"
+msgstr "Instalar el asistente ECA que ejecuta el editor (red)"
+
+msgid "Install the Flatpak applications (Flathub, a few GB)"
+msgstr "Instalar las aplicaciones Flatpak (Flathub, unos GB)"
+
+msgid "Build Emacs master with PGTK (network, about an hour)"
+msgstr "Compilar Emacs master con PGTK (red, alrededor de una hora)"
+
+msgid "The virtual machine"
+msgstr "La máquina virtual"
+
+msgid ""
+"This machine is a $name guest, and this tree knows no package\n"
+"that makes it a better one.\n"
+"\n"
+"The guest tools for this hypervisor are the vendor's own archive rather than a\n"
+"package, so there is nothing here to install.  Everything else about the install\n"
+"is the same."
+msgstr ""
+"Esta máquina es un invitado $name, y este árbol no conoce ningún paquete\n"
+"que lo haga mejor.\n"
+"\n"
+"Las herramientas de invitado para este hipervisor son el archivo del propio fabricante y no un\n"
+"paquete, así que aquí no hay nada que instalar.  Todo lo demás de la instalación\n"
+"es igual."
+
+msgid ""
+"This machine is a $name guest.\n"
+"\n"
+"The guest tools are what makes a guest comfortable: the clipboard and the\n"
+"display size the host is told about, the clock kept in step with it, and a\n"
+"shutdown the host can ask for.  The packages are $packages, installed after the\n"
+"disk is written; without a network they are skipped, and:\n"
+"    maak install-vm-guest\n"
+"installs them later."
+msgstr ""
+"Esta máquina es un invitado $name.\n"
+"\n"
+"Las herramientas de invitado son lo que hace cómodo a un invitado: el portapapeles y el\n"
+"tamaño de pantalla que se le comunica al host, el reloj mantenido a su paso, y un\n"
+"apagado que el host puede pedir.  Los paquetes son $packages, instalados después de\n"
+"escribir el disco; sin red se omiten, y:\n"
+"    maak install-vm-guest\n"
+"los instala después."
+
+msgid "Layout:"
+msgstr "Disposición:"
+
+msgid "Firmware:"
+msgstr "Firmware:"
+
+msgid "Target:"
+msgstr "Destino:"
+
+msgid "Swap file:"
+msgstr "Archivo de intercambio:"
+
+msgid "Hostname:"
+msgstr "Nombre del host:"
+
+msgid "User:"
+msgstr "Usuario:"
+
+msgid "The plan"
+msgstr "El plan"
+
+msgid ""
+"No network here: the install finishes without it, and the stores and the desktop are set up after the first boot, with heks-setup."
+msgstr "Aquí no hay red: la instalación termina sin ella, y los almacenes y el escritorio se configuran después del primer arranque, con heks-setup."
+
+msgid "Guest tools:"
+msgstr "Herramientas de invitado:"
+
+msgid "Install with this plan?"
+msgstr "¿Instalar con este plan?"
+
+msgid "Timezone:"
+msgstr "Zona horaria:"
+
+msgid "Locale:"
+msgstr "Locale:"
+
+msgid "Keyboard:"
+msgstr "Teclado:"
+
+msgid "Admin:"
+msgstr "Admin:"
+
+msgid "Also:"
+msgstr "También:"
+
+msgid "Nothing is formatted and nothing is erased: the partitions are yours."
+msgstr "No se formatea nada y no se borra nada: las particiones son tuyas."
+
+msgid "Everything on %s is destroyed.\\n"
+msgstr "Se destruye todo lo que hay en %s.\\n"
+
+msgid "Write the disk: the plan above is what it gets"
+msgstr "Escribir el disco: el plan de arriba es lo que recibe"
+
+msgid "Change an answer: back to the questions, nothing written yet"
+msgstr "Cambiar una respuesta: volver a las preguntas, todavía no se ha escrito nada"
+
+msgid "Quit: nothing is written"
+msgstr "Salir: no se escribe nada"
+
+msgid "Heks GNU/Linux is installed on $target_label."
+msgstr "Heks GNU/Linux está instalado en $target_label."
+
+msgid ""
+"Remove the medium before starting the machine again: the passphrase is asked once, by the initramfs."
+msgstr "Quita el medio antes de volver a encender la máquina: la frase de paso se pide una vez, desde el initramfs."
+
+msgid ""
+"If the desktop was not set up here: the machine finishes it by itself at the first boot that has a network, and heks-setup $user_name finishes it by hand."
+msgstr "Si el escritorio no se configuró aquí: la máquina lo termina sola en el primer arranque con red, y heks-setup $user_name lo termina a mano."
+
+msgid "The whole install is recorded in $LOG."
+msgstr "Toda la instalación queda registrada en $LOG."
+
+msgid "Power the machine off now?"
+msgstr "¿Apagar la máquina ahora?"

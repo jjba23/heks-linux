@@ -119,7 +119,7 @@ on a shell instead, or you cancelled and want it back:
 | The passphrase    | none - typed twice, 8+ chars | Asked only for the encrypted layout.  It is asked once at boot, by the initramfs. |
 | The swap file     | 4                           | Gibibytes of =/swap= on the root filesystem; =0= is a machine with no swap.  The file is made copy-on-write-free before anything is written into it, and fstab starts it at boot. |
 | The timezone      | =heks-linux-timezone=        | The clock is that name, and it is checked against =/usr/share/zoneinfo= before it is taken: a typo here is a wrong hour on every file the machine writes. |
-| The locale        | =heks-linux-language=        | The language the system speaks, as a locale name (=nl_NL=, =en_US=): it is written to =/etc/locale.conf= as =LANG=, with =.UTF-8= after it. |
+| The locale        | =heks-linux-language=        | The language the system speaks, chosen from the ones the medium carries - =locale -a=, so a name the machine cannot resolve is not a row - and narrowed by typing part of it, the way the clock and the keyboard are picked.  It is written to =/etc/locale.conf= as =LANG=, with =.UTF-8= after it. |
 | The keyboard      | =heks-linux-keyboard-layout= | The console's layout, checked against =/usr/share/kbd/keymaps= and written as =KEYMAP= in =/etc/rc.conf=, which is where Void reads it.  The session's own layout comes from the same answer. |
 | The hostname      | =heks-linux=                 |                                                     |
 | The user          | =heks=                       | The account the desktop was rendered into; it is renamed, not replaced. |
@@ -164,7 +164,7 @@ in.
 
 The medium carries eight catalogues:
 
-| *Language*  | *Locale to type* | *Catalogue*  |
+| *Language*  | *Locale to pick* | *Catalogue*  |
 |-------------+------------------+--------------|
 | German      | =de_DE=          | =po/de.po=   |
 | Spanish     | =es_ES=          | =po/es.po=   |
@@ -174,7 +174,6 @@ The medium carries eight catalogues:
 | Russian     | =ru_RU=          | =po/ru.po=   |
 | Japanese    | =ja_JP=          | =po/ja.po=   |
 | Chinese     | =zh_CN=          | =po/zh.po=   |
-
 The country is not the question: the catalogue is looked up by the language part
 of the locale, so =nl_BE= reads the Dutch one, =pt_BR= the Portuguese one, and
 any other =de_= or =fr_= locale reads German or French.  English is not in the
@@ -183,11 +182,18 @@ so =en_US=, and a language nobody has translated yet, are both English rather
 than an empty screen.  The fallback is per string, so a catalogue that covers
 half a screen is a screen in two languages, not a broken one.
 
-What the eight cover today is the wizard's own screens: the main menu, the
-language and screen questions, =Reboot=, and the message a cancelled install
-leaves.  The long explanation under each question is still English and falls back
-to it line by line, which is what a partial catalogue is for.  Dutch carries the
-desktop's welcome card as well, and that is what a fuller catalogue looks like.
+What the eight cover today is the whole wizard: every question, every menu line,
+the explanation under each question, and every message it draws - the welcome,
+the plan it asks you to confirm, the failure box and the screen that says the
+machine is installed.  They cover the desktop's welcome card, its session menu
+and the capture program's one-liners with the same catalogue, because it is one
+domain: you pick a language once, and both surfaces speak it.
+
+What is not translated is the record the install writes as it runs - =log=,
+=step=, =phase= and =die= - and that is on purpose: the record is what a bug
+report quotes, and it names the commands that ran, which are English anyway.  The
+screens are in the language; =/var/log/heks-install.log= is in English whichever
+one you picked.
 
 Adding a language is a =po= file, and
 [[file:contributing.org::#languages][the contributing page]] says how.

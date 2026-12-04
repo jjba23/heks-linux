@@ -14,8 +14,495 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-msgid "Heks GNU/Linux installer"
-msgstr "Heks GNU/Linux インストーラー"
+msgid "Capture failed"
+msgstr "キャプチャに失敗しました"
+
+msgid "missing: %s"
+msgstr "不足: %s"
+
+msgid "missing: a recorder (wl-screenrec or wf-recorder)"
+msgstr "不足: レコーダー (wl-screenrec または wf-recorder)"
+
+msgid "missing: an annotation editor (satty, swappy or gimp)"
+msgstr "不足: 注釈エディター (satty、swappy または gimp)"
+
+msgid "optional: gifski (ffmpeg encodes the GIF without it)"
+msgstr "任意: gifski (なくても ffmpeg が GIF をエンコードします)"
+
+msgid "every capture tool is installed"
+msgstr "キャプチャ用のツールはすべて入っています"
+
+msgid "install with: maak install-zypper and maak install-nix-packages"
+msgstr "次のように導入します: maak install-zypper と maak install-nix-packages"
+
+msgid "Welcome to the Heks-Linux power user session"
+msgstr "Heks-Linux パワーユーザーセッションへようこそ"
+
+msgid "Enter and explore, for the cosmos of computation is yours to command."
+msgstr "中に入って探してください。計算の宇宙はあなたが操るものです。"
+
+msgid "Start here"
+msgstr "ここから始める"
+
+msgid "The manual, in the order a new machine needs it."
+msgstr "新しいマシンが必要とする順に並んだ手引きです。"
+
+msgid "The manual"
+msgstr "マニュアル"
+
+msgid "Every page, and where to start."
+msgstr "すべてのページと、どこから始めるか。"
+
+msgid "manual"
+msgstr "マニュアル"
+
+msgid "docs"
+msgstr "ドキュメント"
+
+msgid "help"
+msgstr "ヘルプ"
+
+msgid "pages"
+msgstr "ページ"
+
+msgid "Installation, step by step"
+msgstr "インストール、順を追って"
+
+msgid "The requirements, the seven lines and the live medium."
+msgstr "必要条件、7 行のコマンド、ライブメディア。"
+
+msgid "install"
+msgstr "インストール"
+
+msgid "installation"
+msgstr "インストール"
+
+msgid "requirements"
+msgstr "要件"
+
+msgid "medium"
+msgstr "メディア"
+
+msgid "The command deck"
+msgstr "コマンド操作盤"
+
+msgid "Every Maak task, and when to reach for it."
+msgstr "すべての Maak タスクと、それをいつ使うか。"
+
+msgid "maak"
+msgstr "maak"
+
+msgid "tasks"
+msgstr "タスク"
+
+msgid "commands"
+msgstr "コマンド"
+
+msgid "terminal"
+msgstr "端末"
+
+msgid "Keybindings"
+msgstr "キーバインド"
+
+msgid "Every chord this session binds, one page per application."
+msgstr "このセッションが結びつけたすべてのキー割り当てと、アプリケーションごとのページ。"
+
+msgid "keys"
+msgstr "キー"
+
+msgid "chords"
+msgstr "キー割り当て"
+
+msgid "shortcuts"
+msgstr "ショートカット"
+
+msgid "keyboard"
+msgstr "キーボード"
+
+msgid "The desktop"
+msgstr "デスクトップ"
+
+msgid ""
+"Each row runs the thing it names, and the chord beside it does the same."
+msgstr "各行はその名前のものを実行し、隣のキー割り当ても同じことをします。"
+
+msgid "A terminal"
+msgstr "端末"
+
+msgid "A shell on this machine: the tasks, logs and fixes."
+msgstr "このマシン上のシェル: タスク、ログ、修正。"
+
+msgid "shell"
+msgstr "シェル"
+
+msgid "console"
+msgstr "コンソール"
+
+msgid "kitty"
+msgstr "kitty"
+
+msgid "logs"
+msgstr "ログ"
+
+msgid "command line"
+msgstr "コマンドライン"
+
+msgid "The launcher"
+msgstr "ランチャー"
+
+msgid "Applications, windows, files and the clipboard."
+msgstr "アプリケーション、ウィンドウ、ファイル、クリップボード。"
+
+msgid "apps"
+msgstr "アプリ"
+
+msgid "applications"
+msgstr "アプリケーション"
+
+msgid "search"
+msgstr "検索"
+
+msgid "windows"
+msgstr "ウィンドウ"
+
+msgid "files"
+msgstr "ファイル"
+
+msgid "clipboard"
+msgstr "クリップボード"
+
+msgid "Pick a palette"
+msgstr "パレットを選ぶ"
+
+msgid "Repaints the desktop, the bar and Emacs in a second."
+msgstr "デスクトップ、バー、Emacs を 1 秒で塗り替えます。"
+
+msgid "colour"
+msgstr "色"
+
+msgid "color"
+msgstr "色"
+
+msgid "theme"
+msgstr "テーマ"
+
+msgid "themes"
+msgstr "テーマ"
+
+msgid "look"
+msgstr "見た目"
+
+msgid "style"
+msgstr "スタイル"
+
+msgid "Pick a wallpaper"
+msgstr "壁紙を選ぶ"
+
+msgid "The whole collection, with a preview of the choice."
+msgstr "コレクション全体と、選択のプレビュー。"
+
+msgid "wallpaper"
+msgstr "壁紙"
+
+msgid "background"
+msgstr "背景"
+
+msgid "picture"
+msgstr "画像"
+
+msgid "image"
+msgstr "画像"
+
+msgid "skyla"
+msgstr "skyla"
+
+msgid "The displays"
+msgstr "ディスプレイ"
+
+msgid "Arrange the monitors, and keep the layout that works."
+msgstr "モニターを並べ、うまくいった配置を残します。"
+
+msgid "monitors"
+msgstr "モニター"
+
+msgid "screens"
+msgstr "画面"
+
+msgid "display"
+msgstr "ディスプレイ"
+
+msgid "resolution"
+msgstr "解像度"
+
+msgid "vindauga"
+msgstr "vindauga"
+
+msgid "The session menu"
+msgstr "セッションメニュー"
+
+msgid "About this system, the ways in and the ways out."
+msgstr "このシステムについて、入る方法と出る方法。"
+
+msgid "logout"
+msgstr "ログアウト"
+
+msgid "log out"
+msgstr "ログアウト"
+
+msgid "lock"
+msgstr "ロック"
+
+msgid "power"
+msgstr "電源"
+
+msgid "reboot"
+msgstr "再起動"
+
+msgid "shutdown"
+msgstr "シャットダウン"
+
+msgid "suspend"
+msgstr "サスペンド"
+
+msgid "If something is off"
+msgstr "何かおかしいとき"
+
+msgid "Where to look before changing anything."
+msgstr "何かを変える前に見る場所。"
+
+msgid "The quickstart, offline"
+msgstr "クイックスタート、オフライン"
+
+msgid "What the medium prints: install, stores, boot."
+msgstr "メディアが表示する内容: インストール、ストア、起動。"
+
+msgid "quickstart"
+msgstr "クイックスタート"
+
+msgid "offline"
+msgstr "オフライン"
+
+msgid "first boot"
+msgstr "初回起動"
+
+msgid "stores"
+msgstr "ストア"
+
+msgid "setup"
+msgstr "セットアップ"
+
+msgid "When it does not work"
+msgstr "うまく動かないとき"
+
+msgid "The failures that happen, and the page for each."
+msgstr "起こる失敗と、それぞれのページ。"
+
+msgid "broken"
+msgstr "壊れた"
+
+msgid "problem"
+msgstr "問題"
+
+msgid "troubleshooting"
+msgstr "トラブルシューティング"
+
+msgid "error"
+msgstr "エラー"
+
+msgid "Report a bug"
+msgstr "バグを報告する"
+
+msgid "A report with the command you ran is worth ten without it."
+msgstr "実行したコマンドを添えた報告は、添えない報告 10 個分の価値があります。"
+
+msgid "bug"
+msgstr "バグ"
+
+msgid "issue"
+msgstr "課題"
+
+msgid "report"
+msgstr "報告"
+
+msgid "feedback"
+msgstr "フィードバック"
+
+msgid "Welcome to the Heks-Linux session"
+msgstr "Heks-Linux セッションへようこそ"
+
+msgid "Heill is Old Norse for hail, and for being whole."
+msgstr "Heill は古ノルド語で、健やかであれという挨拶と、無傷であることを意味します。"
+
+msgid "Never show this again"
+msgstr "今後この画面を表示しない"
+
+msgid "Let's go"
+msgstr "始めましょう"
+
+msgid "Installing Heks GNU/Linux"
+msgstr "Heks GNU/Linux をインストールしています"
+
+msgid ""
+"Nothing has been written.\n"
+"\n"
+"The disk was not touched, and this machine is still the medium it booted from.\n"
+"Run heks-install again when you are ready."
+msgstr ""
+"何も書き込まれていません。\n"
+"\n"
+"ディスクは触られておらず、このマシンは起動したメディアのままです。\n"
+"準備ができたら heks-install を再実行してください。"
+
+msgid ""
+"The install stopped.\n"
+"\n"
+"$*\n"
+"\n"
+"Nothing after this point ran, and ${target_label:-the disk} may be half written.  The\n"
+"whole record is $LOG: read it, then run heks-install again."
+msgstr "インストールが停止しました。\n\n$*\n\nこの時点以降は何も実行されておらず、${target_label:-the disk} は書きかけの可能性があります。記録の全体は\n$LOG にあります: それを読んでから heks-install を再実行してください。"
+
+msgid ""
+"heks-install partitions a disk and writes another system: run it as root"
+msgstr "heks-install はディスクを区画し、別のシステムを書き込みます: root で実行してください"
+
+msgid "UEFI (recommended)"
+msgstr "UEFI (推奨)"
+
+msgid "Legacy MBR (no EFI firmware)"
+msgstr "レガシー MBR (EFI ファームウェアなし)"
+
+msgid "One disk, encrypted (LUKS2 + BTRFS), everything on it erased"
+msgstr "ディスク 1 台、暗号化 (LUKS2 + BTRFS)、内容はすべて消去"
+
+msgid "One disk, unencrypted (BTRFS), everything on it erased"
+msgstr "ディスク 1 台、暗号化なし (BTRFS)、内容はすべて消去"
+
+msgid "Partitions I have already made - nothing is erased"
+msgstr "自分で作成済みのパーティション - 何も消去しません"
+
+msgid "press enter to continue "
+msgstr "Enter で続行 "
+
+msgid "choice: "
+msgstr "選択: "
+
+msgid "keep which? (tags separated by spaces, empty for the defaults) "
+msgstr "どれを残しますか? (タグを空白で区切る、空なら既定のまま) "
+
+msgid "(empty line keeps it: %s)\\n"
+msgstr "(空行ならそのまま: %s)\\n"
+
+msgid "Wireless"
+msgstr "無線"
+
+msgid "Which network?"
+msgstr "どのネットワークにしますか?"
+
+msgid "A network this list does not show"
+msgstr "この一覧にないネットワーク"
+
+msgid "The network's name (SSID)."
+msgstr "ネットワークの名前 (SSID)。"
+
+msgid "Password for $ssid."
+msgstr "$ssid のパスワード。"
+
+msgid ""
+"Could not join $ssid.\n"
+"\n"
+"Check the password and that the network is in range: the wizard tries again when\n"
+"you pick a network."
+msgstr "$ssid に接続できませんでした。\n\nパスワードと、ネットワークが電波の届く範囲にあるかを確認してください: ネットワークを\n選び直せば、ウィザードはもう一度試します。"
+
+msgid "empty"
+msgstr "空"
+
+msgid "Erase $wanted"
+msgstr "$wanted を消去"
+
+msgid ""
+"$details\n"
+"\n"
+"This ERASES $wanted and everything on it: the partition table, every filesystem and the data in them.  Type ERASE to continue."
+msgstr "$details\n\nこれは $wanted とその上のすべてを消去します: パーティションテーブル、すべてのファイルシステム、そしてその中のデータ。続けるには ERASE と入力してください。"
+
+msgid ""
+"This screen needs ERASE, in capitals.  It was given:\n"
+"\n"
+"    '$answer'\n"
+"\n"
+"Nothing has been written: $wanted still holds everything it held.  Answer this\n"
+"screen with the word, or leave it with Escape - leaving writes nothing."
+msgstr "この画面には大文字の ERASE が必要です。入力されたのは:\n\n    '$answer'\n\n何も書き込まれていません: $wanted はそれまで持っていたものをすべて保っています。この画面には\nERASE という語で答えるか、Escape で離れてください - 離れれば何も書き込まれません。"
+
+msgid "The screens"
+msgstr "画面"
+
+msgid ""
+"How should these screens be drawn?  Nothing here changes what is installed."
+msgstr "これらの画面をどのように描画しますか?  ここでの選択はインストール内容を変えません。"
+
+msgid "Plain text: one line per question, no boxes"
+msgstr "プレーンテキスト: 質問ごとに 1 行、枠なし"
+
+msgid "High contrast: white ink on black"
+msgstr "ハイコントラスト: 黒地に白"
+
+msgid ""
+"Welcome to Heks GNU/Linux.\n"
+"\n"
+"This medium puts the desktop on a disk of your choosing, and it carries\n"
+"everything the install needs: the disk tools, the system it unpacks, and this\n"
+"wizard.  Take your time, there is nothing here that hurries you.\n"
+"\n"
+"This wizard asks for what it cannot know - the layout, the firmware, the disk or\n"
+"the partitions, the network when the machine has none, the disk passphrase and\n"
+"the swap file, the timezone, the language, the keyboard, the host name, the user\n"
+"and its password, whether that account administers the machine, and root's\n"
+"password - and defaults the rest, and then that disk holds one encrypted BTRFS\n"
+"system with this desktop on it.  On a virtual machine it also asks whether to\n"
+"install the guest tools the hypervisor wants.  The screen titles count them for\n"
+"you.\n"
+"\n"
+"The network is the only one you can skip: a cable, or a wireless\n"
+"network and its password, because the steps below that fetch are fetched over\n"
+"it.  That connection travels to the new system, so the machine is online the\n"
+"first time it boots.\n"
+"\n"
+"The disk is ERASED: everything on it goes.\n"
+"The passphrase is asked once, at boot, by the initramfs.\n"
+"The clock and the language are yours, not the medium's.\n"
+"The account is the one the desktop was rendered for, renamed.\n"
+"Root's password is replaced here: the image arrives with void-mklive's published\n"
+"one, which is not a password on a machine you have installed.\n"
+"\n"
+"After the disk is written it installs the two stores the desktop runs on - guix\n"
+"and nix, a few gigabytes - and renders the desktop for your account.  That is the\n"
+"one step the install cannot do offline: with no network the machine still\n"
+"installs and boots, and heks-setup finishes the job when you are online.  With\n"
+"one, it also upgrades the new system to what the repositories carry, so the first\n"
+"boot is not spent downloading what already exists.\n"
+"\n"
+"The medium can also leave the new system ready with the rest of the projects,\n"
+"the package sets, the applications the desktop's keys open and the editor, if you\n"
+"want them - that list comes before anything is written.\n"
+"\n"
+"Moving around: Enter takes an answer, Tab and the arrow keys move between fields,\n"
+"and Escape leaves the question.  Leaving before the last screen writes nothing -\n"
+"the screen says so - and after it the disk is being written and the install stops\n"
+"where it is.  The last screen can take you back to the questions instead, so a\n"
+"host name typed wrong costs one screen rather than the whole wizard.\n"
+"\n"
+"Nothing on this screen needs a mouse, and nothing is hidden: Ctrl+Alt+F2 is a\n"
+"shell on this medium, and the whole record of an install is written to\n"
+"$LOG as it happens.\n"
+"\n"
+"Lost?  Type heks-help in a shell: it opens the quickstart this medium carries."
+msgstr "Heks GNU/Linux へようこそ。\n\nこのメディアは、選んだディスクにデスクトップを入れ、インストールに必要な\nものをすべて携えています: ディスク用のツール、展開するシステム、そしてこの\nウィザードです。ゆっくり進めてください。ここには急がせるものは何もありません。\n\nこのウィザードが尋ねるのは、知りようのないことです - レイアウト、ファームウェア、\nディスクかパーティションか、ネットワークのないマシンではネットワーク、ディスクの\nパスフレーズとスワップファイル、タイムゾーン、言語、キーボード、ホスト名、\nユーザーとそのパスワード、そのアカウントがマシンを管理するかどうか、そして\nroot のパスワード - 残りは既定にし、そうしてそのディスクには、このデスクトップの\n入った暗号化 BTRFS のシステムが 1 つ載ります。仮想マシンでは、ハイパーバイザーが\n求めるゲストツールを入れるかどうかも尋ねます。画面のタイトルがその数を\n示します。\n\nネットワークだけは省略できます: 有線ケーブル、または無線ネットワークと\nそのパスワードです。以下で取得する手順は、その接続の上で取得するからです。\nこの接続は新しいシステムにも引き継がれ、マシンは\n初回起動の時点でオンラインになります。\n\nディスクは消去されます: 上のものはすべて消えます。\nパスフレーズは起動時に initramfs が一度だけ尋ねます。\n時計と言語はあなたのものであって、メディアのものではありません。\nアカウントは、デスクトップが描画された相手のアカウントを改名したものです。\nroot のパスワードもここで置き換えます: イメージには void-mklive が公開している\nパスワードがそのまま入っており、自分で入れたマシンではそれはパスワードになりません。\n\nディスクを書き終えると、デスクトップが動く 2 つのストア - guix と nix、数ギガバイト -\nをインストールし、あなたのアカウント用にデスクトップを描画します。これだけは\nオフラインでできない手順です: ネットワークがなくてもマシンはインストールされ起動し、\nオンラインになったときに heks-setup が仕上げます。ネットワークがあれば、\n新しいシステムをリポジトリにあるものへ更新もするので、初回起動を\n既にあるもののダウンロードに費やさずに済みます。\n\nメディアは、残りのプロジェクト、パッケージ一式、デスクトップのキーで開く\nアプリケーション、エディターも、望むなら新しいシステムに入れておけます -\nその一覧は何かを書き込む前に出ます。\n\n操作: Enter で答えを確定し、Tab と矢印キーで項目の間を移動し、\nEscape で質問を離れます。最後の画面より前に離れれば何も書き込まれません -\n画面にもそう出ます - その後に離れるとディスクは書き込み中で、インストールは\nその場で止まります。最後の画面からは質問へ戻ることもできるので、\nホスト名を打ち間違えても失うのは 1 画面だけで、ウィザード全体ではありません。\n\nこの画面にマウスは要りませんし、隠しているものもありません: Ctrl+Alt+F2 は\nこのメディアのシェルで、インストールの記録の全体は進行と同時に\n$LOG へ書き出されます。\n\n迷ったら? シェルで heks-help と入力してください: このメディアが携えるクイックスタートが開きます。"
+
+msgid "Heks GNU/Linux"
+msgstr "Heks GNU/Linux"
 
 msgid "Install the desktop on this machine, or work from the medium first."
 msgstr "このマシンにデスクトップをインストールするか、まずメディアから作業します。"
@@ -32,31 +519,429 @@ msgstr "ライブメディアのシェル"
 msgid "Reboot"
 msgstr "再起動"
 
+msgid ""
+"A fully manual install.\n"
+"\n"
+"Nothing on this medium does any of this for you - and nothing needs to, because\n"
+"it is a short list of commands.  The installation page of the heks-linux\n"
+"repository has the whole chapter, comments and failure modes included.\n"
+"\n"
+"  1. Partition: cfdisk /dev/sdX draws the disk; fdisk /dev/sdX is the one that\n"
+"     exists on everything.  The wizard's own layout is a 1 GiB EFI System\n"
+"     Partition, a 1 GiB /boot and the rest for /; on an MBR disk the boot flag\n"
+"     goes on the first partition.\n"
+"\n"
+"  2. Filesystems, and a container if you want one:\n"
+"\n"
+"       mkfs.vfat -F32 /dev/sdX1\n"
+"       mkfs.ext4 -L boot /dev/sdX2\n"
+"       mkfs.btrfs -L heks /dev/sdX3     # or mkfs.ext4\n"
+"       cryptsetup luksFormat /dev/sdX3  # only if you want encryption\n"
+"       cryptsetup open /dev/sdX3 cryptroot\n"
+"\n"
+"  3. Mount it and unpack the system this medium carries:\n"
+"\n"
+"       mount /dev/mapper/cryptroot /mnt     # or the partition itself\n"
+"       mkdir -p /mnt/boot && mount /dev/sdX2 /mnt/boot\n"
+"       mkdir -p /mnt/boot/efi && mount /dev/sdX1 /mnt/boot/efi\n"
+"       tar -xpf <payload> -C /mnt\n"
+"\n"
+"  4. Finish it inside the unpacked system: /etc/fstab, /etc/default/grub,\n"
+"     /etc/dracut.conf.d, the hostname, the clock, the account - and then\n"
+"     grub-install, grub-mkconfig and xbps-reconfigure -fa with /proc, /sys and\n"
+"     /dev bound in.\n"
+"\n"
+"heks-help opens the quickstart this medium carries, and the repository's\n"
+"installation page is the long version of the four steps above."
+msgstr "完全に手動でのインストール。\n\nこのメディアはこれらのどれも代わりにやってくれません - その必要もありません。\n短いコマンドの一覧にすぎないからです。heks-linux リポジトリのインストールの\nページに章の全体があり、コメントも失敗のしかたも含まれています。\n\n  1. 区画する: cfdisk /dev/sdX でディスクを描き、fdisk /dev/sdX はどこにでも\n     あるほうです。ウィザード自身のレイアウトは、1 GiB の EFI システム\n     パーティション、1 GiB の /boot、残りが / です。MBR のディスクでは起動\n     フラグを最初のパーティションに付けます。\n\n  2. ファイルシステム、望むならコンテナも:\n\n       mkfs.vfat -F32 /dev/sdX1\n       mkfs.ext4 -L boot /dev/sdX2\n       mkfs.btrfs -L heks /dev/sdX3     # または mkfs.ext4\n       cryptsetup luksFormat /dev/sdX3  # 暗号化する場合のみ\n       cryptsetup open /dev/sdX3 cryptroot\n\n  3. マウントして、このメディアが携えるシステムを展開する:\n\n       mount /dev/mapper/cryptroot /mnt     # またはパーティションそのもの\n       mkdir -p /mnt/boot && mount /dev/sdX2 /mnt/boot\n       mkdir -p /mnt/boot/efi && mount /dev/sdX1 /mnt/boot/efi\n       tar -xpf <payload> -C /mnt\n\n  4. 展開したシステムの中で仕上げる: /etc/fstab、/etc/default/grub、\n     /etc/dracut.conf.d、ホスト名、時計、アカウント - そして\n     grub-install、grub-mkconfig、xbps-reconfigure -fa を、/proc、/sys、\n     /dev をバインドした状態で。\n\nheks-help はこのメディアが携えるクイックスタートを開き、リポジトリの\nインストールのページが、上の 4 つの手順の長い版です。"
+
+msgid "The layout"
+msgstr "レイアウト"
+
+msgid ""
+"What should the installed system look like?  The first two write a partition table of their own and erase everything on the disk you pick; the third mounts partitions you made yourself and writes nothing."
+msgstr "インストールされるシステムはどうなっていればよいですか?  最初の 2 つは独自のパーティションテーブルを書き、選んだディスクのすべてを消去します。3 つ目は自分で作ったパーティションをマウントし、何も書きません。"
+
+msgid "Which partition is /"
+msgstr "/ はどのパーティションですか"
+
+msgid ""
+"The root filesystem: the partition you made for /, already formatted.  Nothing on these screens formats or erases it."
+msgstr "ルートファイルシステム: / 用に作ったパーティションで、すでにフォーマット済みのものです。この画面ではそれをフォーマットも消去もしません。"
+
+msgid "Which partition is /boot"
+msgstr "/boot はどのパーティションですか"
+
+msgid ""
+"The partition that holds the kernel and initramfs: it is mounted at /boot, inside the root you just chose."
+msgstr "カーネルと initramfs を置くパーティションです: いま選んだルートの中の /boot にマウントされます。"
+
+msgid "Which partition is the ESP"
+msgstr "ESP はどのパーティションですか"
+
+msgid "The EFI System Partition: FAT32, and the firmware boots from it."
+msgstr "EFI システムパーティション: FAT32 で、ファームウェアはここから起動します。"
+
+msgid "The swap file"
+msgstr "スワップファイル"
+
+msgid ""
+"The swap file the new system gets, in GiB.  0 is a machine with no swap.\n"
+"\n"
+"It is /swap on the root filesystem and it starts at boot from fstab.  It is not configured for hibernation: resuming from a swap file needs the file's own offset on the kernel command line, and that offset changes the day the file is remade."
+msgstr "新しいシステムが得るスワップファイルの大きさ (GiB)。0 はスワップなしのマシンです。\n\nルートファイルシステム上の /swap で、起動時に fstab から有効になります。ハイバネーション用の設定はしません: スワップファイルからの復帰にはそのファイル自身のオフセットをカーネルのコマンドラインに渡す必要があり、そのオフセットはファイルを作り直した日に変わります。"
+
+msgid ""
+"'$answer' is not a size.\n"
+"\n"
+"Whole gibibytes, as digits: 4 is four, 0 is no swap at all."
+msgstr "'$answer' は大きさではありません。\n\nギビバイト単位の整数を数字で: 4 は 4 GiB、0 はスワップなしです。"
+
+msgid "Firmware"
+msgstr "ファームウェア"
+
+msgid ""
+"This machine booted from $default_mode.  The disk is laid out for the firmware it booted from."
+msgstr "このマシンは $default_mode から起動しました。ディスクは、起動したファームウェアに合わせて区画します。"
+
+msgid "Where should it live?"
+msgstr "どこに入れますか?"
+
+msgid ""
+"The whole disk is used: everything on it is erased.\n"
+"\n"
+"Size, bus, model, table and contents are what the machine reports about each disk."
+msgstr "ディスク全体を使います: 上のものはすべて消去されます。\n\n大きさ、バス、型番、テーブル、内容は、マシンが各ディスクについて報告するものです。"
+
+msgid ""
+"$disk is ${size_gib:-0} GiB.\n"
+"\n"
+"The encrypted BTRFS layout needs at least 8 GiB before there is room for the\n"
+"system, so this disk cannot hold it.  Choose another one."
+msgstr "$disk は ${size_gib:-0} GiB です。\n\n暗号化 BTRFS のレイアウトは、システムの場所ができるまでに最低 8 GiB を\n要するので、このディスクには収まりません。別のディスクを選んでください。"
+
+msgid ""
+"$disk is ${size_gib} GiB.\n"
+"\n"
+"The system fits and little else will: the desktop's own packages are a few\n"
+"gigabytes.  The install is not stopped, it is just going to be a small machine."
+msgstr "$disk は ${size_gib} GiB です。\n\nシステムは収まりますが、ほかはほとんど入りません: デスクトップ自身のパッケージだけで\n数ギガバイトあります。インストールは止めませんが、小さなマシンになるだけです。"
+
+msgid "The internet"
+msgstr "インターネット"
+
+msgid ""
+"This medium carries no NetworkManager, so the wizard cannot bring a network up for you.\n"
+"\n"
+"Everything except the desktop stores installs without one: carry on, or set it up\n"
+"in a shell (ip link, dhcpcd) and the wizard will use it."
+msgstr "このメディアには NetworkManager が入っていないので、ウィザードがネットワークを立ち上げることはできません。\n\nデスクトップのストア以外はネットワークなしでインストールできます: このまま進むか、\nシェルで設定してください (ip link、dhcpcd)。そうすればウィザードがそれを使います。"
+
+msgid ""
+"No wired and no wireless interface on this machine.\n"
+"\n"
+"Everything except the desktop stores installs without a network."
+msgstr "このマシンには有線のインターフェースも無線のインターフェースもありません。\n\nデスクトップのストア以外はネットワークなしでインストールできます。"
+
+msgid ""
+"Everything except the desktop stores installs without a network.  Bring one up first?\n"
+"\n"
+"A wireless network asks for its name and password; a cable only has to be plugged in."
+msgstr "デスクトップのストア以外はネットワークなしでインストールできます。先にネットワークを立ち上げますか?\n\n無線ネットワークなら名前とパスワードを尋ねます。有線ならケーブルを挿すだけです。"
+
+msgid ""
+"The machine is on the network.\n"
+"\n"
+"The stores and the extras will be fetched during the install; the connection\n"
+"travels to the new system as well, so the machine is online when it boots."
+msgstr "マシンはネットワークにつながっています。\n\nストアと追加のものはインストール中に取得します。この接続は新しいシステムにも\n引き継がれるので、起動したときにはマシンはオンラインです。"
+
+msgid ""
+"$choice has no address yet.\n"
+"\n"
+"Check the cable, or pick the interface again - a wireless network is asked for\n"
+"its name and its password.  Carrying on without a network is also an answer:\n"
+"everything except the desktop stores installs offline."
+msgstr "$choice にはまだアドレスがありません。\n\nケーブルを確認するか、インターフェースを選び直してください - 無線ネットワークなら\n名前とパスワードを尋ねます。ネットワークなしで進むのも答えの 1 つです:\nデスクトップのストア以外はオフラインでインストールできます。"
+
+msgid "Encryption"
+msgstr "暗号化"
+
+msgid ""
+"Passphrase for the disk.  It is asked once, at boot, and typed there with a US keyboard: use letters and digits you can find blind."
+msgstr "ディスクのパスフレーズです。起動時に一度だけ尋ねられ、そこでは US キーボードで入力します: 目をつぶっていても見つけられる文字と数字を使ってください。"
+
+msgid "The passphrase is shorter than 8 characters."
+msgstr "パスフレーズが 8 文字より短いです。"
+
+msgid "The same passphrase again."
+msgstr "同じパスフレーズをもう一度。"
+
+msgid "The two passphrases differ."
+msgstr "2 つのパスフレーズが違います。"
+
+msgid "Nothing here matches %s."
+msgstr "ここに %s に一致するものはありません。"
+
+msgid "Type part of a name to narrow the list."
+msgstr "名前の一部を入力すると一覧を絞り込めます。"
+
+msgid "%s (%s matches)"
+msgstr "%s (%s 件一致)"
+
+msgid "Narrow the list"
+msgstr "一覧を絞り込む"
+
+msgid "Type part of a name to narrow the list; an empty one keeps it whole."
+msgstr "名前の一部を入力すると一覧を絞り込めます。空のままなら全体のままです。"
+
+msgid "The clock"
+msgstr "時計"
+
+msgid "Which zone is this machine in?"
+msgstr "このマシンはどのタイムゾーンにありますか?"
+
+msgid ""
+"'$answer' is not a timezone.\n"
+"\n"
+"The list is /usr/share/zoneinfo, and a name there is a continent and a city:\n"
+"Europe/Amsterdam, America/Sao_Paulo, Asia/Tokyo - or UTC for a clock that never\n"
+"moves."
+msgstr "'$answer' はタイムゾーンではありません。\n\n一覧は /usr/share/zoneinfo にあり、そこでの名前は大陸と都市です:\nEurope/Amsterdam、America/Sao_Paulo、Asia/Tokyo - まったく動かない時計なら\nUTC です。"
+
 msgid "The language"
 msgstr "言語"
 
-msgid "The screens"
-msgstr "画面"
-
-msgid "How should these screens be drawn?  Nothing here changes what is installed."
-msgstr "これらの画面をどのように描画しますか?  ここでの選択はインストール内容を変えません。"
-
-msgid "Plain text: one line per question, no boxes"
-msgstr "プレーンテキスト: 質問ごとに 1 行、枠なし"
-
-msgid "High contrast: white ink on black"
-msgstr "ハイコントラスト: 黒地に白"
+msgid "Which language does this machine speak?"
+msgstr "このマシンはどの言語を使いますか?"
 
 msgid ""
-"Nothing has been written.\n"
+"The language the system speaks, as a locale name: a lowercase language, an underscore and a capitalised country.  $locale is what this desktop is built for.\n"
 "\n"
-"The disk was not touched, and this machine is still the medium it booted from.\n"
-"Run heks-install again when you are ready."
-msgstr ""
-"何も書き込まれていません。\n"
-"\n"
-"ディスクは触られておらず、このマシンは起動したメディアのままです。\n"
-"準備ができたら heks-install を再実行してください。"
+"It is written to /etc/locale.conf with .UTF-8 after it, which is what every program reads."
+msgstr "システムが話す言語をロケール名で与えます: 小文字の言語、アンダースコア、大文字で始まる国。このデスクトップは $locale 向けに作られています。\n\n/etc/locale.conf に、後ろへ .UTF-8 を付けて書かれ、それをすべてのプログラムが読みます。"
+
+msgid "Heks GNU/Linux installer"
+msgstr "Heks GNU/Linux インストーラー"
+
+msgid "Heks GNU/Linux ($ask_count/$ask_total)"
+msgstr "Heks GNU/Linux ($ask_count/$ask_total)"
 
 msgid "Tab = move   Enter = take it   Esc = leave"
 msgstr "Tab = 移動   Enter = 決定   Esc = 終了"
+
+msgid ""
+"'$answer' is not a locale.\n"
+"\n"
+"Two lowercase letters, an underscore and two capitals: nl_NL, en_US, de_DE,\n"
+"pt_PT."
+msgstr "'$answer' はロケールではありません。\n\n小文字 2 文字、アンダースコア、大文字 2 文字です: nl_NL、en_US、de_DE、\npt_PT。"
+
+msgid "The keyboard"
+msgstr "キーボード"
+
+msgid "Which layout does this keyboard have?"
+msgstr "このキーボードはどの配列ですか?"
+
+msgid ""
+"'$answer' is not a keymap.\n"
+"\n"
+"The list is /usr/share/kbd/keymaps, and a name there is the layout's own:\n"
+"us, fr, de, es, pt-latin1."
+msgstr "'$answer' はキーマップではありません。\n\n一覧は /usr/share/kbd/keymaps にあり、そこでの名前は配列自身の名前です:\nus、fr、de、es、pt-latin1。"
+
+msgid "Hostname"
+msgstr "ホスト名"
+
+msgid "The name this machine answers to: letters, digits, dots and dashes."
+msgstr "このマシンが名乗る名前です: 英字、数字、ドット、ダッシュ。"
+
+msgid ""
+"'$answer' is not a hostname.\n"
+"\n"
+"Letters, digits, dots and dashes, starting with a letter or a digit:\n"
+"heks-linux, box, workstation.local."
+msgstr "'$answer' はホスト名ではありません。\n\n英字、数字、ドット、ダッシュで、英字か数字から始まるもの:\nheks-linux、box、workstation.local。"
+
+msgid "User"
+msgstr "ユーザー"
+
+msgid ""
+"The account the desktop was rendered for: lowercase letters, digits, underscore and dash."
+msgstr "デスクトップが描画された相手のアカウントです: 小文字、数字、アンダースコア、ダッシュ。"
+
+msgid ""
+"'$answer' is not a user name.\n"
+"\n"
+"Lowercase letters, digits, underscore and dash, starting with a letter or an\n"
+"underscore, at most 32 characters: joe, joe_b, heks-1."
+msgstr "'$answer' はユーザー名ではありません。\n\n小文字、数字、アンダースコア、ダッシュで、英字かアンダースコアから始まり、\n最大 32 文字: joe、joe_b、heks-1。"
+
+msgid "User password"
+msgstr "ユーザーのパスワード"
+
+msgid "Password for $user_name."
+msgstr "$user_name のパスワード。"
+
+msgid "An empty password is not a password."
+msgstr "空のパスワードはパスワードではありません。"
+
+msgid "The same password again."
+msgstr "同じパスワードをもう一度。"
+
+msgid "The two passwords differ."
+msgstr "2 つのパスワードが違います。"
+
+msgid "Administration"
+msgstr "管理者権限"
+
+msgid ""
+"Should $user_name administer this machine?\n"
+"\n"
+"Yes is what a desktop's owner wants: sudo runs from the first login, and it asks\n"
+"for $user_name's own password - the one typed a moment ago - every time.\n"
+"\n"
+"No leaves root's password as the only way in.  Either way the account gets the\n"
+"device groups its hardware needs, and either way nothing here is passwordless."
+msgstr "$user_name にこのマシンを管理させますか?\n\nデスクトップの持ち主が望むのは「はい」です: 最初のログインから sudo が使え、そのたびに\n$user_name 自身のパスワード - さきほど入力したもの - を尋ねます。\n\n「いいえ」なら、入る手段は root のパスワードだけになります。どちらでもアカウントは\nハードウェアに必要なデバイスグループに入り、どちらでもここがパスワードなしになることはありません。"
+
+msgid "Root account"
+msgstr "root アカウント"
+
+msgid ""
+"Password for root.  The desktop account administers this machine through sudo; this one is the way back in when that account cannot log in.\n"
+"\n"
+"It is typed here rather than left as the image carries it: void-mklive sets root to the published password voidlinux, which is not a password at all on a machine anybody can reach a console of."
+msgstr "root のパスワード。デスクトップのアカウントは sudo でこのマシンを管理します。こちらは、そのアカウントでログインできないときに入り直すための手段です。\n\nイメージが持っているままにせず、ここで入力します: void-mklive は root を公開されたパスワード voidlinux に設定しており、コンソールに誰でも届くマシンではそれはパスワードになりません。"
+
+msgid "A few last things"
+msgstr "最後にいくつか"
+
+msgid ""
+"What else should the new system be ready with?\n"
+"\n"
+"The first is the cheap one; the three below it pull from the network, and the\n"
+"account's password is asked again by sudo while they run."
+msgstr "新しいシステムには、ほかに何を用意しておきますか?\n\n最初の 1 つは手軽なものです。その下の 3 つはネットワークから取得し、実行中に sudo が\nアカウントのパスワードをもう一度尋ねます。"
+
+msgid "Clone the desktop programs into ~/Hacking"
+msgstr "デスクトップのプログラムを ~/Hacking に複製する"
+
+msgid "Install the workstation package sets (network, a few GB)"
+msgstr "ワークステーションのパッケージ一式を入れる (ネットワーク、数 GB)"
+
+msgid "Install the desktop applications (browser, files, GIMP, OBS, vault)"
+msgstr "デスクトップのアプリケーションを入れる (ブラウザー、ファイル、GIMP、OBS、保管庫)"
+
+msgid "Configure the shell and the editor (Emacs, heks-bash, heks-emacs)"
+msgstr "シェルとエディターを設定する (Emacs、heks-bash、heks-emacs)"
+
+msgid "Install the ECA assistant the editor runs (network)"
+msgstr "エディターが動かす ECA アシスタントを入れる (ネットワーク)"
+
+msgid "Install the Flatpak applications (Flathub, a few GB)"
+msgstr "Flatpak のアプリケーションを入れる (Flathub、数 GB)"
+
+msgid "Build Emacs master with PGTK (network, about an hour)"
+msgstr "PGTK 付きの Emacs master をビルドする (ネットワーク、1 時間ほど)"
+
+msgid "The virtual machine"
+msgstr "仮想マシン"
+
+msgid ""
+"This machine is a $name guest, and this tree knows no package\n"
+"that makes it a better one.\n"
+"\n"
+"The guest tools for this hypervisor are the vendor's own archive rather than a\n"
+"package, so there is nothing here to install.  Everything else about the install\n"
+"is the same."
+msgstr "このマシンは $name のゲストで、このツリーにはそれをより良くする\nパッケージはありません。\n\nこのハイパーバイザーのゲストツールはパッケージではなく、ベンダー自身の\nアーカイブなので、ここに入れるものはありません。インストールのほかの点は\nすべて同じです。"
+
+msgid ""
+"This machine is a $name guest.\n"
+"\n"
+"The guest tools are what makes a guest comfortable: the clipboard and the\n"
+"display size the host is told about, the clock kept in step with it, and a\n"
+"shutdown the host can ask for.  The packages are $packages, installed after the\n"
+"disk is written; without a network they are skipped, and:\n"
+"    maak install-vm-guest\n"
+"installs them later."
+msgstr "このマシンは $name のゲストです。\n\nゲストを快適にするのがゲストツールです: クリップボード、ホストに伝える\n画面の大きさ、ホストに合わせて進む時計、そしてホストから頼める\nシャットダウン。パッケージは $packages で、ディスクを書き終えてから\nインストールします。ネットワークがなければ飛ばされ、あとで:\n    maak install-vm-guest\nでインストールできます。"
+
+msgid "Layout:"
+msgstr "レイアウト:"
+
+msgid "Firmware:"
+msgstr "ファームウェア:"
+
+msgid "Target:"
+msgstr "対象:"
+
+msgid "Swap file:"
+msgstr "スワップファイル:"
+
+msgid "Hostname:"
+msgstr "ホスト名:"
+
+msgid "User:"
+msgstr "ユーザー:"
+
+msgid "The plan"
+msgstr "計画"
+
+msgid ""
+"No network here: the install finishes without it, and the stores and the desktop are set up after the first boot, with heks-setup."
+msgstr "ここにはネットワークがありません: インストールはネットワークなしで終わり、ストアとデスクトップは初回起動後に heks-setup で設定します。"
+
+msgid "Guest tools:"
+msgstr "ゲストツール:"
+
+msgid "Install with this plan?"
+msgstr "この計画でインストールしますか?"
+
+msgid "Timezone:"
+msgstr "タイムゾーン:"
+
+msgid "Locale:"
+msgstr "ロケール:"
+
+msgid "Keyboard:"
+msgstr "キーボード:"
+
+msgid "Admin:"
+msgstr "管理者:"
+
+msgid "Also:"
+msgstr "追加:"
+
+msgid "Nothing is formatted and nothing is erased: the partitions are yours."
+msgstr "フォーマットも消去もしません: パーティションはあなたのものです。"
+
+msgid "Everything on %s is destroyed.\\n"
+msgstr "%s の上のものはすべて破壊されます。\\n"
+
+msgid "Write the disk: the plan above is what it gets"
+msgstr "ディスクを書き込む: 上の計画のとおりになります"
+
+msgid "Change an answer: back to the questions, nothing written yet"
+msgstr "答えを変える: 質問に戻る、まだ何も書き込まれていない"
+
+msgid "Quit: nothing is written"
+msgstr "終了: 何も書き込まれない"
+
+msgid "Heks GNU/Linux is installed on $target_label."
+msgstr "Heks GNU/Linux は $target_label にインストールされました。"
+
+msgid ""
+"Remove the medium before starting the machine again: the passphrase is asked once, by the initramfs."
+msgstr "マシンを再び起動する前にメディアを抜いてください: パスフレーズは initramfs が一度だけ尋ねます。"
+
+msgid ""
+"If the desktop was not set up here: the machine finishes it by itself at the first boot that has a network, and heks-setup $user_name finishes it by hand."
+msgstr "ここでデスクトップが設定されなかった場合: ネットワークのある最初の起動でマシンが自分で仕上げ、heks-setup $user_name で手で仕上げることもできます。"
+
+msgid "The whole install is recorded in $LOG."
+msgstr "インストールの記録はすべて $LOG にあります。"
+
+msgid "Power the machine off now?"
+msgstr "電源を切りますか?"

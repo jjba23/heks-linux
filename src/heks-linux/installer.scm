@@ -652,7 +652,7 @@ A tag becomes the argument @code{has_extra} asks about, so it is written without
 quotes and the label - a sentence, so it can hold spaces - in single quotes."
   (string-join
    (map (lambda (extra)
-          (format #f "~a '~a' ~a"
+          (format #f "~a $\"~a\" ~a"
                   (assq-ref extra 'key)
                   (assq-ref extra 'label)
                   (if (assq-ref extra 'default?) "on" "off")))
@@ -750,7 +750,7 @@ ui_msg() {
             --hline \"$keys_hint\" --msgbox \"$1\" 0 0
     else
         printf '\\n%s\\n\\n' \"$1\"
-        read -r -p 'press enter to continue ' _ || true
+        read -r -p $\"press enter to continue \" _ || true
     fi
 }
 
@@ -794,7 +794,7 @@ ui_menu() {
             shift 2
             printf '  %s) %s\\n' \"$tag\" \"$label\" >&2
         done
-        read -r -p 'choice: ' choice || return 1
+        read -r -p $\"choice: \" choice || return 1
         printf '%s\\n' \"$choice\"
     fi
 }
@@ -818,7 +818,7 @@ ui_checklist() {
                 defaults=\"$defaults $tag\"
             fi
         done
-        read -r -p 'keep which? (tags separated by spaces, empty for the defaults) ' chosen >&2 \\
+        read -r -p $\"keep which? (tags separated by spaces, empty for the defaults) \" chosen >&2 \\
             || return 1
         printf '%s\\n' \"${chosen:-$defaults}\"
     fi
@@ -836,7 +836,7 @@ ui_input() {
         # default, and it says so: a plain screen has no button to read that from.
         printf '\\n%s\\n' \"$1\" >&2
         printf '\\n%s\\n' \"$2\" >&2
-        printf '(empty line keeps it: %s)\\n' \"$3\" >&2
+        printf $\"(empty line keeps it: %s)\\n\" \"$3\" >&2
         read -r -p '> ' answer || return 1
         printf '%s\\n' \"${answer:-$3}\"
     fi
@@ -958,19 +958,19 @@ join_wifi() {
 $(wifi_networks \"$device\")
 EOF
     if [ ${#items[@]} -gt 0 ]; then
-        ssid=\"$(ui_menu 'Wireless' 'Which network?' \"${items[@]}\" \\
-            other 'A network this list does not show')\" || return 1
+        ssid=\"$(ui_menu $\"Wireless\" $\"Which network?\" \"${items[@]}\" \\
+            other $\"A network this list does not show\")\" || return 1
         [ \"$ssid\" = other ] && ssid=''
     fi
     if [ -z \"$ssid\" ]; then
-        ssid=\"$(ui_input 'Wireless' \"The network's name (SSID).\" '')\" \\
+        ssid=\"$(ui_input $\"Wireless\" $\"The network's name (SSID).\" '')\" \\
             || return 1
         [ -n \"$ssid\" ] || return 1
     fi
     if nmcli device wifi connect \"$ssid\" ifname \"$device\" >/dev/null 2>&1; then
         return 0
     fi
-    password=\"$(ui_password 'Wireless' \"Password for $ssid.\")\" || return 1
+    password=\"$(ui_password $\"Wireless\" $\"Password for $ssid.\")\" || return 1
     # shortcut: nmcli takes the pre-shared key as an argument, so it is in `ps'
     # for the second the join takes.  This medium has one account, and the
     # profile NetworkManager writes is 0600 in both systems; a booted machine
@@ -981,7 +981,7 @@ EOF
         return 0
     fi
     password=''
-    ui_msg \"Could not join $ssid.
+    ui_msg $\"Could not join $ssid.
 
 Check the password and that the network is in range: the wizard tries again when
 you pick a network.\"
@@ -1057,7 +1057,10 @@ disk_details() {
     [ -z \"$bus\" ] || printf '  %s' \"$bus\"
     [ -z \"$model\" ] || printf '  %s' \"$model\"
     [ -z \"$table\" ] || printf '  %s' \"$table\"
-    printf '  %s\\n' \"${contents:-empty}\"
+    # A disk that holds nothing gets a word for it rather than an empty column:
+    # the row says what the disk is, and `empty' is prose like the rest of it.
+    [ -n \"$contents\" ] || contents=$\"empty\"
+    printf '  %s\\n' \"$contents\"
 }
 
 # Is this partition one the medium itself is using?  A partition of the disk the
@@ -1100,8 +1103,8 @@ type_confirm() {
     # somebody meant to use.
     details=\"$(disk_details \"$disk\")\"
     while :; do
-        answer=\"$(ui_input \"Erase $wanted\" \\
-            \"$details
+        answer=\"$(ui_input $\"Erase $wanted\" \\
+            $\"$details
 
 This ERASES $wanted and everything on it: the partition table, every filesystem and the data in them.  Type ERASE to continue.\" \"\")\" || cancel
         if [ \"$answer\" = ERASE ]; then
@@ -1111,7 +1114,7 @@ This ERASES $wanted and everything on it: the partition table, every filesystem 
         # back is the answer it was given, and a person who typed the word into
         # the wrong window deserves to see what arrived.
         log \"the confirmation was answered '$answer': nothing is written, asking again\"
-        ui_msg \"This screen needs ERASE, in capitals.  It was given:
+        ui_msg $\"This screen needs ERASE, in capitals.  It was given:
 
     '$answer'
 
@@ -1229,7 +1232,7 @@ ask_accessibility() {
 }
 
 ask_welcome() {
-    ui_msg \"Welcome to Heks GNU/Linux.
+    ui_msg $\"Welcome to Heks GNU/Linux.
 
 This medium puts the desktop on a disk of your choosing, and it carries
 everything the install needs: the disk tools, the system it unpacks, and this
@@ -1301,7 +1304,7 @@ main_menu() {
 # because the alternative is a person guessing, and the guide is named because
 # those commands have a page with the escape hatches in it.
 manual_guide() {
-    ui_msg \"A fully manual install.
+    ui_msg $\"A fully manual install.
 
 Nothing on this medium does any of this for you - and nothing needs to, because
 it is a short list of commands.  The installation page of the heks-linux
@@ -1338,12 +1341,12 @@ installation page is the long version of the four steps above.\"
 
 ask_layout() {
     local choice
-    screen 'The layout'
+    screen $\"The layout\"
     # The items are written into this script rather than built from a variable:
     # a label is a sentence, and a menu handed \"$items\" splits it at every
     # space - the one thing the menus in here must never do.
     choice=\"$(ui_menu \"$screen_title\" \\
-        'What should the installed system look like?  The first two write a partition table of their own and erase everything on the disk you pick; the third mounts partitions you made yourself and writes nothing.' \\
+        $\"What should the installed system look like?  The first two write a partition table of their own and erase everything on the disk you pick; the third mounts partitions you made yourself and writes nothing.\" \\
         <layout_items>)\" || cancel
     layout=\"$choice\"
     # Every run asks exactly one of \"the disk\" and \"the partitions\": the count
@@ -1379,22 +1382,23 @@ EOF
     if [ ${#items[@]} -eq 0 ]; then
         die 'no formatted partition to install on: lay the disk out in a shell first (cfdisk, fdisk, mkfs)'
     fi
-    screen 'Which partition is /'
+    screen $\"Which partition is /\"
     answer=\"$(ui_menu \"$screen_title\" \\
-        'The root filesystem: the partition you made for /, already formatted.  Nothing on these screens formats or erases it.' \\
+        $\"The root filesystem: the partition you made for /, already formatted.  Nothing on these screens formats or erases it.\" \\
         \"${items[@]}\")\" || cancel
     root_part=\"$answer\"
-    screen 'Which partition is /boot'
-    answer=\"$(ui_menu \"$screen_title\" \\
-        \"The partition that holds the kernel and initramfs: it is mounted at /boot, inside the root you just chose.
-
-       $(partition_details \"$root_part\")\" \\
+    screen $\"Which partition is /boot\"
+    # The root a moment ago, named by its own details: the screen is where a
+    # person notices they picked the 40 GiB disk and not the 1 TiB one.
+    answer=\"$(ui_menu \"$screen_title\" \"$(printf '%s\\n\\n%s' \\
+        $\"The partition that holds the kernel and initramfs: it is mounted at /boot, inside the root you just chose.\" \\
+        \"$(partition_details \"$root_part\")\")\" \\
         \"${items[@]}\")\" || cancel
     boot_part=\"$answer\"
     if [ \"$mode\" = uefi ]; then
-        screen 'Which partition is the ESP'
+        screen $\"Which partition is the ESP\"
         answer=\"$(ui_menu \"$screen_title\" \\
-            'The EFI System Partition: FAT32, and the firmware boots from it.' \\
+            $\"The EFI System Partition: FAT32, and the firmware boots from it.\" \\
             \"${items[@]}\")\" || cancel
         esp_part=\"$answer\"
     fi
@@ -1414,10 +1418,10 @@ EOF
 # answer: a machine with memory to spare does not need one.
 ask_swap() {
     local answer
-    screen 'The swap file'
+    screen $\"The swap file\"
     while :; do
         answer=\"$(ui_input \"$screen_title\" \\
-            \"The swap file the new system gets, in GiB.  0 is a machine with no swap.
+            $\"The swap file the new system gets, in GiB.  0 is a machine with no swap.
 
 It is /swap on the root filesystem and it starts at boot from fstab.  It is not configured for hibernation: resuming from a swap file needs the file's own offset on the kernel command line, and that offset changes the day the file is remade.\" \"$swap\")\" \\
             || cancel
@@ -1426,7 +1430,7 @@ It is /swap on the root filesystem and it starts at boot from fstab.  It is not 
             log \"the swap file: ${swap} GiB\"
             return 0
         fi
-        ui_msg \"\\\"$answer\\\" is not a size.
+        ui_msg $\"'$answer' is not a size.
 
 Whole gibibytes, as digits: 4 is four, 0 is no swap at all.\"
     done
@@ -1434,9 +1438,9 @@ Whole gibibytes, as digits: 4 is four, 0 is no swap at all.\"
 
 ask_mode() {
     local choice
-    screen 'Firmware'
+    screen $\"Firmware\"
     choice=\"$(ui_menu \"$screen_title\" \\
-        \"This machine booted from $default_mode.  The disk is laid out for the firmware it booted from.\" \\
+        $\"This machine booted from $default_mode.  The disk is laid out for the firmware it booted from.\" \\
         \"$default_mode\" \"$(mode_label \"$default_mode\")\" \\
         \"$other_mode\" \"$(mode_label \"$other_mode\")\")\" || cancel
     mode=\"$choice\"
@@ -1469,26 +1473,26 @@ EOF
     # room for the system before there is room for anything of yours.  Asking
     # again costs one screen; finding out two minutes into the copy costs the
     # installer and the disk.
-    screen 'Where should it live?'
+    screen $\"Where should it live?\"
     while :; do
         # No SC2086: the array is what keeps one disk's description one argument.
         choice=\"$(ui_menu \"$screen_title\" \\
-            'The whole disk is used: everything on it is erased.
+            $\"The whole disk is used: everything on it is erased.
 
-Size, bus, model, table and contents are what the machine reports about each disk.' \\
+Size, bus, model, table and contents are what the machine reports about each disk.\" \\
             \"${items[@]}\")\" || cancel
         disk=\"/dev/$choice\"
         [ -b \"$disk\" ] || die \"$disk is not a block device\"
         size_gib=\"$(lsblk -dbno SIZE \"$disk\" 2>/dev/null | awk '{ printf \"%d\", $1 / 1073741824 }')\"
         if [ \"${size_gib:-0}\" -lt 8 ]; then
-            ui_msg \"$disk is ${size_gib:-0} GiB.
+            ui_msg $\"$disk is ${size_gib:-0} GiB.
 
 The encrypted BTRFS layout needs at least 8 GiB before there is room for the
 system, so this disk cannot hold it.  Choose another one.\"
             continue
         fi
         if [ \"${size_gib:-0}\" -lt 20 ]; then
-            ui_msg \"$disk is ${size_gib} GiB.
+            ui_msg $\"$disk is ${size_gib} GiB.
 
 The system fits and little else will: the desktop's own packages are a few
 gigabytes.  The install is not stopped, it is just going to be a small machine.\"
@@ -1507,16 +1511,16 @@ ask_network() {
     local device type choice
     # Counted before the questions it may not ask: a machine that is already
     # online skips this screen, and the ones after it still know where they are.
-    screen 'The internet'
+    screen $\"The internet\"
     if network_ready; then
         log 'the machine is already on the network'
         return 0
     fi
     if ! command -v nmcli >/dev/null 2>&1; then
-        ui_msg 'This medium carries no NetworkManager, so the wizard cannot bring a network up for you.
+        ui_msg $\"This medium carries no NetworkManager, so the wizard cannot bring a network up for you.
 
 Everything except the desktop stores installs without one: carry on, or set it up
-in a shell (ip link, dhcpcd) and the wizard will use it.'
+in a shell (ip link, dhcpcd) and the wizard will use it.\"
         return 0
     fi
     while read -r device type; do
@@ -1526,16 +1530,16 @@ in a shell (ip link, dhcpcd) and the wizard will use it.'
 $(net_interfaces)
 EOF
     if [ ${#items[@]} -eq 0 ]; then
-        ui_msg 'No wired and no wireless interface on this machine.
+        ui_msg $\"No wired and no wireless interface on this machine.
 
-Everything except the desktop stores installs without a network.'
+Everything except the desktop stores installs without a network.\"
         return 0
     fi
     while :; do
         choice=\"$(ui_menu \"$screen_title\" \\
-            'Everything except the desktop stores installs without a network.  Bring one up first?
+            $\"Everything except the desktop stores installs without a network.  Bring one up first?
 
-A wireless network asks for its name and password; a cable only has to be plugged in.' \\
+A wireless network asks for its name and password; a cable only has to be plugged in.\" \\
             \"${items[@]}\" skip 'Carry on without a network')\" || choice=skip
         [ \"$choice\" = skip ] && return 0
         case \"$(interface_type \"$choice\")\" in
@@ -1548,13 +1552,13 @@ A wireless network asks for its name and password; a cable only has to be plugge
         esac
         if wait_for_network; then
             log \"the network is up on $choice\"
-            ui_msg \"The machine is on the network.
+            ui_msg $\"The machine is on the network.
 
 The stores and the extras will be fetched during the install; the connection
 travels to the new system as well, so the machine is online when it boots.\"
             return 0
         fi
-        ui_msg \"$choice has no address yet.
+        ui_msg $\"$choice has no address yet.
 
 Check the cable, or pick the interface again - a wireless network is asked for
 its name and its password.  Carrying on without a network is also an answer:
@@ -1564,19 +1568,19 @@ everything except the desktop stores installs offline.\"
 
 ask_passphrase() {
     local first second
-    screen 'Encryption'
+    screen $\"Encryption\"
     while :; do
         first=\"$(ui_password \"$screen_title\" \\
-            'Passphrase for the disk.  It is asked once, at boot, and typed there with a US keyboard: use letters and digits you can find blind.')\" \\
+            $\"Passphrase for the disk.  It is asked once, at boot, and typed there with a US keyboard: use letters and digits you can find blind.\")\" \\
             || cancel
         if [ \"${#first}\" -lt 8 ]; then
-            ui_msg 'The passphrase is shorter than 8 characters.'
+            ui_msg $\"The passphrase is shorter than 8 characters.\"
             continue
         fi
-        second=\"$(ui_password 'Encryption' 'The same passphrase again.')\" \\
+        second=\"$(ui_password $\"Encryption\" $\"The same passphrase again.\")\" \\
             || cancel
         [ \"$first\" = \"$second\" ] && break
-        ui_msg 'The two passphrases differ.'
+        ui_msg $\"The two passphrases differ.\"
     done
     passphrase=\"$first\"
     # A file only its owner can read, and never a command line.
@@ -1594,12 +1598,13 @@ ask_passphrase() {
 # have no language, and neither says a word until it boots.  The shape check
 # comes first because the answer becomes a link target inside the new system.
 # --- picking from a list ------------------------------------------------------
-# The two answers that are chosen rather than typed: the zone the clock keeps and
-# the layout the keyboard has.  Both come from a list the machine already
-# carries - /usr/share/zoneinfo/zone.tab and /usr/share/kbd/keymaps - and both
-# are asked as a filter and then a menu, because four hundred zones read as a
-# list of four hundred is a question nobody answers well.  The answer is the same
-# string a typed one used to be, so nothing downstream knows the difference.
+# The three answers that are chosen rather than typed: the zone the clock keeps,
+# the language the system speaks and the layout the keyboard has.  All come from
+# a list the machine already carries - /usr/share/zoneinfo/zone.tab,
+# `locale -a' and /usr/share/kbd/keymaps - and all are asked as a filter and then
+# a menu, because four hundred zones read as a list of four hundred is a question
+# nobody answers well.  The answer is the same string a typed one used to be, so
+# nothing downstream knows the difference.
 #
 # shortcut: the filter is a substring match and the menu is capped by nothing:
 # a medium whose kbd carries a thousand maps is a menu somebody narrows first.
@@ -1611,6 +1616,22 @@ timezone_candidates() {
     # coordinates, the zone name and the city.  Sorting it is what makes the
     # menu an order a person can read rather than the order a publisher wrote.
     awk -F'\\t' '!/^#/ && NF >= 3 { print $3 }' /usr/share/zoneinfo/zone.tab \
+        | sort -u
+}
+
+# locale_candidates: every language the machine can speak, as ll_CC, one per
+# line - the form the answer is checked as and the form locale.conf gets.
+locale_candidates() {
+    # `locale -a' is the machine's own list and not a copy of one somebody has to
+    # maintain: glibc-locales puts the prebuilt set in the archive and glibc
+    # prints it, each name with its codeset after a dot.  Only the UTF-8 ones are
+    # offered, because what is written to locale.conf is `$locale.UTF-8': a locale
+    # without that variant is a language no program on the installed machine can
+    # resolve.  The shape filter is the check the answer is given, so a name the
+    # screen would refuse is never a row the menu offers.
+    locale -a 2>/dev/null \
+        | sed -n 's/\\.utf8$//p; s/\\.UTF-8$//p' \
+        | grep -E '^[a-z][a-z]_[A-Z][A-Z]$' \
         | sort -u
 }
 
@@ -1626,7 +1647,8 @@ keymap_candidates() {
 # Prints the choice, or fails when the person leaves.  The filter narrows what
 # the menu shows, an empty filter shows everything, and a filter that matches
 # exactly one thing is the answer without a second question.  `search' is the
-# menu's first row: it is not a candidate, and no zone or keymap is named it.
+# menu's first row: it is not a candidate, and no zone, language or keymap is
+# named it.
 pick_from_list() {
     local title=\"$1\" prompt=\"$2\" filter=\"$3\" default=\"$4\"
     shift 4
@@ -1637,7 +1659,7 @@ pick_from_list() {
         rows=\"$(printf '%s\n' \"$matches\" | grep -c . || true)\"
         case \"$rows\" in
             0)
-                ui_msg \"$(printf 'Nothing here matches %s.' \"$filter\")\" || return 1
+                ui_msg \"$(printf $\"Nothing here matches %s.\" \"$filter\")\" || return 1
                 filter=\"$(ui_input \"$title\" \\
                     $\"Type part of a name to narrow the list.\" \"$default\")\" || return 1
                 ;;
@@ -1653,7 +1675,7 @@ pick_from_list() {
                     rows_args+=(\"$choice\" \"$choice\")
                 done
                 choice=\"$(ui_menu \"$title\" \
-                    \"$(printf '%s (%s matches)' \"$prompt\" \"$rows\")\" \
+                    \"$(printf $\"%s (%s matches)\" \"$prompt\" \"$rows\")\" \
                     search $\"Narrow the list\" \"${rows_args[@]}\")\" || return 1
                 case \"$choice\" in
                     search)
@@ -1677,7 +1699,7 @@ pick_from_list() {
 # list is the database's, so an answer that is in it is an answer that works.
 ask_timezone() {
     local answer
-    screen 'The clock'
+    screen $\"The clock\"
     if [ -r /usr/share/zoneinfo/zone.tab ]; then
         answer=\"$(pick_from_list \"$screen_title\" \
             $\"Which zone is this machine in?\" \"\" \"$timezone\" \
@@ -1697,7 +1719,7 @@ A wrong answer is a wrong hour, not a broken machine.\" \"$timezone\")\" || canc
             log \"the clock: $timezone\"
             return 0
         fi
-        ui_msg \"\"$answer\" is not a timezone.
+        ui_msg $\"'$answer' is not a timezone.
 
 The list is /usr/share/zoneinfo, and a name there is a continent and a city:
 Europe/Amsterdam, America/Sao_Paulo, Asia/Tokyo - or UTC for a clock that never
@@ -1713,12 +1735,20 @@ moves.\"
 ask_locale() {
     local answer
     screen $\"The language\"
-    while :; do
+    if [ -n \"$(locale_candidates | head -n 1)\" ]; then
+        answer=\"$(pick_from_list \"$screen_title\" \\
+            $\"Which language does this machine speak?\" \"\" \"$locale\" \\
+            $(locale_candidates))\" || cancel
+    else
+        # A medium whose glibc carries nothing but C has no list to offer, and
+        # the question is the one this used to be.
         answer=\"$(ui_input \"$screen_title\" \\
-            \"The language the system speaks, as a locale name: a lowercase language, an underscore and a capitalised country.  $locale is what this desktop is built for.
+            $\"The language the system speaks, as a locale name: a lowercase language, an underscore and a capitalised country.  $locale is what this desktop is built for.
 
 It is written to /etc/locale.conf with .UTF-8 after it, which is what every program reads.\" \"$locale\")\" \\
             || cancel
+    fi
+    while :; do
         if printf '%s' \"$answer\" | grep -Eq '^[a-z][a-z]_[A-Z][A-Z]$'; then
             locale=\"$answer\"
             log \"the language: $locale\"
@@ -1732,7 +1762,7 @@ It is written to /etc/locale.conf with .UTF-8 after it, which is what every prog
             keys_hint=$\"Tab = move   Enter = take it   Esc = leave\"
             return 0
         fi
-        ui_msg \"\\\"$answer\\\" is not a locale.
+        ui_msg $\"'$answer' is not a locale.
 
 Two lowercase letters, an underscore and two capitals: nl_NL, en_US, de_DE,
 pt_PT.\"
@@ -1758,7 +1788,7 @@ keymap_exists() {
 
 ask_keymap() {
     local answer
-    screen 'The keyboard'
+    screen $\"The keyboard\"
     if [ -d /usr/share/kbd/keymaps ] && [ -n \"$(keymap_candidates | head -n 1)\" ]; then
         answer=\"$(pick_from_list \"$screen_title\" \
             $\"Which layout does this keyboard have?\" \"\" \"$keymap\" \
@@ -1778,7 +1808,7 @@ ask_keymap() {
             log \"the keyboard: $keymap\"
             return 0
         fi
-        ui_msg \"\"$answer\" is not a keymap.
+        ui_msg $\"'$answer' is not a keymap.
 
 The list is /usr/share/kbd/keymaps, and a name there is the layout's own:
 us, fr, de, es, pt-latin1.\"
@@ -1789,10 +1819,10 @@ us, fr, de, es, pt-latin1.\"
 
 ask_identity() {
     local first second answer
-    screen 'Hostname'
+    screen $\"Hostname\"
     while :; do
         answer=\"$(ui_input \"$screen_title\" \\
-            'The name this machine answers to: letters, digits, dots and dashes.' \"$hostname\")\" \\
+            $\"The name this machine answers to: letters, digits, dots and dashes.\" \"$hostname\")\" \\
             || cancel
         # The hostname becomes /etc/hostname, the settings the desktop render
         # reads, and a line in the resolver's file: a shape it cannot have is a
@@ -1802,14 +1832,14 @@ ask_identity() {
             hostname=\"$answer\"
             break
         fi
-        ui_msg \"\\\"$answer\\\" is not a hostname.
+        ui_msg $\"'$answer' is not a hostname.
 
 Letters, digits, dots and dashes, starting with a letter or a digit:
 heks-linux, box, workstation.local.\"
     done
     while :; do
-        answer=\"$(ui_input 'User' \\
-            'The account the desktop was rendered for: lowercase letters, digits, underscore and dash.' \"$placeholder_user\")\" \\
+        answer=\"$(ui_input $\"User\" \\
+            $\"The account the desktop was rendered for: lowercase letters, digits, underscore and dash.\" \"$placeholder_user\")\" \\
             || cancel
         # The account name is a path, a command line and the owner of the
         # settings the render reads; the shape is the one useradd accepts.
@@ -1818,22 +1848,22 @@ heks-linux, box, workstation.local.\"
             user_name=\"$answer\"
             break
         fi
-        ui_msg \"\\\"$answer\\\" is not a user name.
+        ui_msg $\"'$answer' is not a user name.
 
 Lowercase letters, digits, underscore and dash, starting with a letter or an
 underscore, at most 32 characters: joe, joe_b, heks-1.\"
     done
     while :; do
-        first=\"$(ui_password 'User password' \"Password for $user_name.\")\" \\
+        first=\"$(ui_password $\"User password\" $\"Password for $user_name.\")\" \\
             || cancel
         if [ -z \"$first\" ]; then
-            ui_msg 'An empty password is not a password.'
+            ui_msg $\"An empty password is not a password.\"
             continue
         fi
-        second=\"$(ui_password 'User password' 'The same password again.')\" \\
+        second=\"$(ui_password $\"User password\" $\"The same password again.\")\" \\
             || cancel
         [ \"$first\" = \"$second\" ] && break
-        ui_msg 'The two passwords differ.'
+        ui_msg $\"The two passwords differ.\"
     done
     userpass=\"$first\"
     home=\"/home/$user_name\"
@@ -1848,9 +1878,9 @@ underscore, at most 32 characters: joe, joe_b, heks-1.\"
 # asks is a machine anybody at the keyboard can change.
 ask_admin() {
     local choice
-    screen 'Administration'
+    screen $\"Administration\"
     choice=\"$(ui_menu \"$screen_title\" \\
-        \"Should $user_name administer this machine?
+        $\"Should $user_name administer this machine?
 
 Yes is what a desktop's owner wants: sudo runs from the first login, and it asks
 for $user_name's own password - the one typed a moment ago - every time.
@@ -1870,21 +1900,21 @@ device groups its hardware needs, and either way nothing here is passwordless.\"
 # installer replaces it with one only this machine knows.
 ask_rootpass() {
     local first second
-    screen 'Root account'
+    screen $\"Root account\"
     while :; do
         first=\"$(ui_password \"$screen_title\" \\
-            'Password for root.  The desktop account administers this machine through sudo; this one is the way back in when that account cannot log in.
+            $\"Password for root.  The desktop account administers this machine through sudo; this one is the way back in when that account cannot log in.
 
-It is typed here rather than left as the image carries it: void-mklive sets root to the published password voidlinux, which is not a password at all on a machine anybody can reach a console of.')\" \\
+It is typed here rather than left as the image carries it: void-mklive sets root to the published password voidlinux, which is not a password at all on a machine anybody can reach a console of.\")\" \\
             || cancel
         if [ -z \"$first\" ]; then
-            ui_msg 'An empty password is not a password.'
+            ui_msg $\"An empty password is not a password.\"
             continue
         fi
-        second=\"$(ui_password 'Root account' 'The same password again.')\" \\
+        second=\"$(ui_password $\"Root account\" $\"The same password again.\")\" \\
             || cancel
         [ \"$first\" = \"$second\" ] && break
-        ui_msg 'The two passwords differ.'
+        ui_msg $\"The two passwords differ.\"
     done
     rootpass=\"$first\"
 }
@@ -1892,9 +1922,9 @@ It is typed here rather than left as the image carries it: void-mklive sets root
 # The extras are one screen: space toggles, Enter accepts, and the defaults are
 # the ones the next phase can do without pulling a gigabyte.
 ask_extras() {
-    screen 'A few last things'
+    screen $\"A few last things\"
     extras=\"$(ui_checklist \"$screen_title\" \\
-        \"What else should the new system be ready with?
+        $\"What else should the new system be ready with?
 
 The first is the cheap one; the three below it pull from the network, and the
 account's password is asked again by sudo while they run.\" \\
@@ -1909,13 +1939,13 @@ account's password is asked again by sudo while they run.\" \\
 # the stores the checklist above waits for.
 ask_guest() {
     local kind name packages choice
-    screen 'The virtual machine'
+    screen $\"The virtual machine\"
     kind=\"$(detect_virtual_machine)\"
     [ -n \"$kind\" ] || return 0
     name=\"$(virtual_machine_name \"$kind\")\"
     packages=\"$(virtual_machine_packages \"$kind\")\"
     if [ -z \"$packages\" ]; then
-        ui_msg \"This machine is a $name guest, and this tree knows no package
+        ui_msg $\"This machine is a $name guest, and this tree knows no package
 that makes it a better one.
 
 The guest tools for this hypervisor are the vendor's own archive rather than a
@@ -1924,7 +1954,7 @@ is the same.\"
         return 0
     fi
     choice=\"$(ui_menu \"$screen_title\" \\
-        \"This machine is a $name guest.
+        $\"This machine is a $name guest.
 
 The guest tools are what makes a guest comfortable: the clipboard and the
 display size the host is told about, the clock kept in step with it, and a
@@ -1938,22 +1968,12 @@ installs them later.\" \\
     log \"this machine is a $name guest: guest tools $guest\"
 }
 
-ask_summary() {
-    local network_note='' target_line guest_line choice
-    screen 'The plan'
-    if ! network_ready; then
-        network_note='
-No network here: the install finishes without it, and the stores and the desktop
-are set up after the first boot, with heks-setup.'
-    fi
-    # The guest tools are on the summary only when there is a hypervisor to want
-    # them: a line saying \"not a virtual machine\" on a laptop is a line that
-    # makes a person wonder what they answered.
-    guest_line=''
-    if [ \"$guest\" = yes ]; then
-        guest_line=\"
-Guest tools: $(virtual_machine_name \"$(detect_virtual_machine)\")\"
-    fi
+# The plan, as the last two screens show it: one label and the value it names per
+# line.  It is built rather than written into the prompt, so a translator gets
+# the words and the script keeps the substitutions - a translated block with a
+# command substitution in the middle of it is a translator editing the script.
+plan_block() {
+    local target_line
     # The target, named the way the menu named it: a disk with everything the
     # machine reports about it - this is the screen where noticing that it is the
     # wrong disk still costs nothing - or the partitions a person chose.
@@ -1961,28 +1981,48 @@ Guest tools: $(virtual_machine_name \"$(detect_virtual_machine)\")\"
     if [ \"$layout\" != existing ]; then
         target_line=\"$(disk_details \"$disk\")\"
     fi
-    choice=\"$(ui_menu \"$screen_title\" \"Install with this plan?
+    printf '%-13s %s\\n' $\"Layout:\" \"$(layout_label \"$layout\")\"
+    printf '%-13s %s\\n' $\"Firmware:\" \"$mode\"
+    printf '%-13s %s\\n' $\"Target:\" \"$target_line\"
+    printf '%-13s %s\\n' $\"Swap file:\" \"${swap} GiB\"
+    printf '%-13s %s\\n' $\"Hostname:\" \"$hostname\"
+    printf '%-13s %s\\n' $\"User:\" \"$user_name\"
+}
 
-Layout:      $(layout_label \"$layout\")
-Firmware:    $mode
-Target:      $target_line
-Swap file:   ${swap} GiB
-Hostname:    $hostname
-Timezone:    $timezone
-Locale:      $locale
-Keyboard:    $keymap
-User:        $user_name
-Admin:       $admin
-Also:        ${extras:-nothing else}$guest_line$network_note
-
-$(if [ \"$layout\" = existing ]; then
-    printf 'Nothing is formatted and nothing is erased: the partitions are yours.'
-else
-    printf 'Everything on %s is destroyed.' \"$disk\"
-fi)\" \\
-        install 'Write the disk: the plan above is what it gets' \\
-        change 'Change an answer: back to the questions, nothing written yet' \\
-        quit 'Quit: nothing is written')\" || cancel
+ask_summary() {
+    local network_note='' guest_line choice
+    screen $\"The plan\"
+    # The one caveat a plan can carry: without a network the stores and the
+    # desktop are the first boot's job, not this screen's.
+    if ! network_ready; then
+        network_note=\"$(printf '%s\\n' $\"No network here: the install finishes without it, and the stores and the desktop are set up after the first boot, with heks-setup.\")\"
+    fi
+    # The guest tools are on the summary only when there is a hypervisor to want
+    # them: a line saying \"not a virtual machine\" on a laptop is a line that
+    # makes a person wonder what they answered.
+    guest_line=''
+    if [ \"$guest\" = yes ]; then
+        guest_line=\"$(printf '%-13s %s\\n' $\"Guest tools:\" \"$(virtual_machine_name \"$(detect_virtual_machine)\")\")\"
+    fi
+    choice=\"$(ui_menu \"$screen_title\" \"$(
+        printf '%s\\n\\n' $\"Install with this plan?\"
+        plan_block
+        printf '%-13s %s\\n' $\"Timezone:\" \"$timezone\"
+        printf '%-13s %s\\n' $\"Locale:\" \"$locale\"
+        printf '%-13s %s\\n' $\"Keyboard:\" \"$keymap\"
+        printf '%-13s %s\\n' $\"Admin:\" \"$admin\"
+        printf '%-13s %s\\n' $\"Also:\" \"${extras:-nothing else}\"
+        [ -z \"$guest_line\" ] || printf '%s' \"$guest_line\"
+        if [ \"$layout\" = existing ]; then
+            printf '%s\\n' $\"Nothing is formatted and nothing is erased: the partitions are yours.\"
+        else
+            printf $\"Everything on %s is destroyed.\\n\" \"$disk\"
+        fi
+        [ -z \"$network_note\" ] || printf '\\n%s\\n' \"$network_note\"
+    )\" \\
+        install $\"Write the disk: the plan above is what it gets\" \\
+        change $\"Change an answer: back to the questions, nothing written yet\" \\
+        quit $\"Quit: nothing is written\")\" || cancel
     case \"$choice\" in
         install) return 0 ;;
         change) log 'the plan was not confirmed: the questions are asked again'
@@ -2874,23 +2914,15 @@ for tree in run dev sys proc; do
 done
 # The console coming back after the last box reads as a failure; the next step is
 # the power-off (and the medium out), so the last screen is a question.
-if ui_yesno \"Heks GNU/Linux is installed on $target_label.
-
-Layout:      $(layout_label \"$layout\")
-Firmware:    $mode
-Target:      $(partition_summary)
-Swap file:   ${swap} GiB
-Hostname:    $hostname
-User:        $user_name
-Also:        ${extras:-nothing else}
-
-Remove the medium before starting the machine again: the passphrase is asked
-once, by the initramfs.
-If the desktop was not set up here: the machine finishes it by itself at the
-first boot that has a network, and heks-setup $user_name finishes it by hand.
-The whole install is recorded in $LOG.
-
-Power the machine off now?\"; then
+if ui_yesno \"$(
+    printf '%s\\n\\n' $\"Heks GNU/Linux is installed on $target_label.\"
+    plan_block
+    printf '%-13s %s\\n' $\"Also:\" \"${extras:-nothing else}\"
+    printf '\\n%s\\n' $\"Remove the medium before starting the machine again: the passphrase is asked once, by the initramfs.\"
+    printf '%s\\n' $\"If the desktop was not set up here: the machine finishes it by itself at the first boot that has a network, and heks-setup $user_name finishes it by hand.\"
+    printf '%s\\n' $\"The whole install is recorded in $LOG.\"
+    printf '\\n%s\\n' $\"Power the machine off now?\"
+)\"; then
     poweroff || log 'the machine did not power off: shut it down from the console'
 fi
 }
@@ -3044,7 +3076,7 @@ the layout names it prints are the plan's, not a sentence that says
                 (cons 'layout_items
                       (string-join
                        (map (lambda (layout)
-                              (format #f "~a '~a'" layout
+                              (format #f "~a $\"~a\"" layout
                                       (installer-layout-label layout)))
                             (installer-layouts))
                        " "))
@@ -3170,7 +3202,7 @@ start_log_window() {
     if [ \"$ui\" != dialog ]; then
         return 0
     fi
-    dialog --begin 3 1 --title 'Installing Heks GNU/Linux' \\
+    dialog --begin 3 1 --title $\"Installing Heks GNU/Linux\" \\
         --tailboxbg \"$LOG\" 0 0 &
     log_window=$!
     console_log=0
@@ -3269,7 +3301,7 @@ die() {
         fi
     fi
     if command -v ui_msg >/dev/null 2>&1; then
-        ui_msg \"The install stopped.
+        ui_msg $\"The install stopped.
 
 $*
 
@@ -3285,7 +3317,7 @@ placeholder_user=~a
 payload=~a
 
 if [ \"$(id -un)\" != root ]; then
-    echo 'heks-install partitions a disk and writes another system: run it as root' >&2
+    echo $\"heks-install partitions a disk and writes another system: run it as root\" >&2
     exit 1
 fi
 
@@ -3323,8 +3355,8 @@ fi
 
 mode_label() {
     case \"$1\" in
-        uefi) printf 'UEFI (recommended)\\n' ;;
-        mbr) printf 'Legacy MBR (no EFI firmware)\\n' ;;
+        uefi) printf '%s\\n' $\"UEFI (recommended)\" ;;
+        mbr) printf '%s\\n' $\"Legacy MBR (no EFI firmware)\" ;;
         *) printf '%s\\n' \"$1\" ;;
     esac
 }
@@ -3334,9 +3366,9 @@ mode_label() {
 # at every space - and the summary and the last screen call this.
 layout_label() {
     case \"$1\" in
-        luks-btrfs) printf 'One disk, encrypted (LUKS2 + BTRFS), everything on it erased\\n' ;;
-        btrfs) printf 'One disk, unencrypted (BTRFS), everything on it erased\\n' ;;
-        existing) printf 'Partitions I have already made - nothing is erased\\n' ;;
+        luks-btrfs) printf '%s\\n' $\"One disk, encrypted (LUKS2 + BTRFS), everything on it erased\" ;;
+        btrfs) printf '%s\\n' $\"One disk, unencrypted (BTRFS), everything on it erased\" ;;
+        existing) printf '%s\\n' $\"Partitions I have already made - nothing is erased\" ;;
         *) printf '%s\\n' \"$1\" ;;
     esac
 }

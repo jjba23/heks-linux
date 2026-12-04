@@ -33,7 +33,9 @@
   #:use-module (heks-linux user-settings)
   #:use-module (heks-linux virtual-machine)
   #:use-module (ice-9 format)
+  #:use-module (ice-9 ftw)
   #:use-module (ice-9 popen)
+  #:use-module (ice-9 regex)
   #:use-module (ice-9 textual-ports)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-13)
@@ -66,6 +68,142 @@
   "Return how many lines of @var{text} contain @var{needle}."
   (count (lambda (line) (contains? line needle))
          (string-split text #\newline)))
+
+(define (shell-function name)
+  "Return the shell function @var{name} of the rendered script, or @code{#f}.
+
+The script is prose and shell in one string, so a question about one function
+reads that function rather than the two thousand lines around it: another
+question may open with the same words."
+  (let* ((text (script))
+         (start (string-contains text (string-append "\n" name "() {"))))
+    (and start
+      (let ((end (string-contains text "\n}\n" start)))
+        (and end (substring text start (+ end 3)))))))
+
+;; --- the catalogues ---------------------------------------------------------
+;;
+;; The wizard's prose and the desktop's are two surfaces of one domain: `$"..."`
+;; in the shell the installer renders, and `G_` in the modules the session
+;; renders.  `po/heks-linux.pot` is the list of both, and a po is a language's
+;; answer to it.  These read those files the way gettext writes them.
+
+(define (read-text path)
+  "Return the whole of @var{path} as one string."
+  (call-with-input-file path get-string-all))
+
+(define (po-unescape text)
+  "Return @var{text}, a po string's body, with its escapes resolved."
+  (let loop ((chars (string->list text)) (out '()))
+    (cond [(null? chars) (list->string (reverse out))]
+          [(and (char=? (car chars) #\\) (pair? (cdr chars)))
+           (loop (cddr chars)
+                 (cons (case (cadr chars)
+                         [(#\n) #\newline]
+                         [(#\t) #\tab]
+                         [else (cadr chars)])
+                       out))]
+          [else (loop (cdr chars) (cons (car chars) out))])))
+
+(define (po-entries path)
+  "Return the @code{(msgid . msgstr)} pairs of the po or pot at @var{path}."
+  (let loop ((lines (string-split (read-text path) #\newline))
+             (msgid #f) (msgstr '()) (field 'id) (out '()))
+    (define (body line prefix)
+      (po-unescape (substring line (string-length prefix)
+                              (1- (string-length line)))))
+    (define (finish)
+      (if msgid (cons (cons msgid (string-concatenate (reverse msgstr))) out) out))
+    (cond
+      [(null? lines) (reverse (finish))]
+      [(or (string-null? (car lines)) (string-prefix? "#" (car lines)))
+       (loop (cdr lines) msgid msgstr field out)]
+      [(string-prefix? "msgid \"" (car lines))
+       (loop (cdr lines) (body (car lines) "msgid \"") '() 'id (finish))]
+      [(string-prefix? "msgstr \"" (car lines))
+       (loop (cdr lines) msgid (list (body (car lines) "msgstr \"")) 'str out)]
+      [(string-prefix? "\"" (car lines))
+       (let ((piece (body (car lines) "\"")))
+         (if (eq? field 'id)
+           (loop (cdr lines) (string-append msgid piece) msgstr field out)
+           (loop (cdr lines) msgid (cons piece msgstr) field out)))]
+      [else (loop (cdr lines) msgid msgstr field out)])))
+
+(define (po-msgids path)
+  "Return the msgids the po or pot at @var{path} names, in its own order."
+  (map car (po-entries path)))
+
+(define (pot-msgids)
+  "Return every msgid the catalogue template names."
+  (po-msgids "po/heks-linux.pot"))
+
+(define (comment-line? text start)
+  "Return @code{#t} when the line @var{start} sits on opens with @code{#}."
+  (let* ((line-start (or (string-rindex text #\newline 0 start) -1))
+         (lead (string-trim (substring text (1+ line-start) start)
+                            char-whitespace?)))
+    (string-prefix? "#" lead)))
+
+(define (wizard-msgids)
+  "Return every string the wizard draws, as its script writes it.
+
+bash hands gettext the text between the quotes as written, so a `\\n' in the
+literal stays two characters and a real newline stays one.  A hit inside a shell
+comment is not a screen and the template is not expected to carry it."
+  (let* ((text (script))
+         (pattern (make-regexp "[$]\"([^\"]*)\""))
+         (hits (list-matches pattern text)))
+    (delete-duplicates
+     (filter-map (lambda (match)
+                   (and (not (comment-line? text (match:start match)))
+                     (match:substring match 1)))
+                 hits)
+     string=?)))
+
+(define (source-files)
+  "Return every Scheme file under @file{src/heks-linux}."
+  (define (walk dir)
+    (append-map (lambda (name)
+                  (let ((path (format #f "~a/~a" dir name)))
+                    (cond [(file-is-directory? path) (walk path)]
+                          [(string-suffix? ".scm" path) (list path)]
+                          [else '()])))
+                (scandir dir
+                         (lambda (name) (not (member name '("." "..")))))))
+  (walk "src/heks-linux"))
+
+(define (desktop-msgids)
+  "Return every string the desktop translates with @code{G_}, in source order."
+  (delete-duplicates
+   (append-map (lambda (file)
+                 (filter-map (lambda (match) (match:substring match 1))
+                             (list-matches (make-regexp "\\(G_ \"([^\"\\\\]*)\"\\)")
+                                           (read-text file))))
+               (source-files))
+   string=?))
+
+(define (untranslated path)
+  "Return the msgids the po at @var{path} leaves without a translation."
+  (map car (filter (lambda (entry) (string-null? (string-trim (cdr entry))))
+                   (po-entries path))))
+
+(define (placeholders text)
+  "Return the placeholders of @var{text}, sorted: what a translation must keep."
+  (sort (map match:substring
+             (list-matches (make-regexp "\\$\\{[^}]*\\}|\\$[A-Za-z_][A-Za-z0-9_]*|%[a-zA-Z]|\\\\n")
+                           text))
+        string<?))
+
+(define (placeholder-mismatches path)
+  "Return the entries of the po at @var{path} whose placeholders moved."
+  (filter-map (lambda (entry)
+                (let ((want (placeholders (car entry)))
+                      (got (placeholders (cdr entry))))
+                  (and (not (string-null? (string-trim (cdr entry))))
+                    (not (equal? want got))
+                    (format #f "~a: ~a -> ~a" (car entry)
+                            (string-join want " ") (string-join got " ")))))
+              (po-entries path)))
 
 (define (mkpart-lines mode)
   "Return the @code{parted} lines that create a partition of @var{mode}'s disk."
@@ -611,12 +749,32 @@ mounted, against where the ESP inside it was, against where GRUB ran."
         (assert-true (contains? script "target/etc/locale.conf")
           #:name "The language is written where the system reads it")))
 
-    (test "The Clock And The Keyboard Are Chosen From What The Machine Has"
+    (test "The Language Is Chosen From The Ones The Machine Carries"
+      ;; A locale name typed by hand is a typo the installed machine carries
+      ;; until it boots, and it says nothing when it does.  The list is the
+      ;; machine's own - glibc-locales puts the prebuilt set in the archive and
+      ;; `locale -a' prints it - and only the UTF-8 names are offered, because
+      ;; what is written to locale.conf is `$locale.UTF-8'.
+      (assert-true (contains? (shell-function "locale_candidates") "locale -a")
+        #:name "The list is the locales the machine carries, not a copy of one")
+      (assert-true (contains? (shell-function "locale_candidates")
+                              "s/\\.utf8$//p")
+        #:name "The UTF-8 names are offered with the codeset dropped")
+      (assert-true (contains? (shell-function "locale_candidates")
+                              "grep -E '^[a-z][a-z]_[A-Z][A-Z]$'")
+        #:name "What is offered is the ll_CC the answer is checked as")
+      (assert-true (contains? (shell-function "ask_locale") "pick_from_list")
+        #:name "The language is picked the way the clock and the keyboard are")
+      (assert-true (contains? (shell-function "ask_locale")
+                              "if [ -n \"$(locale_candidates | head -n 1)\" ]; then")
+        #:name "A medium with no locales still asks the question"))
+
+    (test "The Clock, The Language And The Keyboard Are Chosen From What The Machine Has"
       ;; Four hundred zones read as a list of four hundred is a question nobody
       ;; answers well, and a typed zone is a typo the machine carries until it
-      ;; boots.  Both answers are a filter and then a menu, and the list is the
-      ;; database's own: zone.tab's third column, and the names kbd's files
-      ;; carry.
+      ;; boots.  All three answers are a filter and then a menu, and the list is
+      ;; the machine's own: zone.tab's third column, `locale -a', and the names
+      ;; kbd's files carry.
       (let* ((script (script)))
         (assert-true (contains? script
                                 (format #f "awk -F'\\t' '!/^#/ && NF >= 3 { print $3 }' ~a"
@@ -626,7 +784,7 @@ mounted, against where the ESP inside it was, against where GRUB ran."
                                 "find /usr/share/kbd/keymaps -name '*.map*'")
           #:name "And the layouts are the files kbd carries")
         (assert-true (contains? script "pick_from_list")
-          #:name "Both questions are answered by one picker")
+          #:name "All three questions are answered by one picker")
         (assert-true (contains? script "grep -iF -- \"$filter\"")
           #:name "The filter narrows the list by substring, ignoring case")
         (assert-true (contains? script "search $\"Narrow the list\"")
@@ -690,6 +848,56 @@ ask_identity")))
       (assert-true (contains? (script)
                               "grep -Eq '^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$'")
         #:name "The answer has to look like a zone name first"))))
+
+(define (catalogue-suite)
+  (suite "The catalogues"
+    (test "Every String The Wizard Draws Is In The Template"
+      ;; A `$"..."' is a msgid: bash looks it up in the project's catalogue and
+      ;; draws the English it was given when nothing answers.  A screen written
+      ;; without one is a screen no catalogue can reach, so the template has to
+      ;; name every one of them.
+      (let* ((literals (wizard-msgids))
+             (named (pot-msgids)))
+        (assert-true (>= (length literals) 100)
+          #:name "The wizard draws every one of its screens through gettext")
+        (assert-equal #:expect '()
+          #:got (remove (lambda (literal) (member literal named)) literals)
+          #:name "And the template names each string it draws")))
+
+    (test "Every Desktop String The Tree Writes Is In The Template"
+      ;; The other surface: the welcome card, the session menu and the capture
+      ;; program translate with `G_' when they are rendered.  The template is the
+      ;; one list of both, so a string whose wording changed is a string whose
+      ;; translation was lost - which is what the template being out of date
+      ;; looked like.
+      (let* ((written (desktop-msgids))
+             (named (pot-msgids)))
+        (assert-true (>= (length written) 50)
+          #:name "The tree has prose of its own to translate")
+        (assert-equal #:expect '()
+          #:got (remove (lambda (msgid) (member msgid named)) written)
+          #:name "And the template names each of those strings too")))
+
+    (test "Every Msgid Is Translated In All Eight Catalogues"
+      ;; Eight catalogues travel with the medium.  A msgid one of them leaves
+      ;; empty is a screen that falls back to English in that language, which is
+      ;; how a wizard ends up half translated.
+      (assert-equal #:expect '()
+        #:got (append-map (lambda (language)
+                            (untranslated (format #f "po/~a.po" language)))
+                          (image-locales))
+        #:name "No catalogue leaves a string untranslated"))
+
+    (test "No Translation Moves A Variable, A Format Or A Newline"
+      ;; The wizard's prose carries `$var', `%s' and `\\n': a translation that
+      ;; drops one draws the wrong sentence, and a `printf' whose format lost its
+      ;; placeholder eats the argument it was given.
+      (assert-equal #:expect '()
+        #:got (append-map (lambda (language)
+                            (placeholder-mismatches
+                             (format #f "po/~a.po" language)))
+                          (image-locales))
+        #:name "Each translation keeps the placeholders its msgid has"))))
 
 (define (keymap-suite)
   (suite "The keymap"
@@ -1790,11 +1998,11 @@ printf 'guest=[%s]\\n' \"${guest:-}\"~%"
       ;; The last screen used to be yes or no, and \"no\" was the end: a hostname
       ;; typed wrong meant answering every question again from the reset medium.
       (let ((wizard (script)))
-        (assert-true (contains? wizard "install 'Write the disk")
+        (assert-true (contains? wizard "install $\"Write the disk")
           #:name "The plan offers to write the disk")
-        (assert-true (contains? wizard "change 'Change an answer")
+        (assert-true (contains? wizard "change $\"Change an answer")
           #:name "To go back to the questions")
-        (assert-true (contains? wizard "quit 'Quit")
+        (assert-true (contains? wizard "quit $\"Quit")
           #:name "Or to leave with nothing written")
         (assert-true (contains? wizard "if ask_summary; then")
           #:name "And the answers are asked again when it is changed")))
@@ -2097,6 +2305,7 @@ die 'line 42: mkfs.btrfs -L heks /dev/mapper/cryptroot'"
   (run-the-installs!)
   (veritas-run (boot-suite) (mount-suite) (layout-suite) (localization-suite)
     (keymap-suite)
+    (catalogue-suite)
     (safety-suite)
     (finish-suite)
     (disk-suite) (extras-suite) (guest-suite) (offline-suite) (network-suite)
