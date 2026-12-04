@@ -611,6 +611,36 @@ mounted, against where the ESP inside it was, against where GRUB ran."
         (assert-true (contains? script "target/etc/locale.conf")
           #:name "The language is written where the system reads it")))
 
+    (test "The Clock And The Keyboard Are Chosen From What The Machine Has"
+      ;; Four hundred zones read as a list of four hundred is a question nobody
+      ;; answers well, and a typed zone is a typo the machine carries until it
+      ;; boots.  Both answers are a filter and then a menu, and the list is the
+      ;; database's own: zone.tab's third column, and the names kbd's files
+      ;; carry.
+      (let* ((script (script)))
+        (assert-true (contains? script
+                                (format #f "awk -F'\\t' '!/^#/ && NF >= 3 { print $3 }' ~a"
+                                        "/usr/share/zoneinfo/zone.tab"))
+          #:name "The zones are the table's own list, not a copy somebody maintains")
+        (assert-true (contains? script
+                                "find /usr/share/kbd/keymaps -name '*.map*'")
+          #:name "And the layouts are the files kbd carries")
+        (assert-true (contains? script "pick_from_list")
+          #:name "Both questions are answered by one picker")
+        (assert-true (contains? script "grep -iF -- \"$filter\"")
+          #:name "The filter narrows the list by substring, ignoring case")
+        (assert-true (contains? script "search $\"Narrow the list\"")
+          #:name "And the menu's first row is how the list is narrowed again")
+        ;; A filter that matches one thing is the answer: the list did the
+        ;; picking, and a second screen would be a question already answered.
+        (assert-true (contains? script "1)")
+          #:name "A single match is taken without a second screen")
+        ;; A medium without the table has no list to offer, and the question is
+        ;; the one this used to be rather than a menu of nothing.
+        (assert-true (contains? script
+                                "if [ -r /usr/share/zoneinfo/zone.tab ]; then")
+          #:name "A medium with no zone table still asks the question")))
+
     (test "The Machine's Answers Are Asked Before The Disk Is Written"
       ;; After the encryption, before the account: the disk's answers first, then
       ;; the machine's - clock, language, keyboard - then the person's.

@@ -1593,28 +1593,122 @@ ask_passphrase() {
 # name - because a typo here is a machine whose clock is wrong and whose programs
 # have no language, and neither says a word until it boots.  The shape check
 # comes first because the answer becomes a link target inside the new system.
+# --- picking from a list ------------------------------------------------------
+# The two answers that are chosen rather than typed: the zone the clock keeps and
+# the layout the keyboard has.  Both come from a list the machine already
+# carries - /usr/share/zoneinfo/zone.tab and /usr/share/kbd/keymaps - and both
+# are asked as a filter and then a menu, because four hundred zones read as a
+# list of four hundred is a question nobody answers well.  The answer is the same
+# string a typed one used to be, so nothing downstream knows the difference.
+#
+# shortcut: the filter is a substring match and the menu is capped by nothing:
+# a medium whose kbd carries a thousand maps is a menu somebody narrows first.
+# Revisit if a person ever has to scroll to find a zone they know.
+
+# timezone_candidates: every zone the database names, one per line.
+timezone_candidates() {
+    # The table is the database's own list: comments, then country,
+    # coordinates, the zone name and the city.  Sorting it is what makes the
+    # menu an order a person can read rather than the order a publisher wrote.
+    awk -F'\\t' '!/^#/ && NF >= 3 { print $3 }' /usr/share/zoneinfo/zone.tab \
+        | sort -u
+}
+
+# keymap_candidates: every layout kbd carries, by the name it is asked for.
+keymap_candidates() {
+    find /usr/share/kbd/keymaps -name '*.map*' 2>/dev/null \
+        | sed 's|.*/||; s|\\.map.*$||' \
+        | sort -u
+}
+
+# pick_from_list TITLE PROMPT FILTER DEFAULT CANDIDATE...
+#
+# Prints the choice, or fails when the person leaves.  The filter narrows what
+# the menu shows, an empty filter shows everything, and a filter that matches
+# exactly one thing is the answer without a second question.  `search' is the
+# menu's first row: it is not a candidate, and no zone or keymap is named it.
+pick_from_list() {
+    local title=\"$1\" prompt=\"$2\" filter=\"$3\" default=\"$4\"
+    shift 4
+    local all=(\"$@\") matches rows choice
+    while :; do
+        matches=\"$(printf '%s\n' \"${all[@]}\" \
+            | { if [ -n \"$filter\" ]; then grep -iF -- \"$filter\" || true; else cat; fi; })\"
+        rows=\"$(printf '%s\n' \"$matches\" | grep -c . || true)\"
+        case \"$rows\" in
+            0)
+                ui_msg \"$(printf 'Nothing here matches %s.' \"$filter\")\" || return 1
+                filter=\"$(ui_input \"$title\" \\
+                    $\"Type part of a name to narrow the list.\" \"$default\")\" || return 1
+                ;;
+            1)
+                printf '%s\n' \"$matches\"
+                return 0
+                ;;
+            *)
+                # One row to search again, then the matches: each candidate is
+                # its own label, because the name is what the answer is.
+                local rows_args=()
+                for choice in $matches; do
+                    rows_args+=(\"$choice\" \"$choice\")
+                done
+                choice=\"$(ui_menu \"$title\" \
+                    \"$(printf '%s (%s matches)' \"$prompt\" \"$rows\")\" \
+                    search $\"Narrow the list\" \"${rows_args[@]}\")\" || return 1
+                case \"$choice\" in
+                    search)
+                        filter=\"$(ui_input \"$title\" \
+                            $\"Type part of a name to narrow the list; an empty one keeps it whole.\" \\
+                            \"$filter\")\" || return 1
+                        ;;
+                    *)
+                        printf '%s\n' \"$choice\"
+                        return 0
+                        ;;
+                esac
+                ;;
+        esac
+    done
+}
+
+# --- the clock and the keyboard -----------------------------------------------
+# The answer is a name the machine has to know: a zone from the database it will
+# link /etc/localtime into, a layout the console and the session both take.  The
+# list is the database's, so an answer that is in it is an answer that works.
 ask_timezone() {
     local answer
     screen 'The clock'
-    while :; do
-        answer=\"$(ui_input \"$screen_title\" \\
+    if [ -r /usr/share/zoneinfo/zone.tab ]; then
+        answer=\"$(pick_from_list \"$screen_title\" \
+            $\"Which zone is this machine in?\" \"\" \"$timezone\" \
+            $(timezone_candidates))\" || cancel
+    else
+        # A medium without the table has no list to offer: the question is the
+        # one this used to be, and the answer is checked the way it was.
+        answer=\"$(ui_input \"$screen_title\" \
             \"The timezone this machine is in, as the zone database names it: Europe/Amsterdam, America/Sao_Paulo, Asia/Tokyo.  UTC is a clock that never moves.
 
-A wrong answer is a wrong hour, not a broken machine.\" \"$timezone\")\" \\
-            || cancel
+A wrong answer is a wrong hour, not a broken machine.\" \"$timezone\")\" || cancel
+    fi
+    while :; do
         if printf '%s' \"$answer\" | grep -Eq '^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$' &&
             [ -e \"/usr/share/zoneinfo/$answer\" ]; then
             timezone=\"$answer\"
             log \"the clock: $timezone\"
             return 0
         fi
-        ui_msg \"\\\"$answer\\\" is not a timezone.
+        ui_msg \"\"$answer\" is not a timezone.
 
 The list is /usr/share/zoneinfo, and a name there is a continent and a city:
 Europe/Amsterdam, America/Sao_Paulo, Asia/Tokyo - or UTC for a clock that never
 moves.\"
+        answer=\"$(ui_input \"$screen_title\" \
+            \"The timezone this machine is in, as the zone database names it.\" \\
+            \"$timezone\")\" \\
+            || cancel
     done
 }
+
 
 ask_locale() {
     local answer
@@ -1665,22 +1759,31 @@ keymap_exists() {
 ask_keymap() {
     local answer
     screen 'The keyboard'
-    while :; do
-        answer=\"$(ui_input \"$screen_title\" \\
-            \"The layout of this keyboard, as kbd names it: us, fr, de, es, pt-latin1.  $keymap is what this desktop is built for.
-
-It reaches the console through /etc/rc.conf and the session through the desktop's own settings, so both speak the same layout.\" \"$keymap\")\" \\
+    if [ -d /usr/share/kbd/keymaps ] && [ -n \"$(keymap_candidates | head -n 1)\" ]; then
+        answer=\"$(pick_from_list \"$screen_title\" \
+            $\"Which layout does this keyboard have?\" \"\" \"$keymap\" \
+            $(keymap_candidates))\" || cancel
+    else
+        # A medium that carries no keymaps has no list to offer, and the question
+        # is the one this used to be.
+        answer=\"$(ui_input \"$screen_title\" \
+            \"The layout of this keyboard, as kbd names it: us, fr, de, es, pt-latin1.\" \\
+            \"$keymap\")\" \\
             || cancel
+    fi
+    while :; do
         if printf '%s' \"$answer\" | grep -Eq '^[a-z0-9][a-z0-9_-]*$' &&
             keymap_exists \"$answer\"; then
             keymap=\"$answer\"
             log \"the keyboard: $keymap\"
             return 0
         fi
-        ui_msg \"\\\"$answer\\\" is not a keymap.
+        ui_msg \"\"$answer\" is not a keymap.
 
 The list is /usr/share/kbd/keymaps, and a name there is the layout's own:
-us, fr, de, es, pt-latin1.  Type one of those.\"
+us, fr, de, es, pt-latin1.\"
+        answer=\"$(ui_input \"$screen_title\" \
+            \"The layout of this keyboard, as kbd names it.\" \"$keymap\")\" || cancel
     done
 }
 
