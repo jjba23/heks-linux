@@ -426,10 +426,10 @@ printing rather than something worth hiding."
 (define (manager-check-text manager)
   "Return everything @var{manager}'s check commands printed, in order."
   (with-output-to-string
-   (lambda ()
-     (for-each (lambda (argv)
-                 (display (run-check-command argv)))
-               (manager-check manager)))))
+    (lambda ()
+      (for-each (lambda (argv)
+                  (display (run-check-command argv)))
+                (manager-check manager)))))
 
 (define* (update-check #:key (only #f) (port (current-output-port)))
   "Ask every manager what it would change, concurrently, and print the answers.

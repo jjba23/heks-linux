@@ -44,8 +44,8 @@ print."
                      key
                      args
                      (with-output-to-string
-                      (lambda ()
-                        (display-backtrace stack (current-output-port)))))))))
+                       (lambda ()
+                         (display-backtrace stack (current-output-port)))))))))
 
 (define (gtk3)
   (answered-by 'gtk3-config

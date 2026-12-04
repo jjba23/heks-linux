@@ -540,14 +540,14 @@ Each row is (PHASE ELAPSED VALUES), where an unreadable value is #f."
                          (caddr row)))))
          rows)
         (with-output-to-string
-         (lambda ()
-           (for-each (lambda (comment) (display comment) (newline)) comments)
-           (format #t "# load_seconds: ~a~%" load-seconds)
-           (format #t "# steady_window_seconds: ~a~%" window)
-           (format #t "sensor\tphase\tmean\tmax\tsamples~%")
-           (display (phase-lines "idle" columns idle-sums idle-counts idle-peaks))
-           (display (phase-lines "steady" columns steady-sums steady-counts
-                                 steady-peaks))))))))
+          (lambda ()
+            (for-each (lambda (comment) (display comment) (newline)) comments)
+            (format #t "# load_seconds: ~a~%" load-seconds)
+            (format #t "# steady_window_seconds: ~a~%" window)
+            (format #t "sensor\tphase\tmean\tmax\tsamples~%")
+            (display (phase-lines "idle" columns idle-sums idle-counts idle-peaks))
+            (display (phase-lines "steady" columns steady-sums steady-counts
+                                  steady-peaks))))))))
 
 ;; ===========================================
 ;; Comparing runs
@@ -664,9 +664,9 @@ Each row is (PHASE ELAPSED VALUES), where an unreadable value is #f."
                                    (lambda (port) (display hotter port)))
             (let ((comparison
                    (with-output-to-string
-                    (lambda ()
-                      (compare-runs (format #f "~a/summary.txt" work)
-                                    (format #f "~a/hotter.txt" work))))))
+                     (lambda ()
+                       (compare-runs (format #f "~a/summary.txt" work)
+                                     (format #f "~a/hotter.txt" work))))))
               (assert-line comparison "zeta\tsteady\t80.0\t85.0\t+5.0")
 
               ;; A label is how a run is asked for: compare looks a bare name up
@@ -681,8 +681,8 @@ Each row is (PHASE ELAPSED VALUES), where an unreadable value is #f."
                 (set! out-dir work)
                 (let ((by-label
                        (with-output-to-string
-                        (lambda ()
-                          (compare-runs "synthetic-a" "synthetic-b")))))
+                         (lambda ()
+                           (compare-runs "synthetic-a" "synthetic-b")))))
                   (set! out-dir saved)
                   (assert-line by-label "zeta\tsteady\t80.0\t85.0\t+5.0"))))))
         (say "self-test passed"))

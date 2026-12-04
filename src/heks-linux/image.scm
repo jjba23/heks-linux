@@ -532,104 +532,104 @@ are the palette every GTK window is painted with, the session runs the two dconf
 writers it finds in @file{~/.local/bin}, and the dock's definition is what makes
 the dock this desktop's shelf rather than lambdock's fallback."
   (with-image-home
-   (lambda ()
-     (without-local-overrides
-      (lambda ()
-        (parameterize ((niri-config-dir (format #f "~a/.config/niri" dir))
-                       (niri-script-dir (format #f "~a/.local/bin" dir))
-                       (kitty-config-dir (format #f "~a/.config/kitty" dir))
-                       (balkr-config-dir (format #f "~a/.config/balkr" dir))
-                       (gagn-config-dir (format #f "~a/.config/gagn" dir))
-                       (gna-config-dir (format #f "~a/.config/gna" dir))
-                       (hittir-config-dir (format #f "~a/.config/hittir" dir))
-                       (kveld-config-dir (format #f "~a/.config/kveld" dir))
-                       (loka-config-dir (format #f "~a/.config/loka" dir))
-                       (skyla-config-dir (format #f "~a/.config/skyla" dir))
-                       (vindauga-config-dir
-                        (format #f "~a/.config/vindauga" dir))
-                       ;; The wallpaper set is a path the installed account will
-                       ;; use, not a path on the build machine: the catalogue is
-                       ;; the target home's.  The current picture is not rendered
-                       ;; at all - it is Skýla's own state file, written by its
-                       ;; control verbs on the machine that runs them.
-                       (wallpaper-catalog-dir
-                        (format #f "~a/.config/digital-art-dreams"
-                                (image-user-home)))
-                       ;; The bar and the launcher a machine without the
-                       ;; collection draws with, and the two session files both
-                       ;; shells read.
-                       (waybar-config-dir (format #f "~a/.config/waybar" dir))
-                       (waybar-system-menu-dir (format #f "~a/.local/bin" dir))
-                       (waybar-media-menu-dir (format #f "~a/.local/bin" dir))
-                       (waybar-language-script-dir (format #f "~a/.local/bin" dir))
-                       (rofi-config-dir (format #f "~a/.config/rofi" dir))
-                       (rofi-power-menu-dir (format #f "~a/.local/bin" dir))
-                       (rofi-theme-menu-dir (format #f "~a/.local/bin" dir))
-                       ;; The second session, the notifications, the toolkit and
-                       ;; the dock: the prompt offers labwc beside niri, a session
-                       ;; with no notification daemon drops every message a
-                       ;; program sends, and a toolkit or a dock without a file of
-                       ;; its own wears its defaults rather than this palette.
-                       (labwc-config-dir (format #f "~a/.config/labwc" dir))
-                       (mako-config-dir (format #f "~a/.config/mako" dir))
-                       (gtk3-config-dir (format #f "~a/.config/gtk-3.0" dir))
-                       (gtk4-config-dir (format #f "~a/.config/gtk-4.0" dir))
-                       (gtk-dconf-script-dir (format #f "~a/.local/bin" dir))
-                       (dconf-config-dir (format #f "~a/.local/bin" dir))
-                       (lambdock-config-dir (format #f "~a/.config/lambdock" dir))
-                       (session-portals-dir
-                        (format #f "~a/.config/xdg-desktop-portal" dir))
-                       (session-path-dir (format #f "~a/.config/environment.d" dir))
-                       ;; Where the capture stack writes: the script embeds the
-                       ;; directories, and they are the payload's, not the building
-                       ;; account's - the home it renders against is set below.
-                       (capture-script-dir (format #f "~a/.local/bin" dir))
-                       (capture-videos-dir
-                        (format #f "~a/Videos" (image-user-home)))
-                       ;; The bridge file the palette picker opens in Emacs, and
-                       ;; the directory the session's ssh agent listens in: both
-                       ;; defaults are computed when their module loads, so a
-                       ;; render on the building machine has to be told whose
-                       ;; home it is writing about.
-                       (emacs-bridge-dir
-                        (format #f "~a/.emacs.d" (image-user-home)))
-                       (ssh-config-dir (format #f "~a/.ssh" (image-user-home)))
-                       (theme-picker-dir (format #f "~a/.local/bin" dir)))
-          (install-niri-config)
-          (install-kitty-config)
-          (install-balkr-config)
-          (install-gagn-config)
-          (install-gna-config)
-          (install-hittir-config)
-          (install-kveld-config)
-          (install-loka-config)
-          (install-skyla-config)
-          (install-vindauga-config)
-          (install-wallpaper-config)
-          (install-waybar-config)
-          (install-rofi-config)
-          (install-labwc-config)
-          (install-mako-config)
-          (install-gtk3-config)
-          (install-gtk4-config)
-          (install-dconf-config)
-          ;; The dock's settings name the folder its Downloads stack shows, and
-          ;; its installer makes every folder it names: on this machine that is
-          ;; the building account's, so it is the one path in the payload that
-          ;; stays the builder's until a render on the machine writes the real
-          ;; one.  The stack is an empty folder rather than a broken dock.
-          (install-lambdock-config)
-          (install-session-config)
-          ;; The two scripts no surface writes for itself: the capture stack and
-          ;; the palette picker.  They are written here rather than by their own
-          ;; installers because those installers also make the directories the
-          ;; programs write into, and on this machine those are the building
-          ;; account's, not the account the medium will have.
-          (install-config-file! #:name (capture-script-filename)
-                                #:dir (capture-script-dir)
-                                #:contents (capture-script)
-                                #:perms 493)
-          (install-palette-picker-config)))))))
+    (lambda ()
+      (without-local-overrides
+       (lambda ()
+         (parameterize ((niri-config-dir (format #f "~a/.config/niri" dir))
+                        (niri-script-dir (format #f "~a/.local/bin" dir))
+                        (kitty-config-dir (format #f "~a/.config/kitty" dir))
+                        (balkr-config-dir (format #f "~a/.config/balkr" dir))
+                        (gagn-config-dir (format #f "~a/.config/gagn" dir))
+                        (gna-config-dir (format #f "~a/.config/gna" dir))
+                        (hittir-config-dir (format #f "~a/.config/hittir" dir))
+                        (kveld-config-dir (format #f "~a/.config/kveld" dir))
+                        (loka-config-dir (format #f "~a/.config/loka" dir))
+                        (skyla-config-dir (format #f "~a/.config/skyla" dir))
+                        (vindauga-config-dir
+                         (format #f "~a/.config/vindauga" dir))
+                        ;; The wallpaper set is a path the installed account will
+                        ;; use, not a path on the build machine: the catalogue is
+                        ;; the target home's.  The current picture is not rendered
+                        ;; at all - it is Skýla's own state file, written by its
+                        ;; control verbs on the machine that runs them.
+                        (wallpaper-catalog-dir
+                         (format #f "~a/.config/digital-art-dreams"
+                                 (image-user-home)))
+                        ;; The bar and the launcher a machine without the
+                        ;; collection draws with, and the two session files both
+                        ;; shells read.
+                        (waybar-config-dir (format #f "~a/.config/waybar" dir))
+                        (waybar-system-menu-dir (format #f "~a/.local/bin" dir))
+                        (waybar-media-menu-dir (format #f "~a/.local/bin" dir))
+                        (waybar-language-script-dir (format #f "~a/.local/bin" dir))
+                        (rofi-config-dir (format #f "~a/.config/rofi" dir))
+                        (rofi-power-menu-dir (format #f "~a/.local/bin" dir))
+                        (rofi-theme-menu-dir (format #f "~a/.local/bin" dir))
+                        ;; The second session, the notifications, the toolkit and
+                        ;; the dock: the prompt offers labwc beside niri, a session
+                        ;; with no notification daemon drops every message a
+                        ;; program sends, and a toolkit or a dock without a file of
+                        ;; its own wears its defaults rather than this palette.
+                        (labwc-config-dir (format #f "~a/.config/labwc" dir))
+                        (mako-config-dir (format #f "~a/.config/mako" dir))
+                        (gtk3-config-dir (format #f "~a/.config/gtk-3.0" dir))
+                        (gtk4-config-dir (format #f "~a/.config/gtk-4.0" dir))
+                        (gtk-dconf-script-dir (format #f "~a/.local/bin" dir))
+                        (dconf-config-dir (format #f "~a/.local/bin" dir))
+                        (lambdock-config-dir (format #f "~a/.config/lambdock" dir))
+                        (session-portals-dir
+                         (format #f "~a/.config/xdg-desktop-portal" dir))
+                        (session-path-dir (format #f "~a/.config/environment.d" dir))
+                        ;; Where the capture stack writes: the script embeds the
+                        ;; directories, and they are the payload's, not the building
+                        ;; account's - the home it renders against is set below.
+                        (capture-script-dir (format #f "~a/.local/bin" dir))
+                        (capture-videos-dir
+                         (format #f "~a/Videos" (image-user-home)))
+                        ;; The bridge file the palette picker opens in Emacs, and
+                        ;; the directory the session's ssh agent listens in: both
+                        ;; defaults are computed when their module loads, so a
+                        ;; render on the building machine has to be told whose
+                        ;; home it is writing about.
+                        (emacs-bridge-dir
+                         (format #f "~a/.emacs.d" (image-user-home)))
+                        (ssh-config-dir (format #f "~a/.ssh" (image-user-home)))
+                        (theme-picker-dir (format #f "~a/.local/bin" dir)))
+           (install-niri-config)
+           (install-kitty-config)
+           (install-balkr-config)
+           (install-gagn-config)
+           (install-gna-config)
+           (install-hittir-config)
+           (install-kveld-config)
+           (install-loka-config)
+           (install-skyla-config)
+           (install-vindauga-config)
+           (install-wallpaper-config)
+           (install-waybar-config)
+           (install-rofi-config)
+           (install-labwc-config)
+           (install-mako-config)
+           (install-gtk3-config)
+           (install-gtk4-config)
+           (install-dconf-config)
+           ;; The dock's settings name the folder its Downloads stack shows, and
+           ;; its installer makes every folder it names: on this machine that is
+           ;; the building account's, so it is the one path in the payload that
+           ;; stays the builder's until a render on the machine writes the real
+           ;; one.  The stack is an empty folder rather than a broken dock.
+           (install-lambdock-config)
+           (install-session-config)
+           ;; The two scripts no surface writes for itself: the capture stack and
+           ;; the palette picker.  They are written here rather than by their own
+           ;; installers because those installers also make the directories the
+           ;; programs write into, and on this machine those are the building
+           ;; account's, not the account the medium will have.
+           (install-config-file! #:name (capture-script-filename)
+                                 #:dir (capture-script-dir)
+                                 #:contents (capture-script)
+                                 #:perms 493)
+           (install-palette-picker-config)))))))
 
 ;; What the packed image must contain, as absolute paths and why.  These are the
 ;; files the *build* writes: the desktop's own files are not here, because the

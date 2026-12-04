@@ -115,8 +115,8 @@
                   name
                   "'; data, not code.\n\n"
                   (with-output-to-string
-                   (lambda ()
-                     (pretty-print data)))))
+                    (lambda ()
+                      (pretty-print data)))))
                 (format #t "heks-profile: now ~a~%" name)
                 0))))])))
 
