@@ -37,7 +37,7 @@ one, the one who can bend the digital world with [[https://en.wikipedia.org/wiki
 config, the bar's ink, the terminal's palette, the notifications' material, the
 lock screen's colours — is rendered by
 [[https://www.gnu.org/software/guile/][GNU Guile Scheme]] from parameters
-declared in [[https://en.wikipedia.org/wiki/Lisp_(programming_language)][Lisp]
+declared in  [[https://en.wikipedia.org/wiki/Lisp_(programming_language)][Lisp]]
 modules you can read and evaluate yourself. There is no YAML layer, no
 templating language and no generated shell to reverse-engineer: the desktop is
 re-derived from the source you are reading, the tests assert on the text the
