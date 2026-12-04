@@ -1636,9 +1636,16 @@ printf 'guest=[%s]\\n' \"${guest:-}\"~%"
       ;; A hotel or a campus network that drops ICMP is still a network, and the
       ;; question this answers decides whether the stores are fetched.  The
       ;; manager that made the connection knows; ping is the fallback for a
-      ;; network something else brought up.
+      ;; network something else brought up.  It is the *same* question the first
+      ;; boot's retry asks, and asking it twice was a medium that skipped the
+      ;; whole setup on a machine that was online: it asked `nmcli' and then
+      ;; ping, and the network refused the ping while it carried HTTPS.
       (assert-true (contains? (script) "nmcli -t -f STATE general")
-        #:name "NetworkManager is asked before anything is pinged"))))
+        #:name "NetworkManager is asked before anything is pinged")
+      (assert-true (contains? (script) "curl -fsS")
+        #:name "An HTTPS request answers where ICMP is filtered")
+      (assert-true (contains? (script) "network_ready() { online; }")
+        #:name "And that is the question the first boot asks, once"))))
 
 (define (network-suite)
   (suite "The network, before the disk is written"

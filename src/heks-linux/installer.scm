@@ -888,19 +888,12 @@ has_extra() {
 
 # Is this machine on the network?  The stores are the one phase that needs it,
 # so the question is asked once, before the disk is written, and answered in the
-# summary the person confirms.  The manager that made the connection knows
-# whether it has one, which is what counts on a network that drops ICMP; ping
-# answers where something else brought the network up.  A medium with neither is
-# given the benefit of the doubt: skipping the stores is not a thing to do to a
-# machine that could have fetched them.
-network_ready() {
-    if command -v nmcli >/dev/null 2>&1 &&
-        [ \"$(nmcli -t -f STATE general 2>/dev/null)\" = connected ]; then
-        return 0
-    fi
-    command -v ping >/dev/null 2>&1 || return 0
-    ping -c1 -W2 1.1.1.1 >/dev/null 2>&1
-}
+# summary the person confirms.  It is the three probes the first boot's retry
+# asks with, rendered from one module: two answers to one question was a medium
+# that skipped the whole setup on a machine whose network dropped ICMP and
+# carried HTTPS perfectly well.
+<network_ready>
+network_ready() { online; }
 
 # --- the network --------------------------------------------------------------
 # The medium carries NetworkManager, and the wizard drives it rather than asking
