@@ -117,17 +117,42 @@ read the tree another left behind."
           (if offline? "-offline" "")
           (if (string=? case-name "") "" (string-append "-" case-name))))
 
-(define* (install-run mode
-                      #:key (admin "yes") (layout "luks-btrfs") (swap "4")
-                      (offline? #f) (case-name "")
-                      (payload-broken? #f) (no-kernel? #f) (no-password? #f)
-                      (mounted #f) (disk-size #f))
-  "Run @var{mode}'s install on the fake disk, and return @code{(STATUS . OUTPUT)}.
+;; Every fake install this file needs: its name, its firmware, and its answers.
+;;
+;; One list, because the installs run in one child process (see
+;; `run-the-installs!'): a name here is a directory under /tmp and a line in that
+;; child's script.  The faults at the end - a payload that cannot be read, a disk
+;; somebody has mounted, a target that is too small, a payload with no kernel, a
+;; password that is never written - are the runs that must *not* install.
+(define install-cases
+  (list (list "uefi" 'uefi)
+        (list "mbr" 'mbr)
+        (list "uefi-btrfs" 'uefi #:layout "btrfs")
+        (list "uefi-existing" 'uefi #:layout "existing")
+        (list "mbr-existing" 'mbr #:layout "existing")
+        (list "mbr-admin-no" 'mbr #:admin "no")
+        (list "uefi-swap0" 'uefi #:swap "0")
+        (list "uefi-offline" 'uefi #:offline? #t)
+        (list "broken-payload" 'uefi #:case-name "broken-payload"
+              #:payload-broken? #t)
+        (list "busy-disk" 'uefi #:case-name "busy-disk" #:mounted "/mnt/backup")
+        (list "small-disk" 'uefi #:case-name "small-disk"
+              #:disk-size 4294967296)
+        (list "no-kernel" 'uefi #:case-name "no-kernel" #:no-kernel? #t)
+        (list "no-password" 'uefi #:case-name "no-password"
+              #:no-password? #t)))
 
-@var{output} is everything the run printed, stderr folded in: the mount lines in
-the order they were mounted, the commands run inside the new system, and the
-sentence a failure gave.  The script is rendered with every path under the
-scratch directory, so nothing outside it is written to."
+(define* (prepare-install mode
+                          #:key (admin "yes") (layout "luks-btrfs") (swap "4")
+                          (offline? #f) (case-name "")
+                          (payload-broken? #f) (no-kernel? #f) (no-password? #f)
+                          (mounted #f) (disk-size #f))
+  "Write @var{mode}'s fake install into its own directory, and return the command
+that runs it, as a list of words.
+
+Nothing here forks: rendering a script and writing an answers file is what the
+test process can do on its own, and the run is one child of the whole file (see
+`run-the-installs!')."
   (let* ((dir (scratch-of mode #:admin admin #:layout layout #:swap swap
                           #:offline? offline? #:case-name case-name))
          (script (format #f "~a/heks-install" dir))
@@ -149,31 +174,76 @@ scratch directory, so nothing outside it is written to."
     ;; run enters at the phases, so no question consumes these.
     (call-with-output-file answers
                            (lambda (port) (display "\n\n\n" port)))
-    (let* ((port (open-input-pipe
-                  (format #f "FAKE_ADMIN=~a FAKE_LAYOUT=~a FAKE_SWAP=~a FAKE_OFFLINE=~a FAKE_PAYLOAD_BROKEN=~a FAKE_NO_KERNEL=~a FAKE_NO_PASSWORD=~a FAKE_MOUNTED=~a FAKE_SIZE=~a ~a test/installer/fake-disk.sh ~a ~a ~a ~a 2>&1"
-                          admin layout swap (if offline? "1" "0")
-                          (if payload-broken? "1" "0")
-                          (if no-kernel? "1" "0")
-                          (if no-password? "1" "0")
-                          (or mounted "")
-                          (if disk-size (number->string disk-size) "")
-                          (find-bash)
-                          script mode dir answers)))
-           (output (get-string-all port))
-           (status (close-pipe port))
-           (code (status:exit-val status)))
-      ;; A run that was meant to finish and did not says why here: the cases
-      ;; above read the output for their assertions, and a red pipeline with no
-      ;; sentence of the install's in it is a red pipeline somebody has to
-      ;; reproduce by hand.
-      (when (and (not (zero? code))
-              (string=? case-name "")
-              (not payload-broken?) (not no-kernel?) (not no-password?)
-              (not mounted) (not disk-size))
-        (format (current-error-port)
-                "~%heks-install: the fake install of ~a (~a) exited ~a.  Its record:~%~a~%"
-                mode layout code output))
-      (cons code output))))
+    (cons dir
+          (list "env"
+                (format #f "FAKE_ADMIN=~a" admin)
+                (format #f "FAKE_LAYOUT=~a" layout)
+                (format #f "FAKE_SWAP=~a" swap)
+                (format #f "FAKE_OFFLINE=~a" (if offline? "1" "0"))
+                (format #f "FAKE_PAYLOAD_BROKEN=~a" (if payload-broken? "1" "0"))
+                (format #f "FAKE_NO_KERNEL=~a" (if no-kernel? "1" "0"))
+                (format #f "FAKE_NO_PASSWORD=~a" (if no-password? "1" "0"))
+                (format #f "FAKE_MOUNTED=~a" (or mounted ""))
+                (format #f "FAKE_SIZE=~a"
+                        (if disk-size (number->string disk-size) ""))
+                (find-bash) "test/installer/fake-disk.sh"
+                script (symbol->string mode) dir answers))))
+
+(define (quoted word)
+  "Return WORD as one shell word: single-quoted, with its own quotes escaped."
+  (format #f "'~a'" (string-join (string-split word #\') "'\\''")))
+
+(define (run-the-installs!)
+  "Run every fake install of `install-cases' in ONE child process.
+
+The runner runs the test files concurrently in fibers, and a fork from a fiber
+blocks the scheduler the other fibers are on: an install forked per case is a
+suite that occasionally waits on itself - `primitive-fork while multiple threads
+are running' in the log, and a file that never finishes.  So the preparation is
+Scheme, the running is one shell script, and what each case leaves behind is two
+files: the exit status and everything the run printed."
+  (let* ((prepared (map (lambda (case)
+                          ;; A case is (NAME MODE ANSWER ...): the name is the
+                          ;; directory and the line, the rest is what the run is.
+                          (apply prepare-install (cadr case) (cddr case)))
+                        install-cases))
+         (driver (format #f "/tmp/heks-installer-batch-~a.sh" (getpid))))
+    (call-with-output-file driver
+                           (lambda (port)
+                             (display "#!/bin/bash
+# One line per fake install: the harness with its answers, its exit status and
+# everything it printed.  Written by (veritas unit installer-spec).
+set -uo pipefail
+"
+                                      port)
+                             (for-each (lambda (entry)
+                                         (let ((dir (car entry))
+                                               (argv (cdr entry)))
+                                           (format port "~a > ~a/output 2>&1; echo $? > ~a/status\n"
+                                                   (string-join (map quoted argv) " ")
+                                                   dir dir)))
+                                       prepared)))
+    ;; `system*' blocks this process until the child is done, and nothing else is
+    ;; running yet: the suites start after this returns.
+    (unless (zero? (system* (find-bash) driver))
+      (format (current-error-port)
+              "~%heks-installer: the batch of fake installs did not finish~%"))))
+
+(define* (install-result mode
+                         #:key (admin "yes") (layout "luks-btrfs") (swap "4")
+                         (offline? #f) (case-name "")
+                         (payload-broken? #f) (no-kernel? #f) (no-password? #f)
+                         (mounted #f) (disk-size #f))
+  "Return @var{mode}'s install run for these answers, as @code{(STATUS . OUTPUT)}.
+
+The run itself happened in `run-the-installs!', before the suites: this reads
+what it left behind, which is why a case can ask for the same run twice."
+  (let ((dir (scratch-of mode #:admin admin #:layout layout #:swap swap
+                         #:offline? offline? #:case-name case-name)))
+    (cons (string->number
+           (string-trim-both
+            (call-with-input-file (format #f "~a/status" dir) get-string-all)))
+          (call-with-input-file (format #f "~a/output" dir) get-string-all))))
 
 (define (firmware-entries-of mode)
   "Return the firmware entries the fake machine would keep after MODE's install.
@@ -184,25 +254,6 @@ place a spec can ask what the machine would boot from."
     (if (file-exists? path)
       (call-with-input-file path get-string-all)
       "")))
-
-(define install-runs (make-hash-table))
-
-(define* (install-result mode
-                         #:key (admin "yes") (layout "luks-btrfs") (swap "4")
-                         (offline? #f) (case-name "")
-                         (payload-broken? #f) (no-kernel? #f) (no-password? #f)
-                         (mounted #f) (disk-size #f))
-  "Return @var{mode}'s install run for these answers, running it once and remembering it."
-  (let ((key (format #f "~a-~a-~a-~a-~a-~a" mode admin layout swap offline? case-name)))
-    (or (hash-ref install-runs key)
-      (let ((result (install-run mode #:admin admin #:layout layout #:swap swap
-                                 #:offline? offline? #:case-name case-name
-                                 #:payload-broken? payload-broken?
-                                 #:no-kernel? no-kernel?
-                                 #:no-password? no-password?
-                                 #:mounted mounted #:disk-size disk-size)))
-        (hash-set! install-runs key result)
-        result))))
 
 (define* (refused-run case-name mode #:key (mounted #f) (disk-size #f))
   "Return @code{(STATUS . OUTPUT)} of CASE-NAME's run, which must not reach the disk."
@@ -1946,6 +1997,14 @@ die 'line 42: mkfs.btrfs -L heks /dev/mapper/cryptroot'"
         (assert-true (contains? output "MISSING: a password on that account")
           #:name "The proof names the password that was never written")))
 
+    (test "The Clock Is The Link The Install Made, Not A Zone This Medium Has"
+      ;; `/etc/localtime` is an absolute link into the new system's own zoneinfo,
+      ;; so asking from the medium whether it resolves asks the wrong machine -
+      ;; which is how a proof that passed here failed on the build host, whose
+      ;; zoneinfo has no Europe/Madrid in it.
+      (assert-true (contains? (script) "[ -L \"$target/etc/localtime\" ]")
+        #:name "The proof asks for the link, and for the file it may point at"))
+
     (test "A Real Install Passes The Proof And Says What It Spent"
       (let ((output (output-of 'uefi)))
         (assert-true (contains? output "the proof passes")
@@ -1956,25 +2015,12 @@ die 'line 42: mkfs.btrfs -L heks /dev/mapper/cryptroot'"
           #:name "Each with its own duration")))))
 
 (define (spec)
-  ;; Both installs run before the suite, in this process rather than inside a
-  ;; fiber: the runner runs the cases concurrently, and two installs forked from
-  ;; the same fiber scheduler wait on each other's pipes.  They run once, and the
-  ;; cases read what they left behind.  So do the runs that answer the layout
-  ;; questions differently: one per layout, and one with no swap file.
-  (install-result 'uefi)
-  (install-result 'mbr)
-  (install-result 'uefi #:layout "btrfs")
-  (install-result 'uefi #:layout "existing")
-  (install-result 'uefi #:swap "0")
-  (install-result 'uefi #:offline? #t)
-  ;; The runs the preflight and the proof are about: each is one answer a person
-  ;; can give or one thing a medium can be, and each has to stop the install
-  ;; before it erases anything - or refuse to call the disk a machine.
-  (refused-run "broken-payload" 'uefi)
-  (refused-run "busy-disk" 'uefi #:mounted "/mnt/backup")
-  (refused-run "small-disk" 'uefi #:disk-size 4294967296)
-  (refused-run "no-kernel" 'uefi)
-  (refused-run "no-password" 'uefi)
+  ;; Every fake install runs once, in one child process, before any suite: the
+  ;; runner runs the files concurrently in fibers, and a fork from a fiber blocks
+  ;; the scheduler the other fibers are on.  The cases then read what that child
+  ;; left behind - a status and an output per case - so asking for a run never
+  ;; forks.
+  (run-the-installs!)
   (veritas-run (boot-suite) (mount-suite) (layout-suite) (localization-suite)
     (keymap-suite)
     (safety-suite)

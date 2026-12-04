@@ -2134,8 +2134,13 @@ swap_file_is_there() {
 hostname_is_set() {
     [ -s \"$target/etc/hostname\" ]
 }
+# The clock is a link into the new system's own zoneinfo database, and its
+# *target* is an absolute path inside that system - so asking from here whether
+# it resolves asks about the medium's zoneinfo, not the machine's.  What this
+# install did is make the link; whether the zone exists is what the clock
+# question checked, against the same database the payload carries.
 clock_is_set() {
-    [ -e \"$target/etc/localtime\" ]
+    [ -L \"$target/etc/localtime\" ] || [ -e \"$target/etc/localtime\" ]
 }
 language_is_set() {
     [ -s \"$target/etc/locale.conf\" ]
