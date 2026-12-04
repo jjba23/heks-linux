@@ -189,10 +189,9 @@ comment is not a screen and the template is not expected to carry it."
 
 (define (placeholders text)
   "Return the placeholders of @var{text}, sorted: what a translation must keep."
-  (sort (map match:substring
-             (list-matches (make-regexp "\\$\\{[^}]*\\}|\\$[A-Za-z_][A-Za-z0-9_]*|%[a-zA-Z]|\\\\n")
-                           text))
-        string<?))
+  (let ((pattern (make-regexp (string-append "\\$\\{[^}]*\\}|\\$[A-Za-z_][A-Za-z0-9_]*"
+                                             "|%[a-zA-Z]|\\\\n"))))
+    (sort (map match:substring (list-matches pattern text)) string<?)))
 
 (define (placeholder-mismatches path)
   "Return the entries of the po at @var{path} whose placeholders moved."
@@ -1838,7 +1837,7 @@ printf 'guest=[%s]\\n' \"${guest:-}\"~%"
         #:name "and it asks the machine before it asks the person"))
 
     (test "The Guest Packages Are Installed After The Disk Is Written"
-      (let ((script (script)))
+      (let* ((script (script)))
         (assert-true (contains? script "phase 'the guest'")
           #:name "The guest tools are a phase of their own")
         (assert-true (contains? script "xbps-install -S --yes $guest_packages")

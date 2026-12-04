@@ -818,8 +818,8 @@ ui_checklist() {
                 defaults=\"$defaults $tag\"
             fi
         done
-        read -r -p $\"keep which? (tags separated by spaces, empty for the defaults) \" chosen >&2 \\
-            || return 1
+        read -r -p $\"keep which? (tags separated by spaces, empty for the defaults) \" \\
+            chosen >&2 || return 1
         printf '%s\\n' \"${chosen:-$defaults}\"
     fi
 }
@@ -1995,14 +1995,16 @@ ask_summary() {
     # The one caveat a plan can carry: without a network the stores and the
     # desktop are the first boot's job, not this screen's.
     if ! network_ready; then
-        network_note=\"$(printf '%s\\n' $\"No network here: the install finishes without it, and the stores and the desktop are set up after the first boot, with heks-setup.\")\"
+        network_note=\"$(printf '%s\\n' \\
+            $\"No network here: the install finishes without it, and the stores and the desktop are set up after the first boot, with heks-setup.\")\"
     fi
     # The guest tools are on the summary only when there is a hypervisor to want
     # them: a line saying \"not a virtual machine\" on a laptop is a line that
     # makes a person wonder what they answered.
     guest_line=''
     if [ \"$guest\" = yes ]; then
-        guest_line=\"$(printf '%-13s %s\\n' $\"Guest tools:\" \"$(virtual_machine_name \"$(detect_virtual_machine)\")\")\"
+        guest_tools=\"$(virtual_machine_name \"$(detect_virtual_machine)\")\"
+        guest_line=\"$(printf '%-13s %s\\n' $\"Guest tools:\" \"$guest_tools\")\"
     fi
     choice=\"$(ui_menu \"$screen_title\" \"$(
         printf '%s\\n\\n' $\"Install with this plan?\"
@@ -2014,7 +2016,8 @@ ask_summary() {
         printf '%-13s %s\\n' $\"Also:\" \"${extras:-nothing else}\"
         [ -z \"$guest_line\" ] || printf '%s' \"$guest_line\"
         if [ \"$layout\" = existing ]; then
-            printf '%s\\n' $\"Nothing is formatted and nothing is erased: the partitions are yours.\"
+            printf '%s\\n' \\
+                $\"Nothing is formatted and nothing is erased: the partitions are yours.\"
         else
             printf $\"Everything on %s is destroyed.\\n\" \"$disk\"
         fi
@@ -3366,8 +3369,10 @@ mode_label() {
 # at every space - and the summary and the last screen call this.
 layout_label() {
     case \"$1\" in
-        luks-btrfs) printf '%s\\n' $\"One disk, encrypted (LUKS2 + BTRFS), everything on it erased\" ;;
-        btrfs) printf '%s\\n' $\"One disk, unencrypted (BTRFS), everything on it erased\" ;;
+        luks-btrfs)
+            printf '%s\\n' $\"One disk, encrypted (LUKS2 + BTRFS), everything on it erased\" ;;
+        btrfs)
+            printf '%s\\n' $\"One disk, unencrypted (BTRFS), everything on it erased\" ;;
         existing) printf '%s\\n' $\"Partitions I have already made - nothing is erased\" ;;
         *) printf '%s\\n' \"$1\" ;;
     esac
