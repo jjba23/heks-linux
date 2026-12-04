@@ -63,6 +63,14 @@ answer - tries again at the next boot, and =sudo heks-setup <user>= runs it now.
 A machine whose install finished the desktop has no such file and nothing is
 running.
 
+A machine that shows a bar, a dock and nothing else - no browser, no =guix=, no
+shell of heks-bash's own - is one whose setup stopped at the stores: the session
+works because the medium carries the desktop's files, and everything after that
+phase is missing.  The first boot is stage 1, which is before runsvdir has
+started, so a daemon the supervisor has not taken over yet is asked for again
+rather than once; on a machine installed from an older medium, =sudo heks-setup
+<user>= in a session is the whole repair.
+
 ** The machine does not boot after installing
 
 The install finished, the disk has a system on it, and the firmware answers with

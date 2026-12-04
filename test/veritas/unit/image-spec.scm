@@ -932,7 +932,7 @@ after the first reboot is one that worked once, on the day it was installed."
        #:name "The daemon is started without the client's NIX_REMOTE")
      (assert-true (contains? setup "-u NIX_DAEMON_SOCKET_PATH")
        #:name "And without an inherited socket, state or store directory")
-     (assert-true (contains? setup "sv start nix-daemon")
+     (assert-true (contains? setup "start_service nix-daemon")
        #:name "On the machine itself runit starts it, not a second copy")
      (assert-true (contains? setup "in_chroot || ! command -v sv")
        #:name "And the chroot is told apart from the machine by its own inodes")
@@ -1084,6 +1084,19 @@ is checked before the ISO is built around it."
             #:name "The stores are started before the desktop is rendered")
           (assert-true (contains? (image-setup-script) "a store did not come up")
             #:name "And a store that does not answer stops the setup")
+          ;; `sv' is on every Void machine, so its presence says nothing about
+          ;; whether a supervisor is running: the first boot runs this script
+          ;; from stage 1, and runsvdir is what stage 2 starts.  A service
+          ;; linked a second ago is one runsvdir has not picked up either,
+          ;; which is also the race a person runs `heks-setup' into by hand.
+          ;; Asked once, `sv start' answered nothing and the setup died with
+          ;; guix already installed - no render, no applications, no shell, no
+          ;; editor - so the question is asked until the supervisor answers it.
+          (assert-true (contains? (image-setup-script) "sv start \"$1\"")
+            #:name "A service is asked of the supervisor in a retry, not once")
+          (assert-true (not (contains? (image-setup-script)
+                                       "'runit did not start guix-daemon'"))
+            #:name "And never asked once and given up on")
           (assert-true (not (contains? config "guix pull"))
             #:name "The build pulls nothing: the stores are the machine's own")
           (assert-true (contains? config ".bash_profile")

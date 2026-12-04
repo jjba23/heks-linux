@@ -2555,14 +2555,29 @@ they live as long as it does."
 (define (image-store-start-lines)
   "Return the shell that asks the supervisor to start both stores.
 
+A supervisor is asked again rather than once, because neither of the two ways
+this script runs has one ready when it arrives: the first boot runs it from
+stage 1, which is before runsvdir exists, and a service linked a second earlier
+is one runsvdir has not picked up yet.  Asked once, `sv start' answered nothing
+on a machine whose guix had already installed, and an hour of setup was thrown
+away at the store - so the question is repeated until the supervisor can answer
+it.
+
 Nix is started only when it is installed: it is the development tooling, and a
 machine that never installed it has nothing to start."
   (case (init-system)
     [(runit)
-     "        if [ \"$nix_available\" = 1 ]; then
-            sv start nix-daemon >/dev/null 2>&1 || log 'runit did not start nix-daemon'
+     "        start_service() {
+            for _ in $(seq 1 30); do
+                sv start \"$1\" >/dev/null 2>&1 && return 0
+                sleep 1
+            done
+            log \"runit did not start $1\"
+        }
+        if [ \"$nix_available\" = 1 ]; then
+            start_service nix-daemon
         fi
-        sv start guix-daemon >/dev/null 2>&1 || log 'runit did not start guix-daemon'"]
+        start_service guix-daemon"]
     [(systemd)
      "        if [ \"$nix_available\" = 1 ]; then
             systemctl start nix-daemon >/dev/null 2>&1 || log 'systemd did not start nix-daemon'
