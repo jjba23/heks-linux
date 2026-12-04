@@ -175,6 +175,12 @@ a login prompt that cannot start.
   maak image         # the collection's packages, then both artefacts
 #+end_src
 
+Root is asked for once. The password - on the machine that wants one - is typed
+in the first second of ~maak image~, before =xbps-src= builds the collection's
+packages, and the answer is renewed in the background until the ISO is written:
+the two void-mklive builds are an hour apart, and neither of them stops to ask a
+question nobody is looking at.
+
 =maak image-render= writes the build into =dist/image= and stops; it needs no
 root and no network, so a change to the image is reviewable as a handful of files
 before anything is downloaded:

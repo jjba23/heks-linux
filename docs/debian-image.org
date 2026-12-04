@@ -69,8 +69,10 @@ for - ~debian:trixie~ - with ~live-build~ installed in it, ~dist/image-debian~
 mounted at the path it has on this machine, and the same ~build-iso.sh~ run
 inside it.  The container is privileged, because the build is what it is: it
 debootstraps a chroot, mounts filesystems inside it and writes a disk image.
-Either way it goes through ~sudo~, and either way what comes out is the
-description in ~dist/image-debian~ turned into one ISO.
+Either way it goes through ~sudo~ - and either way the password, on a machine
+that wants one, is asked for once, before the ~.deb~ files are built rather than
+after them, and renewed until the build ends - and either way what comes out is
+the description in ~dist/image-debian~ turned into one ISO.
 
 ~maak image-debian~ renders that description first and checks it - every
 generated script parsed, the package list present - and only then builds.  It
@@ -152,9 +154,14 @@ downloading a package.  That is also what CI does.
 Both media can be built at once, and that is how a release is made:
 
 #+begin_src shell
-  sudo -v                   # once: the two builds share one root shell
   maak images
 #+end_src
+
+There is nothing to validate first: the password this machine wants for root is
+asked for in the first second of the task, before the ~.deb~ files are built and
+before the hour starts, and the answer is renewed in the background until the
+last command of the build ends.  The same is true of ~maak image~ and
+~maak image-debian~ on their own.
 
 ~live-build~ and ~void-mklive~ share nothing but the machine - different tools,
 different directories, a mount namespace each - so the hour each spends compiling

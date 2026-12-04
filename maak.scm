@@ -15,6 +15,9 @@
                    deb-changelog-version deb-template-packages default deploy
                    describe diagrams docs docs-keybindings docs-surfaces doctor
                    fetch-skill
+                   elevation-ask! elevation-asks? elevation-keep-alive
+                   elevation-refresh-seconds elevation-valid?
+                   with-elevation-asked
                    first-existing-file fmt gc-flatpak gc-guix gc-nix gc-snapshots
                    guix-pull home-reconfigure image image-build-space-adequate?
                    images
@@ -59,8 +62,10 @@
   #:use-module (ice-9 threads)
   #:use-module (ice-9 time)
   ;; `string-drop-right' names each rendered diagram after its source, and the
-  ;; two below read a package's version out of a template and a changelog.
-  #:use-module ((srfi srfi-13) #:select (string-drop-right string-prefix?))
+  ;; three below read a package's version out of a template and a changelog, and
+  ;; an escalation command out of its own words.
+  #:use-module ((srfi srfi-13) #:select (string-drop-right string-prefix?
+                                                           string-trim-both))
   #:use-module (srfi srfi-1))
 
 ;; `nix profile' and the flake are Nix's experimental commands, and they are off
@@ -952,6 +957,119 @@ dependency with it.  A machine that wants the second one runs it itself."
        #:sudo? #t
        #:verbose? #t))
 
+;;; ====== Root, asked once ======
+
+;;; A medium is built by a dozen commands that need root and takes an hour: two
+;;; void-mklive scripts one after the other in `maak image', one live-build in
+;;; `maak image-debian', and both at once in `maak images'.  The escalation
+;;; command - sudo, or doas where a machine has that instead - answers the first
+;;; with a password and every later one from the answer it remembers, and it
+;;; remembers it for five minutes by default, fifteen on a Debian: less than the
+;;; build takes.  So the second half of a medium asks again, an hour in, with the
+;;; terminal scrolling and nobody watching it - and on `maak images' the first
+;;; ask is already an hour late, because two hours of preparation run before the
+;;; one root shell.
+;;;
+;;; What follows is the answer: ask once, in the first second of the task, and
+;;; renew that answer in the background until the last command of it.  Nothing
+;;; about the build changes - `run #:sudo? #t' still runs the privileged
+;;; commands, through the same escalation command.
+
+;;; How often the answer root was given is renewed, in seconds.
+;;;
+;;; Fifty is comfortably inside sudo's five-minute default, and inside the
+;;; shorter timeout a hardened machine may set.  A renewal that landed after the
+;;; answer had expired would be the prompt this file exists to keep away, which
+;;; is why the number is a fifth of the shortest timeout anybody runs rather than
+;;; one near it.  It is also the loop's first sleep, and so the most a stopped
+;;; renewal can delay the end of a task.
+(define elevation-refresh-seconds
+  50)
+
+(define (elevation-asks?)
+  "Return @code{#t} when root goes through a program that can stop for a password.
+
+@env{MAAK_ELEVATE} empty is how a root shell, a test or an unprivileged container
+turns @code{#:sudo?} into a no-op: there is then nothing to ask for and nothing
+to keep valid."
+  (let ((command (elevation-command)))
+    (and (string? command)
+      (not (string=? "" (string-trim-both command))))))
+
+(define (elevation-valid?)
+  "Return @code{#t} when root can be had without a prompt.
+
+The question is asked with the escalation command's non-interactive flag, so a
+machine that would ask answers @code{#f} rather than asking: this runs before a
+password is wanted, and again every @code{elevation-refresh-seconds} through a
+build, and neither of those is a place a prompt can appear."
+  (or (not (elevation-asks?))
+    (zero? (system* "sh" "-c"
+                    (format #f "exec ~a -n true >/dev/null 2>&1"
+                            (string-trim-both (elevation-command)))))))
+
+(define (elevation-ask!)
+  "Ask for the password, in the foreground, where somebody can answer it.
+
+The command is @command{true} rather than the escalation command's own \"validate
+and exit\" flag: sudo has one and doas does not, and a program that ran is the
+same proof either way."
+  (run (list "true") #:sudo? #t #:verbose? #t))
+
+(define* (elevation-keep-alive #:key (seconds elevation-refresh-seconds))
+  "Renew the answer root was given, in the background, until it is stopped.
+
+Returns the thunk that stops it.  The renewal is a shell loop of its own rather
+than a thread of this process: the fork a command needs is not something to do
+from a thread beside a running build, and a loop that is a process can be
+stopped the way every other process here is.
+
+@var{seconds} may be fractional - a test asks for a renewal it can watch - and is
+a real number of seconds rather than `sleep''s integer.  The renewal asks with the
+non-interactive flag, so it can fail without anybody noticing, which is the point:
+a token that has expired by the time the next privileged command runs is still
+that command's prompt to write.  The loop gives up when the flag is refused,
+rather than spinning against a machine that will never say yes."
+  (let* ((command (string-trim-both (elevation-command)))
+         (loop (string-append "while :; do sleep " (number->string seconds)
+                              "; " command " -n true >/dev/null 2>&1"
+                              " || exit 0; done"))
+         (job (run (list "sh" "-c" loop) #:async? #t #:dev-null? #t)))
+    (lambda ()
+      (run (list "kill" (number->string (job-pid job)))
+           #:allow-failure? #t
+           #:dev-null? #t)
+      (wait-job job))))
+
+(define* (with-elevation-asked thunk #:key (what "the build"))
+  "Run THUNK with root's answer asked for once, before it starts.
+
+A task that needs root for an hour asks here, rather than letting each privileged
+command ask on its own: the password is typed once, in the first second, and the
+background renewal keeps that answer valid until the last command of the task.
+On a machine that answers without a password - @code{NOPASSWD}, a root shell,
+@env{MAAK_ELEVATE} empty - nothing is asked and nothing is renewed.
+
+What it cannot do is keep an answer a program never keeps: @command{doas} with no
+@code{persist} rule in @file{/etc/doas.conf} asks on every call, and a build on
+such a machine asks every time it needs root.  That is that file's decision, and
+this sentence is where a person reading this hears about it.
+
+THUNK is a thunk; @var{what} names the task in the line that says why a password
+is wanted now rather than an hour from now."
+  (cond
+    ;; A dry run records the privileged commands and runs nothing, so there is no
+    ;; answer to ask for - and a renewal process under it would have nothing to
+    ;; renew and a command line of its own to print.
+    [(or (dry-run?) (not (elevation-asks?)))
+     (thunk)]
+    [else
+      (unless (elevation-valid?)
+        (log-info "==> root: ~a needs it until it finishes; asking once, now" what)
+        (elevation-ask!))
+      (let ((stop (elevation-keep-alive)))
+        (dynamic-wind (lambda () #t) thunk (lambda () (stop))))]))
+
 ;;; ====== The images ======
 
 ;;; The build, under `dist/', which git already ignores: an image is an
@@ -1252,14 +1370,26 @@ rendered description is built here, through sudo.  Everywhere else - a Guix
 machine, a Void one, openSUSE - it is built in a Debian container with podman or
 docker, which is the same description, the same `build-iso.sh' and the same
 artefact in the same directory: live-build is Debian's tool, and a container is
-Debian."
-  (build-collection-debs!)
+Debian.
+
+Root, and once: the build script runs through `with-elevation-asked', so a machine
+that wants a password is asked for it before the `.deb' files are built rather
+than after them, and is not asked again however long live-build takes."
+  ;; The cheap checks first, so a build this machine cannot start is refused in
+  ;; the first seconds rather than after an hour of building packages - and the
+  ;; password comes after them, so it is asked for a build that will happen.
   (image-debian-check)
-  (run (list "bash"
-             (format #f "~a/~a" debian-image-description-dir
-                     (debian-build-script)))
-       #:sudo? #t
-       #:verbose? #t))
+  ;; The thunk is everything slow: the collection's packages, and then
+  ;; live-build.  Root is asked for before either, and kept until the last one.
+  (with-elevation-asked
+    (lambda ()
+      (build-collection-debs!)
+      (run (list "bash"
+                 (format #f "~a/~a" debian-image-description-dir
+                         (debian-build-script)))
+           #:sudo? #t
+           #:verbose? #t))
+    #:what "maak image-debian"))
 
 (define (images)
   "Build both mediums at once: Void's rootfs and ISO, and Debian's ISO.
@@ -1278,25 +1408,23 @@ hour because the other one's tool was missing is the failure this task exists
 not to have.
 
 Both builds want root, and one root shell runs both, so a machine whose `sudo`
-stops for a password stops once rather than twice.  It is still the honest place
-to say it: `sudo -v` first if this machine prompts, or the hour starts at a
-password nobody is typing.
+stops for a password stops once rather than twice - and it stops in the first
+second of the task, before the preparation, not two hours later with the
+terminal scrolling: see `with-elevation-asked'.
 
 What it cannot do is make the two artefacts agree about the tree they came from:
 they are built from the same checkout, so they do, and each names its own
 `<version>` from `git describe` the way `maak image` and `maak image-debian` do."
-  ;; The checks, sequential and for both media.
-  (unless (and (collection-packages-built?) (collection-packages-current?))
-    (xbps-build))
-  (image-render)
+  ;; The checks, sequential and for both media, and all of them cheap: a build
+  ;; either one refuses to start without is refused here, in the first seconds,
+  ;; rather than an hour into the other one - and the password is asked for after
+  ;; them, for a build that will happen.
   (image-build-tooling-required!)
   (when (image-leftover-mounts? image-description-dir)
     (error (~
             "~a still has filesystems mounted under it, left by a build that did not finish.
 Deleting them would delete what they point at, so run this first: maak image-clean"
             image-description-dir)))
-  (build-collection-debs!)
-  (image-debian-check)
   ;; live-build, or the engine that runs it: the check is here rather than in
   ;; the build, because the build it would stop starts an hour late.
   (unless (or (debian-tool-here? "lb") (debian-tool-here? "podman")
@@ -1309,9 +1437,17 @@ Deleting them would delete what they point at, so run this first: maak image-cle
                                        #:gigabytes (* 2 image-minimum-free-gigabytes))
     (error (~ "two image builds at once need about ~a GB free beside the checkout"
               (* 2 image-minimum-free-gigabytes))))
-  ;; One root shell, two builds, and the exit status of both.
-  (run (list "sh" "-c"
-             (format #f "void=\"bash ~a/~a && bash ~a/~a\"; debian=\"bash ~a/~a\"
+  ;; One root shell, two builds, and the exit status of both - and, before it,
+  ;; the two preparations that make the packages the media carry.
+  (with-elevation-asked
+    (lambda ()
+      (unless (and (collection-packages-built?) (collection-packages-current?))
+        (xbps-build))
+      (image-render)
+      (build-collection-debs!)
+      (image-debian-check)
+      (run (list "sh" "-c"
+                 (format #f "void=\"bash ~a/~a && bash ~a/~a\"; debian=\"bash ~a/~a\"
 sh -c \"$void\" & v=$!
 sh -c \"$debian\" & d=$!
 fail=0
@@ -1322,11 +1458,12 @@ wait \"$d\" || fail=1
     exit 1
 }
 echo 'both media: the artefacts are in dist/image and dist/image-debian'"
-                     image-description-dir "build-rootfs.sh"
-                     image-description-dir "build-iso.sh"
-                     debian-image-description-dir (debian-build-script)))
-       #:sudo? #t
-       #:verbose? #t))
+                         image-description-dir "build-rootfs.sh"
+                         image-description-dir "build-iso.sh"
+                         debian-image-description-dir (debian-build-script)))
+           #:sudo? #t
+           #:verbose? #t))
+    #:what "maak images"))
 
 (define (install-image-tools)
   "Install this tree's rendered heks commands onto the machine running them.
@@ -1643,7 +1780,10 @@ falls back on the number in `(heks-linux image)', and the installer looks for th
 tarball by the same name, so the two cannot disagree.
 void-mklive mounts filesystems and chroots
 into its own build, so this runs on the host through sudo, after the build has
-been rendered in the pinned shell.
+been rendered in the pinned shell.  The password, on a machine that wants one, is
+asked once at the start of the build and the answer is renewed until its last
+command - see `with-elevation-asked'; the two builds are an hour apart and either
+of them asking again would be the prompt nobody is looking at.
 
 What it does to the machine it runs on is the part worth knowing before starting
 it: the rendered scripts take a mount namespace of their own, so a build that is
@@ -1665,21 +1805,10 @@ holds an older version than `packaging/void/' names, because a medium carrying
 last release's runner is the same failure with a symptom harder to see.  A tree
 with no void-packages checkout is told how to make one instead of packing a
 machine that cannot run `maak install-collection' - the runner is one of the four."
-  ;; The collection's own programs are packages this repository builds, and a
-  ;; medium without them is a medium whose machine has no bar, no dock and no
-  ;; runner - `maak: command not found' on the machine that is meant to be the
-  ;; desktop, and the runner is the command that would have installed them.  So
-  ;; they are built here rather than remembered: a tree that has them skips this,
-  ;; and one that does not is told what it needs before an hour of downloads
-  ;; rather than after them.
-  ;;
-  ;; What is asked is whether `dist/xbps` holds the release each template names,
-  ;; by version and revision rather than by file name alone: a template bumped in
-  ;; `packaging/void/' since the last build is a different program from the one
-  ;; that was built then, and packing it would put the older one on the medium.
-  (unless (and (collection-packages-built?) (collection-packages-current?))
-    (xbps-build))
-  (image-render)
+  ;; The checks first, all of them cheap: a tree with no void-mklive, mounts left
+  ;; by a dead build, or a disk without room is refused in the first seconds
+  ;; rather than after the packages or the rendering - and the password is asked
+  ;; for after them, for a build that will happen.
   (image-build-tooling-required!)
   (when (image-leftover-mounts? image-description-dir)
     (error (~
@@ -1689,12 +1818,21 @@ Deleting them would delete what they point at, so run this first: maak image-cle
   (unless (image-build-space-adequate? ".")
     (error (~ "an image build needs about ~a GB free beside the checkout"
               image-minimum-free-gigabytes)))
-  (run (list "bash" (string-append image-description-dir "/build-rootfs.sh"))
-       #:sudo? #t
-       #:verbose? #t)
-  (run (list "bash" (string-append image-description-dir "/build-iso.sh"))
-       #:sudo? #t
-       #:verbose? #t))
+  (with-elevation-asked
+    (lambda ()
+      ;; The thunk is everything slow: the collection's packages when they are not
+      ;; built or not current, the render, and the two void-mklive builds an hour
+      ;; apart.  Root is asked for before any of it and kept until the last.
+      (unless (and (collection-packages-built?) (collection-packages-current?))
+        (xbps-build))
+      (image-render)
+      (run (list "bash" (string-append image-description-dir "/build-rootfs.sh"))
+           #:sudo? #t
+           #:verbose? #t)
+      (run (list "bash" (string-append image-description-dir "/build-iso.sh"))
+           #:sudo? #t
+           #:verbose? #t))
+    #:what "maak image"))
 
 (define (install-nix-packages)
   "Install the Nix packages the distribution does not carry.

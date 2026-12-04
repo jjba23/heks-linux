@@ -1,0 +1,157 @@
+;; heks-linux
+;;
+;; SPDX-License-Identifier: MIT
+;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
+
+;;; Commentary:
+;;
+;; Unit tests for the one part of (maak) that is not a task: the preflight that
+;; asks for root once, before an image build, and renews that answer until the
+;; build ends.
+;;
+;; The behaviour worth pinning is all in the answers rather than in the code
+;; around them, so every case here runs a fake escalation command - a shell
+;; script that writes each call to a log beside it - and asks what it was told:
+;;
+;;   was a machine that never prompts asked anything?
+;;   was a warm timestamp taken as an answer rather than tested with a prompt?
+;;   did the renewal renew, and did stopping it stop it?
+;;   and was the password asked for exactly once, before the build?
+;;
+;; The last one is the whole point of the change this file came with: an image
+;; build is an hour of privileged commands, and the second one to ask asks at the
+;; worst moment in it.  Nothing here runs sudo, and nothing here builds an image.
+
+;;; Code:
+
+(define-module (veritas unit maak-spec)
+  #:use-module (veritas veritas)
+  #:use-module (ice-9 format)
+  #:use-module (ice-9 rdelim)
+  #:use-module (srfi srfi-1)
+  #:export (spec))
+
+;; (maak) is reached through `(@@ (maak) ...)' rather than imported: the module
+;; carries tasks called `test', `docs' and `lint', and a wholesale import puts
+;; maak's `test' beside the suite's, which is a spec that runs nothing.
+
+(define (scratch-directory)
+  "Return a directory for this process's fakes, made if it is not there."
+  (let ((directory (format #f "/tmp/heks-maak-~a" (getpid))))
+    (catch #t (lambda () (mkdir directory)) (lambda arguments #f))
+    directory))
+
+(define* (fake-escalation name #:key (answers? #f))
+  "Return a fake escalation command as (PROGRAM . LOG).
+
+ANSWERS? is whether the non-interactive question - @samp{-n true}, which is what
+the preflight and the renewal ask - succeeds: a warm timestamp says yes, a cold
+one says no, and a cold one that is asked anything else has been asked for a
+password and answered it.  Every call is one line of LOG, in order, so a case can
+count what a build asked for."
+  (let* ((directory (scratch-directory))
+         (program (format #f "~a/~a" directory name))
+         (log (format #f "~a/~a.log" directory name)))
+    (when (file-exists? log)
+      (delete-file log))
+    (call-with-output-file program
+                           (lambda (port)
+                             (format port "#!/bin/sh
+# A fake escalation command: every call is one line of the log beside it, and the
+# non-interactive question answers the way this machine's would.
+printf '%s\\n' \"$*\" >> '~a'
+[ \"$*\" = '-n true' ] && exit ~a
+exit 0
+"
+                                     log (if answers? 0 1))))
+    (chmod program #o755)
+    (cons program log)))
+
+(define (calls log)
+  "Return the calls the fake escalation command LOG recorded, oldest first."
+  (if (file-exists? log)
+    (call-with-input-file log
+                          (lambda (port)
+                            (let loop ((line (read-line port)) (lines '()))
+                              (if (eof-object? line) (reverse lines) (loop (read-line port) (cons line lines))))))
+    '()))
+
+(define (asked-for-a-password log)
+  "Return the calls in LOG that ran a command rather than asking `-n'."
+  (remove (lambda (call) (string=? call "-n true")) (calls log)))
+
+(define (nothing-to-ask)
+  (suite "A Machine That Cannot Prompt"
+    (test "It Has Nothing To Ask For, And Nothing To Renew"
+      (parameterize (((@@ (maak) elevation-command) ""))
+        (assert-true (not ((@@ (maak) elevation-asks?)))
+          #:name "An empty escalation command asks nothing")
+        (assert-true ((@@ (maak) elevation-valid?))
+          #:name "And an answer that nobody keeps is already valid")
+        (assert-true (eq? #t ((@@ (maak) with-elevation-asked) (lambda () #t)))
+          #:name "The build runs, and nothing is kept alive for an answer")))))
+
+(define (answers)
+  (suite "The Answer Root Was Given"
+    (test "A Cold Machine Says So Instead Of Asking"
+      (let ((fake (fake-escalation "sudo-cold")))
+        (parameterize (((@@ (maak) elevation-command) (car fake)))
+          (assert-true (not ((@@ (maak) elevation-valid?)))
+            #:name "The preflight is answered no, so a prompt is wanted")
+          (assert-equal #:expect '("-n true")
+            #:got (calls (cdr fake))
+            #:name "And it asked the question a cold timestamp answers"))))
+    (test "A Warm One Is Taken As An Answer"
+      (let ((fake (fake-escalation "sudo-warm" #:answers? #t)))
+        (parameterize (((@@ (maak) elevation-command) (car fake)))
+          (assert-true ((@@ (maak) elevation-valid?))
+            #:name "The preflight is answered yes")
+          (assert-equal #:expect '()
+            #:got (asked-for-a-password (cdr fake))
+            #:name "So no password was wanted"))))
+    (test "A Stopped Renewal Renews Nothing More"
+      (let ((fake (fake-escalation "sudo-renew" #:answers? #t)))
+        (parameterize (((@@ (maak) elevation-command) (car fake)))
+          (let ((stop ((@@ (maak) elevation-keep-alive) #:seconds 0.05)))
+            (usleep 350000)
+            (stop)
+            (let ((renewed (length (calls (cdr fake)))))
+              (assert-true (> renewed 1)
+                #:name "The renewal asks the question again and again")
+              (usleep 350000)
+              (assert-equal #:expect renewed
+                #:got (length (calls (cdr fake)))
+                #:name "And stopping it stops it"))))))))
+
+(define (asked-once)
+  (suite "The Password, Once"
+    (test "A Cold Build Asks Before The Build, And Not Again"
+      (let* ((fake (fake-escalation "sudo-build"))
+             (log (cdr fake))
+             (built? (vector #f)))
+        (parameterize (((@@ (maak) elevation-command) (car fake)))
+          ((@@ (maak) with-elevation-asked)
+           (lambda ()
+             (vector-set! built? 0 #t)
+             ;; A build sleeps; the renewal is what keeps an answer across it,
+             ;; and this is the same wait with a shorter clock.
+             (usleep 200000))
+           #:what "the spec's build")
+          (assert-true (vector-ref built? 0)
+            #:name "The build the password was asked for is the build that ran")
+          (assert-equal #:expect 1
+            #:got (length (asked-for-a-password log))
+            #:name "The password was asked for exactly once")
+          (assert-equal #:expect '("true")
+            #:got (asked-for-a-password log)
+            #:name "And it was the one command that proves the answer"))))
+    (test "A Warm Build Is Asked Nothing At All"
+      (let ((fake (fake-escalation "sudo-warm-build" #:answers? #t)))
+        (parameterize (((@@ (maak) elevation-command) (car fake)))
+          ((@@ (maak) with-elevation-asked) (lambda () #t) #:what "the spec's build")
+          (assert-equal #:expect '()
+            #:got (asked-for-a-password (cdr fake))
+            #:name "No password, because this machine already had one"))))))
+
+(define (spec)
+  (veritas-run (nothing-to-ask) (answers) (asked-once)))

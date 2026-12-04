@@ -77,6 +77,11 @@ are grouped below.
 | ~maak images~         | Build both media at once, in one root shell: two builds share the cores, so the hour is one hour. |
 | ~maak image-clean~    | Unmount and delete what an interrupted build left, and keep the artefacts and the caches. |
 
+The three that build ask for root once each - the password is typed in the first
+second of the task, before the packages are built and before the first hour
+starts, and the answer is renewed until the build ends.  Nothing has to be
+pre-validated with ~sudo -v~ beforehand.
+
 Two artefacts come out of one package list and one payload:
 ~heks-linux-<version>-rootfs.<arch>.tar.xz~, the installed system that unpacks
 onto a partition, and ~heks-linux-<version>-live.<arch>.iso~, which boots the
