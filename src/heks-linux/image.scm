@@ -1708,10 +1708,24 @@ mount_pseudofs() {
     mount --bind \"$emacs_cache\" \"$emacs_tree\"
 }
 
+# unmount_tree PATH: unmount PATH and everything under it, and detach what `-R'
+# gave up on.  `-R' stops at the first child it cannot unmount - one mount in
+# /dev that this namespace does not know is enough - and leaves the whole tree
+# mounted, and the packing step's `rm -rf --one-file-system' then refuses to walk
+# into it: the build ends after four gigabytes of tarball are written, saying
+# `rm: skipping ...' and nothing else.  A detached mount is not a mountpoint, so
+# the directory underneath it is what gets deleted.
+unmount_tree() {
+    umount -R -f \"$1\" 2>/dev/null || true
+    if mountpoint -q \"$1\"; then
+        umount -l \"$1\" 2>/dev/null || true
+    fi
+}
+
 umount_pseudofs() {
-    umount -R -f \"$emacs_tree\" 2>/dev/null || true
+    unmount_tree \"$emacs_tree\"
     for tree in $pseudofs; do
-        umount -R -f \"$work/$tree\" 2>/dev/null || true
+        unmount_tree \"$work/$tree\"
     done
 }
 trap umount_pseudofs EXIT

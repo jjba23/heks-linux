@@ -38,6 +38,7 @@
   #:use-module (heks-linux user-settings)
   #:use-module (heks-linux packages collection)
   #:use-module (ice-9 ftw)
+  #:use-module (ice-9 popen)
   #:use-module (ice-9 regex)
   #:use-module (ice-9 textual-ports)
   #:use-module (srfi srfi-1)
@@ -1419,6 +1420,79 @@ deletes or packs across a mountpoint."
           (assert-true (contains? rootfs "nice -n")
             #:name "The build yields the machine while it runs"))))
 
+(define (packing-cleanup-cases)
+  "Return the cases for the unmounts the packing step depends on.
+
+The artefact is packed with @code{--one-file-system} and the work directory is
+deleted with it as well, so a mount left behind is both kept out of the tarball
+and skipped by @code{rm} - which exits non-zero, and a build that has already
+written four gigabytes ends there with @code{rm: skipping ...} and no checksum.
+
+The unmounts themselves cannot be run in a unit test: they need root, a mount
+and a kernel that refuses one.  So the functions come out of the rendered script
+and are driven with @code{umount} and @code{mountpoint} stubbed, which is what
+that kernel looks like from the build's side."
+  (let* ((directory (format #f "/tmp/heks-image-unmount-spec-~a" (getpid)))
+         (driver (string-append directory "/driver.sh"))
+         (script (image-rootfs-script))
+         (from (string-contains script "mount_pseudofs() {"))
+         (functions (and from
+                      (substring script from
+                                 (string-contains script
+                                                  "trap umount_pseudofs EXIT"
+                                                  from)))))
+    (catch 'system-error (lambda () (mkdir directory)) (lambda (key . args) #f))
+    (call-with-output-file driver
+                           (lambda (port)
+                             (format port "#!/bin/bash
+# Written by (veritas unit image-spec): the packing step's unmounts, against a
+# kernel that refuses one child of a tree.
+set -euo pipefail
+here=\"~a\"
+work=\"$here/work\"
+emacs_tree=\"$work/var/tmp/heks-emacs-build\"
+pseudofs=\"proc sys dev\"
+mkdir -p \"$emacs_tree\" \"$work/proc\" \"$work/sys\" \"$work/dev\"
+detached=\"\"
+# `umount -R' stops at the first child it cannot unmount and leaves the tree
+# mounted; `-l' detaches the whole subtree.
+umount() {
+    local path=\"${!#}\" argument
+    for argument in \"$@\"; do
+        if [ \"$argument\" = -l ]; then
+            detached=\"$path\"
+            return 0
+        fi
+    done
+    case \"$path\" in
+        */dev) return 32 ;;
+    esac
+    return 0
+}
+mountpoint() {
+    local path=\"${!#}\"
+    case \"$path\" in
+        */dev) [ \"$detached\" = \"$path\" ] && return 1; return 0 ;;
+    esac
+    return 1
+}
+~a
+umount_pseudofs
+for tree in $pseudofs; do
+    if mountpoint -q \"$work/$tree\"; then
+        echo \"still mounted: $tree\"
+        exit 1
+    fi
+done
+echo \"nothing left mounted\"
+"
+                                     directory functions)))
+    (let* ((port (open-input-pipe (format #f "bash ~a 2>&1" driver)))
+           (output (get-string-all port)))
+      (close-pipe port)
+      (list (assert-true (contains? output "nothing left mounted")
+              #:name "A tree `umount -R' leaves behind is detached")))))
+
 (define (leftover-cases)
   "Return the cases for the build this replaced.
 
@@ -2017,6 +2091,7 @@ image is for their own machine flips one parameter."
     (test "One Service Owns The Console" (medium-console-cases))
     (test "It Builds From A Host That Is Not Void" (foreign-host-cases))
     (test "The Build Keeps Its Mounts To Itself" (isolation-cases))
+    (test "A Mount That Will Not Unmount Is Detached" (packing-cleanup-cases))
     (test "The Initramfs Is Built For Any Machine" (initramfs-cases))
     (test "Nothing From The Old Image Survives" (leftover-cases))
     (test "It Is Rendered Before It Ships" (render-cases))
