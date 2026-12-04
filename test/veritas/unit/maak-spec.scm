@@ -113,12 +113,17 @@ exit 0
       (let ((fake (fake-escalation "sudo-renew" #:answers? #t)))
         (parameterize (((@@ (maak) elevation-command) (car fake)))
           (let ((stop ((@@ (maak) elevation-keep-alive) #:seconds 0.05)))
-            (usleep 350000)
+            (usleep 600000)
             (stop)
+            ;; The renewal that was already running when the loop was killed
+            ;; lands anyway - it is a child of a process that is gone, and it is
+            ;; one line.  The grace period is what tells that line apart from a
+            ;; loop that never stopped, which is the question here.
+            (usleep 300000)
             (let ((renewed (length (calls (cdr fake)))))
               (assert-true (> renewed 1)
                 #:name "The renewal asks the question again and again")
-              (usleep 350000)
+              (usleep 500000)
               (assert-equal #:expect renewed
                 #:got (length (calls (cdr fake)))
                 #:name "And stopping it stops it"))))))))
