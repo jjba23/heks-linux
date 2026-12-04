@@ -533,7 +533,7 @@ reading order for the three kinds of reader.
 | [[file:docs/bar.org][The bar]] | The menu bar's shape, its material and the shelf behind the chevron |
 | [[file:docs/capture.org][Screenshots, GIFs and video]] | One program, its verbs, and the tool behind each |
 | [[file:docs/media.org][Music and media]] | MPD, RMPC and Cava; the theme, and the two hooks that make them part of the desktop |
-| [[file:docs/keybindings.org][Keybindings]] | The default Niri bindings, generated from the tables |
+| [[file:docs/keybindings.org][Keybindings]] | The default Niri and LabWC key bindings / chords  |
 | [[file:docs/surfaces.org][The surface manifest]] | Every surface, the files it writes, what reads them and the key that reaches it |
 | [[file:docs/guides.org][Guides]] | Emacs, Flatpak, Nix, containers, browsers and the small things |
 | [[file:docs/debian-image.org][The Debian medium]] | The second-class image: Debian's live-build, Debian's installer, heks-setup afterwards |
