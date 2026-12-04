@@ -300,8 +300,8 @@
                                (format #f "config/includes.chroot~a"
                                        (format #f "/usr/local/lib/heks-linux/~a"
                                                (debian-setup-filename))))
-                              "cp -an /usr/local/lib/heks-linux/home/. \"$home/\"")
-        #:name "And the setup gives it to the account"))))
+                              "tar -C \"$home\" -xf - --skip-old-files")
+        #:name "And the setup gives it to the account, with tar, not cp -n"))))
 
 (define (deb-cases)
   (suite "A Medium Built After The Packages Carries Them"

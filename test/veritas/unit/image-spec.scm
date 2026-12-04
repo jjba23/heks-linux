@@ -848,13 +848,22 @@ it.  These cases follow the work to its new home rather than dropping it."
           ;; and a desktop that needs no download is the point of carrying it.
           ;; Nothing is clobbered - a file the account already has is the newer
           ;; one, and the render below writes every one of them again.
+          ;;
+          ;; Not with `cp -n', which is the obvious way to say that and the way
+          ;; that stopped a first boot: a coreutils release reads `-n' as
+          ;; `--update=none-fail', which diagnoses every file it skips and
+          ;; returns failure for it, and `set -e' turns that into a stopped
+          ;; phase - the machine keeps a home that was copied and loses the
+          ;; render, the applications and the shell that come after.
           (assert-true (contains? setup
-                                  "cp -an /usr/local/lib/heks-linux/home/. \"$home/\"")
+                                  "tar -C /usr/local/lib/heks-linux/home -cf - .")
             #:name "The medium's home is handed to the account")
-          (assert-true (not (contains? setup
-                                       "cp -a /usr/local/lib/heks-linux/home/. \"$home/\""))
-            #:name "Without overwriting a file the account already has")
-          (assert-true (< (string-contains setup "cp -an /usr/local/lib/heks-linux/home")
+          (assert-true (contains? setup
+                                  "tar -C \"$home\" -xf - --skip-old-files")
+            #:name "Copying what the account does not have, keeping what it does")
+          (assert-true (not (contains? setup "cp -an"))
+            #:name "Not with cp -n, whose skip is a failure on that coreutils")
+          (assert-true (< (string-contains setup "--skip-old-files")
                           (string-contains setup "phase 'the network'"))
             #:name "Before the network phase, which is where an offline machine stops")
           ;; And the check at the end holds the render to the same surfaces: a
@@ -918,6 +927,41 @@ it.  These cases follow the work to its new home rather than dropping it."
             #:name "The wallpapers are part of the render, not a second script")
           (assert-true (contains? render "maak install-emacs-config")
             #:name "So is the editor's configuration"))))
+
+(test "A Home The Account Already Has Does Not Stop The Setup"
+  ;; The failure this pins happened on a machine installed from the medium:
+  ;; the desktop's files were copied, every file the account already had was
+  ;; reported skipped, and the phase died on the copy's exit status - so the
+  ;; render, the applications and the shell never ran, and the machine looked
+  ;; installed with almost nothing on it.  The command the script runs has to
+  ;; pass with files it left alone, and it has to leave them alone.
+  (let* ((dir (format #f "/tmp/heks-home-copy-~a" (getpid)))
+         (src (string-append dir "/src"))
+         (dst (string-append dir "/dst"))
+         (line (or (find (lambda (each) (contains? each "--skip-old-files"))
+                         (string-split (image-setup-script) #\newline))
+                 ""))
+         (command (string-replace-substring
+                   line "/usr/local/lib/heks-linux/home" src)))
+    (mkdir dir)
+    (mkdir src)
+    (mkdir dst)
+    (call-with-output-file (string-append src "/fresh")
+                           (lambda (port) (display "new" port)))
+    (call-with-output-file (string-append src "/kept")
+                           (lambda (port) (display "new" port)))
+    (call-with-output-file (string-append dst "/kept")
+                           (lambda (port) (display "old" port)))
+    (assert-equal #:expect 0
+      #:got (status:exit-val
+             (system* "bash" "-c"
+                      (format #f "set -euo pipefail; home=~a; ~a" dst command)))
+      #:name "The copy passes with a file it left alone")
+    (assert-equal #:expect "old"
+      #:got (call-with-input-file (string-append dst "/kept") get-string-all)
+      #:name "The account's own file is the one that stayed")
+    (assert-true (file-exists? (string-append dst "/fresh"))
+      #:name "And a file it did not have arrived")))
 
 (define (store-cases)
   "Return the cases for the two stores the desktop is built from.

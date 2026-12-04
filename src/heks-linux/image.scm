@@ -2916,8 +2916,17 @@ phase \"the desktop's files\"
 # newer one, and the render below writes every one of them again for the machine
 # this turns out to be.  The group is left empty, which is the login group of
 # the account on both of the distributions this runs on.
+#
+# tar says that and `cp -n' does not: coreutils has a release where `-n' means
+# `--update=none-fail' - it diagnoses every file it skips and returns failure for
+# it - and `set -e' turns the end of a successful copy into a stopped setup,
+# after the files.  The machine then keeps a home that was handed over and loses
+# the render, the applications and the shell that come after it, which is how an
+# install finished with a desktop that had almost nothing on it.
+# --skip-old-files skips with status 0, which is what \"the account's file wins\"
+# has to mean to a script that stops on failure.
 if [ -d /usr/local/lib/heks-linux/~a ]; then
-    cp -an /usr/local/lib/heks-linux/~a/. \"$home/\"
+    tar -C /usr/local/lib/heks-linux/~a -cf - . | tar -C \"$home\" -xf - --skip-old-files
     chown -R \"$user\": \"$home\"
     log \"the desktop's files are in the account: the session starts before any store does\"
 else
