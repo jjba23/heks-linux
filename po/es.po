@@ -1,0 +1,62 @@
+# Spanish translation of the heks-linux project.
+# Copyright (C) 2026 Josep Bigorra <jjbigorra@gmail.com>
+# This file is distributed under the same license as the heks-linux package.
+# SPDX-License-Identifier: MIT
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: heks-linux 2.0.0\n"
+"Language-Team: Spanish\n"
+"PO-Revision-Date: 2026-12-04 15:00+0100\n"
+"Last-Translator: Josep Bigorra <jjbigorra@gmail.com>\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Heks GNU/Linux installer"
+msgstr "Instalador de Heks GNU/Linux"
+
+msgid "Install the desktop on this machine, or work from the medium first."
+msgstr "Instala el escritorio en esta máquina, o trabaja primero desde el medio."
+
+msgid "Guided install: this wizard picks the disk, you answer the rest"
+msgstr "Instalación guiada: este asistente elige el disco, tú respondes el resto"
+
+msgid "A fully manual install: fdisk or cfdisk, then unpack it yourself"
+msgstr "Instalación totalmente manual: fdisk o cfdisk, y luego descomprime tú mismo"
+
+msgid "A shell on the live medium"
+msgstr "Una shell en el medio en vivo"
+
+msgid "Reboot"
+msgstr "Reiniciar"
+
+msgid "The language"
+msgstr "El idioma"
+
+msgid "The screens"
+msgstr "Las pantallas"
+
+msgid "How should these screens be drawn?  Nothing here changes what is installed."
+msgstr "¿Cómo se dibujan estas pantallas?  Nada de esto cambia lo que se instala."
+
+msgid "Plain text: one line per question, no boxes"
+msgstr "Texto plano: una línea por pregunta, sin cajas"
+
+msgid "High contrast: white ink on black"
+msgstr "Alto contraste: tinta blanca sobre negro"
+
+msgid ""
+"Nothing has been written.\n"
+"\n"
+"The disk was not touched, and this machine is still the medium it booted from.\n"
+"Run heks-install again when you are ready."
+msgstr ""
+"No se ha escrito nada.\n"
+"\n"
+"El disco no se tocó, y esta máquina sigue siendo el medio con el que arrancó.\n"
+"Ejecuta heks-install otra vez cuando quieras."
+
+msgid "Tab = move   Enter = take it   Esc = leave"
+msgstr "Tab = moverse   Intro = aceptar   Esc = salir"

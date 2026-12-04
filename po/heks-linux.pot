@@ -140,3 +140,50 @@ msgstr ""
 
 msgid "Let's go"
 msgstr ""
+
+# The installer's own screens: `$"..."' in heks-install, which is
+# gettext with TEXTDOMAIN=heks-linux, and the English is the msgid.
+
+msgid "Heks GNU/Linux installer"
+msgstr ""
+
+msgid "Install the desktop on this machine, or work from the medium first."
+msgstr ""
+
+msgid "Guided install: this wizard picks the disk, you answer the rest"
+msgstr ""
+
+msgid "A fully manual install: fdisk or cfdisk, then unpack it yourself"
+msgstr ""
+
+msgid "A shell on the live medium"
+msgstr ""
+
+msgid "Reboot"
+msgstr ""
+
+msgid "The language"
+msgstr ""
+
+msgid "The screens"
+msgstr ""
+
+msgid "How should these screens be drawn?  Nothing here changes what is installed."
+msgstr ""
+
+msgid "Plain text: one line per question, no boxes"
+msgstr ""
+
+msgid "High contrast: white ink on black"
+msgstr ""
+
+msgid ""
+"Nothing has been written.\n"
+"\n"
+"The disk was not touched, and this machine is still the medium it booted from.\n"
+"Run heks-install again when you are ready.\n"
+msgstr ""
+
+msgid "Tab = move   Enter = take it   Esc = leave"
+msgstr ""
+

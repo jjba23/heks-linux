@@ -1,0 +1,62 @@
+# Portuguese translation of the heks-linux project.
+# Copyright (C) 2026 Josep Bigorra <jjbigorra@gmail.com>
+# This file is distributed under the same license as the heks-linux package.
+# SPDX-License-Identifier: MIT
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: heks-linux 2.0.0\n"
+"Language-Team: Portuguese\n"
+"PO-Revision-Date: 2026-12-04 15:00+0100\n"
+"Last-Translator: Josep Bigorra <jjbigorra@gmail.com>\n"
+"Language: pt\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Heks GNU/Linux installer"
+msgstr "Instalador do Heks GNU/Linux"
+
+msgid "Install the desktop on this machine, or work from the medium first."
+msgstr "Instale o ambiente de trabalho nesta máquina, ou trabalhe primeiro a partir do meio."
+
+msgid "Guided install: this wizard picks the disk, you answer the rest"
+msgstr "Instalação guiada: este assistente escolhe o disco, você responde ao resto"
+
+msgid "A fully manual install: fdisk or cfdisk, then unpack it yourself"
+msgstr "Instalação totalmente manual: fdisk ou cfdisk, e depois descomprima você mesmo"
+
+msgid "A shell on the live medium"
+msgstr "Uma shell no meio ao vivo"
+
+msgid "Reboot"
+msgstr "Reiniciar"
+
+msgid "The language"
+msgstr "O idioma"
+
+msgid "The screens"
+msgstr "Os ecrãs"
+
+msgid "How should these screens be drawn?  Nothing here changes what is installed."
+msgstr "Como devem ser desenhados estes ecrãs?  Nada aqui muda o que é instalado."
+
+msgid "Plain text: one line per question, no boxes"
+msgstr "Texto simples: uma linha por pergunta, sem caixas"
+
+msgid "High contrast: white ink on black"
+msgstr "Alto contraste: tinta branca sobre preto"
+
+msgid ""
+"Nothing has been written.\n"
+"\n"
+"The disk was not touched, and this machine is still the medium it booted from.\n"
+"Run heks-install again when you are ready."
+msgstr ""
+"Nada foi escrito.\n"
+"\n"
+"O disco não foi tocado, e esta máquina continua a ser o meio com que arrancou.\n"
+"Execute heks-install outra vez quando quiser."
+
+msgid "Tab = move   Enter = take it   Esc = leave"
+msgstr "Tab = mover   Enter = aceitar   Esc = sair"

@@ -611,6 +611,21 @@ the phase is one wall clock, not the sum of two.
                                           (image-home-path
                                            ".config/heill/settings.scm")))
             #:name "And the build refuses an image that packed without it")
+          ;; The wizard's prose is translated at runtime - `$"..."' is gettext -
+          ;; and the catalogue it reads is compiled here, into the payload both
+          ;; media carry: a medium without these files is a medium in English
+          ;; however the language question was answered.
+          (assert-true
+            (file-exists? (format #f "~a/root/usr/share/locale/es/LC_MESSAGES/~a.mo"
+                                  directory "heks-linux"))
+            #:name "The wizard's Spanish catalogue travels with the payload")
+          (assert-true
+            (every (lambda (language)
+                     (file-exists?
+                      (format #f "~a/root/usr/share/locale/~a/LC_MESSAGES/~a.mo"
+                              directory language "heks-linux")))
+                   (image-locales))
+            #:name "And so does every language the tree lists")
           ;; The picker's row is an absolute path into the *account's* home, and
           ;; the payload is rendered into a scratch directory: a file that named
           ;; the directory it was rendered in would hand the machine a path that

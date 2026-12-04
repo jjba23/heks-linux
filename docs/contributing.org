@@ -89,6 +89,31 @@ Woodpecker/Byggsteg, so the published API reference tracks the docstrings in
 the site serves, and a build that cannot generate the reference never reaches
 the copy.
 
+** Languages
+
+The prose this tree writes is translated in two places and one catalogue.  A
+surface rendered on the machine goes through `G_` at render time - the welcome
+card, the session's notification, the bar's words.  The installer's own screens
+go through bash's `$"..."`, which *is* gettext: `TEXTDOMAIN=heks-linux`, no
+external command, and the string itself when nothing answers.  Both read
+`po/<language>.po`, and both fall back to the English, which is the msgid:
+
+- a language with no catalogue is a language in English, not a broken screen;
+- a line with no translation is that line in English, which is what a partial
+  file is supposed to do;
+- a build of bash without gettext prints the string as it is written.
+
+The installer asks the language first, so every screen after it is drawn in the
+answer, and it exports `LANG`, `LC_MESSAGES` and `LANGUAGE` when the answer is
+taken.  The catalogues are compiled where the medium is rendered
+(`install-image-locales!`, with `msgfmt` from the development manifest) into
+`/usr/share/locale/<language>/LC_MESSAGES/heks-linux.mo`, in the payload both
+media copy - so the medium and the system installed from it read the same files.
+
+`image-locales` names the languages the medium carries.  A translation is a `po`
+file with the `msgstr`s somebody wrote; the template, `po/heks-linux.pot`,
+carries the installer's screens as well as the desktop's prose.
+
 ** Where to read more
 
 [[file:../HACKING.org][HACKING.org]] is the developer onboarding guide. It covers the project's

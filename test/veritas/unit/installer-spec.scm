@@ -619,10 +619,21 @@ mounted, against where the ESP inside it was, against where GRUB ran."
 fi
 ask_swap
 ask_timezone
-ask_locale
 ask_keymap
 ask_identity")))
-        #:name "They sit between the passphrase and the account"))
+        #:name "They sit between the passphrase and the account")
+      ;; The language is asked first, because every screen after it is drawn in
+      ;; the answer: `$"..."' is gettext, and gettext reads the locale the
+      ;; machine is set to, which is what the language question sets.
+      (assert-true
+        (if (string-contains (script) "ask_locale\nask_accessibility\nask_welcome")
+          #t
+          #f)
+        #:name "The language is the first question, so the rest is translated")
+      (assert-true (contains? (script) "export TEXTDOMAIN=heks-linux")
+        #:name "The wizard's prose is a gettext domain")
+      (assert-true (contains? (script) "export TEXTDOMAINDIR=/usr/share/locale")
+        #:name "Read from where a distribution puts its catalogues"))
 
     (test "The Defaults Are The Ones The Desktop Declares"
       ;; One place for the machine's own settings: a wizard that invented its own
@@ -1816,9 +1827,9 @@ if ask_summary; then printf 'PLAN-TAKEN\\n'; else printf 'PLAN-CHANGED\\n'; fi"
       (let ((wizard (script)))
         (assert-true (contains? wizard "ask_accessibility")
           #:name "There is a question for it")
-        (assert-true (contains? wizard "plain 'Plain text")
+        (assert-true (contains? wizard "$\"Plain text: one line per question, no boxes\"")
           #:name "Plain text screens are one of the answers")
-        (assert-true (contains? wizard "contrast 'High contrast")
+        (assert-true (contains? wizard "$\"High contrast: white ink on black\"")
           #:name "And high contrast is the other")
         (assert-true (contains? wizard "heks-install-ui")
           #:name "The answer is kept for the next run")

@@ -8,6 +8,10 @@
 
 *[[file:docs/installation.org][Install]]* · *[[file:docs/index.org][The manual]]* · [[https://github.com/jjba23/heks-linux][GitHub]] · [[https://github.com/jjba23/heks-linux/issues][Issues]] · [[https://jointhefreeworld.org/api-docs/heks-linux/index.html][API reference]] · [[https://bmc.link/jjbigorra][Buy me a coffee ☕]]
 
+#+attr_html: :width 1080 :alt Heks GNU/Linux screenshot 0
+[[
+
+
 #+attr_html: :width 160 :alt Heks GNU/Linux logo
 [[file:logo.svg]]
 

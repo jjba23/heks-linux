@@ -129,6 +129,10 @@
             image-hardening-path
             image-hardening-conf
             image-home-dir
+            image-locales
+            image-locale-catalogue-path
+            image-locale-po-path
+            install-image-locales!
             image-home-path
             install-image-home!
             image-dialog-theme-filename
@@ -650,6 +654,42 @@ the dock this desktop's shelf rather than lambdock's fallback."
                                  #:dir (format #f "~a/.local/bin" dir)
                                  #:contents (make-theme-picker-script)
                                  #:perms 493)))))))
+
+;; The languages the medium speaks, as the directories @file{/usr/share/locale}
+;; names.  English is not among them: the English is the msgid, which is what a
+;; machine with no catalogue reads, so a language left out of this list is a
+;; language that falls back rather than one that breaks.
+(define image-locales
+  (make-parameter '("de" "es" "fr" "ja" "nl" "pt" "ru" "zh")))
+
+(define (image-locale-catalogue-path language)
+  "Return the path @var{language}'s catalogue is installed at in the image."
+  (format #f "/usr/share/locale/~a/LC_MESSAGES/~a.mo" language text-domain))
+
+(define (image-locale-po-path language)
+  "Return the po file @var{language}'s catalogue is compiled from.
+
+The po files are the source a translation is edited in; a catalogue is what a
+running program reads, and the two are different files."
+  (format #f "po/~a.po" language))
+
+(define* (install-image-locales! #:key dir)
+  "Compile every catalogue the medium carries into @var{dir}.
+
+@command{msgfmt} is gettext's compiler and it is in the development manifest
+with the rest of the tooling, because a render is where a po becomes a mo.  The
+payload carries them for both media: the installed system finds them under
+@file{/usr/share/locale} like any other translation, and the live medium needs
+them there before the wizard draws its second screen."
+  (for-each
+   (lambda (language)
+     (let* ((target (format #f "~a/~a/LC_MESSAGES" dir language))
+            (po (image-locale-po-path language))
+            (mo (format #f "~a/~a.mo" target text-domain)))
+       (ensure-directory-tree! target)
+       (unless (zero? (system* "msgfmt" "-o" mo po))
+         (error "install-image-locales!: msgfmt refused the catalogue:" po))))
+   (image-locales)))
 
 ;; What the packed image must contain, as absolute paths and why.  These are the
 ;; files the *build* writes; the desktop's own files are in
@@ -3306,6 +3346,12 @@ build fails at the render and not an hour into mkrootfs.sh."
    (lambda ()
      (install-image-home! #:dir (format #f "~a/~a/~a"
                                         dir (image-payload-dir) (image-home-dir)))))
+  ;; The wizard's own prose, in every language the catalogue carries.  `$"..."`
+  ;; is what its screens are written with: bash looks the string up in
+  ;; `heks-linux.mo' under the locale the person answered, and answers the
+  ;; English when the catalogue is not there - so a medium without these files is
+  ;; a medium in English, and one with them speaks what was picked.
+  (install-image-locales! #:dir (format #f "~a/root/usr/share/locale" dir))
   ;; The store's own settings, beside the package's: Void ships the build users
   ;; group and nothing else, and the two features every task that installs the
   ;; desktop's packages needs are off until a file names them.  Written here

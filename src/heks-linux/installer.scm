@@ -1216,11 +1216,12 @@ apply_accessibility() {
 ask_accessibility() {
     local chosen
     read_ui_prefs
-    screen 'The screens'
+    screen $\"The screens\"
     chosen=\"$(ui_checklist \"$screen_title\" \\
-        'How should these screens be drawn?  Nothing here changes what is installed.' \\
-        plain 'Plain text: one line per question, no boxes' \"$(on_off \"$plain_screens\")\" \\
-        contrast 'High contrast: white ink on black' \\
+        $\"How should these screens be drawn?  Nothing here changes what is installed.\" \\
+        plain $\"Plain text: one line per question, no boxes\" \\
+            \"$(on_off \"$plain_screens\")\" \\
+        contrast $\"High contrast: white ink on black\" \\
         \"$(on_off \"$contrast_screens\")\")\" || cancel
     case \" $chosen \" in *\" plain \"*) plain_screens=1 ;; *) plain_screens=0 ;; esac
     case \" $chosen \" in *\" contrast \"*) contrast_screens=1 ;; *) contrast_screens=0 ;; esac
@@ -1281,12 +1282,12 @@ Lost?  Type heks-help in a shell: it opens the quickstart this medium carries.\"
 
 main_menu() {
     local choice
-    choice=\"$(ui_menu 'Heks GNU/Linux' \\
-        'Install the desktop on this machine, or work from the medium first.' \\
-        install 'Guided install: this wizard picks the disk, you answer the rest' \\
-        manual 'A fully manual install: fdisk or cfdisk, then unpack it yourself' \\
-        shell 'A shell on the live medium' \\
-        reboot 'Reboot')\" || cancel
+    choice=\"$(ui_menu $\"Heks GNU/Linux\" \\
+        $\"Install the desktop on this machine, or work from the medium first.\" \\
+        install $\"Guided install: this wizard picks the disk, you answer the rest\" \\
+        manual $\"A fully manual install: fdisk or cfdisk, then unpack it yourself\" \\
+        shell $\"A shell on the live medium\" \\
+        reboot $\"Reboot\")\" || cancel
     case \"$choice\" in
         install) ;;
         manual) manual_guide; exec bash -li ;;
@@ -1617,7 +1618,7 @@ moves.\"
 
 ask_locale() {
     local answer
-    screen 'The language'
+    screen $\"The language\"
     while :; do
         answer=\"$(ui_input \"$screen_title\" \\
             \"The language the system speaks, as a locale name: a lowercase language, an underscore and a capitalised country.  $locale is what this desktop is built for.
@@ -1627,6 +1628,14 @@ It is written to /etc/locale.conf with .UTF-8 after it, which is what every prog
         if printf '%s' \"$answer\" | grep -Eq '^[a-z][a-z]_[A-Z][A-Z]$'; then
             locale=\"$answer\"
             log \"the language: $locale\"
+            # The rest of the wizard is in the language just chosen: bash asks
+            # gettext again for every `$\"...\"' it reaches, and these three are
+            # the ones that were drawn before the answer existed.
+            export LANG=\"$locale.UTF-8\" LC_MESSAGES=\"$locale.UTF-8\"
+            export LANGUAGE=\"${locale%%_*}\"
+            backtitle=$\"Heks GNU/Linux installer\"
+            screen_title=$\"Heks GNU/Linux ($ask_count/$ask_total)\"
+            keys_hint=$\"Tab = move   Enter = take it   Esc = leave\"
             return 0
         fi
         ui_msg \"\\\"$answer\\\" is not a locale.
@@ -2787,6 +2796,11 @@ fi
 # One program, one way in: the answers are asked in the order the questions list
 # names, and the work follows them.  Nothing above this line touches a disk.
 main() {
+# The language is the first question rather than the eleventh: every screen
+# after it is drawn in the answer, and every screen before it is the English the
+# catalogue falls back to.  It is also the one answer that never changes the
+# disk, so asking it first costs nothing when the wizard is left behind.
+ask_locale
 ask_accessibility
 ask_welcome
 # The questions are asked again if the plan is changed at the last screen, and
@@ -2815,7 +2829,6 @@ if [ \"$layout\" = luks-btrfs ]; then
 fi
 ask_swap
 ask_timezone
-ask_locale
 ask_keymap
 ask_identity
 ask_admin
@@ -2989,6 +3002,14 @@ the layout names it prints are the plan's, not a sentence that says
 # which is the one thing this script must not do.
 set -eEuo pipefail
 
+# The wizard's prose is translated by gettext, which is what `$\"...\"' is: bash
+# looks the string up in the catalogue TEXTDOMAIN names, under the machine's
+# locale, and answers the string itself when there is no catalogue, when this
+# build of bash carries no gettext, or when that line has no translation.  All
+# three fallbacks land on the English, because the English is the msgid.
+export TEXTDOMAIN=heks-linux
+export TEXTDOMAINDIR=/usr/share/locale
+
 LOG=~a
 install -d -m 755 \"$(dirname \"$LOG\")\"
 touch \"$LOG\"
@@ -3087,7 +3108,7 @@ cancel() {
         die \"cancelled while writing: ${target_label:-the target} may be half written\"
     fi
     log 'cancelled: nothing has been written'
-    ui_msg \"Nothing has been written.
+    ui_msg $\"Nothing has been written.
 
 The disk was not touched, and this machine is still the medium it booted from.
 Run heks-install again when you are ready.\"

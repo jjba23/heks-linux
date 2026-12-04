@@ -1,0 +1,62 @@
+# German translation of the heks-linux project.
+# Copyright (C) 2026 Josep Bigorra <jjbigorra@gmail.com>
+# This file is distributed under the same license as the heks-linux package.
+# SPDX-License-Identifier: MIT
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: heks-linux 2.0.0\n"
+"Language-Team: German\n"
+"PO-Revision-Date: 2026-12-04 15:00+0100\n"
+"Last-Translator: Josep Bigorra <jjbigorra@gmail.com>\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Heks GNU/Linux installer"
+msgstr "Heks GNU/Linux Installationsprogramm"
+
+msgid "Install the desktop on this machine, or work from the medium first."
+msgstr "Installiere den Desktop auf dieser Maschine, oder arbeite zuerst vom Medium."
+
+msgid "Guided install: this wizard picks the disk, you answer the rest"
+msgstr "Geführte Installation: dieser Assistent wählt die Platte, du beantwortest den Rest"
+
+msgid "A fully manual install: fdisk or cfdisk, then unpack it yourself"
+msgstr "Vollständig manuelle Installation: fdisk oder cfdisk, dann selbst entpacken"
+
+msgid "A shell on the live medium"
+msgstr "Eine Shell auf dem Live-Medium"
+
+msgid "Reboot"
+msgstr "Neu starten"
+
+msgid "The language"
+msgstr "Die Sprache"
+
+msgid "The screens"
+msgstr "Die Bildschirme"
+
+msgid "How should these screens be drawn?  Nothing here changes what is installed."
+msgstr "Wie sollen diese Bildschirme gezeichnet werden?  Nichts hier ändert, was installiert wird."
+
+msgid "Plain text: one line per question, no boxes"
+msgstr "Reiner Text: eine Zeile pro Frage, keine Rahmen"
+
+msgid "High contrast: white ink on black"
+msgstr "Hoher Kontrast: weiße Schrift auf Schwarz"
+
+msgid ""
+"Nothing has been written.\n"
+"\n"
+"The disk was not touched, and this machine is still the medium it booted from.\n"
+"Run heks-install again when you are ready."
+msgstr ""
+"Es wurde nichts geschrieben.\n"
+"\n"
+"Die Platte wurde nicht angefasst, und diese Maschine ist noch das Medium, von dem sie gestartet ist.\n"
+"Führe heks-install erneut aus, wenn du bereit bist."
+
+msgid "Tab = move   Enter = take it   Esc = leave"
+msgstr "Tab = bewegen   Enter = übernehmen   Esc = verlassen"
