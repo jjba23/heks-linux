@@ -8,16 +8,22 @@
 
 The first thing a session says is [[https://github.com/jjba23/heill][heill]]'s
 card: a greeting, the pages a new machine needs, the three chords the desktop is
-built around, the two pickers, and where to go when something is off.  Every row
-runs the tree's own verb - the launcher, the palette picker, the wallpaper
-picker, the troubleshooting page - and carries the chord that does the same
-thing from the keyboard, so the card is also the cheatsheet.
+built around, the two pickers, the terminal, and where to go when something is
+off.  Every row runs the tree's own verb - the launcher, the palette picker, the
+wallpaper picker, the troubleshooting page - and carries the chord that does the
+same thing from the keyboard, so the card is also the cheatsheet.
 
 The program is not this tree's.  What this tree owns is the *settings file* it
 draws: ~src/heks-linux/welcome.scm~ renders
 ~/.config/heill/settings.scm~, and ~maak install-welcome~ writes it.  The
 session starts it at login - ~heill --config~, without ~--show~, so a machine
 that ticked the checkbox gets no card - and @kbd{Mod+h} shows it again.
+
+The file travels with the medium: it is in the home the payload carries, which
+is what makes the card this tree's on the first login of a machine whose stores
+or render have not happened yet.  heill with no file of ours draws its own
+built-in screen - a greeting and three rows about Guile and Wayland - so the
+difference is the whole of what a new machine is greeted with.
 
 * The rows
 
@@ -27,13 +33,23 @@ that ticked the checkbox gets no card - and @kbd{Mod+h} shows it again.
 | | Installation, step by step | opens [[file:installation.org][docs/installation.org]] | install, requirements, medium |
 | | The command deck | opens [[file:commands.org][docs/commands.org]] | maak, tasks, commands, terminal |
 | | Keybindings | opens [[file:keybindings.org][docs/keybindings.org]] | keys, chords, shortcuts |
-| The desktop | The launcher ~Super+Space~ | runs ~hittir --launcher~ | apps, search, files, clipboard |
+| The desktop | A terminal ~Super+Return~ | runs ~kitty~ | terminal, shell, console, kitty, logs |
+| | The launcher ~Super+Space~ | runs ~hittir --launcher~ | apps, search, files, clipboard |
 | | Pick a palette ~Super+Shift+C~ | runs the palette picker | colour, theme, look, style |
 | | Pick a wallpaper ~Super+Shift+W~ | runs ~skyla pick~ | wallpaper, background, picture |
 | | The displays ~Super+Shift+P~ | runs ~vindauga~ | monitors, screens, resolution |
 | | The session menu | runs ~hittir --session-menu~ | logout, lock, power, reboot |
-| If something is off | When it does not work | opens [[file:troubleshooting.org][docs/troubleshooting.org]] | broken, problem, error |
+| If something is off | The quickstart, offline | runs ~kitty -e heks-help~ | quickstart, offline, first boot, stores, setup |
+| | When it does not work | opens [[file:troubleshooting.org][docs/troubleshooting.org]] | broken, problem, error |
 | | Report a bug | opens the issue tracker | bug, issue, report, feedback |
+
+The terminal is the first row of the desktop's section for one reason: every
+other row either opens an address, which needs a browser, or runs a program of
+the collection's.  A terminal is what is left when those are missing - it is
+where ~maak~, ~heks-setup~ and the logs are - and a machine whose setup stopped
+before it installed anything is a machine whose card has to offer one.  The
+quickstart is the same argument for a document: it is on the machine, so it
+reads with no browser and no network.
 
 * Typing at it
 

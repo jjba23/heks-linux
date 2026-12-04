@@ -188,6 +188,16 @@ which is the one question a welcome screen usually forgets."
     (G_ "Each row runs the thing it names, and the chord beside it does the same.")
     #:rows
     (list
+     ;; The first row is the one that survives everything else on the card
+     ;; failing: a session with no browser, no store and no render still has a
+     ;; terminal, and that is where the task, the log and the fix are typed.
+     (welcome-row (G_ "A terminal")
+                  (G_ "A shell on this machine: the tasks, logs and fixes.")
+                  #:hint "Super+Return"
+                  #:icon "utilities-terminal-symbolic"
+                  #:keywords (list (G_ "terminal") (G_ "shell") (G_ "console")
+                                   (G_ "kitty") (G_ "logs") (G_ "command line"))
+                  #:command "kitty")
      (welcome-row (G_ "The launcher")
                   (G_ "Applications, windows, files and the clipboard.")
                   #:hint "Super+Space"
@@ -232,6 +242,16 @@ which is the one question a welcome screen usually forgets."
     (G_ "Where to look before changing anything.")
     #:rows
     (list
+     ;; Every other page on the card is a URL, and a URL needs a browser: the
+     ;; one document that is on the machine is the quickstart the medium prints,
+     ;; and it is what a machine whose setup did not finish can still read.
+     (welcome-row (G_ "The quickstart, offline")
+                  (G_ "What the medium prints: install, stores, boot.")
+                  #:icon "text-x-generic-symbolic"
+                  #:keywords (list (G_ "quickstart") (G_ "offline")
+                                   (G_ "first boot") (G_ "stores")
+                                   (G_ "setup") (G_ "install"))
+                  #:command "kitty -e heks-help")
      (welcome-row (G_ "When it does not work")
                   (G_ "The failures that happen, and the page for each.")
                   #:icon "dialog-warning-symbolic"

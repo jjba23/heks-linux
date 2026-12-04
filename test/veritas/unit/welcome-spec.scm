@@ -137,6 +137,39 @@
       (assert-true (mentions? (palette-picker-command))
         #:name "The palette row should be the picker the bar opens"))
 
+    (test "A terminal is a row, and it is the one a broken machine still runs"
+      ;; Half the card opens an address, and an address needs a browser the
+      ;; setup may not have installed yet: the card that cannot help the machine
+      ;; it is drawn on is the card of a screen whose first login went wrong.
+      ;; The terminal is what `maak', the logs and heks-setup itself are read
+      ;; and run in.
+      (assert-true
+        (if (find (lambda (row) (equal? "kitty" (assoc-ref row 'command)))
+                  (row-rows))
+          #t
+          #f)
+        #:name "A shell should be one click away")
+      (assert-true (mentions? "Super+Return")
+        #:name "And it should carry the chord the session binds for it"))
+
+    (test "The page the machine carries is a row of its own"
+      ;; Every other page is a URL on the forge.  The quickstart is on the
+      ;; machine, printed by the medium, and it is the only document a person
+      ;; with no browser and no network can still read.
+      (assert-true
+        (if (find (lambda (row)
+                    (equal? "kitty -e heks-help" (assoc-ref row 'command)))
+                  (row-rows))
+          #t
+          #f)
+        #:name "The quickstart should be offered as something to open")
+      (assert-true
+        (if (find (lambda (row) (member "offline" (assoc-ref row 'keywords)))
+                  (row-rows))
+          #t
+          #f)
+        #:name "And the filter should find it by what it is: offline"))
+
     (test "The chords it teaches are the ones the desktop binds"
       (assert-true (mentions? "Super+Space")
         #:name "The launcher row should carry its chord")

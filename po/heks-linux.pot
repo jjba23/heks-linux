@@ -75,6 +75,12 @@ msgid ""
 "Each row does what it says, and the chord does the same from the keyboard."
 msgstr ""
 
+msgid "A terminal"
+msgstr ""
+
+msgid "A shell on this machine: the tasks, logs and fixes."
+msgstr ""
+
 msgid "The launcher"
 msgstr ""
 
@@ -103,6 +109,12 @@ msgid "If something is off"
 msgstr ""
 
 msgid "Where to look before changing anything."
+msgstr ""
+
+msgid "The quickstart, offline"
+msgstr ""
+
+msgid "What the medium prints: install, stores, boot."
 msgstr ""
 
 msgid "When it does not work"
