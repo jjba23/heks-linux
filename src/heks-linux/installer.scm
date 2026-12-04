@@ -1856,7 +1856,7 @@ Guest tools: $(virtual_machine_name \"$(detect_virtual_machine)\")\"
     if [ \"$layout\" != existing ]; then
         target_line=\"$(disk_details \"$disk\")\"
     fi
-    ui_menu \"$screen_title\" \"Install with this plan?
+    choice=\"$(ui_menu \"$screen_title\" \"Install with this plan?
 
 Layout:      $(layout_label \"$layout\")
 Firmware:    $mode
@@ -1877,7 +1877,7 @@ else
 fi)\" \\
         install 'Write the disk: the plan above is what it gets' \\
         change 'Change an answer: back to the questions, nothing written yet' \\
-        quit 'Quit: nothing is written' || cancel
+        quit 'Quit: nothing is written')\" || cancel
     case \"$choice\" in
         install) return 0 ;;
         change) log 'the plan was not confirmed: the questions are asked again'

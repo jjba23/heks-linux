@@ -1751,6 +1751,32 @@ printf 'guest=[%s]\\n' \"${guest:-}\"~%"
         (assert-true (contains? wizard "if ask_summary; then")
           #:name "And the answers are asked again when it is changed")))
 
+    (test "The Plan's Answer Is The Answer That Is Acted On"
+      ;; The summary drew its menu and dropped what came back: `choice' was never
+      ;; set, and `set -u' stopped the wizard on the one screen that erases a
+      ;; disk - after every question, before the disk.  The answer is read back
+      ;; the way every other screen reads it.
+      (let* ((result (drive-the-wizard
+                      "ui_menu() { printf '%s\\n' \"$tag_answer\"; }
+network_ready() { return 0; }
+layout=luks-btrfs mode=uefi disk=/dev/vda swap=4 hostname=heks
+timezone=UTC locale=en_US.UTF-8 keymap=us user_name=anon admin=yes
+extras='' guest=no
+tag_answer=change
+if ask_summary; then printf 'PLAN-TAKEN\\n'; else printf 'PLAN-CHANGED\\n'; fi
+tag_answer=install
+if ask_summary; then printf 'PLAN-TAKEN\\n'; else printf 'PLAN-CHANGED\\n'; fi"
+                      #:name "summary"))
+             (status (car result))
+             (output (cdr result)))
+        (assert-equal #:expect 0
+          #:got status
+          #:name "The summary screen does not stop the wizard")
+        (assert-true (contains? output "PLAN-CHANGED")
+          #:name "Changing the plan sends the wizard back to the questions")
+        (assert-true (contains? output "PLAN-TAKEN")
+          #:name "And taking it goes ahead")))
+
     (test "The Install Shows Its Log In The Window While It Runs"
       ;; The phases speak to a file, and a `dialog --tailbox' reads that file in
       ;; a window of its own: a person watching an hour of unpacking and
