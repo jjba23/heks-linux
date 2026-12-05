@@ -20,16 +20,16 @@
     "balkr": {
       "flake": false,
       "locked": {
-        "lastModified": 1796216333,
-        "narHash": "sha256-+UU4tnyY8awdhviyIePR3VlflzUryhqW0xoDNqHoZRM=",
-        "ref": "refs/tags/v0.12.1",
-        "rev": "263a2b78ef71dae11cc04abb2024b254b7f19a9e",
-        "revCount": 67,
+        "lastModified": 1796497518,
+        "narHash": "sha256-OvqyPjJCKAcpIxVImd8FCkucfq8cw2ZKHJR0llNK1AM=",
+        "ref": "refs/tags/v0.14.0",
+        "rev": "681a418002430fe01c817ec36f9ba74638fc3aa8",
+        "revCount": 78,
         "type": "git",
         "url": "https://github.com/jjba23/balkr"
       },
       "original": {
-        "ref": "refs/tags/v0.12.1",
+        "ref": "refs/tags/v0.14.0",
         "type": "git",
         "url": "https://github.com/jjba23/balkr"
       }
@@ -507,11 +507,11 @@
         "veritas": "veritas"
       },
       "locked": {
-        "lastModified": 1796326832,
-        "narHash": "sha256-u6FVJI3vW21ktIQMHYk55K8essTkJGaif5mUWIY7aI0=",
+        "lastModified": 1796500633,
+        "narHash": "sha256-Zj72fPdI20Ao0MNy/rG9hxJEkjEpKrunA7h8frGjJLI=",
         "owner": "jjba23",
         "repo": "nix-jointhefreeworld",
-        "rev": "5727d45f2f0cf12820577f8d3417b798d51c9f75",
+        "rev": "b1cc64e0cd9932280063e4b9c085f6eb4a39cb5f",
         "type": "github"
       },
       "original": {
@@ -539,16 +539,16 @@
     "olive-css": {
       "flake": false,
       "locked": {
-        "lastModified": 1796286677,
-        "narHash": "sha256-GmhaVyHOw7EAGkQceO8rf7yTCtYSKufcc94K9yjIjBI=",
-        "ref": "refs/tags/v2.3.0",
-        "rev": "19a6371fc8436323aa4abf8ad15ceee6e485d2e3",
-        "revCount": 183,
+        "lastModified": 1796368149,
+        "narHash": "sha256-MsgchaZ3m7JEJxDdhP5CGsYBGRO9N92usd3eGURcS4s=",
+        "ref": "refs/tags/v2.3.1",
+        "rev": "29ab919ad2557a82103badb6da6ee8496565f78d",
+        "revCount": 188,
         "type": "git",
         "url": "https://github.com/jjba23/olive-css"
       },
       "original": {
-        "ref": "refs/tags/v2.3.0",
+        "ref": "refs/tags/v2.3.1",
         "type": "git",
         "url": "https://github.com/jjba23/olive-css"
       }
