@@ -926,11 +926,19 @@ maak install-apps -- flatpak
                 (unless (memq half '(packages flatpak))
                   (error "install-apps: neither `packages` nor `flatpak`:" half)))
               named)
-    (run-heks-expression
-     (format #f "'((@(heks-linux packages apps) install-apps ~a))'"
-             (format #f "#:distribution? ~a #:flatpak? ~a"
-                     (if (or (null? named) (memq 'packages named)) "#t" "#f")
-                     (if (or (null? named) (memq 'flatpak named)) "#t" "#f"))))))
+    (run-heks-expression (install-apps-expression halves))))
+
+(define (install-apps-expression halves)
+  "Return the Guile expression that installs @var{halves}, as a shell string.
+
+It is a procedure of its own because the string is the production code, and the
+one thing worth asserting on: the module form names the module and the procedure,
+and the halves are arguments of the call beside it.  See
+@file{test/veritas/unit/maak-spec.scm}."
+  (format #f "'((@(heks-linux packages apps) install-apps) ~a)'"
+          (format #f "#:distribution? ~a #:flatpak? ~a"
+                  (if (or (null? halves) (member "packages" halves)) "#t" "#f")
+                  (if (or (null? halves) (member "flatpak" halves)) "#t" "#f"))))
 
 (define (install-vm-guest)
   "Install the guest tools this machine's hypervisor wants.

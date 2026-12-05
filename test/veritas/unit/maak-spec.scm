@@ -28,6 +28,7 @@
   #:use-module (veritas veritas)
   #:use-module (ice-9 format)
   #:use-module (ice-9 rdelim)
+  #:use-module (ice-9 textual-ports)
   #:use-module (srfi srfi-1)
   #:export (spec))
 
@@ -212,10 +213,83 @@ these cases hold it to what that manifest is for."
             #:got (asked-for-a-password (cdr fake))
             #:name "No password, because this machine already had one"))))))
 
+(define (expression-form expression)
+  "Return the form inside EXPRESSION, the quoted string the shell evaluates.
+
+`run-heks-expression' hands Guile the string itself, so the single quotes around
+it are the shell's and what Guile reads is the form between them."
+  (cadr (read (open-input-string expression))))
+
+(define (expands? form)
+  "Return @code{#t} when Guile can expand FORM, and @code{#f} when it cannot.
+
+Expanding is not evaluating: nothing FORM names is called.  A malformed
+@code{@} form is a syntax violation here, which is the same one the shell
+reports, so a case can ask the question without installing anything."
+  (catch #t
+         (lambda ()
+           (macroexpand form)
+           #t)
+         (lambda (key . arguments) #f)))
+
+(define (keyword-value form keyword)
+  "Return the value FORM gives KEYWORD, or @code{#f} when it carries none.
+
+A keyword that is not among the call's own arguments is what a form with the
+halves written in the wrong place looks like, so answering @code{#f} makes that
+a failed assertion rather than an error in the case."
+  (let ((pair (memq keyword form)))
+    (and pair (cadr pair))))
+
+(define (apps-expression-cases)
+  "Return the cases for the expression `maak install-apps' hands Guile.
+
+The task builds one string and Guile evaluates it, so the string is the
+production code: a form that reads but cannot expand is a command that dies with
+\"source expression failed to match any pattern\" before anything is installed.
+That is what happened here - the two halves were written inside the `@' form,
+which takes a module and a name and nothing else - so the cases ask the two
+questions separately: is the form one Guile can expand, and does it still say
+which halves were asked for."
+  (let* ((both (expression-form ((@@ (maak) install-apps-expression) '())))
+         (packages (expression-form ((@@ (maak) install-apps-expression)
+                                     '("packages"))))
+         (flatpak (expression-form ((@@ (maak) install-apps-expression)
+                                    '("flatpak")))))
+    (list
+     (assert-true (expands? both)
+       #:name "No half named is a form Guile can expand")
+     (assert-true (expands? flatpak)
+       #:name "And so is one half named")
+     (assert-equal #:expect #t
+       #:got (keyword-value both #:distribution?)
+       #:name "Both halves is the distribution's own")
+     (assert-equal #:expect #t
+       #:got (keyword-value both #:flatpak?)
+       #:name "And the account's")
+     (assert-equal #:expect #t
+       #:got (keyword-value packages #:distribution?)
+       #:name "`packages' asks for the distribution's half")
+     (assert-equal #:expect #f
+       #:got (keyword-value packages #:flatpak?)
+       #:name "And leaves the Flatpak ones out")
+     (assert-equal #:expect #f
+       #:got (keyword-value flatpak #:distribution?)
+       #:name "`flatpak' leaves the distribution's half out")
+     (assert-equal #:expect #t
+       #:got (keyword-value flatpak #:flatpak?)
+       #:name "And asks for the account's"))))
+
 (define (render-shell)
   (suite "The Shell A Render Runs In"
     (test "A Render Asks For Its Own Manifest, Not The Development One"
       (render-shell-cases))))
 
+(define (the-applications)
+  (suite "The Expression The Applications Are Installed With"
+    (test "The Halves Are Arguments Of The Call, Not Of The Module Form"
+      (apps-expression-cases))))
+
 (define (spec)
-  (veritas-run (nothing-to-ask) (answers) (asked-once) (render-shell)))
+  (veritas-run (nothing-to-ask) (answers) (asked-once) (render-shell)
+    (the-applications)))
