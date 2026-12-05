@@ -445,10 +445,25 @@ fc-match monospace
 
 If ~fc-match~ answers with the face you expect and a program still draws
 something else, the program has its own font setting and it wins: a terminal, an
-editor and a browser all keep one. JuliaMono and Work Sans are not in Void's
-repositories, so a machine that has never had them installed answers with a
-fallback that looks deliberate and is not. [[file:configuration.org][Font
-rendering]] has the rules and the fallbacks.
+editor and a browser all keep one. A machine that has none of the three faces -
+JuliaMono for code, Work Sans for the interface, Source Serif 4 for prose -
+answers with a fallback that looks deliberate and is not, because no distribution
+carries all three: Void packages the serif and nothing else, Debian none of them.
+This installs the ones the machine is missing, checks each download against the
+checksum the tree pins, and asks the network for nothing a face fontconfig
+already answers:
+
+#+begin_src shell
+maak install-font-files
+fc-match "JuliaMono"        # after it: the family, not a fallback
+fc-match "Work Sans"
+fc-match "Source Serif 4"
+#+end_src
+
+A session that is already running keeps the font it was drawn with, so log out
+and back in afterwards; a program that names its own font, Emacs included, then
+draws in the face the configuration says.
+[[file:configuration.org][Font rendering]] has the rules and the fallbacks.
 
 ** Guix cannot fetch: the SSL certificate is invalid
 

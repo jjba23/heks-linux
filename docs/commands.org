@@ -51,6 +51,7 @@ are grouped below.
 | ~maak install-ssh~         | Render =~/.ssh/config=, point every session at the key agent, and start it. |
 | ~maak install-gtk~         | Render GTK 3/4 settings and the dconf writer.                          |
 | ~maak install-fontconfig~  | Render the font rendering rules (grayscale smoothing, light hinting).  |
+| ~maak install-font-files~  | Install JuliaMono, Work Sans and Source Serif 4, four weights each, into =~/.local/share/fonts=: the faces no distribution carries, checked against pinned checksums, and skipped for any face fontconfig already answers. |
 | ~maak install-dconf~       | Render the Heks dconf settings writer.                                 |
 | ~maak install-rmpc~        | Render the RMPC music player config.                                   |
 | ~maak install-wallpapers~  | Install the wallpaper engine, its picker, and the rotation timer.       |

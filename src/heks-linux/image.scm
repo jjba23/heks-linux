@@ -2082,7 +2082,7 @@ runuser -u \"$user\" -- bash -lc 'cd $HOME/Hacking/heks-linux && maak install-ic
 # desktop has them before its first network.  Not fatal: a machine without a
 # connection is rendered in the distribution's default rather than not rendered.
 runuser -u \"$user\" -- bash -lc 'cd $HOME/Hacking/heks-linux && maak install-font-files' \\
-    || echo 'the fonts did not install: connect this machine and run maak install-font-files' >&2
+    || echo 'the fonts did not install: run maak install-font-files' >&2
 runuser -u \"$user\" -- bash -lc 'cd $HOME/Hacking/heks-linux && maak install-wallpaper-files'
 runuser -u \"$user\" -- bash -lc 'cd $HOME/Hacking/heks-emacs && maak install-emacs-config'
 # Not fatal: the store is where the development tooling comes from, and a

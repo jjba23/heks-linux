@@ -953,7 +953,7 @@ it.  These cases follow the work to its new home rather than dropping it."
           (assert-true (contains? render "maak install-font-files")
             #:name "The faces the desktop is drawn in come with the medium")
           (assert-true
-           (contains? render "the fonts did not install: connect this machine")
+            (contains? render "the fonts did not install: run maak install-font-files")
             #:name "And a machine with no network still renders in its default")
           (assert-true (contains? render "maak install-emacs-config")
             #:name "So is the editor's configuration")

@@ -293,7 +293,7 @@ a missing font is not an error anywhere.
 The checksums are checked for their shape rather than for their value: 64
 characters, on a file that ends in `.ttf'.  A pin typed short is a download that
 fails `sha256sum' at install time, and the cheapest place to catch it is here."
-  (let ((faces ((@@ (maak) desktop-font-faces)))
+  (let ((faces (@@ (maak) desktop-font-faces))
         (settings (map (lambda (setting) (setting))
                        (list heks-linux-mono-font
                              heks-linux-sans-font

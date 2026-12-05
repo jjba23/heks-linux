@@ -533,9 +533,9 @@ It is free software, under the SIL Open Font License 1.1.  This checkout carries
 no font files at all, and Void has no package for this face: ~maak install-xbps~
 installs the ones Void does carry - Source Serif 4 as
 =font-adobe-source-serif-pro=, plus DejaVu, Liberation and Noto for the
-fallbacks - so a Void machine that wants Work Sans copies the family from its own
-release into =~/.local/share/fonts= and runs ~fc-cache -f=; until it does,
-~sans-serif~ resolves through the fallback list below.  The MIT license above
+fallbacks - and ~maak install-font-files~ fetches the faces no distribution
+carries, into =~/.local/share/fonts=; until it does, ~sans-serif~ resolves
+through the fallback list below.  The MIT license above
 covers everything in this checkout.
 
 The wallpapers of that system are *not* shipped in this checkout either, and there
@@ -590,12 +590,14 @@ second opinion.
 
 All three are free software under the SIL Open Font License 1.1, and none of them
 is a file in this checkout.  Of these three, Void packages only the serif, as
-=font-adobe-source-serif-pro=, so a Void machine installs Work Sans and JuliaMono
-itself: copy each family from its own release into =~/.local/share/fonts= and run
-~fc-cache -f=, and the rules below answer ~sans-serif~ and ~monospace~ with them
-from then on.  The fontconfig rules point the generic ~sans-serif~, ~serif~ and
-~monospace~ at these families, so a program that names no family at all is still
-drawn in this set.
+=font-adobe-source-serif-pro=, and Debian packages none of them:
+~maak install-font-files~ fetches the faces fontconfig does not already answer -
+which is two on Void and three on Debian - into =~/.local/share/fonts=, checked
+against the checksums the tree pins, and the rules below answer ~sans-serif~ and
+~monospace~ with them from then on.  The medium runs it in the render, so an
+installed machine has them before its first network.  The fontconfig rules point
+the generic ~sans-serif~, ~serif~ and ~monospace~ at these families, so a program
+that names no family at all is still drawn in this set.
 
 ** If changes refuse to appear
 

@@ -25,6 +25,7 @@
 | ~lambdock.scm~               | Dock settings, item list, and stylesheet.                  | ~maak install-lambdock~      |
 | ~gtk.scm~                    | GTK 3/4 settings and the dconf writer.                     | ~maak install-gtk~           |
 | ~fontconfig.scm~             | Font rendering (grey smoothing, light hinting, no LCD filter) and the family rules: the generic sans answers with Work Sans, the named one falls back to Helvetica Neue. | ~maak install-fontconfig~ |
+| the account's fonts          | The three faces the desktop configures - JuliaMono, Work Sans and Source Serif 4, four weights each - fetched from their own releases and pinned by checksum, because no distribution carries all three.  They land in ~.local/share/fonts~, which is what the medium carries into an installed machine. | ~maak install-font-files~ |
 | ~dconf.scm~                  | Desktop-wide dconf settings.                               | ~maak install-dconf~         |
 | ~wallpaper.scm~              | Wallpaper engine and rotation timer.                       | ~maak install-wallpapers~    |
 | ~capture.scm~                | Screenshots, GIFs and video recordings.                    | ~maak install-capture~        |

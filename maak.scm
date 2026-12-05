@@ -931,11 +931,11 @@ stopped run rather than a fontconfig cache built out of halves."
                        files)
              (when (file-exists? staging)
                (call-with-output-file manifest
-                 (lambda (port)
-                   (for-each (lambda (file)
-                               (format port "~a  ~a/~a~%"
-                                       (cdr file) staging (car file)))
-                             files))))
+                                      (lambda (port)
+                                        (for-each (lambda (file)
+                                                    (format port "~a  ~a/~a~%"
+                                                            (cdr file) staging (car file)))
+                                                  files))))
              (run (list "sha256sum" "--check" "--status" manifest))
              (mkdir-p target)
              (for-each
