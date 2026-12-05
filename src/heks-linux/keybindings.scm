@@ -540,7 +540,7 @@ reader types anyway."
             #:label "Open the browser"
             #:emacs "Mod+i"
             #:cua "Mod+i"
-            #:run "google-chrome")
+            #:run "chromium")
    (binding 'files
             #:group 'apps
             #:label "Open the file manager"

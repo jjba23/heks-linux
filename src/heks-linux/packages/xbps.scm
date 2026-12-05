@@ -253,17 +253,21 @@
 ;; @code{maak install-apps}.  A machine that unticked it, or installed before the
 ;; item existed, is one command from the same desktop.
 ;;
-;; @code{google-chrome} comes from the non-free repository this tree already
-;; enables (@code{void-repo-nonfree} is in the list above), so it is a package
-;; like the rest here and not a download from a vendor's page.  1Password is
-;; neither: it has no Void package, and the Flatpak module carries its vendor
-;; @file{.flatpakref}.
+;; @code{chromium} is the browser Void's own repository carries: its non-free
+;; tree has never held @code{google-chrome}, and a name no repository answers is
+;; an xbps transaction that installs none of the four above it either.  The
+;; browser the keys run is this one, in the same spelling, so a fresh machine's
+;; @kbd{Super+I} opens the browser it installed.  Chrome from Google's own
+;; @file{.deb} still works on a machine somebody installs it on by hand; nothing
+;; here asks for it.  1Password is neither a Void package nor a catalog entry:
+;; the Flatpak module carries its vendor @file{.flatpakref}.
 (define heks-linux-apps-xbps
   (make-parameter '(firefox
+                    chromium
                     nautilus
                     gimp
                     obs
-                    google-chrome)))
+                    chromium)))
 
 ;; ===========================================
 ;; The command line

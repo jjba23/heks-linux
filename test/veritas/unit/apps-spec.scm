@@ -8,10 +8,14 @@
 ;; Unit tests for (heks-linux packages apps).
 ;;
 ;; The desktop's keys name programs, so the applications are asked for by the
-;; same names the keys use: `Super+I' runs `google-chrome', `Super+B' runs
+;; same names the keys use: `Super+I' runs `chromium', `Super+B' runs
 ;; `nautilus', the capture menu falls back to `gimp', and the session starts the
 ;; password manager.  A machine that installs none of them has keys that say
 ;; nothing, which is the failure this file is written against.
+;;
+;; The browser was `google-chrome' here until Void's repositories stopped
+;; carrying it: no name is a browser whose package no target has, and one
+;; unresolvable name is an xbps transaction that installs nothing at all.
 ;;
 ;; The plan, not the install: `apps-install-plan' answers with the argument
 ;; vectors, so the questions - is the browser on the list, is the name a shape
@@ -22,6 +26,7 @@
 
 (define-module (veritas unit apps-spec)
   #:use-module (veritas veritas)
+  #:use-module (heks-linux keybindings)
   #:use-module (heks-linux packages)
   #:use-module (heks-linux packages apps)
   #:use-module (heks-linux packages apt)
@@ -59,6 +64,11 @@
         #:got (parameterize ((init-system 'systemd)) (apps-distribution))
         #:name "systemd is Debian"))))
 
+(define (browser-binding)
+  "Return the binding that opens the browser, as the key table declares it."
+  (find (lambda (binding) (eq? 'browser (keybinding-id binding)))
+        keybindings))
+
 (define (package-cases)
   (suite "The Applications The Desktop Opens"
     (test "The Keys Name Programs, And The List Installs Them"
@@ -70,13 +80,25 @@
           (for-each (lambda (name)
                       (assert-true (in? packages name)
                         #:name (string-append name " is installed on Void")))
-                    '("firefox" "nautilus" "gimp" "obs" "google-chrome"))))
+                    '("firefox" "chromium" "nautilus" "gimp" "obs"))))
       (parameterize ((init-system 'systemd))
         (let ((packages (map apt-package-name (apps-packages))))
           (for-each (lambda (name)
                       (assert-true (in? packages name)
                         #:name (string-append name " is installed on Debian")))
-                    '("firefox-esr" "nautilus" "gimp" "obs-studio")))))
+                    '("firefox-esr" "chromium" "nautilus" "gimp" "obs-studio")))))
+    (test "The Browser Super+I Runs Is The One The List Installs"
+      ;; The key table and the package list are two files, and the failure this
+      ;; pairs is the one a spelling drifts into: a browser renamed on one side
+      ;; is a fresh machine whose browser key opens nothing, which no list
+      ;; assertion on its own can see.
+      (let ((run (keybinding-run (browser-binding))))
+        (parameterize ((init-system 'runit))
+          (assert-true (in? (map xbps-package-name (apps-packages)) run)
+            #:name "Void installs the browser the key runs"))
+        (parameterize ((init-system 'systemd))
+          (assert-true (in? (map apt-package-name (apps-packages)) run)
+            #:name "And so does Debian"))))
     (test "Every Name Is One Its Manager Accepts"
       ;; The managers are handed argument vectors, and the only check a name gets
       ;; is its shape: a name that cannot be an option and cannot split in two.

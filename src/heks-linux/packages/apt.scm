@@ -197,13 +197,14 @@
 ;; its keys already open.  Debian names its browser after its release channel,
 ;; and OBS with a suffix.
 ;;
-;; Two rows are missing on purpose: `google-chrome' has no Debian package (its
-;; .deb comes from Google and installs its own repository), and 1Password has
-;; neither - the Flatpak module carries its vendor @file{.flatpakref}, which is
-;; the same on both targets.  The parity spec names both, so the day either
-;; distribution carries one the row fails and asks to become shared.
+;; One row is missing on purpose: `google-chrome' has no Debian package (its
+;; .deb comes from Google and installs its own repository), and no Void package
+;; either, which is why the browser the keys open is `chromium' on both targets.
+;; 1Password has no package on either - the Flatpak module carries its vendor
+;; @file{.flatpakref}.
 (define heks-linux-apps-apt
   (make-parameter '(firefox-esr
+                    chromium
                     nautilus
                     gimp
                     obs-studio)))

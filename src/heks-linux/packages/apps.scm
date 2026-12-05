@@ -59,7 +59,7 @@ one that says it does not know."
 (define (apps-packages)
   "Return the distribution packages a workstation opens.
 
-The names are the target's own spellings - Void's @code{google-chrome} and
+The names are the target's own spellings - Void's @code{chromium} and
 @code{obs}, Debian's @code{firefox-esr} and @code{obs-studio} - and sorted, so a
 machine that adds its own installs them in the same order twice."
   (case (apps-distribution)

@@ -499,7 +499,7 @@ escaped where it is written, not by every caller."
             (item (@ (label "Emacs"))
                   (action (@ (name "Execute")) (command "emacsclient -c")))
             (item (@ (label "Browser"))
-                  (action (@ (name "Execute")) (command "google-chrome")))
+                  (action (@ (name "Execute")) (command "chromium")))
             (item (@ (label "Files"))
                   (action (@ (name "Execute")) (command "nautilus -w")))
             (item (@ (label "Music"))

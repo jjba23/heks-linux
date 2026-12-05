@@ -281,7 +281,7 @@
                        #:exec "kitty"
                        #:icon "kitty"))
        ;; Look at, talk to, keep.
-       (preset-launchers-for 'google-chrome
+       (preset-launchers-for 'chromium
                              'firefox
                              'gnome-calculator)
        (list (app-item #:name "Signal"
