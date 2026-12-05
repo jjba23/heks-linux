@@ -21,6 +21,7 @@
   #:use-module (heks-linux hittir)
   #:use-module (heks-linux services)
   #:use-module (ice-9 format)
+  #:use-module (ice-9 rdelim)
   #:use-module (srfi srfi-1)
   #:export (spec))
 
@@ -124,6 +125,13 @@
       (assert-error (lambda () (power-command 'sleep))
         #:name "A misspelled action stops here rather than at a prompt"))))
 
+(define (mentions? text fragment)
+  "Return @code{#t} when @var{text} holds @var{fragment}.
+
+@code{string-contains} answers with the position, which is not a boolean: an
+assertion that reads it as one is an assertion that fails on every hit."
+  (and (string-contains text fragment) #t))
+
 (define (power-script-cases)
   "Return the cases for @file{heks-power}, the program every menu runs.
 
@@ -145,9 +153,9 @@ refused rather than exiting quietly."
                     (and session init elevation
                       (< session init) (< init elevation)))
        #:name "The session manager is asked before the init system, and root last")
-     (assert-true (string-contains script "doas -n \"$verb\"")
+     (assert-true (mentions? script "doas -n \"$verb\"")
        #:name "A machine that elevates with doas is not left without a way out")
-     (assert-true (string-contains script "exit 1")
+     (assert-true (mentions? script "exit 1")
        #:name "A verb that did not happen fails, rather than saying nothing"))))
 
 (define (session-menu-cases)
@@ -171,8 +179,61 @@ one place the per-init-system answer lives."
                        "heks-power hibernate" "heks-power reboot"
                        "heks-power poweroff"))
        #:name "And each of them runs heks-power rather than a chain of its own")
-     (assert-true (string-contains menu "hittir --lock")
+     (assert-true (mentions? menu "hittir --lock")
        #:name "The lock row is the launcher's own verb"))))
+
+(define (the-power-script)
+  (suite "The Program Every Menu Runs"
+    (test "It Asks The Session Manager First, Then The Init System, Then Root"
+      (power-script-cases))))
+
+(define (session-menu)
+  (suite "The Session Menu This Tree Renders"
+    (test "Every Row Is A Verb That Exists Here"
+      (session-menu-cases))))
+
+(define (written-scripts)
+  (suite "The Two Programs Land Where A Session Looks"
+    (test "The Installers Write Into The Directory They Are Given"
+      (written-script-cases))))
+
+(define (written-script-cases)
+  "Return the cases for the two programs landing where a session looks for them.
+
+A rendered script is only a script once it is a file, and the image render
+writes into the payload home rather than the build machine's: an installer that
+ignores the directory it is handed ships a medium with a menu whose rows, and a
+power command that, are not there.  That is what happened - `heks-session-menu`
+went to the build account's home and `heks-power` was never written at all."
+  (let* ((dir (format #f "/tmp/heks-power-spec-~a" (getpid)))
+         (bin (string-append dir "/.local/bin")))
+    (dynamic-wind
+      (lambda ()
+        (when (file-exists? dir)
+          (system* "rm" "-rf" dir)))
+      (lambda ()
+        (parameterize ((power-script-dir bin)
+                       (hittir-session-menu-dir bin))
+          (install-power-config)
+          (install-session-menu)
+          (let ((power (string-append bin "/heks-power"))
+                (menu (string-append bin "/heks-session-menu")))
+            (list
+             (assert-true (file-exists? power)
+               #:name "heks-power is written where a session will run it")
+             (assert-true (file-exists? menu)
+               #:name "And so is the session menu")
+             (assert-equal #:expect '()
+               #:got (remove (lambda (program)
+                               (string-prefix?
+                                "#!/bin/sh"
+                                (call-with-input-file program
+                                                      (lambda (port) (read-line port)))))
+                             (list power menu))
+               #:name "Both begin with the shell that runs them")))))
+      (lambda ()
+        (when (file-exists? dir)
+          (system* "rm" "-rf" dir))))))
 
 (define (disable-cases)
   (suite "Disabling A Service"
@@ -246,5 +307,5 @@ one place the per-init-system answer lives."
   ;; these cases a fact about this tree rather than about the host.
   (parameterize ((init-system 'runit))
     (veritas-run (enable-cases) (disable-cases) (user-service-cases)
-      (power-cases) (power-script-cases) (session-menu-cases)
+      (power-cases) (the-power-script) (session-menu) (written-scripts)
       (detection-cases))))

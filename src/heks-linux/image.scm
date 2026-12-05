@@ -548,6 +548,12 @@ the dock this desktop's shelf rather than lambdock's fallback."
                         (gagn-config-dir (format #f "~a/.config/gagn" dir))
                         (gna-config-dir (format #f "~a/.config/gna" dir))
                         (hittir-config-dir (format #f "~a/.config/hittir" dir))
+                        (hittir-session-menu-dir
+                         (format #f "~a/.local/bin" dir))
+                        ;; The session's way out is a program of its own: the
+                        ;; menu and the key run it, and it writes to the same
+                        ;; bin directory as the rest of the payload's scripts.
+                        (power-script-dir (format #f "~a/.local/bin" dir))
                         (kveld-config-dir (format #f "~a/.config/kveld" dir))
                         (loka-config-dir (format #f "~a/.config/loka" dir))
                         (skyla-config-dir (format #f "~a/.config/skyla" dir))
@@ -638,6 +644,10 @@ the dock this desktop's shelf rather than lambdock's fallback."
            (install-lambdock-config)
            (install-welcome-config)
            (install-session-config)
+           ;; `heks-power' is a program rather than a file, and the session
+           ;; menu that runs it is hittir's surface: both are written here so
+           ;; the medium carries them into the machine it installs.
+           (install-power-config)
            ;; The two scripts no surface writes for itself: the capture stack and
            ;; the palette picker.  They are written here rather than by their own
            ;; installers because those installers also make the directories the
