@@ -335,6 +335,32 @@ package: enabling it installs nothing by itself.
    network, and it is the one that takes real time.  Guix's installer asks its
    questions and the setup answers them itself - yes to the signing keys and the
    build farms, no to a Guix Bash prompt - so nothing here stops for a keyboard.
+   The screen goes quiet while the work happens, and a quiet screen is this phase
+   working: =heks-setup= is a program of its own inside the new system, and the
+   two jobs that take the time - the distribution's package sets and the pinned
+   channels, started together because they share nothing but the network - write
+   into its own record rather than into the wizard's.  That record is
+   =/var/log/heks-setup.log= inside the target, so the medium reads it as
+   =/mnt/var/log/heks-setup.log=, and the window that follows the wizard's log
+   shows nothing from the setup at all while it runs.  A second console is where
+   it is watched - =Ctrl+Alt+F2=, whose *terminal* entry is a shell as the
+   medium's own account, which can read the record:
+
+   #+begin_src shell
+   tail -f /mnt/var/log/heks-setup.log   # both jobs, each line marked [packages] or [store]
+   pgrep -a guix                         # a pull or a build that is running
+   ls /mnt/gnu/store | wc -l             # a store that is filling
+   #+end_src
+
+   Half an hour is the ordinary answer on a working connection: =guix pull=
+   fetches two channel histories and authenticates both before it fetches Guix
+   itself, and the package sets come down beside it.  A machine whose build farm
+   has no substitute for the pinned commit compiles Guix and Guile instead, which
+   is hours of load on every core - the fans say so, and the store count climbs
+   all the same.  Ten minutes in which neither that count nor =pgrep= moves is
+   the failure rather than the wait; a check that did fail is reported when the
+   phase ends, and =heks-setup USER= runs both jobs again and skips what is
+   already there.
    With no network it is skipped, and said so: the system is still installed,
    it boots, a console login on =Ctrl+Alt+F2= works, and =sudo heks-setup USER=
    finishes the job there.  The setup is a file on the machine, so a checkout
@@ -390,7 +416,10 @@ Everything is logged to =/var/log/heks-install.log= as it happens, and the
 screen says what is running while it runs: the phases are numbered with the count
 ("phase 3/9, 2m10s"), and every command that takes real time - the encrypted
 volume, the unpacking, the boot loader, the initramfs - is announced before it
-starts and timed when it ends.  The same lines are drawn as they are written in a
+starts and timed when it ends.  The exception is the setup, which is a program of
+its own inside the new system and keeps a record of its own at
+=/var/log/heks-setup.log= there, which is the file the phase above tells you to
+watch.  The same lines are drawn as they are written in a
 box that follows the log - ~dialog --tailboxbg~ - so a long install is watched
 rather than stared at, and a medium without =dialog= keeps the plain console it
 already falls back to.  That is also what the log holds, so an install read

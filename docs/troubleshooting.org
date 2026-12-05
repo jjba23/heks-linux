@@ -83,6 +83,37 @@ sudo maak install-xbps        # the package sets, if the setup never installed t
 maak install-apps             # the applications, in both halves
 #+end_src
 
+** The install goes quiet at the packages and the store
+
+A guided install announces its phases and then stops talking for half an hour;
+the fans are the only sign it is doing anything.  That phase is the setup's, not
+the wizard's: =heks-setup= runs inside the new system, and its two long jobs - the
+distribution's package sets and the pinned channels with =guix pull=, started
+together - write into its own record, =/var/log/heks-setup.log= on the new machine
+and =/mnt/var/log/heks-setup.log= from the medium.  None of it reaches the window
+that follows the wizard's log while the phase runs, which is why the screen looks
+frozen and is not.
+
+Watch the record instead of waiting on it.  =Ctrl+Alt+F2= is a second console and
+the medium's window there has a *terminal* entry whose shell can already read it:
+
+#+begin_src shell
+tail -f /mnt/var/log/heks-setup.log
+ls /mnt/gnu/store | wc -l     # twice, a minute apart: a climb is progress
+pgrep -a guix                 # a pull, or a build, that is running
+#+end_src
+
+Half an hour on a working connection is ordinary: =guix pull= fetches two channel
+histories and authenticates both before it fetches Guix itself.  A build farm
+with no substitute for the pinned commit is hours instead, on every core, and the
+store count climbs in both cases - which is what tells a slow install from a
+stalled one while the screen says nothing either way.  Ten minutes with the count
+and =pgrep= both flat is the failure, and the phase reports it when it ends.
+
+Let it finish when you can.  The package sets failing is a line in the record and
+the install goes on; the store failing is fatal, and =sudo heks-setup <user>=
+afterwards runs both jobs again and skips what is already there.
+
 ** The machine does not boot after installing
 
 The install finished, the disk has a system on it, and the firmware answers with
