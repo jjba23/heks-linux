@@ -37,8 +37,8 @@
                    install-rmpc install-shell-emacs install-skyla install-ssh
                    install-tela-icons
                    install-theme install-vindauga install-vm-guest
-                   install-wallpaper-files
-                   install-wallpapers install-xbps install-zen install-zypper lint
+                   install-wallpaper-files install-wallpapers install-xbps
+                   install-zen install-zypper lint
                    nix-argv palette-reload-commands pins pins-check pins-update
                    profile pulled-guix reconfigure record-demo
                    reload-palette-surfaces render-configs repl rpm-build
@@ -219,6 +219,9 @@
     (eca eca)
     (git git)
     (session session)
+    ;; The session's way out: `heks-power' is a program rather than a file, and
+    ;; it is here because every menu that ends a session runs it.
+    (services power)
     (ssh ssh)
     (fastfetch fastfetch)
     (fontconfig fontconfig)

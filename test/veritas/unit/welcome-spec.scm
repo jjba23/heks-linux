@@ -130,8 +130,8 @@
     (test "The tree's own verbs are the rows that run something"
       (assert-true (mentions? "hittir --launcher")
         #:name "The launcher row should run the launcher")
-      (assert-true (mentions? "hittir --session-menu")
-        #:name "The session menu row should run the session menu")
+      (assert-true (mentions? "hittir --menu")
+        #:name "The session menu row should run the menu this tree renders")
       (assert-true (mentions? "skyla pick")
         #:name "The wallpaper row should open the engine's picker")
       (assert-true (mentions? (palette-picker-command))

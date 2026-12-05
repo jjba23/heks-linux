@@ -16,9 +16,11 @@
   #:use-module (veritas veritas)
   #:use-module (heks-linux lambdock)
   #:use-module (heks-linux niri)
+  #:use-module (heks-linux packages apps)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux services)
   #:use-module (heks-linux user-settings)
+  #:use-module (srfi srfi-1)
   #:export (spec))
 
 (define (dock-settings-occurs? fragment)
@@ -88,7 +90,34 @@ Scheme prints one: these are the bytes niri parses."
       (assert-true
         (eq? (dock-frosts-launchpad?) (niri-frosts-launchpad?))
         #:name
-        "The dock and the compositor should agree about the launchpad's frost"))))
+        "The dock and the compositor should agree about the launchpad's frost"))
+
+    (test "Every Icon Launches The Application The Machine Installed"
+      ;; The dock used to carry a hand-written list of presets, and the presets
+      ;; name commands that are not always the ones this target has: `firefox'
+      ;; against Debian's `firefox-esr', `1password' on a machine whose password
+      ;; manager arrived as a vendor Flatpak, and a calculator and a music
+      ;; player nothing installs at all.
+      (parameterize ((init-system 'runit))
+        (assert-true (dock-settings-occurs? "chromium")
+          #:name "The browser is the distribution's binary")
+        (assert-true (dock-settings-occurs? "firefox")
+          #:name "So is the second browser, on Void"))
+      ;; The dock's settings are rendered once and cached, so the target's own
+      ;; rows are asked of the plan rather than of a string already built.
+      (parameterize ((init-system 'systemd))
+        (assert-true (any (lambda (row) (string=? (cadr row) "firefox-esr"))
+                          (apps-dock))
+          #:name "And on Debian it is the name Debian gives it"))
+      (for-each (lambda (id)
+                  (assert-true (dock-settings-occurs? (string-append "flatpak run " id))
+                    #:name (string-append id " launches through flatpak")))
+                '("org.signal.Signal" "com.usebruno.Bruno"
+                  "app.zen_browser.zen" "com.onepassword.OnePassword"))
+      (assert-true (not (dock-settings-occurs? "spotify"))
+        #:name "Nothing the dock shows is an application nothing installs")
+      (assert-true (not (dock-settings-occurs? "gnome-calculator"))
+        #:name "And a calculator is not one of them either"))))
 
 (define (spec)
   ;; The dock's settings are rendered from niri's, which follows the init

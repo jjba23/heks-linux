@@ -71,6 +71,7 @@
                         heks-linux-work-flatpak
                         heks-linux-apps-flatpak
                         heks-linux-apps-flatpakrefs
+                        heks-linux-apps-flatpakref-ids
                         heks-linux-flatpak
                         flatpakref-url?
                         flatpakref-install-args
@@ -256,6 +257,15 @@ convenience of a REPL, but the catalog uses strings.
 ;; somewhere else is a different application wearing this one's name.
 (define heks-linux-apps-flatpakrefs
   (make-parameter (list "https://downloads.1password.com/linux/flatpak/1Password.flatpakref")))
+
+;; The id each of those refs installs.  A ref installs one application and names
+;; it in its own @code{Name=} field, and this tree cannot read that field until
+;; the ref is fetched - so the id is written here, where launching the
+;; application needs it: `flatpak run com.onepassword.OnePassword' is how a
+;; desktop opens what the ref installed, and a dock that guessed at a name would
+;; be a dock with a dead icon.
+(define heks-linux-apps-flatpakref-ids
+  (make-parameter (list "com.onepassword.OnePassword")))
 
 ;; --- Rendering ---
 

@@ -37,6 +37,9 @@
                           hittir-window-switcher-command
                           hittir-clipboard-command
                           hittir-session-menu-command
+                          hittir-session-menu-dir hittir-session-menu-filename
+                          hittir-session-menu-script
+                          install-session-menu
                           hittir-lock-command))
 
 (define s
@@ -142,8 +145,56 @@ card rather than as a strip."
   "hittir --mode clipboard")
 
 (define (hittir-session-menu-command)
-  "Return the command that opens the session menu."
-  "hittir --session-menu")
+  "Return the command that opens the session menu.
+
+It is hittir's @code{--menu} mode reading a file this tree renders, rather than
+hittir's built-in menu: the rows are the same ones, and every verb of them runs
+@command{heks-power} - one program for the session's way out on either init
+system - instead of a chain compiled into the launcher.  The file is written by
+@code{install-session-menu}, which the render runs with this module's config."
+  (format #f "hittir --menu ~a/~a" (hittir-session-menu-dir)
+          (hittir-session-menu-filename)))
+
+(define hittir-session-menu-filename
+  (make-parameter "heks-session-menu"))
+
+(define hittir-session-menu-dir
+  (make-parameter (format #f "~a/.local/bin"
+                          (or (getenv "HOME") "/tmp"))))
+
+(define (hittir-session-menu-script)
+  "Return the menu program hittir's @code{--menu} mode runs.
+
+hittir runs the program and reads one row per line - a label, a tab, and the
+command that row runs - so the menu is a program and not a data file, and the
+rows can be spelled with the commands this machine actually has.  Restart and
+Shut Down are the two that matter: they are @command{heks-power}'s verbs, and
+that program is where the per-init-system answer lives."
+  "#!/bin/sh
+# ====== Heks-Linux: the session menu ======
+#
+# auto-generated file, DO NOT EDIT!
+#
+# One row per line: a label, a tab, and the command the row runs.  hittir runs
+# this program and shows what it prints.
+
+set -eu
+
+printf '%s\t%s\n' \\
+    'Lock Screen' 'hittir --lock' \\
+    'Log Out' 'heks-power logout' \\
+    'Suspend' 'heks-power suspend' \\
+    'Hibernate' 'heks-power hibernate' \\
+    'Restart' 'heks-power reboot' \\
+    'Shut Down' 'heks-power poweroff'
+")
+
+(define (install-session-menu)
+  "Write @file{heks-session-menu} to @code{hittir-session-menu-dir}, mode #o755."
+  (install-config-file! #:name (hittir-session-menu-filename)
+                        #:dir (hittir-session-menu-dir)
+                        #:contents (hittir-session-menu-script)
+                        #:perms 493))
 
 (define (hittir-lock-command)
   "Return the command that locks every output.
@@ -164,6 +215,10 @@ Local overrides are read from
   (log-info s "Installing hittir configuration")
   (load-local-overrides '(heks-linux hittir)
                         'hittir-settings)
+  ;; The session menu is hittir's surface as much as the launcher is: the bar's
+  ;; session glyph, the keybinding and the floating session's menu all open it,
+  ;; and its rows are this tree's verbs.
+  (install-session-menu)
   (install-config-file! #:name (hittir-config-filename)
                         #:dir (hittir-config-dir)
                         #:contents (hittir-config #:palette (heks-linux-palette)

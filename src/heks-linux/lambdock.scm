@@ -30,6 +30,7 @@
 (define-module (heks-linux lambdock)
   #:declarative? #t
   #:use-module (heks-linux palette)
+  #:use-module (heks-linux packages apps)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux user-settings)
   #:use-module (ice-9 pretty-print)
@@ -275,27 +276,28 @@
       (append
        ;; The launchpad first, where a dock keeps it: the dock is the short list,
        ;; the launchpad is everything installed.
-       (preset-launchers-for 'nautilus)
        (list (launchpad-item))
        (list (app-item #:name "Kitty"
                        #:exec "kitty"
                        #:icon "kitty"))
-       ;; Look at, talk to, keep.
-       (preset-launchers-for 'chromium
-                             'firefox
-                             'gnome-calculator)
-       (list (app-item #:name "Signal"
-                       #:exec "flatpak run org.signal.Signal"
-                       #:icon "org.signal.Signal"))
+       ;; Look at, talk to, make with, keep: the applications the keys and menus
+       ;; open, each launched the way this machine installed it - the
+       ;; distribution's own binary, or `flatpak run' for the ones no
+       ;; distribution carries.  The rows are the install plan's, so an icon
+       ;; cannot name a program the machine does not have.
+       (list
+        ,@(map (lambda (row)
+                 `(app-item #:name ,(car row)
+                            #:exec ,(cadr row)
+                            #:icon ,(caddr row)))
+               (apps-dock)))
        (list (separator-item))
        ;; Work in.
-       (preset-launchers-for 'emacs
-                             'bruno-flatpak)
+       (preset-launchers-for 'emacs)
        (list (separator-item))
-       ;; Make with, and listen to.
-       (preset-launchers-for 'spotify-flatpak
-                             'gimp
-                             'obs)
+       ;; Read the machine, hear it.
+       (preset-launchers-for 'btop
+                             'pavucontrol)
        (list (separator-item))
        (list (stack-item #:name "Screenshots"
                          #:icon "folder-pictures"
@@ -310,9 +312,6 @@
                          #:path ,(lambdock-downloads-dir)
                          #:view-mode 'list))
        (list (separator-item))
-       (preset-launchers-for 'btop
-                             'pavucontrol
-                             'onepassword)
        (list (trash-item))))))
 
 (define (lambdock-stack-directories)

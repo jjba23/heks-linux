@@ -99,6 +99,33 @@
         (parameterize ((init-system 'systemd))
           (assert-true (in? (map apt-package-name (apps-packages)) run)
             #:name "And so does Debian"))))
+    (test "The Dock Launches What The Machine Installed"
+      ;; Each row is (NAME COMMAND ICON), and the command is how this target has
+      ;; the application: the distribution's own binary - which is not always
+      ;; the package's name - or `flatpak run' with the id that installed it.
+      (let ((void-rows (parameterize ((init-system 'runit)) (apps-dock)))
+            (debian-rows (parameterize ((init-system 'systemd)) (apps-dock)))
+            (installed (append (apps-flatpak) (apps-flatpakref-ids)))
+            (flatpak-rows
+             (filter (lambda (row) (string-prefix? "flatpak run " (cadr row)))
+                     (parameterize ((init-system 'runit)) (apps-dock)))))
+        (assert-true (any (lambda (row) (string=? (cadr row) "firefox")) void-rows)
+          #:name "Void's dock runs `firefox'")
+        (assert-true (any (lambda (row) (string=? (cadr row) "firefox-esr"))
+                          debian-rows)
+          #:name "Debian's dock runs the binary Debian installs")
+        (assert-equal #:expect installed
+          #:got (map caddr flatpak-rows)
+          #:name "Its Flatpak rows are exactly the Flatpak half this machine installs")
+        (assert-equal #:expect '()
+          #:got (remove (lambda (row) (not (string=? (car row) (caddr row))))
+                        flatpak-rows)
+          #:name "And each one is labelled with a name rather than with its id")
+        (assert-equal #:expect '()
+          #:got (remove (lambda (name) (any (lambda (row) (string=? (cadr row) name))
+                                            void-rows))
+                        '("chromium" "nautilus -w" "gimp" "obs"))
+          #:name "The distribution's rows run the binaries their packages install")))
     (test "Every Name Is One Its Manager Accepts"
       ;; The managers are handed argument vectors, and the only check a name gets
       ;; is its shape: a name that cannot be an option and cannot split in two.

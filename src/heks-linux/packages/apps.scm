@@ -36,9 +36,11 @@
   #:use-module (heks-linux services)
   #:use-module (heks-linux validation)
   #:export (apps-distribution
+            apps-dock
             apps-packages
             apps-flatpak
             apps-flatpakrefs
+            apps-flatpakref-ids
             apps-distribution-plan
             apps-flatpak-plan
             apps-install-plan
@@ -76,6 +78,10 @@ machine that adds its own installs them in the same order twice."
   "Return the vendor @file{.flatpakref} URLs a workstation opens."
   (heks-linux-apps-flatpakrefs))
 
+(define (apps-flatpakref-ids)
+  "Return the application ids those refs install, which is how to launch them."
+  (heks-linux-apps-flatpakref-ids))
+
 (define (apps-distribution-plan)
   "Return the command that installs the distribution's application packages.
 
@@ -108,6 +114,52 @@ The distribution's half first and then the Flatpak one - which is also the order
 the setup runs them in, as its two owners."
   (append (apps-distribution-plan)
           (apps-flatpak-plan)))
+
+;; The dock's label for a Flatpak application, by id.
+;;
+;; The id's last segment is close to the name and not the name: `zen' for Zen,
+;; `OnePassword' for 1Password.  A table of labels rather than a heuristic, and
+;; the spec asserts every id this desktop installs has one - a new application is
+;; a label somebody chooses, not a guess the dock makes.
+(define flatpak-dock-names
+  '(("app.zen_browser.zen" . "Zen")
+    ("org.signal.Signal" . "Signal")
+    ("com.usebruno.Bruno" . "Bruno")
+    ("com.onepassword.OnePassword" . "1Password")))
+
+(define (apps-dock)
+  "Return the dock's applications on this target, as (NAME COMMAND ICON) rows.
+
+The command is what this machine did with the application rather than a second
+list of names to keep in step with the package lists: a distribution's package
+launches its own binary - which is not always the package name, `firefox-esr' on
+Debian and `firefox' on Void - and an application no distribution carries
+launches through @command{flatpak run} with the id that installed it.  An icon
+that runs the wrong one of those is an icon that opens nothing, which is what
+this replaces: the dock named @command{1password} and @command{spotify} on
+machines that have neither.
+
+The order is how the dock reads - browsers, then what files and pictures are
+opened with, then what a conversation and a recording are."
+  (append (case (apps-distribution)
+            [(void)
+             '(("Chromium" "chromium" "chromium")
+               ("Firefox" "firefox" "firefox"))]
+            [(debian)
+             ;; Debian's browser binary is named after the package; the
+             ;; application, and the icon that marks it, are still Firefox's.
+             '(("Chromium" "chromium" "chromium")
+               ("Firefox" "firefox-esr" "firefox"))])
+          (list (list "Files" "nautilus -w" "org.gnome.Nautilus")
+                (list "GIMP" "gimp" "gimp")
+                (list "OBS" "obs" "com.obsproject.Studio"))
+          ;; The Flatpak half, by id: the apps the catalog installs and the ones
+          ;; a vendor's ref does, launched the only way they exist here.
+          (map (lambda (id)
+                 (list (or (assoc-ref flatpak-dock-names id) id)
+                       (format #f "flatpak run ~a" id)
+                       id))
+               (append (apps-flatpak) (apps-flatpakref-ids)))))
 
 (define* (install-apps #:key (distribution? #t) (flatpak? #t))
   "Install the applications this desktop's keys, dock and menus name.

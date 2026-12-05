@@ -31,6 +31,7 @@
 (define-module (heks-linux welcome)
   #:declarative? #t
   #:use-module (ice-9 pretty-print)
+  #:use-module (heks-linux hittir)
   #:use-module (heks-linux palette)
   #:use-module (heks-linux palette-picker)
   #:use-module (heks-linux prelude)
@@ -236,7 +237,7 @@ which is the one question a welcome screen usually forgets."
                   #:keywords (list (G_ "logout") (G_ "log out") (G_ "lock")
                                    (G_ "power") (G_ "reboot") (G_ "shutdown")
                                    (G_ "suspend"))
-                  #:command "hittir --session-menu")))
+                  #:command (hittir-session-menu-command))))
    (welcome-section
     (G_ "If something is off")
     (G_ "Where to look before changing anything.")

@@ -26,6 +26,7 @@
 (define-module (heks-linux balkr)
   #:declarative? #t
   #:use-module (ice-9 pretty-print)
+  #:use-module (heks-linux hittir)
   #:use-module (heks-linux palette)
   #:use-module (heks-linux palette-picker)
   #:use-module (heks-linux prelude)
@@ -203,7 +204,7 @@ Click: mixer · Right-click: mute · Middle: mute the microphone · Scroll: volu
              #:interval 30
              #:tooltip "Battery: {capacity}% — {state}
 Click: the session menu"
-             #:on-click "hittir --session-menu")
+             #:on-click (hittir-session-menu-command))
     (power-profile #:format "{icon}"
                    #:interval 5
                    #:tooltip "Power profile: {profile}

@@ -18,8 +18,10 @@
 
 (define-module (veritas unit services-spec)
   #:use-module (veritas veritas)
+  #:use-module (heks-linux hittir)
   #:use-module (heks-linux services)
   #:use-module (ice-9 format)
+  #:use-module (srfi srfi-1)
   #:export (spec))
 
 ;; A directory every detection case gets of its own.  The probe reads a
@@ -122,6 +124,56 @@
       (assert-error (lambda () (power-command 'sleep))
         #:name "A misspelled action stops here rather than at a prompt"))))
 
+(define (power-script-cases)
+  "Return the cases for @file{heks-power}, the program every menu runs.
+
+The menu row that rebooted nothing is what this program exists for: `loginctl'
+is the first answer and it is elogind's on Void, but elogind hands the verb to
+the distribution's `reboot', and a session that cannot ask elogind has nothing
+left - the plain binary needs root and the row fails without a word.  So the
+order is the machine's, and a verb that did not happen says which answers
+refused rather than exiting quietly."
+  (let ((script (power-script)))
+    (list
+     (assert-equal #:expect '()
+       #:got (remove (lambda (verb) (string-contains script verb))
+                     '("poweroff" "reboot" "suspend" "hibernate" "logout"))
+       #:name "Every way out of a session is a verb")
+     (assert-true (let ((session (string-contains script "loginctl \"$verb\""))
+                        (init (string-contains script "systemctl \"$verb\""))
+                        (elevation (string-contains script "sudo -n \"$verb\"")))
+                    (and session init elevation
+                      (< session init) (< init elevation)))
+       #:name "The session manager is asked before the init system, and root last")
+     (assert-true (string-contains script "doas -n \"$verb\"")
+       #:name "A machine that elevates with doas is not left without a way out")
+     (assert-true (string-contains script "exit 1")
+       #:name "A verb that did not happen fails, rather than saying nothing"))))
+
+(define (session-menu-cases)
+  "Return the cases for the session menu the bar and the keys open.
+
+hittir's built-in menu is compiled into the launcher: its Restart row runs a
+chain this tree cannot see or change.  The menu this tree renders is a file
+hittir's @code{--menu} mode reads, so every row names a command that exists
+here - and the verbs that leave the machine run @code{heks-power}, which is the
+one place the per-init-system answer lives."
+  (let ((menu (hittir-session-menu-script)))
+    (list
+     (assert-equal #:expect '()
+       #:got (remove (lambda (row) (string-contains menu row))
+                     '("Lock Screen" "Log Out" "Suspend" "Hibernate"
+                       "Restart" "Shut Down"))
+       #:name "Every row a session menu needs is there")
+     (assert-equal #:expect '()
+       #:got (remove (lambda (verb) (string-contains menu verb))
+                     '("heks-power logout" "heks-power suspend"
+                       "heks-power hibernate" "heks-power reboot"
+                       "heks-power poweroff"))
+       #:name "And each of them runs heks-power rather than a chain of its own")
+     (assert-true (string-contains menu "hittir --lock")
+       #:name "The lock row is the launcher's own verb"))))
+
 (define (disable-cases)
   (suite "Disabling A Service"
     (test "Void Removes The Link That Starts It"
@@ -194,4 +246,5 @@
   ;; these cases a fact about this tree rather than about the host.
   (parameterize ((init-system 'runit))
     (veritas-run (enable-cases) (disable-cases) (user-service-cases)
-      (power-cases) (detection-cases))))
+      (power-cases) (power-script-cases) (session-menu-cases)
+      (detection-cases))))

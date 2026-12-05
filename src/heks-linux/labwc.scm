@@ -40,6 +40,7 @@
   #:use-module (srfi srfi-1)
   #:use-module (sxml simple)
   #:use-module (heks-linux balkr)
+  #:use-module (heks-linux hittir)
   #:use-module (heks-linux keybindings)
   #:use-module (heks-linux palette)
   #:use-module (heks-linux prelude)
@@ -492,7 +493,7 @@ escaped where it is written, not by every caller."
     "\n")
    "\n"
    (sxml->string
-    '(openbox_menu
+    `(openbox_menu
       (menu (@ (id "root-menu") (label "Heks"))
             (item (@ (label "Terminal"))
                   (action (@ (name "Execute")) (command "kitty")))
@@ -509,7 +510,7 @@ escaped where it is written, not by every caller."
                   (action (@ (name "Execute")) (command "hittir --launcher")))
             (item (@ (label "Session menu"))
                   (action (@ (name "Execute"))
-                          (command "hittir --session-menu")))
+                          (command ,(hittir-session-menu-command))))
             (item (@ (label "Lock the session"))
                   (action (@ (name "Execute")) (command "loka --lock")))
             (item (@ (label "Do not disturb"))

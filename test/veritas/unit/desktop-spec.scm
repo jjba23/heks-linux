@@ -114,8 +114,8 @@
       (let ((text (balkr-config)))
         (assert-true (mentions? text "hittir --launcher")
           #:name "A click on the search mark should open hittir")
-        (assert-true (mentions? text "hittir --session-menu")
-          #:name "The battery should open the session menu")))
+        (assert-true (mentions? text "hittir --menu")
+          #:name "The battery should open the session menu this tree renders")))
     (test "The notification mark opens Gná"
       (let ((text (balkr-config)))
         (assert-true (mentions? text "gna --show")
@@ -244,8 +244,13 @@
         #:got (hittir-window-switcher-command))
       (assert-equal #:expect "hittir --mode clipboard"
         #:got (hittir-clipboard-command))
-      (assert-equal #:expect "hittir --session-menu"
-        #:got (hittir-session-menu-command))
+      ;; The path is the account's, so the two halves are asserted rather than
+      ;; the whole string: this spec runs with a home of its own.
+      (assert-true (string-prefix? "hittir --menu " (hittir-session-menu-command))
+        #:name "The session menu is the one this tree renders")
+      (assert-true (string-suffix? "/.local/bin/heks-session-menu"
+                                   (hittir-session-menu-command))
+        #:name "In the account's own bin directory")
       (assert-equal #:expect "hittir --lock"
         #:got (hittir-lock-command)))))
 

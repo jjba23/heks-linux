@@ -36,13 +36,16 @@
   #:declarative? #t
   #:use-module (ice-9 format)
   #:use-module (srfi srfi-1)
+  #:use-module (heks-linux prelude)
   #:export (init-system
             detected-init-system
             service-name?
             service-enable-command
             service-disable-command
             user-service-manager
-            power-command))
+            power-command
+            power-script power-script-dir power-script-filename
+            install-power-config))
 
 ;; What the machine runs as PID 1, read from the directory the system itself
 ;; keeps while it is running: systemd creates @file{/run/systemd/system} at boot
@@ -167,3 +170,84 @@ inhibitors, a pending lock - in the way of a hasty reboot."
      (list "loginctl" (symbol->string action))]
     [else
       (error "power-command: unknown action:" action)]))
+
+;; ===========================================
+;; The command that leaves the session
+;; ===========================================
+
+;; One question, one answer, and it took a report to find out it is not one
+;; line of shell.  `loginctl' is the right first answer under both init systems,
+;; and on Void it is elogind's own client - but elogind does not reboot the
+;; machine itself, it runs the distribution's `reboot', and a session that
+;; cannot ask elogind (no seat, no session id, a policy that says no) is left
+;; with nothing: the plain binary needs root, and a menu row that fails silently
+;; is a menu row somebody clicks twice.
+;;
+;; So the verb is a program of its own, and every surface that ends a session
+;; runs it: the session menu, the launcher's fallback menu and whatever a
+;; person types.  The order is the machine's, narrowest first - the session
+;; manager, the init system's own client, then the distribution's tool with the
+;; elevation command and no prompt, because nobody can answer one from a menu.
+(define power-script-filename
+  (make-parameter "heks-power"))
+
+(define power-home
+  (make-parameter (or (getenv "HOME") "/tmp")))
+
+(define power-script-dir
+  (make-parameter (format #f "~a/.local/bin" (power-home))))
+
+(define (power-script)
+  "Return @file{heks-power}: the session's way out on either init system.
+
+@code{poweroff}, @code{reboot}, @code{suspend}, @code{hibernate} and
+@code{logout}.  A verb that did not happen says so on stderr, with the three
+things that were tried, rather than exiting quietly - the failure this program
+exists for is a row that nothing answers."
+  "#!/bin/sh
+# ====== Heks-Linux: the session's way out ======
+#
+# auto-generated file, DO NOT EDIT!
+
+set -u
+
+verb=\"${1:-}\"
+
+case \"$verb\" in
+    poweroff|reboot|suspend|hibernate) ;;
+    logout)
+        # The session manager ends it when it has the id; the account's own
+        # sessions are what is left when it does not.
+        loginctl terminate-session \"${XDG_SESSION_ID:-}\" 2>/dev/null && exit 0
+        loginctl terminate-user \"$USER\" 2>/dev/null && exit 0
+        echo 'heks-power: logout did not happen: loginctl refused' >&2
+        exit 1
+        ;;
+    *)
+        echo 'heks-power: poweroff, reboot, suspend, hibernate or logout' >&2
+        exit 2
+        ;;
+esac
+
+# elogind and logind both answer this for an active session without a password,
+# and both keep the session's own policy in the way of a hasty reboot.
+loginctl \"$verb\" 2>/dev/null && exit 0
+# The second answer is for a systemd session whose bus is in the way rather than
+# for systemd as a target: on Void there is no systemctl and this is one failure.
+systemctl \"$verb\" 2>/dev/null && exit 0
+# The last resort is the distribution's own tool - runit's `reboot' and
+# `poweroff' are one binary under two names - and it needs root.  `-n' is what
+# keeps a menu row from hanging on a prompt nobody is watching for.
+sudo -n \"$verb\" 2>/dev/null && exit 0
+doas -n \"$verb\" 2>/dev/null && exit 0
+
+echo \"heks-power: $verb did not happen: loginctl, systemctl and elevation all refused\" >&2
+exit 1
+")
+
+(define (install-power-config)
+  "Write @file{heks-power} to @code{power-script-dir} with mode #o755."
+  (install-config-file! #:name (power-script-filename)
+                        #:dir (power-script-dir)
+                        #:contents (power-script)
+                        #:perms 493))

@@ -465,6 +465,38 @@ and back in afterwards; a program that names its own font, Emacs included, then
 draws in the face the configuration says.
 [[file:configuration.org][Font rendering]] has the rules and the fallbacks.
 
+** Restart does nothing, or the machine hangs on its way down
+
+Shut Down ends the machine and Restart leaves you where you were.  The two rows
+are the same program - =heks-power=, in =~/.local/bin= - and it asks three things
+in order, so the first answer that comes back names the level the failure is at:
+
+#+begin_src shell
+loginctl reboot            # the session manager's own client
+sudo -n reboot             # Void's own binary, which needs root
+#+end_src
+
+=heks-power= tries exactly those three and prints which ones refused, because the
+failure this replaced was a row that did nothing and said nothing.  The last one
+is run with =-n=: nobody can answer a password prompt from a menu row.
+
+The session menu itself is a file this tree renders -
+=~/.local/bin/heks-session-menu=, which hittir's =--menu= mode runs - so its rows
+are the tree's verbs rather than a chain compiled into the launcher.  A menu that
+opens and does nothing is usually that file missing:
+
+#+begin_src shell
+maak install-hittir        # writes the menu and the settings it opens with
+heks-power reboot          # and this is what its Restart row runs
+#+end_src
+
+Log Out is part of the same program and ends the session through =loginctl=
+rather than by signalling the compositor:
+
+#+begin_src shell
+heks-power logout
+#+end_src
+
 ** Guix cannot fetch: the SSL certificate is invalid
 
 A fetch that stops at =guix time-machine: error: Git error: the SSL certificate

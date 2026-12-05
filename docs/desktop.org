@@ -22,7 +22,7 @@
 | ~rofi.scm~                   | The launcher it opens: config, theme, the power menu and the palette picker. | ~maak reconfigure~           |
 | ~kitty.scm~                  | Kitty config, palette, and the Emacs key layer.            | ~maak install-kitty~         |
 | ~zen.scm~                    | Zen user.js: vertical tabs, privacy, DevTools, uBO.        | ~maak install-zen~           |
-| ~lambdock.scm~               | Dock settings, item list, and stylesheet.                  | ~maak install-lambdock~      |
+| ~lambdock.scm~               | Dock settings, item list, and stylesheet. Every icon launches the application the way this machine installed it: the distribution's binary on the target that packages it (`firefox` on Void, `firefox-esr` on Debian) and `flatpak run` with the app id for the ones no distribution carries. | ~maak install-lambdock~      |
 | ~gtk.scm~                    | GTK 3/4 settings and the dconf writer.                     | ~maak install-gtk~           |
 | ~fontconfig.scm~             | Font rendering (grey smoothing, light hinting, no LCD filter) and the family rules: the generic sans answers with Work Sans, the named one falls back to Helvetica Neue. | ~maak install-fontconfig~ |
 | the account's fonts          | The three faces the desktop configures - JuliaMono, Work Sans and Source Serif 4, four weights each - fetched from their own releases and pinned by checksum, because no distribution carries all three.  They land in ~.local/share/fonts~, which is what the medium carries into an installed machine. | ~maak install-font-files~ |
