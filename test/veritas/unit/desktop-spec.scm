@@ -115,7 +115,13 @@
         (assert-true (mentions? text "hittir --launcher")
           #:name "A click on the search mark should open hittir")
         (assert-true (mentions? text "hittir --menu")
-          #:name "The battery should open the session menu this tree renders")))
+          #:name "The battery should open the session menu this tree renders")
+        ;; A row written into a quasiquoted template is a value or it is code:
+        ;; `(hittir-session-menu-command)' in that position is a symbol balkr's
+        ;; own config module has never heard of, and the file fails to load the
+        ;; moment the bar tries to draw it.
+        (assert-true (not (mentions? text "hittir-session-menu-command"))
+          #:name "And it is the command, not the expression that would build it")))
     (test "The notification mark opens Gná"
       (let ((text (balkr-config)))
         (assert-true (mentions? text "gna --show")

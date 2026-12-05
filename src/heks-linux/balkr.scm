@@ -204,7 +204,7 @@ Click: mixer · Right-click: mute · Middle: mute the microphone · Scroll: volu
              #:interval 30
              #:tooltip "Battery: {capacity}% — {state}
 Click: the session menu"
-             #:on-click (hittir-session-menu-command))
+             #:on-click ,(hittir-session-menu-command))
     (power-profile #:format "{icon}"
                    #:interval 5
                    #:tooltip "Power profile: {profile}
