@@ -193,6 +193,21 @@
           #:got (nix-profile-elements-of present "undmg")
           #:name "A package the profile does not hold answers with nothing")))
 
+    (test "The Listing Keeps The Feature List One Argument"
+      ;; `syscall' runs its line through a shell, so a command built by joining an
+      ;; argument vector is a command whose words can split.  The feature list is
+      ;; two words and one flag: unquoted, nix read `flakes' as its subcommand and
+      ;; answered that it was not one - so a machine whose profile was complete
+      ;; printed an error where the listing should have been, and the installer
+      ;; treated every package as missing.
+      (assert-true (contains? (nix-profile-command) "'nix-command flakes'")
+        #:name "The two feature words reach nix as one argument")
+      (assert-equal #:expect '()
+        #:got (remove (lambda (word)
+                        (contains? (nix-profile-command) word))
+                      '("'nix'" "'profile'" "'list'"))
+        #:name "And every other word is quoted, so none of them can split"))
+
     (test "The Bold A Coloured Listing Adds Is Not Part Of The Name"
       ;; `nix profile list' prints each element in bold whether or not its
       ;; output is a terminal, `NO_COLOR' and `TERM=dumb' do not stop it, and

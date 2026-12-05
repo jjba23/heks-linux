@@ -89,6 +89,8 @@
                         nix-profile-elements-of
                         nix-backend
                         nix-argv
+                        nix-profile-command
+                        shell-quoted
                         install-nix-package
                         install-nix-package-list
                         install-nix-packages))
@@ -463,13 +465,31 @@ listing puts around each name is removed; see @code{strip-display-escapes}.
                     (cons name (or (field element "Original flake URL:") "")))))
               (split-profile-elements (string-split listing #\newline))))
 
+(define (shell-quoted argument)
+  "Return @var{argument} as one word a shell reads back unchanged.
+
+@code{syscall} hands its line to a shell, so every argument it carries has to
+survive one.  A quote inside the argument is closed, escaped and reopened the way
+a shell expects; everything else is wrapped in quotes that stop the word being
+split or expanded."
+  (string-append "'" (string-join (string-split argument #\') "'\\''") "'"))
+
+(define (nix-profile-command)
+  "Return @code{nix profile list} as one shell line, every argument quoted.
+
+The feature list is two words - @code{nix-command flakes} - and they belong to
+one flag.  Joined unquoted, @command{nix} read @code{flakes} as its subcommand
+and answered that @code{flakes} is not a recognised command, which is how a machine
+whose profile was already complete reported a failure instead of listing it."
+  (string-join (map shell-quoted (nix-argv "profile" "list")) " "))
+
 (define (nix-profile)
   "Return the current @command{nix profile} as `nix-profile-elements' reads it.
 A profile that cannot be listed answers with no elements, which makes the
 installer try every package: the failure that follows names the package instead
 of leaving the profile silently short."
   (nix-profile-elements
-   (or (syscall (string-join (nix-argv "profile" "list") " ") #:silent? #t) "")))
+   (or (syscall (nix-profile-command) #:silent? #t) "")))
 
 (define (nix-profile-packages)
   "Return the package names the current @command{nix profile} holds."
