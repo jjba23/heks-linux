@@ -27,7 +27,8 @@
                    install-apt install-apps install-balkr install-bash-bridge
                    install-btop
                    install-dconf install-distrobox install-eca install-emacs-bridge
-                   install-fastfetch install-flatpak install-fontconfig install-gagn
+                   install-fastfetch install-flatpak install-fontconfig
+                   install-font-files install-gagn
                    install-git install-gna install-gtk install-heks-tools
                    install-hittir install-home-config install-welcome
                    install-icon-files install-image-tools install-kitty
@@ -823,6 +824,131 @@ text.  It sits beside the surfaces that choose fonts rather than with them: it i
 read by every fontconfig client on the machine, not by one program."
   (mkdir-p (~ "~a/.config/fontconfig" home))
   (run-heks-install-config-script 'fontconfig))
+
+;; The faces the desktop names, and the four weights of each that a document or
+;; an editor actually asks for.
+;;
+;; (heks-linux user-settings) configures the mono, sans and serif family by name,
+;; and a machine that has none of them is drawn in the distribution's default:
+;; the menu bar, the launcher and the notifications in Arial, a note in Emacs in
+;; whatever fontconfig answers with.  No distribution packages all three - Void
+;; packages Source Serif 4 and nothing else, Debian packages none of them - so
+;; they arrive from upstream into ~/.local/share/fonts, which is a directory
+;; fontconfig already reads and one the medium carries into the machine it
+;; installs, which is what makes them present before the first network.
+;;
+;; The URL names the release the files were read from and the checksum is the
+;; pin: a download that does not match is not installed.  A row is (FAMILY
+;; DIRECTORY URL (FILE . SHA256) ...), and the spec is what keeps the families
+;; equal to the three settings.
+(define desktop-font-faces
+  '(("JuliaMono" "juliamono"
+     "https://raw.githubusercontent.com/cormullion/juliamono/v0.63.2/"
+     ("JuliaMono-Regular.ttf"
+      . "40a07da0d1601215eb6b89312eb44128a3e2f36675d3e1f518264bd391fc7023")
+     ("JuliaMono-Bold.ttf"
+      . "a886d817cbd02fb7b646c3eb722de572bf6819ad223d66d64dbef33207964fea")
+     ("JuliaMono-RegularItalic.ttf"
+      . "35260252fa576b3e2ae6cda538475e6fa78a053eade7784518b53f0a5dbaa526")
+     ("JuliaMono-BoldItalic.ttf"
+      . "a3f09c2216eeca9d35f967fe9b096419a2f0a5da6d38280e934a708f84064cf3"))
+    ("Work Sans" "work-sans"
+     "https://raw.githubusercontent.com/weiweihuanghuang/Work-Sans/v2.010/fonts/static/TTF/"
+     ("WorkSans-Regular.ttf"
+      . "22e7f1607ebc29d03be61d893ec47dde307847eaf60fbec260e286695001982a")
+     ("WorkSans-Bold.ttf"
+      . "e5c36b1191be27046270da352f231fc342ad4333cfb2967f393e00d18c274cdc")
+     ("WorkSans-Italic.ttf"
+      . "8fcbc2499374a09594ff28ed488852191f3451ec2ef430d421ec327b3d6c15e8")
+     ("WorkSans-BoldItalic.ttf"
+      . "8f7b9e47221fab81026d48d1d746f3e8cbad4b045524c09645d052efd181ca19"))
+    ("Source Serif 4" "source-serif-4"
+     "https://raw.githubusercontent.com/adobe-fonts/source-serif/4.005R/TTF/"
+     ("SourceSerif4-Regular.ttf"
+      . "e5a4ee6a3d87bb9024796be390c6771e2a0eb1883dae25effaf57ca01668e24b")
+     ("SourceSerif4-Bold.ttf"
+      . "7cf4f4e1ad74f45058d5bc61716b82560442fbdcd9d3654d2dea96bf6c683d86")
+     ("SourceSerif4-It.ttf"
+      . "9d2950a8f1da66e21502c35d646a1d2148e79f9ea43fd2158cf02f5232e7f430")
+     ("SourceSerif4-BoldIt.ttf"
+      . "7b215b37f8873f5579f3f8d2ded3ca7c588e2f435cd996605ebfc5befe2cd5eb"))))
+
+(define (installed-font-families)
+  "Return the font families fontconfig answers on this machine.
+
+@command{fc-list} is the only thing that knows: a face installed by a package, by
+this task or by hand answers here, and that is what keeps a machine from carrying
+a second copy of one it already has - a Void machine keeps its packaged Source
+Serif 4 instead of growing another in its home.  The report goes to a fixed path
+because the command is a literal: nothing in it is assembled from data.
+
+A machine where the question cannot be asked answers nothing installed, so the
+faces are fetched: a second copy of a face is harmless, and a desktop with none
+of them is drawn in the distribution's default.  A dry run reaches the same
+answer, because nothing was run to write the report."
+  (let ((report "/tmp/heks-font-families.txt"))
+    (when (file-exists? report) (delete-file report))
+    (run (list "sh" "-c" "fc-list : family > /tmp/heks-font-families.txt")
+         #:allow-failure? #t)
+    (if (file-exists? report)
+      (delete-duplicates
+       (append-map (lambda (line) (map string-trim-both (string-split line #\,)))
+                   (string-split (slurp report) #\newline)))
+      '())))
+
+(define (install-font-files)
+  "Install the faces the desktop configures and no distribution carries.
+
+Run as the account whose home keeps them: they go to
+@file{~/.local/share/fonts/<face>}, which fontconfig reads for that account and
+which the medium carries into the machine it installs.
+
+A family fontconfig already answers is left alone, so nothing is fetched on a run
+that finds all three installed - which is what makes the task safe on a machine
+with no network, and a first boot may well be one.  A family that is downloaded
+is checked against the checksum pinned in @var{desktop-font-faces} before a
+single file of it is installed, so a truncated or substituted download is a
+stopped run rather than a fontconfig cache built out of halves."
+  (let* ((staging "/tmp/heks-fonts")
+         (destination (~ "~a/.local/share/fonts" home))
+         (installed (installed-font-families)))
+    (delete-file-recursively staging)
+    (mkdir-p staging)
+    (for-each
+     (lambda (face)
+       (let ((family (car face))
+             (directory (cadr face))
+             (url (caddr face))
+             (files (cdddr face)))
+         (if (member family installed)
+           (log-info (~ "~a is already installed: nothing to fetch" family))
+           (let ((manifest (~ "~a/~a.sha256" staging directory))
+                 (target (~ "~a/~a" destination directory)))
+             (for-each (lambda (file)
+                         (curl-download (string-append url (car file))
+                                        #:output (~ "~a/~a" staging (car file))
+                                        #:verbose? #t))
+                       files)
+             (when (file-exists? staging)
+               (call-with-output-file manifest
+                 (lambda (port)
+                   (for-each (lambda (file)
+                               (format port "~a  ~a/~a~%"
+                                       (cdr file) staging (car file)))
+                             files))))
+             (run (list "sha256sum" "--check" "--status" manifest))
+             (mkdir-p target)
+             (for-each
+              (lambda (file)
+                (run (list "install" "-m" "644"
+                           (~ "~a/~a" staging (car file))
+                           (~ "~a/~a" target (car file)))))
+              files)
+             (log-info (~ "~a is installed: ~a files" family
+                          (length files)))))))
+     desktop-font-faces)
+    (delete-file-recursively staging)
+    (run (list "fc-cache" "--force" destination))))
 
 (define (install-flatpak)
   "Install Flatpak packages."

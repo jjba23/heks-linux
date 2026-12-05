@@ -26,6 +26,7 @@
 
 (define-module (veritas unit maak-spec)
   #:use-module (veritas veritas)
+  #:use-module (heks-linux user-settings)
   #:use-module (ice-9 format)
   #:use-module (ice-9 rdelim)
   #:use-module (ice-9 textual-ports)
@@ -280,6 +281,40 @@ which halves were asked for."
        #:got (keyword-value flatpak #:flatpak?)
        #:name "And asks for the account's"))))
 
+(define (font-face-cases)
+  "Return the cases for the faces `maak install-font-files' installs.
+
+The three faces are settings, and this task is the thing that puts them on the
+machine: a setting renamed in one place and not the other is a desktop drawn in
+whatever fontconfig falls back to - the menu bar and the launcher in Arial, Emacs
+in the distribution's monospace - which is a failure nothing else notices, because
+a missing font is not an error anywhere.
+
+The checksums are checked for their shape rather than for their value: 64
+characters, on a file that ends in `.ttf'.  A pin typed short is a download that
+fails `sha256sum' at install time, and the cheapest place to catch it is here."
+  (let ((faces ((@@ (maak) desktop-font-faces)))
+        (settings (map (lambda (setting) (setting))
+                       (list heks-linux-mono-font
+                             heks-linux-sans-font
+                             heks-linux-serif-font))))
+    (list
+     (assert-equal #:expect (sort settings string<?)
+       #:got (sort (map car faces) string<?)
+       #:name "The faces the desktop configures are the faces this installs")
+     (assert-equal #:expect '()
+       #:got (remove (lambda (face) (string-prefix? "https://" (caddr face)))
+                     faces)
+       #:name "Every face is fetched over https")
+     (assert-equal #:expect '()
+       #:got (append-map (lambda (face)
+                           (remove (lambda (file)
+                                     (and (string-suffix? ".ttf" (car file))
+                                       (= 64 (string-length (cdr file)))))
+                                   (cdddr face)))
+                         faces)
+       #:name "Every file is a TrueType file pinned by a 64-character checksum"))))
+
 (define (render-shell)
   (suite "The Shell A Render Runs In"
     (test "A Render Asks For Its Own Manifest, Not The Development One"
@@ -290,6 +325,11 @@ which halves were asked for."
     (test "The Halves Are Arguments Of The Call, Not Of The Module Form"
       (apps-expression-cases))))
 
+(define (the-faces)
+  (suite "The Faces The Desktop Is Drawn In"
+    (test "The Settings Are What Gets Installed, And Every Pin Is A Pin"
+      (font-face-cases))))
+
 (define (spec)
   (veritas-run (nothing-to-ask) (answers) (asked-once) (render-shell)
-    (the-applications)))
+    (the-applications) (the-faces)))

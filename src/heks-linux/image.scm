@@ -2075,6 +2075,14 @@ runuser -u \"$user\" -- bash -lc 'cd $HOME/Hacking/heks-linux && maak home-recon
 runuser -u \"$user\" -- bash -lc 'cd $HOME/Hacking/heks-bash && maak install-ble-sh'
 runuser -u \"$user\" -- bash -lc 'cd $HOME/Hacking/heks-bash && maak install-bash'
 runuser -u \"$user\" -- bash -lc 'cd $HOME/Hacking/heks-linux && maak install-icon-files'
+# The three faces the desktop is drawn in.  Void packages one of them and Debian
+# none, so the rest arrive from upstream into the account's own font directory -
+# which is why this runs in the render rather than in the package sets: the home
+# it writes to is the one the medium carries into the machine, so an installed
+# desktop has them before its first network.  Not fatal: a machine without a
+# connection is rendered in the distribution's default rather than not rendered.
+runuser -u \"$user\" -- bash -lc 'cd $HOME/Hacking/heks-linux && maak install-font-files' \\
+    || echo 'the fonts did not install: connect this machine and run maak install-font-files' >&2
 runuser -u \"$user\" -- bash -lc 'cd $HOME/Hacking/heks-linux && maak install-wallpaper-files'
 runuser -u \"$user\" -- bash -lc 'cd $HOME/Hacking/heks-emacs && maak install-emacs-config'
 # Not fatal: the store is where the development tooling comes from, and a

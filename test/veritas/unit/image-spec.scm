@@ -946,6 +946,15 @@ it.  These cases follow the work to its new home rather than dropping it."
             #:name "A store that says no does not stop the render")
           (assert-true (contains? render "maak install-wallpaper-files")
             #:name "The wallpapers are part of the render, not a second script")
+          ;; The faces the desktop configures and the distributions do not
+          ;; carry: they go into the account's own font directory, so the
+          ;; medium's render is what puts them on an installed machine before
+          ;; its first network.
+          (assert-true (contains? render "maak install-font-files")
+            #:name "The faces the desktop is drawn in come with the medium")
+          (assert-true
+           (contains? render "the fonts did not install: connect this machine")
+            #:name "And a machine with no network still renders in its default")
           (assert-true (contains? render "maak install-emacs-config")
             #:name "So is the editor's configuration")
           ;; ble.sh before the configuration that sources it: what heks-bash
