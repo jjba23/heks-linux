@@ -1097,7 +1097,14 @@ machine whose disk another distribution's installer wrote."
                              "the package sets did not install: run maak $task")
        #:name "A set that did not install is a line, not a dead setup")
      (assert-true (contains? setup "the pinned channels were not pulled")
-       #:name "A pull that did not happen stops it, because nothing after can render"))))
+       #:name "A pull that did not happen stops it, because nothing after can render")
+     ;; The reason a pull failed is in the job's own lines - a name the channel
+     ;; does not carry, a substitute that would not come down, a disk with no room
+     ;; - and the person reading the failure is at a console with no pager.  The
+     ;; last of them are printed above the line that stops the setup, rather than
+     ;; left in a file the message makes them go and find.
+     (assert-true (contains? setup "grep -F '[store]' \"$LOG\" | tail -n 8")
+       #:name "And the store's own last lines are on the screen with it"))))
 
 ;; --- the two jobs, as they run ----------------------------------------------
 ;;

@@ -3268,8 +3268,17 @@ store_status=0
 wait \"$store_job\" || store_status=1
 # The store is what the render reads: a pull that did not happen leaves nothing
 # to render, so this one is fatal where the package sets are not.
-[ \"$store_status\" = 0 ] \\
-    || die 'the pinned channels were not pulled: run heks-setup again when the store answers'
+#
+# The reason is in the job's own lines - a channel git will not answer for, a
+# substitute that will not come down, a disk with no room for the store - and the
+# person reading this is at a console with no pager: the last of them go on the
+# screen above the failure, rather than into a file the message sends them to.
+# They carry the `[store]' tag already, because two jobs share the record.
+if [ \"$store_status\" != 0 ]; then
+    grep -F '[store]' \"$LOG\" | tail -n 8 || true
+    log 'the pinned channels were not pulled: the lines above say why'
+    die 'fix what they name, then run heks-setup again'
+fi
 [ \"$packages_status\" = 0 ] \\
     || ~a
 
