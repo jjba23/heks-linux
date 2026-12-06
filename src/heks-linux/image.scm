@@ -3008,6 +3008,14 @@ if [ \"$(id -un)\" != root ]; then
     exit 1
 fi
 
+# `su' without `-' is a root shell carrying the account's PATH, and a Debian
+# account's PATH has no /usr/sbin in it: the four commands Guix's installer
+# checks before it installs anything - groupadd, groupdel, useradd and userdel -
+# live there, so it stopped at `Missing commands' on a machine that had all four.
+# Root's own directories come first, and the calling shell's stay behind them.
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH
+export PATH
+
 user=\"${1:-~a}\"
 id -u \"$user\" >/dev/null 2>&1 || die \"no such account: $user\"
 home=\"$(getent passwd \"$user\" | cut -d: -f6)\"

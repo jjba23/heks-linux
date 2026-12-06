@@ -890,6 +890,15 @@ it.  These cases follow the work to its new home rather than dropping it."
           ;; failure the Debian page's first step exists to prevent.
           (assert-true (contains? setup "command -v newgidmap")
             #:name "The setup asks for the mapping tools the Guix installer needs")
+          ;; Guix's installer opens with a check of the commands it needs, and
+          ;; the four it names when they are missing - groupadd, groupdel,
+          ;; useradd and userdel - are the four that live in /usr/sbin.  `su'
+          ;; without `-' hands root the account's PATH, and a Debian account's
+          ;; PATH has no /usr/sbin in it, so the setup stopped at "Missing
+          ;; commands" before it installed anything.  Root's own directories are
+          ;; put in front rather than inherited from whatever shell started it.
+          (assert-true (contains? setup "/usr/sbin:/usr/bin:/sbin:/bin")
+            #:name "And root's PATH, so the commands it checks are found")
           ;; The applications the keys open are the wizard's checklist, which a
           ;; machine finished here never saw: the setup installs the same default
           ;; in its two halves.  The distribution's packages are the machine's and
