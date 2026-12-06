@@ -246,7 +246,14 @@
         (assert-true (contains? script (debian-image-name))
           #:name "And named after this tree, not after live-build's default")
         (assert-true (contains? script "SUDO_UID")
-          #:name "The trees the renderer replaces are handed back to its user")))
+          #:name "The trees the renderer replaces are handed back to its user")
+        ;; The artefact leaves the directory live-build writes it in, and
+        ;; live-build remembers a finished stage with a file in .build/.  A
+        ;; second build that finds binary_iso stamped and no ISO there skips the
+        ;; stage and finishes with nothing to name - which is a build with no
+        ;; medium, hours in.
+        (assert-true (contains? script ".build/binary_iso")
+          #:name "And a stage whose ISO left the directory is built again")))
     (test "It Builds On A Machine That Is Not Debian"
       ;; live-build is Debian's tool and a machine that is not Debian carries
       ;; no lb.  The same rendered description is what a container runs, so the

@@ -105,6 +105,12 @@ it and ~sha256sum -c~ reads it.
 | 4. binary                | the live system, the kernel and initramfs, the squashfs, GRUB and the installer medium |
 | 5. artefact              | ~xorriso~ writes the ISO, ~build-iso.sh~ names it after this tree and writes its SHA-256 |
 
+The ISO is the one output a build does not leave where live-build put it:
+~build-iso.sh~ moves it to the artefact name above, and takes live-build's stamp
+for that stage with it.  So a build after a successful one runs ~xorriso~ again -
+minutes over the binary tree that is still there - rather than finding the stage
+done and finishing with no ISO to name.
+
 Stage 3 is the whole of the build's wall clock.  Stages 2 and 4 are downloads and
 compression, and live-build has already chosen the cheap settings for them: the
 squashfs is ~mksquashfs~ at its own default (gzip, every core), the initramfs is

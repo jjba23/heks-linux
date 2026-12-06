@@ -403,7 +403,14 @@ live-build works in the directory it is run in and leaves its stages there, so
 the script builds beside the description and copies the artefact out under this
 tree's own name - a file called @file{live-image-amd64.hybrid.iso} says nothing
 about which release it is.  The checksum is written beside it, the way the Void
-artefacts are, so what is handed over is what can be checked."
+artefacts are, so what is handed over is what can be checked.
+
+live-build remembers a finished stage with a file in @file{.build/}, and this
+script is what takes the ISO out of the directory that stamp is about: a second
+build would find @code{binary_iso} done, skip @command{xorriso} and finish with
+nothing to name.  So a stamp with no ISO beside it is dropped before the build,
+and the stage runs again from the binary tree that is still there - minutes,
+rather than the hour the chroot costs."
   (format #f "#!/bin/sh
 # ====== Heks-Linux: build the Debian medium ======
 #
@@ -422,6 +429,12 @@ command -v lb >/dev/null 2>&1 || {
     echo 'live-build is not installed: sudo apt-get install live-build' >&2
     exit 1
 }
+
+# The artefact left this directory last time and live-build's stamp for the
+# stage that wrote it did not: a build that trusts the stamp skips xorriso and
+# finishes with no ISO to name.  Dropping it builds the ISO again from the
+# binary tree that is still here.
+[ -e \"$here\"/live-image-*.hybrid.iso ] || rm -f \"$here/.build/binary_iso\"
 
 lb build 2>&1 | tee \"$here/build.log\"
 
