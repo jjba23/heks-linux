@@ -515,6 +515,9 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
   [[file:docs/install-debian.org][the manual one]]; see
   [[file:docs/debian-image.org][docs/debian-image.org]] for where the medium stands.
 
+See here the Heks Linux installer, from GRUB boot to the login screen on a Void system
+[[file:resources/img/heks-linux-install.gif]]
+
 *** Documentation and community
 
 - This page as the front door, [[file:docs/index.org][a manual that maps the
