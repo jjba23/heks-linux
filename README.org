@@ -178,6 +178,15 @@ a Debian container:
 maak image-debian                          # one ISO, into dist/image-debian
 #+end_src
 
+It is =experimental=, and this is what that means: the medium installs Debian and
+the installed machine boots, and the collection's own packages - ~maak~ among
+them - are built by Debian's packaging tools at build time, so a medium built on
+a machine that is not Debian carries none of them and ~heks-setup~ stops where it
+needs ~maak~.  The Debian path that is solid is the manual one,
+[[file:docs/install-debian.org][Installing Heks on Debian, step by step]]; the
+medium is worth building to see where it stands, not to install from.  The Void
+medium and the Void manual install are the two ways in this tree stands behind.
+
 [[file:docs/installation.org][Installation]] has the long version of all three: the
 requirements, the step-by-step install, full-disk encryption, and what to do when
 the login refuses the password.
@@ -500,7 +509,11 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
   backend's package list: Debian's installer, the same payload, and ~heks-setup~
   to install the stores and render the desktop afterwards.  It is second class
   to the Void image and says so - no wizard of this tree's, and no desktop baked
-  into the medium - see [[file:docs/debian-image.org][docs/debian-image.org]].
+  into the medium - and it is *experimental*: a medium built where Debian's
+  packaging tools are missing carries no collection packages, so the machine it
+  installs boots and finishes by hand.  The Debian path that is solid is
+  [[file:docs/install-debian.org][the manual one]]; see
+  [[file:docs/debian-image.org][docs/debian-image.org]] for where the medium stands.
 
 *** Documentation and community
 

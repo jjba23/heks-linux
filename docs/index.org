@@ -57,7 +57,7 @@ with ~maak deploy~.
 | Page | Answers |
 |------+---------|
 | [[file:void-image.org][The Void image]] | What the medium is, how it is built from the same modules, where a build's hour goes and what makes the next one cheaper |
-| [[file:debian-image.org][The Debian medium]] | Debian's live-build and Debian's installer, with this desktop's packages and ~heks-setup~ on the medium: what it is, how it builds here or in a container, and what it is not |
+| [[file:debian-image.org][The Debian medium]] | Debian's live-build and Debian's installer, with this desktop's packages and ~heks-setup~ on the medium: **experimental**, what that means, how it builds here or in a container, and what it is not |
 | [[file:surfaces.org][The surface manifest]] | Every surface, the files it writes, what reads them, and the key that reaches it — generated, never edited |
 | [[file:users.org][The accounts a machine declares]] | Rendering a home per user, and who may run it |
 | [[file:distrobox.org][Distrobox and .deb packages]] | A Debian box with this session's audio and GPU, for the programs with no package here |

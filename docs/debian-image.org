@@ -9,6 +9,19 @@ Debian's.  This page is about the second, and it starts with the difference
 because the difference is the whole design.
 
 #+begin_quote
+Status: *experimental*.  The medium builds, Debian's installer runs from it and
+the installed system boots - and a machine installed from it is not finished by
+it.  The collection's own packages, ~maak~ among them, are built by Debian's
+packaging tools at build time, so a medium built on a machine that is not Debian
+carries none of them and ~heks-setup~ stops where it needs ~maak~: the machine
+boots, and what follows on it is done by hand.  That is more work than a medium
+should ask of the person holding it, so the Debian path that is solid today is
+[[file:install-debian.org][the manual one]] - Debian 13, ~maak install-apt~,
+~maak deb-build~, and the steps on that page.  The Void medium
+([[file:void-image.org][docs/void-image.org]]) is the one to install from.
+#+end_quote
+
+#+begin_quote
 *The Debian medium is a Debian live system:* built by Debian's ~live-build~,
 booted by Debian's boot loader, installed by Debian's installer, run on
 Debian's init system.  What this tree adds is the packages a Heks session is
@@ -151,6 +164,7 @@ medium.  A machine that only wants the desktop does not need the medium at all:
 | a name in the apt list has left the release   | ~lb build~ says so by name; the fix is a line in ~src/heks-linux/image/debian.scm~ |
 | the build died and left filesystems mounted   | ~dist/image-debian~ is bind-mounted into a privileged container: ~maak image-clean~ unmounts what a dead build left |
 | nothing in the artefact directory changes     | the log is ~dist/image-debian/build.log~, and it is the whole of ~lb build~'s output |
+| no ~maak~ on the installed machine          | the medium was built where Debian's packaging tools are not, so ~dist/deb~ was empty and no collection package travelled with it, ~maak~ included: run ~maak deb-build~ on a Debian machine and build the medium again |
 
 ~maak image-debian-check~ is what to run first after changing anything: it
 renders the description and parses every script it wrote - ~sh -n~ on

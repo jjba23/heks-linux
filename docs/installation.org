@@ -58,7 +58,9 @@ distribution carries.  [[file:void-image.org][docs/void-image.org]] covers the
 exception: building the Void image *around* these modules, so there is nothing to
 install on top of.  The Debian medium is
 [[file:debian-image.org][a page of its own]] and says plainly what it is:
-Debian's installer, Debian's packages, and ~heks-setup~ afterwards.
+Debian's installer, Debian's packages, and ~heks-setup~ afterwards.  It is
+experimental, and the Debian path that is solid is
+[[file:install-debian.org][the manual one]].
 #+end_quote
 
 * Installing from the live medium

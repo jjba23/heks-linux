@@ -16,9 +16,18 @@ sequence in Void's words.
 Debian is the second target, and the difference is not cosmetic: three of the
 desktop's pieces are not Debian 13 packages at all, so this page has steps that
 the Void one does not.  A machine installed from the medium this project builds
-([[file:debian-image.org][docs/debian-image.org]]) has the packages and the
-login prompt already; it still needs the four steps in "What Debian does not
-carry".
+([[file:debian-image.org][docs/debian-image.org]]) arrives with Debian's own
+installer already run and the login prompt in place - and with the collection's
+packages on it when the medium was built where Debian's packaging tools are.  It
+still needs the four steps in "What Debian does not carry".
+
+#+begin_quote
+This page is the *solid* Debian path.  The medium is experimental
+([[file:debian-image.org][its page]] says why): it installs Debian and boots it,
+and a machine installed from it still needs what this page does by hand - the
+collection's own packages, ~maak~ among them, first of all.  So a Debian machine
+is best installed from Debian's own installer and finished here.
+#+end_quote
 
 Every command runs from the root of the checkout, after step 3.
 
