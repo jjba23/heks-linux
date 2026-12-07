@@ -351,6 +351,33 @@ with a regular file?"
           #:got (serialize-declaration (dec 'title value))
           #:name "A quote, a backslash, a newline, a tab and a control character are escaped")))
 
+    (test "RON Writes A String With Its Quotes"
+      ;; The player's theme is a RON document whose colours are the palette's,
+      ;; and a palette is a setting a person edits: spliced between two quotes
+      ;; by hand, a colour carrying one ends the string it sits in.
+      (assert-equal #:expect "\"#89dceb\""
+        #:got (serialize-ron "#89dceb")
+        #:name "A string is a quoted RON string")
+      (assert-equal #:expect "true"
+        #:got (serialize-ron #t)
+        #:name "A boolean is RON's own word for it")
+      (assert-equal #:expect "1.5"
+        #:got (serialize-ron 1.5)
+        #:name "A number is bare")
+      (assert-equal #:expect "[\"a\", \"Bold\"]"
+        #:got (serialize-ron (list "a" "Bold"))
+        #:name "A list is a RON list, each element written the same way"))
+
+    (test "RON Escapes What Its String Cannot Carry"
+      (let ((value (string-append "a" (string #\")
+                                  "b" (string #\\)
+                                  "c" (string #\newline)
+                                  (string #\tab)
+                                  (string (integer->char 1)))))
+        (assert-equal #:expect "\"a\\\"b\\\\c\\n\\t\\u{1}\""
+          #:got (serialize-ron value)
+          #:name "A quote, a backslash, a newline, a tab and a control character are escaped")))
+
     (test "KDL Writes A Number As It Was Spelled"
       ;; Guile prints this value as 1.0e-4, and a config a person reads should
       ;; say 0.0001: the number travels as a `kdl-number' and is written bare.

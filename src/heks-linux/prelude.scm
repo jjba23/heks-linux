@@ -31,6 +31,7 @@
                serialize-rec-conf-item
                mk-rec-kv-conf-lines
                serialize-toml
+               serialize-ron
                rule
                make-rule
                rule?
@@ -448,6 +449,53 @@ vt = 1
          document)
     "\n\n")
    "\n"))
+
+;; ==== RON ====
+;;
+;; The player's theme is RON, and most of it is literal text that reads better
+;; where it is written.  What is not literal is the palette, and this is the
+;; writer for those values: a colour spliced between two hand-written quotes is
+;; a colour that can end the string it sits in.
+
+(define (ron-escape text)
+  "Return @var{text} escaped for a RON string.
+
+RON reads a backslash as the start of an escape and an unescaped double quote
+ends the string, so both are doubled, and the control characters a single-line
+string has no room for are spelled out.  Everything else is written as itself."
+  (string-join (map (lambda (character)
+                      (let ((code (char->integer character)))
+                        (cond
+                          [(char=? character #\\) "\\\\"]
+                          [(char=? character #\") "\\\""]
+                          [(char=? character #\newline) "\\n"]
+                          [(char=? character #\return) "\\r"]
+                          [(char=? character #\tab) "\\t"]
+                          [(or (< code #x20) (= code #x7f))
+                           (format #f "\\u{~x}" code)]
+                          [else (string character)])))
+                    (string->list text))
+               ""))
+
+(define (serialize-ron value)
+  "Return @var{value} as RON text: the value spellings a RON document holds.
+
+A string is a quoted RON string, a boolean is RON's own word for it, a number is
+bare and a list is a RON list - each element written the same way.  It writes
+values, not documents: the shape of the document is its own, and a module that
+has one writes it where it can be read.
+
+@example
+(serialize-ron (list \"fg\" 1.5))
+@result{} \"[\\\"fg\\\", 1.5]\"
+@end example"
+  (cond
+    [(string? value) (format #f "\"~a\"" (ron-escape value))]
+    [(eq? value #t) "true"]
+    [(eq? value #f) "false"]
+    [(list? value)
+     (format #f "[~a]" (string-join (map serialize-ron value) ", "))]
+    [else (format #f "~a" value)]))
 
 ;; ==== KDL ====
 ;;
