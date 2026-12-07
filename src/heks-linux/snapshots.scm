@@ -9,12 +9,12 @@
 ;; hand, one fewer, and the way back to one.
 ;;
 ;; A snapshot here is a BTRFS subvolume snapshot, and the layout the program
-;; assumes is the one this tree installs on both of its targets: `@` mounted at
-;; /, `@home` at /home and `@snapshots` at /.snapshots.  The three are
-;; subvolumes rather than directories for two reasons that belong together: a
-;; snapshot of the system is then a snapshot without anybody's home directory in
-;; it, and it is stored outside the subvolume it copies - a snapshot kept inside
-;; the thing it snapshots is a snapshot a rollback takes with it.
+;; assumes is the one this tree installs on both of its targets: @code{@@}
+;; mounted at /, @code{@@home} at /home and @code{@@snapshots} at /.snapshots.
+;; The three are subvolumes rather than directories for two reasons that belong
+;; together: a snapshot of the system is then a snapshot without anybody's home
+;; directory in it, and it is stored outside the subvolume it copies - a snapshot
+;; kept inside the thing it snapshots is a snapshot a rollback takes with it.
 ;;
 ;; What differs between the two targets is the schedule, not the program.  Void
 ;; runs runit, which has no cron: the schedule there is a service that runs in the
@@ -63,8 +63,8 @@
   (make-parameter "heks-snapshot"))
 
 ;; The subvolume the installer mounts and every command writes into.  It is a
-;; subvolume of its own rather than a directory in `@` - see the commentary - and
-;; the installer is what makes it one.
+;; subvolume of its own rather than a directory in @code{@@} - see the
+;; commentary - and the installer is what makes it one.
 (define snapshot-dir
   (make-parameter "/.snapshots"))
 
