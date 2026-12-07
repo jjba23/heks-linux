@@ -1,3 +1,11 @@
+guile-fibers (2.0.1-1) unstable; urgency=medium
+
+  * (fibers io-wakeup) no longer suffers from the limitations of select(2),
+    which is what a port waiting on more than FD_SETSIZE descriptors tripped
+    over; nothing else changed.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 07 Dec 2026 12:44:12 +0100
+
 guile-fibers (2.0.0-1) unstable; urgency=medium
 
   * Initial packaging: the fibers modules under Guile's site directory, their

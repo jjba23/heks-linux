@@ -20,7 +20,7 @@
 %global debug_package %{nil}
 
 Name:           sift
-Version:        1.42.4
+Version:        1.45.0
 Release:        0
 Summary:        Formatter and linter for Scheme, Racket, Emacs Lisp and Common Lisp
 License:        MIT
@@ -100,6 +100,12 @@ sed -i "s|\"\$here/../src\"|\"$SITE_PATH\"|" %{buildroot}%{_bindir}/sift
 %{_libdir}/guile/3.0/site-ccache/sift
 
 %changelog
+* Sun Dec 06 2026 Josep Bigorra <jjbigorra@gmail.com> - 1.45.0
+- The browser build answers both of its questions from one read of the buffer: analyze returns the formatted text, whether it differs, and the findings, and Format asks it once instead of formatting and then linting the same buffer.  A Check button (Ctrl-Shift-K) says whether the buffer would be reformatted without touching it, the status bar is a live region, and the footer names the extract shortcuts.  Underneath, a rule that walked the top level of the file once per definition is gone.
+* Sun Dec 06 2026 Josep Bigorra <jjbigorra@gmail.com> - 1.44.0
+- Thirteen Emacs Lisp rules covering what package-lint asks of a package before it is published: the descriptor a package menu reads, a lexical-binding declaration below the first line, an autoload cookie on a private name, the key sequences the manual reserves, eval-after-load, and a literal .emacs.d written into a package.
+* Sun Dec 06 2026 Josep Bigorra <jjbigorra@gmail.com> - 1.43.0
+- A Debian, an openSUSE and a Void Linux recipe in packaging/: each byte-compiles the modules into the interpreter's site-ccache and installs the launcher and a manual page.
 * Thu Dec 03 2026 Josep Bigorra <jjbigorra@gmail.com> - 1.42.4
 - New upstream release: Common Lisp name resolution with package qualifiers and a 2,081-symbol SBCL index, `#'name` navigation, `defpackage`-aware linting and compiler diagnostics, `sift indent-rules --emacs`, unknown elisp `#` tokens kept whole, and the WebAssembly build fixed.
 

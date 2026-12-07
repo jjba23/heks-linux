@@ -1,3 +1,11 @@
+heill (0.2.2-1) unstable; urgency=medium
+
+  * The veil between the desktop and the card now covers the whole output
+    instead of a rectangle inset from every edge, and its corners are square
+    whatever the theme rounds windows with.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 07 Dec 2026 08:03:31 +0100
+
 heill (0.2.1-1) unstable; urgency=medium
 
   * A README that opens with the card in motion: an animated demo recorded from the real program, install paths for every ecosystem the tree packages, a quick start that creates its own settings file, and a troubleshooting page.

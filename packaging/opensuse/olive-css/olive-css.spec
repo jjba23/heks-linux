@@ -26,7 +26,7 @@
 %global debug_package %{nil}
 
 Name:           olive-css
-Version:        2.3.0
+Version:        2.3.1
 Release:        0
 Summary:        Utility-class CSS framework written in Guile Scheme
 License:        MIT
@@ -88,6 +88,8 @@ VERITAS_TEST_TYPE=unit VERITAS_RUN_BENCHMARKS=false guile --fresh-auto-compile -
 %{_libdir}/guile/3.0/site-ccache/olive-css
 
 %changelog
+* Fri Dec 04 2026 Josep Bigorra <jjbigorra@gmail.com> - 2.3.1
+- New upstream release: the README's pipeline diagram is drawn from one source whose palette is the Mermaid init directive, so one SVG suits a light and a dark reader, and a literal `@` in a docstring no longer stops the API reference - dokgen reads each docstring as Texinfo, where `@` opens a command.
 * Thu Dec 03 2026 Josep Bigorra <jjbigorra@gmail.com> - 2.3.0
 - New upstream release: `scan-mode' reads a program's Scheme sources as well as its markup, so a stylesheet is pruned against the classes a program writes rather than the ones its markup mentions; the fonts, customization and tree-shaking chapters of the manual follow it.
 

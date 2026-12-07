@@ -24,7 +24,7 @@ Name:           guile-openapi-generator
 # `set_version', so an OBS build rewrites this line from the tag it fetched;
 # a local `rpmbuild' reads what is written here, and the collection's suite
 # compares it with the Void template's version.
-Version:        0.1.19
+Version:        0.1.20
 Release:        0
 Summary:        OpenAPI 3 to Guile Scheme code generator
 License:        MIT
@@ -95,6 +95,8 @@ guile -L ./src -L ./test -c '(exit ((@ (veritas runner) run-tests)))'
 %{_libdir}/guile/3.0/site-ccache/openapi-generator.go
 
 %changelog
+* Fri Dec 04 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.1.20
+- Builds against Guix master at 8c7f8761 and the jointhefreeworld channel at the head of trunk, which carries guile-dokgen 0.25.0: a diagram zooms into its layers and follows the light under the pointer, and the page's behaviour is written in TypeScript.  The suite runs on guile-veritas 1.6.8, whose run pipeline is drawn rather than transcribed.
 * Thu Dec 03 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.1.19
 - The channel is pinned at jointhefreeworld 2.0.10, which carries guile-dokgen 0.23.8: a reference page asks for its manual's index once for the page rather than once per definition.
 

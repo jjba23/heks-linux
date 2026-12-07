@@ -13,7 +13,7 @@
 # The archive is a `git archive' of a tag: configure.ac and autogen.sh, but no
 # generated configure, so configure is generated here first.
 pkgname=guile-fibers
-version=2.0.0
+version=2.0.1
 revision=1
 build_style=gnu-configure
 # Codeberg packs the tag as `fibers', with no version in the directory name.
@@ -30,7 +30,7 @@ maintainer="Josep Bigorra <jjbigorra@gmail.com>"
 license="LGPL-3.0-or-later"
 homepage="https://codeberg.org/guile/fibers"
 distfiles="https://codeberg.org/guile/fibers/archive/v${version}.tar.gz"
-checksum=5cf63d8afbafe94b51fc94ccaf24f1643438dabfdd8f5fa83ff89cb0b2650b13
+checksum=abc742b2df3feca5cf2c36b72a4a19149f2b635afc50f676549a76e866906869
 archs="x86_64* i686* aarch64* armv7l*"
 
 pre_configure() {

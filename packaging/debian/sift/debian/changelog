@@ -1,3 +1,33 @@
+sift (1.45.0-1) unstable; urgency=medium
+
+  * The browser build answers both of its questions from one read of the
+    buffer: analyze returns the formatted text, whether it differs, and the
+    findings, and Format asks it once instead of formatting and then linting
+    the same buffer.  A Check button (Ctrl-Shift-K) says whether the buffer
+    would be reformatted without touching it, the status bar is a live region,
+    and the footer names the extract shortcuts.  Underneath, a rule that walked
+    the top level of the file once per definition is gone.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Sun, 06 Dec 2026 13:12:57 +0100
+
+sift (1.44.0-1) unstable; urgency=medium
+
+  * Thirteen Emacs Lisp rules covering what package-lint asks of a package
+    before it is published: the descriptor a package menu reads, a
+    lexical-binding declaration below the first line, an autoload cookie on a
+    private name, the key sequences the manual reserves, eval-after-load, and a
+    literal .emacs.d written into a package.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Sun, 06 Dec 2026 11:10:16 +0100
+
+sift (1.43.0-1) unstable; urgency=medium
+
+  * A Debian, an openSUSE and a Void Linux recipe in packaging/: each
+    byte-compiles the modules into the interpreter's site-ccache and installs
+    the launcher and a manual page.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Sun, 06 Dec 2026 09:44:17 +0100
+
 sift (1.42.4-1) unstable; urgency=medium
 
   * New upstream release: Common Lisp names fold case, keep their package

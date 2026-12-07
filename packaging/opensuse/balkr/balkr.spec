@@ -16,7 +16,7 @@
 #
 
 Name:           balkr
-Version:        0.14.0
+Version:        1.1.0
 Release:        0
 Summary:        Status bar for Wayland, written in Rust, GTK4 and GNU Guile Scheme
 License:        MIT
@@ -94,6 +94,12 @@ scripts/install.sh --prefix /usr --destdir %{buildroot} --no-build
 %{_datadir}/guile/site/3.0/balkr
 
 %changelog
+* Mon Dec 07 2026 Josep Bigorra <jjbigorra@gmail.com> - 1.1.0
+- Add MPRIS media-controls popover with seek, transport, player switcher, and Open Orpheus option; add native night-light (kveld) module with enable checkbox and temperature slider popover
+* Sun Dec 06 2026 Josep Bigorra <jjbigorra@gmail.com> - 1.0.1
+- Test fix: the terminal-from-the-environment test finds `sh` on PATH instead of assuming `/bin/sh`, which a Guix build sandbox does not have.  No runtime change.
+* Sun Dec 06 2026 Josep Bigorra <jjbigorra@gmail.com> - 1.0.0
+- New upstream release: a self-sufficient Wi-Fi panel (scan, connect, password, saved profiles, hidden networks, Forget), a Bluetooth panel that scans, pairs, connects and forgets, and a broad network reading that follows the default route across wired, Wi-Fi, mobile and tethering links.  The kernel's sysfs and route tables keep the network reading working without NetworkManager; nmcli and bluetoothctl are parsed in the C message locale and every verb is bounded.  Adds the network module and the Ethernet mark.
 * Sat Dec 05 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.13.0
 - New upstream release: the 69 marks are redrawn on one 16x16 grid with one weight and one optical centre, after known ones -- the speaker's waves open to the right of the cone, the muted speaker wears the cross, the thermometer is a hollow tube over a bulb, the idle inhibitor is a cup of coffee, a shared screen carries the cast mark, the disabled marks cut a gap around their slash, and GameMode is a filled controller; a level family shares one centre, so the bar does not shift when a number changes.  The bar is one row of 22 px rounded keys on a menu-bar font stack at 13 px when no #:font is named, with a module padding that keeps a mark closer to its own label, three 20 px transport keys, a 600-weight clock, and no second highlight around a key that paints its own hover; a bar down a side takes #:padding along the bar and a bar without layer shell spans the output.  The README's screenshots and a new contact sheet of the set are rendered from this build.
 * Fri Dec 04 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.12.2

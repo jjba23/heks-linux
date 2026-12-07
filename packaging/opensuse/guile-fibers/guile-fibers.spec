@@ -16,7 +16,7 @@
 #
 
 Name:           guile-fibers
-Version:        2.0.0
+Version:        2.0.1
 Release:        0
 Summary:        Concurrent programming for Guile Scheme
 License:        LGPL-3.0-or-later
@@ -65,6 +65,8 @@ make %{?_smp_mflags}
 %{_infodir}/fibers.info*
 
 %changelog
+* Mon Dec 07 2026 Josep Bigorra <jjbigorra@gmail.com> - 2.0.1
+- (fibers io-wakeup) no longer suffers from the limitations of select(2), which is what a port waiting on more than FD_SETSIZE descriptors tripped over; nothing else changed.
 * Tue Dec 01 2026 Josep Bigorra <jjbigorra@gmail.com> - 2.0.0
 - Initial package: the fibers modules, their compiled copies and the C extension
   Guile loads from its extensions directory.
