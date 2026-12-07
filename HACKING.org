@@ -834,6 +834,30 @@ Three footguns, all learned the hard way:
    ~maak docs~ dies with ~parser-error: Unknown command~. Write ~@@~ and the
    argument inside ~@file{~ or ~@code{~ renders as a single ~@~.
 
+** Rendering a structured config
+
+A config file with a grammar of its own - TOML, KDL, RON - is rendered by its
+serializer from ~(heks-linux prelude)~, never by ~format~ with an escaper
+written beside it. The serializer is the one place that knows what a string
+cannot carry, and a second copy of that knowledge is a copy that disagrees the
+first time a value arrives with a quote in it:
+
+#+begin_src scheme
+(serialize-toml (list (cons 'terminal (list (cons 'vt 1)))))
+(serialize-kdl (rul 'layout (dec 'gaps 10)) #:indent "  ")
+(serialize-ron (get-color palette 'primary))
+#+end_src
+
+A line-oriented config - ~key=value~, an INI section, a CSS ruleset - is the
+other case: ~mk-kv-conf-lines~, ~mk-rec-kv-conf-lines~ and ~mk-css-conf-lines~,
+with one of the ~*-conf-pair~ templates, render it.
+
+So a value that reaches a rendered config goes through the serializer for that
+format: a string spliced between two hand-written quotes is a string that can
+close them. The spec of a serializer asserts the escaping table - a quote, a
+backslash, a newline and a control character - and not only the happy shape that
+~format~ already rendered.
+
 ** Scripts
 
 A large minority of the files this tree writes are shell rendered from strings -

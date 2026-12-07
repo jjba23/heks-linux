@@ -250,6 +250,15 @@ If @var{silent?} is true, the output is also printed to the current output port.
     (unless silent?
       (display process-output)) process-output))
 
+;; ==== Renderers ====
+;;
+;; Two kinds of document, and which one to reach for is a fact about the format
+;; rather than a taste.  A config with a grammar of its own - TOML, KDL, RON -
+;; goes through its serializer below, which is the one place that knows what a
+;; string cannot carry.  A line-oriented config - `key=value`, an INI section, a
+;; CSS ruleset - goes through the `mk-*-conf-lines' helpers here, with one of the
+;; pair templates defined under them.
+
 (define (mk-lines items)
   "Join a list of @var{items} into a single string, appending a newline to each item.
 
