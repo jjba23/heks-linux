@@ -60,6 +60,7 @@
   #:use-module (heks-linux rofi)
   #:use-module (heks-linux services)
   #:use-module (heks-linux session)
+  #:use-module (heks-linux snapshots)
   #:use-module (heks-linux ssh)
   #:use-module (heks-linux user-settings)
   #:use-module (heks-linux waybar)
@@ -104,11 +105,6 @@
             image-network-ready-shell
             image-firstboot-service-filename
             image-firstboot-service-path
-            image-snapshot-filename
-            image-snapshot-dir
-            image-snapshot-keep
-            image-snapshot-script
-            image-snapshot-service
             image-rendered-paths
             image-rendered-commands
             image-rendered-verify-lines
@@ -1563,7 +1559,7 @@ log \"ready: the session, the disk tools and the commands that set the desktop u
              (image-payload-script-filename)
              (image-installer-filename)
              (image-setup-filename)
-             (image-snapshot-filename)
+             (snapshot-filename)
              user
              (image-verify-lines)))))
 
@@ -2331,9 +2327,11 @@ The passphrase is asked once, at boot, by the initramfs.
 
 The system snapshots itself once a day: a read-only copy of the root subvolume in
 /.snapshots, with the oldest deleted once there are more than 14.  heks-snapshot
-list shows them, heks-snapshot create before-update takes one by hand, and
-heks-snapshot cleanup throws the old ones away.  The homes are not part of a
-snapshot, so rolling back does not cost you today's work.
+list shows them, heks-snapshot create before-update takes one by hand,
+heks-snapshot delete NAME removes one, and heks-snapshot cleanup throws the old
+ones away.  heks-snapshot restore NAME --top=MOUNT is the way back, and it runs
+from this medium rather than from the machine it restores.  The homes are not
+part of a snapshot, so rolling back does not cost you today's work.
 
 Once the stores are there, the render assembles the desktop itself - the shell,
 the dock, the keyboard reference and every configuration file.  The medium can
@@ -2484,161 +2482,6 @@ border2_color = (WHITE,BLACK,OFF)
 (define (image-firstboot-service-path)
   "Return the path the first-boot core service is installed at."
   (format #f "/etc/runit/core-services/~a" (image-firstboot-service-filename)))
-
-;; The snapshots the installed system takes of itself.
-;;
-;; The layout heks-install builds is one BTRFS filesystem with `@` mounted at
-;; `/`, `@home` at `/home` and `@snapshots` at `/.snapshots`, which is what makes
-;; a snapshot of `/` the system without anybody's home directory in it, stored
-;; outside the subvolume it was taken from.  Nothing took one until this
-;; program did: three subvolumes and a mountpoint, and no snapshot to roll back
-;; to.
-(define image-snapshot-filename
-  (make-parameter "heks-snapshot"))
-
-(define image-snapshot-dir
-  (make-parameter "/.snapshots"))
-
-;; How many daily snapshots are kept.  A fortnight is long enough to notice that
-;; something broke a week ago and short enough that an idle machine's snapshots
-;; do not grow without end; a snapshot is cheap, but a thousand of them are a
-;; disk somebody has to clear by hand.
-(define image-snapshot-keep
-  (make-parameter 14))
-
-(define (image-snapshot-script)
-  "Return @code{heks-snapshot}: the snapshots, and the cleanup that keeps them.
-
-Three commands and no daemon: @code{create} takes a read-only snapshot of the
-root subvolume, @code{list} shows what is there, @code{cleanup} deletes the
-oldest and keeps the newest few.  The service beside it is what calls the first
-and the last once a day, and a machine whose service is off - or a person who
-wants a snapshot before an upgrade - runs the same two by hand."
-  (format #f "#!/bin/bash
-# ====== Heks-Linux snapshots ======
-#
-# auto-generated file, DO NOT EDIT!
-#
-# A snapshot of the root subvolume, and the cleanup that keeps them from filling
-# the disk.  The root is `@`, so a snapshot of it is the system as it was, without
-# anybody's home directory: `@home` is a subvolume of its own and is not part of
-# it.  The snapshots live in `@snapshots`, mounted at `~a`, which is outside the
-# subvolume being snapshotted - a snapshot stored inside the thing it copies is
-# a snapshot a rollback takes with it.
-
-set -euo pipefail
-
-snapshots=~a
-keep=~a
-
-log() { printf '[heks-snapshot] %s\\n' \"$*\"; }
-die() {
-    log \"FAILED: $*\" >&2
-    exit 1
-}
-
-usage() {
-    cat >&2 <<'HEKS_USAGE'
-usage: heks-snapshot create [DESCRIPTION]
-       heks-snapshot list
-       heks-snapshot cleanup [KEEP]
-
-create     a read-only snapshot of / in ~a
-list       the snapshots there, oldest first
-cleanup    delete the oldest, keeping the newest KEEP (~a by default)
-HEKS_USAGE
-    exit 2
-}
-
-# Every command writes inside the subvolume the installer mounted at ~a.  A
-# directory that is not a mount is part of @ - the fstab line is missing, or the
-# mount failed - and a snapshot in there would be inside the thing it copies.
-require_snapshots() {
-    [ -d \"$snapshots\" ] \\
-        || die \"no $snapshots: this root is not the BTRFS layout heks-install builds\"
-    mountpoint -q \"$snapshots\" \\
-        || die \"$snapshots is not a mounted subvolume: check /etc/fstab, mount it, then run this again\"
-}
-
-# create [DESCRIPTION]: one read-only snapshot, named by the time it was taken.
-create() {
-    local description=\"${1:-manual}\" stamp name
-    require_snapshots
-    stamp=\"$(date +%Y-%m-%dT%H%M%S)\"
-    # The description becomes part of a name that is sorted and deleted by, so
-    # it is reduced to what a directory name can hold: anything else - a slash, a
-    # space, a quote - would be a path or a word where one is expected.
-    description=\"$(printf '%s' \"$description\" \\
-        | tr -c '[:alnum:]' '-' | sed 's/--*/-/g; s/^-//; s/-$//')\"
-    name=\"$stamp${description:+-$description}\"
-    btrfs subvolume snapshot -r / \"$snapshots/$name\"
-    log \"created $snapshots/$name\"
-}
-
-# list: what is there, oldest first, which is how the names sort.
-list() {
-    require_snapshots
-    ls -1 \"$snapshots\"
-}
-
-# cleanup [KEEP]: delete the oldest, keep the newest KEEP.
-cleanup() {
-    local wanted=\"${1:-$keep}\" total deleted=0 snapshot
-    case \"$wanted\" in
-        ''|*[!0-9]*) die \"cleanup takes a number - how many snapshots to keep - not '$wanted'\" ;;
-    esac
-    [ \"$wanted\" -ge 1 ] \\
-        || die 'keep at least one snapshot: deleting the newest leaves nothing to roll back to'
-    require_snapshots
-    total=\"$(ls -1 \"$snapshots\" | wc -l)\"
-    # The names begin with the time they were taken, so the oldest are the first
-    # lines and `head -n -KEEP' is everything but the newest KEEP.
-    for snapshot in $(ls -1 \"$snapshots\" | head -n \"-$wanted\"); do
-        btrfs subvolume delete \"$snapshots/$snapshot\"
-        deleted=$((deleted + 1))
-    done
-    log \"kept the newest $wanted, deleted $deleted of $total\"
-}
-
-[ \"$(id -un)\" = root ] || die 'snapshots belong to root: run this with sudo'
-
-command=\"${1:-}\"
-if [ \"$#\" -gt 0 ]; then
-    shift
-fi
-case \"$command\" in
-    create) create \"$@\" ;;
-    list) list ;;
-    cleanup) cleanup \"$@\" ;;
-    *) usage ;;
-esac
-"
-          (image-snapshot-dir) (image-snapshot-dir) (image-snapshot-keep)
-          (image-snapshot-dir) (image-snapshot-keep) (image-snapshot-dir)))
-
-(define (image-snapshot-service)
-  "Return the runit service that takes the daily snapshot and cleans up after it.
-
-runit has no cron, so the schedule is a service that runs in the foreground and
-sleeps between snapshots - runsv restarts it if it ever dies.  The first snapshot
-is taken as soon as the machine starts, which is what makes the state a fresh
-install booted into one a rollback can return to, and the cleanup runs straight
-after it, so a machine that is never looked at still keeps only the newest ones."
-  (format #f "#!/bin/sh
-# ====== Heks-Linux snapshots, once a day ======
-#
-# auto-generated file, DO NOT EDIT!
-
-exec 2>&1
-
-while :; do
-    /usr/local/bin/~a create daily || echo '~a: the daily snapshot failed'
-    /usr/local/bin/~a cleanup || echo '~a: the cleanup failed'
-    sleep 86400
-done
-"
-          (image-snapshot-filename) (image-snapshot-filename)
-          (image-snapshot-filename) (image-snapshot-filename)))
 
 (define (image-store-enable-lines)
   "Return the shell that makes both stores start at boot, on this init system.
@@ -3514,9 +3357,9 @@ build fails at the render and not an hour into mkrootfs.sh."
                         #:dir (format #f "~a/~a" dir (image-payload-dir))
                         #:contents (as-void-target image-setup-script)
                         #:perms 493)
-  (install-config-file! #:name (image-snapshot-filename)
+  (install-config-file! #:name (snapshot-filename)
                         #:dir (format #f "~a/~a" dir (image-payload-dir))
-                        #:contents (image-snapshot-script)
+                        #:contents (snapshot-script)
                         #:perms 493)
   ;; The editor's recipe, carried so that the medium and the system installed
   ;; from it rebuild Emacs master with the command the build itself ran.  The
@@ -3540,8 +3383,8 @@ build fails at the render and not an hour into mkrootfs.sh."
   ;; so the file has to be in the payload the rootfs carries.
   (install-config-file! #:name "run"
                         #:dir (format #f "~a/root/etc/sv/~a"
-                                      dir (image-snapshot-filename))
-                        #:contents (image-snapshot-service)
+                                      dir (snapshot-filename))
+                        #:contents (snapshot-runit-service)
                         #:perms 493)
   ;; The getty on the prompt's console is parked with a `down' file, and that is
   ;; the half that survives the installer: `xbps-reconfigure -fa' re-runs
@@ -3634,8 +3477,8 @@ build fails at the render and not an hour into mkrootfs.sh."
   ;; writes lands in /var/log/socklog/daemon with everything else.
   (install-config-file! #:name "run"
                         #:dir (format #f "~a/root/etc/sv/~a/log"
-                                      dir (image-snapshot-filename))
-                        #:contents (log-service (image-snapshot-filename))
+                                      dir (snapshot-filename))
+                        #:contents (log-service (snapshot-filename))
                         #:perms 493)
   ;; The sessions the prompt lists.  F3 reads /usr/share/wayland-sessions as the
   ;; greeter's own account, so each entry has to be a system file, and each

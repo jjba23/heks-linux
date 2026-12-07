@@ -35,6 +35,7 @@
   #:use-module (heks-linux boot)
   #:use-module (heks-linux platform)
   #:use-module (heks-linux services)
+  #:use-module (heks-linux snapshots)
   #:use-module (heks-linux user-settings)
   #:use-module (heks-linux packages collection)
   #:use-module (ice-9 ftw)
@@ -733,7 +734,7 @@ loglevel that keeps the kernel off the prompt."
          (config (image-config-script))
          (sysctl (format #f "~a/root~a" directory (console-sysctl-path)))
          (snapshot-log (format #f "~a/root/etc/sv/~a/log/run"
-                               directory (image-snapshot-filename))))
+                               directory (snapshot-filename))))
     (list (assert-true (packaged? "socklog-void")
             #:name "The syslog Void documents for runit is on the image")
           (assert-true (contains? config "ln -sfn /etc/sv/socklog-unix /etc/runit/runsvdir/default/")
@@ -758,7 +759,7 @@ loglevel that keeps the kernel off the prompt."
           ;; fails, and that is once a day for the life of the machine.
           (assert-true (file-exists? snapshot-log)
             #:name "The snapshot service has a log service of its own")
-          (assert-true (contains? (log-service (image-snapshot-filename))
+          (assert-true (contains? (log-service (snapshot-filename))
                                   "exec vlogger -t heks-snapshot -p daemon")
             #:name "Which hands its lines to syslog with the service's name on them")
           (assert-true (catch #t
@@ -2051,45 +2052,14 @@ finds it."
 (define (snapshot-cases)
   "Return the cases for the snapshots an installed system keeps of itself.
 
-The layout is one BTRFS filesystem with @ at / and @snapshots at /.snapshots, so
-a snapshot of / is the system without anybody's home directory in it.  What was
-missing was the thing that takes them: three subvolumes and a mountpoint, and no
-snapshot to roll back to."
-  (let* ((script (image-snapshot-script))
-         (service (image-snapshot-service))
-         (directory (install-image-config
+The program, its verbs and the schedule are @code{(heks-linux snapshots)}'s and
+are tested there.  What is asked here is the half that belongs to the image: the
+payload carries both files, the configuration phase installs the program and
+enables the service the way Void enables one, and the medium does none of it -
+its root is a squashfs with no BTRFS subvolume to snapshot."
+  (let* ((directory (install-image-config
                      #:dir (format #f "/tmp/heks-image-snapshot-spec-~a" (getpid)))))
-    (list (assert-true (parses? script)
-            #:name "The snapshot program is a script bash reads")
-          (assert-true (contains? script "btrfs subvolume snapshot -r /")
-            #:name "It takes a read-only snapshot of the root subvolume")
-          (assert-true (contains? script "/.snapshots")
-            #:name "And stores it in the subvolume the installer mounted for them")
-          (assert-true (contains? script "btrfs subvolume delete")
-            #:name "It can delete one, which is what a cleanup does")
-          ;; A snapshot a day with nothing cleaning up is a disk that fills: the
-          ;; cleanup keeps the newest and deletes the rest, and it refuses to work
-          ;; on a directory that is not the mounted snapshots subvolume - a
-          ;; snapshot written into a plain directory is inside the thing it
-          ;; snapshots, and a rollback would take it with it.
-          (assert-true (contains? script "cleanup")
-            #:name "There is a command that cleans up")
-          (assert-true (contains? script "keep=14")
-            #:name "With a number of snapshots to keep")
-          (assert-true (contains? script "mountpoint -q")
-            #:name "And a check that the subvolume is mounted where it writes")
-          (assert-true (parses? service)
-            #:name "The service that runs it is a script sh reads")
-          (assert-true (contains? service "heks-snapshot create")
-            #:name "The service takes a snapshot")
-          (assert-true (contains? service "heks-snapshot cleanup")
-            #:name "And cleans the old ones up")
-          (assert-true (contains? service "sleep 86400")
-            #:name "Once a day, which is what the sleep says")
-          ;; The medium's root is a squashfs: there is no BTRFS subvolume to
-          ;; snapshot and nothing to roll back to, so a service there would log a
-          ;; failure at every boot.
-          (assert-true (not (eq? #f (member "heks-snapshot" image-services)))
+    (list (assert-true (not (eq? #f (member "heks-snapshot" image-services)))
             #:name "The installed system starts it at boot")
           (assert-true (contains? (image-config-script)
                                   "ln -sfn /etc/sv/heks-snapshot /etc/runit/runsvdir/default/")
@@ -2104,7 +2074,7 @@ snapshot to roll back to."
           ;; service read where runit reads services.
           (assert-true (file-exists?
                         (format #f "~a/~a/~a" directory (image-payload-dir)
-                                (image-snapshot-filename)))
+                                (snapshot-filename)))
             #:name "The payload carries the program")
           (assert-true (file-exists?
                         (format #f "~a/root/etc/sv/heks-snapshot/run" directory))

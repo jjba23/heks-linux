@@ -35,6 +35,7 @@
                    install-kotlin-lsp install-kveld install-labwc install-lambdock
                    install-locale install-loka install-niri install-nix-packages
                    install-rmpc install-shell-emacs install-skyla install-ssh
+                   install-snapshots
                    install-tela-icons
                    install-theme install-vindauga install-vm-guest
                    install-wallpaper-files install-wallpapers install-xbps
@@ -2077,6 +2078,42 @@ kept, which is what a rollback needs."
   (run (list "nix-store" "--gc")
        #:verbose? #t))
 
+(define (install-snapshots)
+  "Install `heks-snapshot' and the schedule that takes one a day.
+
+A machine installed from the medium this tree builds carries both already: the
+configuration phase copies the program into `/usr/local/bin' and links the
+service the way Void links one.  A machine whose three subvolumes were made by
+hand - the encrypted recipe in `docs/installation.org', or a Debian disk
+converted to them, which `docs/snapshots.org' walks through - had the layout and
+nothing that took a snapshot of it.  This is the missing half.
+
+What it installs is rendered first, into `dist/snapshots', by the module that
+knows which init system this is: `bin/heks-snapshot' becomes the program in
+`/usr/local/bin', and `etc/' holds the loop service under runit or the oneshot
+unit and its timer under systemd, with the link that starts whichever it is.  The
+link is what the manager reads, so nothing here calls `systemctl' or `sv': the
+same two copies install it on both targets, and what would be installed can be
+read before it is.  A schedule installed this way starts at the next boot, which
+is when the first snapshot would be taken anyway.
+
+`maak gc-snapshots' is the cleanup on its own, and `maak install-image-tools'
+copies the same program onto a machine whose layout is already there."
+  (run-heks-expression "'((@ (heks-linux snapshots) render-snapshots))'")
+  (run (list "install" "-D" "-m" "755" "dist/snapshots/bin/heks-snapshot"
+             "/usr/local/bin/heks-snapshot")
+       #:sudo? #t
+       #:verbose? #t)
+  (run (list "cp" "-a" "dist/snapshots/etc/." "/etc/")
+       #:sudo? #t
+       #:verbose? #t)
+  ;; The layout is the one thing this task cannot install: the three subvolumes
+  ;; are made when the disk is.  Saying so here is what keeps a machine from
+  ;; believing it has snapshots because the service is there.
+  (unless (zero? (status:exit-val (system* "mountpoint" "-q" "/.snapshots")))
+    (format (current-error-port)
+            "warning: /.snapshots is not a mounted subvolume, so every snapshot will fail until this machine has the layout - docs/snapshots.org~%")))
+
 (define (gc-snapshots)
   "Delete the oldest BTRFS snapshots of the root subvolume.
 
@@ -2492,7 +2529,7 @@ the channel pins rather than whatever `sift' happens to be on PATH."
 ;;; in another, and the sum is the total the tree may carry, so a rule this
 ;;; table does not name has a budget of zero.
 (define lint-warning-budget
-  '((line-length . 354)
+  '((line-length . 353)
     (negated-if . 33)
     (naming-convention . 1)))
 
