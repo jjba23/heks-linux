@@ -7,12 +7,12 @@
 # stack, Guile and the Wayland client libraries and nothing else.  There is no
 # daemon behind it: it draws one card, answers it and exits.
 #
-# Copied from heill's own tree at v0.2.2 by this repository, so a build of the
+# Copied from heill's own tree at v0.2.3 by this repository, so a build of the
 # image and a build of its .deb read one checkout instead of whatever upstream
 # is at today.  The checksum is the one `sha256sum` gives for the GitHub
-# archive of v0.2.2.
+# archive of v0.2.3.
 pkgname=heill
-version=0.2.2
+version=0.2.3
 revision=1
 build_style=cargo
 hostmakedepends="pkg-config"
@@ -24,7 +24,7 @@ license="MIT"
 homepage="https://github.com/jjba23/heill"
 changelog="https://raw.githubusercontent.com/jjba23/heill/trunk/NEWS.org"
 distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
-checksum=65cd910797fb06b33b5896e08deaca2b599d6043e7b2c72c63319316c54d7271
+checksum=a2d579b7cd5cdd442574ae0cf84ec9ab7bc8f27630f0661750a0ed3da09a4451
 
 do_install() {
 	# scripts/install.sh stages the binary, the (heill config) module, the

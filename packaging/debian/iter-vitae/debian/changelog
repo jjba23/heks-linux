@@ -1,3 +1,10 @@
+iter-vitae (2.1.2-1) unstable; urgency=medium
+
+  * Pin Guix master and the channel that carries jointhefreeworld 2.0.14,
+    and relock the flake inputs.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 07 Dec 2026 17:41:26 +0100
+
 iter-vitae (2.1.1-1) unstable; urgency=medium
 
   * New upstream release, and the jump from 1.5.15 is four: the persona is

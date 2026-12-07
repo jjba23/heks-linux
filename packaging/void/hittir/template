@@ -13,12 +13,12 @@
 # "unavailable" unless cliphist and wl-clipboard are on $PATH, so a user who
 # wants it installs those two and a user who does not is not made to.
 #
-# Copied from hittir's own tree at v0.8.5 by this repository,
+# Copied from hittir's own tree at v0.8.6 by this repository,
 # so a build of the image and a build of its .deb read one checkout
 # instead of whatever upstream is at today.  The checksum is the one
-# `sha256sum` gives for the GitHub archive of v0.8.5.
+# `sha256sum` gives for the GitHub archive of v0.8.6.
 pkgname=hittir
-version=0.8.5
+version=0.8.6
 revision=1
 build_style=cargo
 hostmakedepends="pkg-config"
@@ -30,7 +30,7 @@ license="MIT"
 homepage="https://github.com/jjba23/hittir"
 changelog="https://raw.githubusercontent.com/jjba23/hittir/trunk/NEWS.org"
 distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
-checksum=10b597091844a7a2d952c0539e619969a97e845d0d8799ab6c378d09526153df
+checksum=2b093de3d5c72901b40b74b7117537fc63d25bf60789a8d681292e1f823873ad
 
 do_install() {
 	# scripts/install.sh stages the binary, the (hittir config) settings

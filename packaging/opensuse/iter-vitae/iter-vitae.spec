@@ -17,7 +17,7 @@ Name:           iter-vitae
 # `set_version', so an OBS build rewrites this line from the tag it fetched;
 # a local `rpmbuild' reads what is written here, and the collection's suite
 # compares it with the Void template's version.
-Version:        2.1.1
+Version:        2.1.2
 Release:        0
 Summary:        Resume and curriculum vitae generator written in Guile Scheme
 License:        MIT
@@ -102,6 +102,8 @@ VERITAS_TEST_TYPE=unit VERITAS_RUN_BENCHMARKS=false guile --fresh-auto-compile -
 %{_datadir}/iter-vitae/resources
 
 %changelog
+* Mon Dec 07 2026 Josep Bigorra <jjbigorra@gmail.com> - 2.1.2
+- Pin Guix master and the channel that carries jointhefreeworld 2.0.14, and relock the flake inputs.
 * Thu Dec 03 2026 Josep Bigorra <jjbigorra@gmail.com> - 2.1.1
 - New upstream release, and the jump from 1.5.15 is four: the persona is written in a DSL of its own and the wizard writes it; the bundled stylesheets are generated and pruned by Olive CSS, 6.5 KB of utilities instead of a 2 MB sheet; a document prints at a scale with -z/--zoom and emits as a PDF through a headless browser; --all-themes, --all-locales, --init and a persona profile picture are new.  The unit suite imports (olive-css tree-shaking), so the spec builds after olive-css.
 

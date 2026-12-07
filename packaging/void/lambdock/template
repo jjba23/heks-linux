@@ -15,7 +15,7 @@
 # release is tagged.
 
 pkgname=lambdock
-version=2.3.11
+version=2.3.12
 revision=1
 build_style=cargo
 hostmakedepends="gettext glib-devel pkg-config"
@@ -32,7 +32,7 @@ changelog="https://raw.githubusercontent.com/jjba23/lambdock/trunk/NEWS.org"
 # GitHub drops the tag's leading `v' from the directory it packs, which is what
 # the default $wrksrc expects, so the sources land where the build looks.
 distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
-checksum=c4002fb83affd2ba6ec75129672174b0863ce341e5bdc64eb635dbc1a2bd65ae
+checksum=769d7eb31568d2d26f2d41e025b9a179306f4ad6d29e96558cfa29cfb00a8fae
 
 do_install() {
 	# `xtask install` writes the binary, the desktop entry, the AppStream data,

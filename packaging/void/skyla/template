@@ -14,12 +14,12 @@
 # gst-libav) rather than something the wallpaper should drag in.  A still image
 # needs none of it.
 #
-# Copied from skyla's own tree at v0.7.0 by this repository,
+# Copied from skyla's own tree at v0.7.1 by this repository,
 # so a build of the image and a build of its .deb read one checkout
 # instead of whatever upstream is at today.  The checksum is the one
-# `sha256sum` gives for the GitHub archive of v0.7.0.
+# `sha256sum` gives for the GitHub archive of v0.7.1.
 pkgname=skyla
-version=0.7.0
+version=0.7.1
 revision=1
 build_style=cargo
 hostmakedepends="pkg-config"
@@ -31,7 +31,7 @@ license="MIT"
 homepage="https://github.com/jjba23/skyla"
 changelog="https://raw.githubusercontent.com/jjba23/skyla/trunk/NEWS.org"
 distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
-checksum=a373cbe512f3f981469bc6108392b2d93630b4d1769963b8cf9616c5aff82b14
+checksum=9b38d25001351279a976df3264053f17610aea0d17e367c2763b0fae5c56ecbd
 
 do_install() {
 	# scripts/install.sh stages the binary, the (skyla config) settings

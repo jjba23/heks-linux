@@ -1,3 +1,11 @@
+sift (1.45.1-1) unstable; urgency=medium
+
+  * Pin Guix master and the channel that carries jointhefreeworld 2.0.14,
+    relock the flake inputs, and name v1.45.0 in the formula and the Void
+    template.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 07 Dec 2026 17:56:47 +0100
+
 sift (1.45.0-1) unstable; urgency=medium
 
   * The browser build answers both of its questions from one read of the

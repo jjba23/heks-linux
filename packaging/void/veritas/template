@@ -11,7 +11,7 @@
 # thing under test is a program and not a procedure, which is the half of the
 # framework that has no Scheme in it.
 pkgname=veritas
-version=1.6.8
+version=1.6.9
 revision=1
 depends="guile guile-json guile-fibers bash coreutils"
 # `guild' byte-compiles the modules at build time, and it ships with Guile.
@@ -27,7 +27,7 @@ license="MIT"
 homepage="https://github.com/jjba23/veritas"
 archs="x86_64* i686* aarch64* armv7l*"
 distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
-checksum=aa2ececa1bd0ac9d021fbc68b481b25fbd99b2b5e4da8917ed237228a6810dd9
+checksum=ad807fca97b232c02a19c7e4becb5ae49b806749a1e5cc386629b174b3a05085
 
 # Guile reads a module from its site directory and its compiled form from the
 # site-ccache; with the `/usr' prefix this distribution installs under, those

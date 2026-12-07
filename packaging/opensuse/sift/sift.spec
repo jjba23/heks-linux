@@ -20,7 +20,7 @@
 %global debug_package %{nil}
 
 Name:           sift
-Version:        1.45.0
+Version:        1.45.1
 Release:        0
 Summary:        Formatter and linter for Scheme, Racket, Emacs Lisp and Common Lisp
 License:        MIT
@@ -100,6 +100,8 @@ sed -i "s|\"\$here/../src\"|\"$SITE_PATH\"|" %{buildroot}%{_bindir}/sift
 %{_libdir}/guile/3.0/site-ccache/sift
 
 %changelog
+* Mon Dec 07 2026 Josep Bigorra <jjbigorra@gmail.com> - 1.45.1
+- Pin Guix master and the channel that carries jointhefreeworld 2.0.14, relock the flake inputs, and name v1.45.0 in the formula and the Void template.
 * Sun Dec 06 2026 Josep Bigorra <jjbigorra@gmail.com> - 1.45.0
 - The browser build answers both of its questions from one read of the buffer: analyze returns the formatted text, whether it differs, and the findings, and Format asks it once instead of formatting and then linting the same buffer.  A Check button (Ctrl-Shift-K) says whether the buffer would be reformatted without touching it, the status bar is a live region, and the footer names the extract shortcuts.  Underneath, a rule that walked the top level of the file once per definition is gone.
 * Sun Dec 06 2026 Josep Bigorra <jjbigorra@gmail.com> - 1.44.0

@@ -20,7 +20,7 @@
 %global debug_package %{nil}
 
 Name:           guile-dokgen
-Version:        0.25.0
+Version:        0.25.1
 Release:        0
 Summary:        API documentation generator for GNU Guile Scheme projects
 License:        MIT
@@ -108,6 +108,8 @@ sed -i "s|\$here/../src|$SITE_PATH|" %{buildroot}%{_bindir}/dokgen
 %{_libdir}/guile/3.0/site-ccache/dokgen
 
 %changelog
+* Mon Dec 07 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.25.1
+- Pin Guix master and the channel that carries jointhefreeworld 2.0.14, and relock the flake inputs.
 * Thu Dec 03 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.25.0
 - The behaviour a chapter is read with is now written in TypeScript: src/dokgen/dokgen.ts is the source, checked in strict mode by tsconfig.json, and the JavaScript the module carries is compiled from it.
 

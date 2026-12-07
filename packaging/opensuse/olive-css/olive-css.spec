@@ -26,7 +26,7 @@
 %global debug_package %{nil}
 
 Name:           olive-css
-Version:        2.3.1
+Version:        2.3.2
 Release:        0
 Summary:        Utility-class CSS framework written in Guile Scheme
 License:        MIT
@@ -88,6 +88,8 @@ VERITAS_TEST_TYPE=unit VERITAS_RUN_BENCHMARKS=false guile --fresh-auto-compile -
 %{_libdir}/guile/3.0/site-ccache/olive-css
 
 %changelog
+* Mon Dec 07 2026 Josep Bigorra <jjbigorra@gmail.com> - 2.3.2
+- Pin Guix master and the channel that carries jointhefreeworld 2.0.14, relock the flake inputs, refresh the README, and update the Arch checksum for v2.3.1.
 * Fri Dec 04 2026 Josep Bigorra <jjbigorra@gmail.com> - 2.3.1
 - New upstream release: the README's pipeline diagram is drawn from one source whose palette is the Mermaid init directive, so one SVG suits a light and a dark reader, and a literal `@` in a docstring no longer stops the API reference - dokgen reads each docstring as Texinfo, where `@` opens a command.
 * Thu Dec 03 2026 Josep Bigorra <jjbigorra@gmail.com> - 2.3.0

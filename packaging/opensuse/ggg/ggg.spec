@@ -21,7 +21,7 @@
 %global debug_package %{nil}
 
 Name:           ggg
-Version:        2.4.5
+Version:        2.4.6
 Release:        0
 Summary:        SVG badge and glyph generator written in Guile Scheme
 License:        MIT
@@ -104,6 +104,8 @@ guile -L ./src ./test/ggg-tests.scm
 %{_datadir}/ggg/resources/logos
 
 %changelog
+* Mon Dec 07 2026 Josep Bigorra <jjbigorra@gmail.com> - 2.4.6
+- Pin Guix master and the channel that carries jointhefreeworld 2.0.14, and relock the flake inputs.
 * Thu Dec 03 2026 Josep Bigorra <jjbigorra@gmail.com> - 2.4.5
 - The channel is pinned at jointhefreeworld 2.0.10, which carries guile-dokgen 0.23.8: a reference page asks for its manual's index once for the page rather than once per definition.
 

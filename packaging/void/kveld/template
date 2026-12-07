@@ -9,12 +9,12 @@
 # file in the crate -- so the recipe is the GTK stack, Guile and the two display
 # client libraries.
 #
-# Copied from kveld's own tree at v0.4.0 by this repository,
+# Copied from kveld's own tree at v0.4.1 by this repository,
 # so a build of the image and a build of its .deb read one checkout
 # instead of whatever upstream is at today.  The checksum is the one
-# `sha256sum` gives for the GitHub archive of v0.4.0.
+# `sha256sum` gives for the GitHub archive of v0.4.1.
 pkgname=kveld
-version=0.4.0
+version=0.4.1
 revision=1
 build_style=cargo
 hostmakedepends="pkg-config"
@@ -28,7 +28,7 @@ license="MIT"
 homepage="https://github.com/jjba23/kveld"
 changelog="https://raw.githubusercontent.com/jjba23/kveld/trunk/NEWS.org"
 distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
-checksum=4b40d2bd414f8e4d4931b61b2f643cc889c87c4e426364ddfe3bb6c9955cab08
+checksum=e141fe195f4125115fb036f3fd079697e898e38d67f8990e0ec22fffd82e93c7
 
 do_install() {
 	# scripts/install.sh stages the binary, the (kveld config) settings

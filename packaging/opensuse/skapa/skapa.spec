@@ -20,7 +20,7 @@
 %global debug_package %{nil}
 
 Name:           skapa
-Version:        0.0.28
+Version:        0.0.29
 Release:        0
 Summary:        Project scaffolding and templating wizard in Guile Scheme
 License:        MIT
@@ -96,6 +96,8 @@ cp -r resources/. "%{buildroot}%{_datadir}/skapa/resources/"
 %{_datadir}/skapa/resources
 
 %changelog
+* Mon Dec 07 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.0.29
+- Pin Guix master and the channel that carries jointhefreeworld 2.0.14, and commit the flake's lock file.
 * Thu Dec 03 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.0.28
 - The channel is pinned at jointhefreeworld 2.0.10, which carries guile-dokgen 0.23.8: a reference page asks for its manual's index once for the page rather than once per definition.
 

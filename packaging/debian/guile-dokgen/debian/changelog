@@ -1,3 +1,10 @@
+guile-dokgen (0.25.1-1) unstable; urgency=medium
+
+  * Pin Guix master and the channel that carries jointhefreeworld 2.0.14,
+    and relock the flake inputs.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 07 Dec 2026 17:34:36 +0100
+
 guile-dokgen (0.25.0-1) unstable; urgency=medium
 
   * The behaviour a chapter is read with is now written in TypeScript: src/dokgen/dokgen.ts is the source, checked in strict mode by tsconfig.json, and the JavaScript the module carries is compiled from it.

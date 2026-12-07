@@ -20,7 +20,7 @@
 %global debug_package %{nil}
 
 Name:           veritas
-Version:        1.6.8
+Version:        1.6.9
 Release:        0
 Summary:        Testing framework for Guile Scheme
 License:        MIT
@@ -95,6 +95,8 @@ VERITAS_TEST_TYPE=unit guile -L ./src -L ./test -c '((@ (veritas runner) run-tes
 %{_mandir}/man1/veritas.1%{?ext_man}
 
 %changelog
+* Mon Dec 07 2026 Josep Bigorra <jjbigorra@gmail.com> - 1.6.9
+- Pin Guix master and the channel that carries jointhefreeworld 2.0.14, relock the flake inputs, and improve the README.
 * Thu Dec 03 2026 Josep Bigorra <jjbigorra@gmail.com> - 1.6.8
 - The README opens on a recorded run instead of a typed-out transcript: `maak demo` runs veritas for real and draws what it printed into `assets/veritas-demo.gif`.
 

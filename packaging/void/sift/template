@@ -10,7 +10,7 @@
 # documentation - an installed sift formats without them - which is why the Vim,
 # VS Code and Emacs files are files the package carries and not dependencies.
 pkgname=sift
-version=1.45.0
+version=1.45.1
 revision=1
 depends="guile"
 # `guild' byte-compiles the modules at build time, and it ships with Guile.
@@ -21,7 +21,7 @@ license="MIT"
 homepage="https://github.com/jjba23/sift"
 archs="x86_64* i686* aarch64* armv7l*"
 distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
-checksum=4fafd0e86440801ff2698387592441b9fc695fd7ca7d9693129a1e42134b57be
+checksum=6862ee55de2162a51af0a26c95cd9fd88d77172572e7d21e06644ed648d44c5b
 
 # Guile reads a module from its site directory and its compiled form from the
 # site-ccache; with the `/usr' prefix this distribution installs under, those

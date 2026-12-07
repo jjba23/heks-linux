@@ -20,7 +20,7 @@
 %global debug_package %{nil}
 
 Name:           scriba
-Version:        1.2.1
+Version:        1.2.2
 Release:        0
 Summary:        Structured logging framework for Guile Scheme
 License:        MIT
@@ -80,6 +80,8 @@ done
 %{_libdir}/guile/3.0/site-ccache/scriba
 
 %changelog
+* Mon Dec 07 2026 Josep Bigorra <jjbigorra@gmail.com> - 1.2.2
+- Pin Guix master and the channel that carries jointhefreeworld 2.0.14, relock the flake inputs, pin the Arch source checksum for v1.2.1, and say in the docs when that checksum is pinned.
 * Mon Dec 07 2026 Josep Bigorra <jjbigorra@gmail.com> - 1.2.1
 - Point the project's release links and packaging metadata at GitHub, where the tags and releases live, and pin the Arch source checksum from the published archive.  Serialize the test suites that share the process environment or the current logger - the auto-logger, environment-config and Artanis adapter suites - so the release gate no longer races on SCRIBA_* settings and current-logger swaps.
 * Mon Dec 07 2026 Josep Bigorra <jjbigorra@gmail.com> - 1.2.0

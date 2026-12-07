@@ -12,7 +12,7 @@
 # finds its prefix with.  The log helper and the help screen are read from
 # share/ at run time, so both are installed.
 pkgname=lenkesamler
-version=0.2.6
+version=0.2.7
 revision=1
 depends="guile guile-json guile-lib bash coreutils"
 # `guild' byte-compiles the modules at build time, and it ships with Guile.
@@ -28,7 +28,7 @@ license="MIT"
 homepage="https://github.com/jjba23/lenkesamler"
 archs="x86_64* i686* aarch64* armv7l*"
 distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
-checksum=b08dc92419500e8cbcee8bb261c34b68b4183751f8dfdd917dd1a21e30028399
+checksum=404236d3d3e29874a0515f3b6a2abc1749dbd5f1a8b7f0f8a7137a2239c1177a
 
 # Guile reads a module from its site directory and its compiled form from the
 # site-ccache; with the `/usr' prefix this distribution installs under, those

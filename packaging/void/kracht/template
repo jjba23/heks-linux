@@ -12,7 +12,7 @@
 # the standard library: kracht is helpers, which is why `depends' is Guile and
 # not a list of libraries.
 pkgname=kracht
-version=0.4.9
+version=0.4.10
 revision=1
 depends="guile"
 hostmakedepends="guile"
@@ -22,7 +22,7 @@ license="MIT"
 homepage="https://github.com/jjba23/kracht"
 archs="x86_64* i686* aarch64* armv7l*"
 distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
-checksum=a00fd051e528effa855d349f84b11a2ff2d24fefd77af93e54f413075e71cf6f
+checksum=7f5ada76f39bbf6a6cec41ba3bef32778a7deb15597f46fda226ba27459b7b05
 
 site_dir="usr/share/guile/site/3.0"
 ccache_dir="usr/lib/guile/3.0/site-ccache"

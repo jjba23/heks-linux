@@ -20,7 +20,7 @@
 %global debug_package %{nil}
 
 Name:           lenkesamler
-Version:        0.2.6
+Version:        0.2.7
 Release:        0
 Summary:        Bookmark manager, sync tool and archiver in Guile Scheme
 License:        MIT
@@ -110,6 +110,8 @@ VERITAS_TEST_TYPE=unit VERITAS_RUN_BENCHMARKS=false guile -L ./src -L ./test -c 
 %{_datadir}/lenkesamler/scripts/log.bash
 
 %changelog
+* Mon Dec 07 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.2.7
+- Pin Guix master and the channel that carries jointhefreeworld 2.0.14, and relock the flake inputs.
 * Thu Dec 03 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.2.6
 - The channel is pinned at jointhefreeworld 2.0.10, which carries guile-dokgen 0.23.8: a reference page asks for its manual's index once for the page rather than once per definition.
 

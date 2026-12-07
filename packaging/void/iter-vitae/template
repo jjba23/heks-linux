@@ -12,7 +12,7 @@
 # for the other distributions names it, and Guile 3 already carries the
 # (sxml …) modules it is usually installed for.
 pkgname=iter-vitae
-version=2.1.1
+version=2.1.2
 revision=1
 depends="guile guile-lib coreutils"
 # `guild' byte-compiles the modules at build time, and it ships with Guile.
@@ -28,7 +28,7 @@ license="MIT"
 homepage="https://github.com/jjba23/iter-vitae"
 archs="x86_64* i686* aarch64* armv7l*"
 distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
-checksum=64e7719a41871c70e01665a1e6214181daa546c30918ebd72db10c02a4fefca0
+checksum=d528e77b170a25aa4df8047438fa07c4517a5b4573248781f4d1d278dc5763fb
 
 # Guile reads a module from its site directory and its compiled form from the
 # site-ccache; with the `/usr' prefix this distribution installs under, those

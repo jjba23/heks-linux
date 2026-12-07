@@ -9,12 +9,12 @@
 # Void as it is anywhere else; the videos additionally want ffmpeg and Chrome,
 # which are optional and deliberately not named as depends.
 #
-# Copied from mimir's own tree at v0.7.1 by this repository, so a build of the
+# Copied from mimir's own tree at v0.7.2 by this repository, so a build of the
 # image and a build of its .deb read one checkout instead of whatever upstream
 # is at today.  The checksum is the one `sha256sum` gives for the GitHub
-# archive of v0.7.1.
+# archive of v0.7.2.
 pkgname=mimir
-version=0.7.1
+version=0.7.2
 revision=1
 build_style=cargo
 hostmakedepends="cargo"
@@ -25,7 +25,7 @@ license="MIT"
 homepage="https://github.com/jjba23/mimir"
 changelog="https://raw.githubusercontent.com/jjba23/mimir/trunk/NEWS.org"
 distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
-checksum=810221550cbdfdcabae380bbbf779c253b7b5599bc32c54235f5182d3486dd23
+checksum=e709c3ae1d10f856bf2e597ba6b6ef2733b3562716a9776db9e399e2b899f057
 
 do_install() {
 	# scripts/install.sh stages the binary, the documents and the licence: the

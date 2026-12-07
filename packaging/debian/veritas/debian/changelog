@@ -1,3 +1,10 @@
+veritas (1.6.9-1) unstable; urgency=medium
+
+  * Pin Guix master and the channel that carries jointhefreeworld 2.0.14,
+    relock the flake inputs, and improve the README.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 07 Dec 2026 17:55:56 +0100
+
 veritas (1.6.8-1) unstable; urgency=medium
 
   * The README opens on a recorded run instead of a typed-out transcript: `maak demo` runs veritas for real and draws what it printed into `assets/veritas-demo.gif`.
