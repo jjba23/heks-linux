@@ -299,12 +299,12 @@ with a regular file?"
                                   (string #\newline)
                                   (string (integer->char 1)))))
         (assert-equal
-         #:expect
-         (string-append "[display]\n"
-                        "custom_title = \"he said \\\"no\\\" \\\\ \\t\\n\\u0001\"\n")
-         #:got (serialize-toml (list (cons 'display
-                                           (list (cons 'custom_title title)))))
-         #:name "Every character TOML cannot carry raw gets an escape")))
+          #:expect
+          (string-append "[display]\n"
+                         "custom_title = \"he said \\\"no\\\" \\\\ \\t\\n\\u0001\"\n")
+          #:got (serialize-toml (list (cons 'display
+                                            (list (cons 'custom_title title)))))
+          #:name "Every character TOML cannot carry raw gets an escape")))
 
     (test "TOML Keeps The Comment Block A Generated File Carries"
       (assert-equal #:expect "# generated, DO NOT EDIT!\n\n[terminal]\nvt = 1\n"
