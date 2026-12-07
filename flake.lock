@@ -507,11 +507,11 @@
         "veritas": "veritas"
       },
       "locked": {
-        "lastModified": 1796659999,
+        "lastModified": 1796661752,
         "narHash": "sha256-RxEiqKFLbx1RFFKpaj06mb/DWfG1N1TCe9b0eZUT0bI=",
         "owner": "jjba23",
         "repo": "nix-jointhefreeworld",
-        "rev": "31cb1e3745406de7cc39055726ebff9eaac84f80",
+        "rev": "49966429d6a2ee474f029142ba074a7ca8da943e",
         "type": "github"
       },
       "original": {
