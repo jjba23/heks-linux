@@ -49,7 +49,11 @@
     "docs/commands.org"
     "docs/installation.org"
     "docs/install-debian.org"
-    "docs/debian-image.org"))
+    "docs/debian-image.org"
+    ;; The page that maps the two targets' snapshots: one program, one layout,
+    ;; and two schedules - the runit loop and the systemd timer - which is the
+    ;; question that page exists to answer.
+    "docs/snapshots.org"))
 
 ;; What the page that installs Heks on Void may not tell a reader to run: the
 ;; other target's package manager and init tool.  A Void instruction that names

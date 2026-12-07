@@ -570,10 +570,11 @@ filled its disk.
 Each snapshot is read-only and named by the time it was taken, so they sort:
 
 #+begin_src shell
-  heks-snapshot list                      # oldest first
-  sudo heks-snapshot create before-update # one of your own, named
-  sudo heks-snapshot cleanup 7            # keep the newest 7 instead of 14
-  maak gc-snapshots                       # the same cleanup, from the task
+  heks-snapshot list                       # oldest first
+  sudo heks-snapshot create before-update  # one of your own, named
+  sudo heks-snapshot delete NAME           # throw one away
+  sudo heks-snapshot cleanup 7             # keep the newest 7 instead of 14
+  maak gc-snapshots                        # the same cleanup, from the task
 #+end_src
 
 A snapshot holds =@= - the system - and not =@home=: a home directory is a
@@ -581,29 +582,34 @@ subvolume of its own, and a system you can roll back without losing today's work
 is the point of splitting them.  The same split means =/boot= is untouched by a
 rollback, so the kernel and initramfs you booted stay where they are.
 
-To go back, boot the medium this project builds, open the volume and swap the
-subvolume for a snapshot:
+To go back, boot the medium this project builds and hand the swap to the program
+that already knows the layout - the volume comes first, because the top level of
+the filesystem is what a restore replaces:
 
 #+begin_src shell
   sudo cryptsetup open /dev/sdX3 cryptroot
   sudo mount -o subvolid=5 /dev/mapper/cryptroot /mnt
-  sudo mv /mnt/@ /mnt/@broken
-  sudo btrfs subvolume snapshot /mnt/@snapshots/2026-01-02T030405-daily /mnt/@
-  sudo btrfs property set -ts /mnt/@ ro false
+  sudo heks-snapshot restore 2026-01-02T030405-daily --top=/mnt
   sudo umount /mnt && sudo cryptsetup close cryptroot
 #+end_src
 
 =subvolid=5= mounts the top level, where =@=, =@home= and =@snapshots= are three
-directories; the old =@= is kept as =@broken= rather than deleted, so a rollback
-can itself be rolled back.  Nothing else is required: the passphrase, the
-partition table and the boot loader are all outside the subvolume that changed.
+directories.  The restore snapshots the system that is there before it replaces
+it, so a rollback can itself be rolled back, and it refuses to run on the machine
+whose =@= it would replace - which is why it runs from the medium.  Nothing else
+is required: the passphrase, the partition table and the boot loader are all
+outside the subvolume that changed.
+
+[[file:snapshots.org][BTRFS and the snapshots a machine keeps]] is the whole of
+it - what each verb does, the schedule on each of the two targets, what a rollback
+does not touch, and the kernel-modules check that comes after one.
 
 #+begin_quote
-*A wizard install is what has snapshots.*  The manual layout below creates the
-same three subvolumes, but nothing there takes one: =heks-snapshot= arrives with
-the installed system this project builds, and the service that calls it is
-enabled by that build.  On a hand-made layout the program is one file to copy and
-one service to link - the commands above are what it runs.
+*A wizard install is what snapshots by itself.*  It is the build that installs
+=heks-snapshot= and enables the service that calls it.  The manual layout below
+makes the same three subvolumes and nothing that takes a snapshot of them, so a
+machine built that way is one task away: ~maak install-snapshots~ writes the
+program and the schedule for the machine's own init system.
 #+end_quote
 
 ** When the installer cannot run

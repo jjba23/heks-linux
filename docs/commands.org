@@ -116,6 +116,8 @@ do if it is interrupted.
 | ~maak install-zypper~  | Install the openSUSE system package set.                   |
 | ~maak update-zypper~   | Refresh zypper's repositories and upgrade.                   |
 | ~maak install-flatpak~ | Install the Flatpak application set.                       |
+| ~maak install-snapshots~ | Install ~heks-snapshot~ and the daily schedule for this machine's init system - the missing half on a machine whose three subvolumes were made by hand. [[file:snapshots.org][BTRFS and snapshots]] has the layout it expects. |
+| ~maak gc-snapshots~    | Delete the oldest BTRFS snapshots, keeping the newest fourteen.       |
 | ~maak install-vm-guest~ | Install the guest tools the machine's hypervisor wants, if it is a virtual machine. |
 | ~maak install-collection~ | Install the collection's programs - Bálkr, gagn, Gná, heill, hittir, kveld, loka, Skýla, vindauga, Lambdock and the command line tools - from the packages built here, with the libraries the machine has no package of its own for. |
 | ~maak xbps-build~      | Build the collection's Void packages into ~dist/xbps~.      |

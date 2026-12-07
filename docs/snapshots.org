@@ -1,0 +1,289 @@
+#+title: BTRFS and the snapshots a machine keeps
+#+options: toc:nil
+
+[[file:../README.org][← Back to the README]]
+
+[[file:installation.org][Installation]] ·
+[[file:install-debian.org][Debian, step by step]] ·
+[[file:index.org][The manual]]
+
+A machine built by this tree keeps snapshots of its own system: one a day by
+itself, more by hand, and one command that goes back to any of them. This page is
+the whole of it — what a snapshot holds, how to take one and throw one away, how
+to go back, and what a rollback does not touch — on Void and on Debian, which
+differ in the schedule and in nothing else.
+
+The layout is the part to read first, because every command here depends on it
+and nothing here can create it.
+
+* The layout: three subvolumes, not one
+
+The disk this project installs holds one BTRFS filesystem, and inside it three
+subvolumes:
+
+| Subvolume     | Mounted at     | What it is                                |
+|---------------+----------------+-------------------------------------------|
+| =@=           | =/=            | the system                                |
+| =@home=       | =/home=        | everybody's home directory                |
+| =@snapshots=  | =/.snapshots=  | the snapshots of =@=, and nothing else    |
+
+A BTRFS snapshot is not a copy: it is a second name for the same blocks, taken
+in a fraction of a second and costing nothing until one of the two changes. That
+is why they can be a habit rather than an event — and why they are not a backup.
+
+Splitting the three is what makes a rollback cheap in the right way. A snapshot
+of =@= is the system without anybody's home directory in it, so going back a
+week does not cost you the work you did this morning; and because =@snapshots=
+is a subvolume of its own rather than a directory inside =@=, a snapshot is
+stored outside the thing it copies. A snapshot kept inside the subvolume it
+snapshots is a snapshot a rollback takes with it.
+
+BTRFS refuses to snapshot a subvolume into itself, which is the same rule
+stated by the other end: a plain BTRFS root, where =/= *is* the filesystem, has
+nowhere to put a snapshot of itself. That is why the layout is three subvolumes
+and not one, and why a distribution's default BTRFS install has to be converted
+before any of this works.
+
+** Where the layout comes from
+
+- *Void.* ~heks-install~, the wizard on the medium this project builds, makes
+  exactly these three subvolumes, and the same layout is spelled out as commands
+  in [[file:installation.org::#full-disk-encryption][Full disk encryption]].
+- *Debian.* Debian's own installer formats BTRFS but does not make subvolumes,
+  so a Debian machine needs the layout made afterwards —
+  [[file:install-debian.org::#debian-btrfs][the Debian page]] has the recipe, and
+  it is one boot from a live medium.
+
+A machine with the layout and no schedule is the case ~maak install-snapshots~
+answers, further down this page.
+
+* The five commands
+
+One program, ~heks-snapshot~, installed in =/usr/local/bin=. It takes root,
+because a snapshot belongs to the filesystem, and it always says what it did:
+
+| Command                                  | What it does                                                    |
+|------------------------------------------+-----------------------------------------------------------------|
+| ~heks-snapshot list~                     | the snapshots there, oldest first                               |
+| ~sudo heks-snapshot create DESCRIPTION~  | one read-only snapshot of =@=, named by the time and the word   |
+| ~sudo heks-snapshot delete NAME...~      | delete the snapshots named, and nothing else                    |
+| ~sudo heks-snapshot cleanup [KEEP]~      | delete the oldest, keeping the newest KEEP (14 by default)      |
+| ~sudo heks-snapshot restore NAME --top=MOUNT~ | make NAME the root subvolume again; runs from a live system |
+
+A run looks like this — the names begin with the time, which is why they sort:
+
+#+begin_src shell
+  heks-snapshot list
+  # 2026-12-01T030405-daily
+  # 2026-12-02T030405-daily
+  # 2026-12-02T184501-before-update
+  # 2026-12-03T030405-daily
+#+end_src
+
+~create~ takes the description as the word to remember the snapshot by, and
+anything a directory name cannot hold becomes a dash: ~heks-snapshot create
+"before the repaste"~ is stored as ~2026-12-02T184501-before-the-repaste~.
+~delete~ and ~cleanup~ refuse a name that is a path (~../etc~) or an option
+(~-rf~), and they stop at the first name that is not there rather than deleting
+the rest of a list you mistyped.
+
+=14= is a choice, not a rule: a fortnight is long enough to notice that something
+broke a week ago, and short enough that an idle machine does not fill its disk with
+snapshots nobody will look at. ~cleanup~ takes the number to keep, so a machine
+that wants a month runs ~heks-snapshot cleanup 30~.
+
+** The daily one, and how it differs on the two targets
+
+The installed system takes one a day by itself, and cleans up straight after it.
+How that is spelled depends on what starts it, and that is the only thing on this
+page that does:
+
+- *Void runs a service that sleeps.* runit has no cron, so the schedule is a
+  service that takes a snapshot, cleans up, and sleeps a day — ~runsv~ restarts it
+  if it ever dies, and its lines go to the machine's log rather than to the
+  console the prompt is drawn on.
+- *Debian gets a timer.* A oneshot service does the work and a timer asks for it
+  every day, counted from the last run rather than from midnight, so a laptop
+  that is asleep at three in the morning still gets one — and a day the machine
+  was off is caught up on at the next boot, which the sleep cannot do.
+
+Both take the first snapshot shortly after the machine starts, which is what makes
+the state a fresh install booted into one a rollback can return to.
+
+#+begin_src shell
+  # Void: the service, and the day's line in the log
+  sv status heks-snapshot
+  tail -n 5 /var/log/socklog/daemon/current
+
+  # Debian: the timer, and the same day's line
+  systemctl list-timers heks-snapshot.timer
+  journalctl -u heks-snapshot.service -n 5
+#+end_src
+
+Stopping it is the mirror image, and it is worth knowing before a long upgrade
+that wants the disk to itself:
+
+#+begin_src shell
+  # Void: the link in the supervisor's set is what enables it
+  sudo rm /etc/runit/runsvdir/default/heks-snapshot
+
+  # Debian
+  sudo systemctl disable --now heks-snapshot.timer
+#+end_src
+
+What it does not stop is taking one by hand: ~sudo heks-snapshot create
+before-update~ is the same program, and it is the one thing to run before an
+upgrade whether the schedule is on or off.
+
+** On a machine whose layout was made by hand
+
+The medium this project builds installs the program and enables the schedule.
+A machine whose subvolumes were made by hand — the encrypted recipe in the
+installation page, or a Debian disk converted to them — has the layout and
+nothing that takes a snapshot of it. One task installs the missing half, on
+either target:
+
+#+begin_src shell
+  maak install-snapshots
+#+end_src
+
+It renders the program and the schedule for the init system this machine runs,
+installs them with root, and says so when =/.snapshots= is not a mounted
+subvolume — in which case every snapshot will fail until the layout has one. The
+schedule starts at the next boot.
+
+~maak gc-snapshots~ is the cleanup on its own, for a machine whose schedule is
+off or whose last few days deserve to be thrown away on purpose.
+
+* Going back to a snapshot
+
+Replacing =@= is a rename of the subvolume the machine is running from, and the
+kernel refuses to rename a subvolume in use. So the restore runs from somewhere
+else — the live medium, or any Linux on a stick with =btrfs-progs= and
+~cryptsetup~ — and it takes the top level of the filesystem as an argument.
+~heks-snapshot restore~ refuses when the machine it is running on *is* the one
+whose =@= it would replace, which is why the error it prints reads like an
+instruction rather than like a failure.
+
+The few commands below are the whole of it, and they are the same on both
+targets: the disk layout does not care which distribution installed it.
+
+** 1. Boot the medium, and open the volume
+
+[[file:void-image.org][The Void medium]] carries ~heks-snapshot~ already, so on Void
+the program is there. On Debian, the copy to run is the installed machine's own,
+which is on the disk you are about to mount — one ~install~ line, below. Either
+way the disk comes first: the passphrase opens the container, and the top level
+is what ~subvolid=5~ mounts.
+
+#+begin_src shell
+  sudo cryptsetup open /dev/sdX3 cryptroot      # the LUKS container, not the partition table
+  sudo mount -o subvolid=5 /dev/mapper/cryptroot /mnt
+  ls /mnt                                       # @  @home  @snapshots
+#+end_src
+
+~subvolid=5~ is the top level, where the three are directories side by side. A
+mount without it is =@=, and that is the one thing this cannot be.
+
+** 2. Take a picture of what is there, then restore
+
+#+begin_src shell
+  sudo install -m 755 /mnt/@/usr/local/bin/heks-snapshot /usr/local/bin/heks-snapshot
+  sudo heks-snapshot restore 2026-12-01T030405-daily --top=/mnt
+  sudo umount /mnt
+  sudo cryptsetup close cryptroot
+#+end_src
+
+The ~install~ line is what a Debian live medium needs and a Void one does not; it
+copies the program off the installed system rather than off the medium. On Void,
+~heks-snapshot restore NAME --top=/mnt~ is the same line with the program that is
+already there.
+
+What the restore does, in order: it snapshots the system that is there now, so
+what you left is still one command away; it moves =@= aside; it makes the chosen
+snapshot the new =@=; it turns it writeable (a snapshot is read-only, and a root
+cannot be); and it deletes the name the old root was moved to, because a
+read-only snapshot of it now exists. Then it tells you the name to restore if you
+change your mind.
+
+#+begin_src shell
+  [heks-snapshot] restored 2026-12-01T030405-daily into /mnt/@
+  [heks-snapshot] the system that was there is /mnt/@snapshots/2026-12-07T091500-before-restore
+  [heks-snapshot] restore that name to undo this one
+  [heks-snapshot] unmount the top level, and reboot
+#+end_src
+
+** 3. Reboot, and check the kernel has its modules
+
+#+begin_src shell
+  uname -r                 # the kernel that booted
+  ls /usr/lib/modules      # and the ones on disk
+#+end_src
+
+The kernel *image* is on =/boot=, which is a partition of its own and is not
+touched by a rollback; its *modules* live in =/usr/lib/modules= inside =@=, and
+those come back with the snapshot. A snapshot taken before a kernel upgrade
+therefore boots the newer kernel with no modules under it. The fix is to install
+the kernel package again, which puts the modules the running kernel wants back
+where it looks for them:
+
+#+begin_src shell
+  # Void: the kernel package the medium installs, which follows mainline
+  sudo xbps-install -f linux-mainline
+  # Debian
+  sudo apt-get install --reinstall linux-image-$(uname -r)
+#+end_src
+
+A machine whose kernel is a versioned Void package (~linux6.12~) names that one
+instead; ~xbps-query -l 'linux*'~ says which. If =uname -r= is already in
+=/usr/lib/modules=, there is nothing to do — most restores are of a machine whose
+kernel did not move.
+
+* What a rollback does not touch
+
+| What            | Why it survives                                                          |
+|-----------------+--------------------------------------------------------------------------|
+| =/home=         | a subvolume of its own, and no snapshot of =@= holds it                   |
+| =/boot=         | its own partition, unencrypted, outside the subvolume the restore changed |
+| the passphrase  | it is in the LUKS header, in front of the filesystem rather than in it    |
+| the partitions  | the restore renames one directory in the top level, not a table           |
+| =/etc/fstab=    | inside =@=, so it comes back with the snapshot it belongs to              |
+
+A rollback of =@= is therefore a rollback of the *system*: the programs, the
+settings, the packages and the files under =/= that are not under =/home=. It is
+not a rollback of your work, which is the point of splitting the two, and it is
+not a rollback of the boot loader or the disk.
+
+* What this is not
+
+It is not a backup. Snapshots live on the disk they protect: a disk that fails, or
+a machine that is stolen, takes all of them with it. The encryption in the layout
+means a stolen disk is a disk nobody can read, which is a different promise.
+
+A copy that leaves the machine is ~btrfs send~, which streams one snapshot where
+~btrfs receive~ picks it up — another disk, a machine on the network, a file:
+
+#+begin_src shell
+  sudo btrfs send /.snapshots/2026-12-01T030405-daily | zstd > snapshot.btrfs.zst
+  sudo btrfs receive /mnt/backup
+#+end_src
+
+The first line needs root because the snapshot does, and the stream keeps the
+snapshot's read-only-ness, so what arrives on the other side is the same thing
+that left.
+
+* When a snapshot does not happen
+
+The program says what is wrong in one line, on the console if it is run there and
+in the log if the schedule ran it:
+
+| Line it prints                                        | What it is                                                  |
+|-------------------------------------------------------+-------------------------------------------------------------|
+| ~no /.snapshots: this root is not the BTRFS layout~     | the layout is not there: the page above is the fix, and so is the Debian recipe |
+| ~/.snapshots is not a mounted subvolume~                | the fstab line is missing or the mount failed — ~mount /.snapshots~ |
+| ~no snapshot named NAME~                               | the name is not in ~heks-snapshot list~: it is case- and time-sensitive |
+| ~not a snapshot name~                                  | a path or an option where a name was expected               |
+| ~this machine is running from @~                       | a restore attempted from the machine it would restore: boot the medium |
+
+[[file:troubleshooting.org][When it does not work]] is where the rest of the
+machine's failures are collected.

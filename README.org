@@ -482,6 +482,12 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
   [[https://btrfs.readthedocs.io/][BTRFS]] subvolumes, and GRUB — plus daily
   snapshots and the commands to roll back to one. See
   [[file:docs/installation.org::#full-disk-encryption][Full disk encryption]].
+- *Snapshots that are a habit, not an event.* The system snapshots its root
+  subvolume once a day and keeps the newest fourteen, and one program answers the
+  rest: ~heks-snapshot list~, ~create~, ~delete~, ~cleanup~ and ~restore~. A
+  machine that was not installed by the medium gets the schedule on either
+  target with ~maak install-snapshots~.
+  [[file:docs/snapshots.org][The whole of it, verb by verb and rollback by rollback]].
 - A declarative Flatpak catalog: id and remote per application, automatic
   [[https://flatpak.org/][Flathub]] bootstrap, per-machine extras, and
   update/garbage-collection tasks.
@@ -537,6 +543,7 @@ reading order for the three kinds of reader.
 |----------|----------------|
 | [[file:docs/index.org][The manual]] | The map: every page, what it answers, and where to start |
 | [[file:docs/installation.org][Installation]] | Requirements, the ways in, the quick start, encryption, the live medium |
+| [[file:docs/snapshots.org][BTRFS and snapshots]] | The three subvolumes, the five commands, going back to a snapshot and what a rollback does not touch |
 | [[file:docs/install-void.org][Installing on Void]] | The Void install by hand, step by step, with what to check after each |
 | [[file:docs/install-debian.org][Installing on Debian]] | The same install in Debian's own words: apt, systemd, and what Debian does not carry |
 | [[file:docs/portable.org][A medium, a stick, and a vault]] | What travels and what does not: a live stick that keeps its changes, an encrypted system on a USB disk, a vault of files, and the recipes for each |

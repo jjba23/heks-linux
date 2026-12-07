@@ -228,7 +228,7 @@ before anything is downloaded:
 | =root/usr/local/share/heks-linux/dialogrc= | the colour every wizard screen is drawn with    |
 | =root/usr/local/share/heks-linux/dialogrc-contrast= | the same screens in white on black, for the accessibility choice |
 | =root/…/heks-setup=     | builds the two stores and renders the desktop, once            |
-| =root/…/heks-snapshot=  | the snapshots of the root subvolume, and their cleanup         |
+| =root/…/heks-snapshot=  | the snapshots of the root subvolume: list, create, delete, cleanup and restore - [[file:snapshots.org][the page]] has the verbs |
 | =root/etc/sv/heks-snapshot/run= | the service that takes one a day and cleans up after it |
 | =root/…/heks-install=   | the wizard that puts this system on a disk                     |
 | =live/…/heks-live-gui=  | the menu the medium's window on tty2 draws                     |
@@ -425,6 +425,8 @@ and a =trap= that names the line and the command that stopped it:
    subvolumes, and a layout nobody snapshots is a layout nobody can roll back:
    the service takes one a day, cleans the old ones up, and the medium itself
    does not start it - its root is a squashfs with nothing to snapshot.
+   [[file:snapshots.org][BTRFS and the snapshots a machine keeps]] is what
+   the five verbs do and how a machine goes back to one.
    =plymouth-quit= is the boot screen's other half: the daemon starts before the
    root filesystem exists and keeps the console until it is told to stop.
    =socklog-unix= and =nanoklogd= are the machine's record: every service Void

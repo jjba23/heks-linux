@@ -28,6 +28,7 @@ with ~maak deploy~.
 | Page | Answers |
 |------+---------|
 | [[file:installation.org][Installation]] | What it needs, the ways in, the quick start, full-disk encryption, the live medium, its questions, and the eight languages it speaks |
+| [[file:snapshots.org][BTRFS and snapshots]] | The three subvolumes, the five commands, going back to a snapshot on Void and on Debian, and what a rollback does not touch |
 | [[file:install-void.org][Installing on Void]] | The Void install by hand, step by step: xbps, runit, greetd, the logs |
 | [[file:install-debian.org][Installing on Debian]] | The same install in Debian's own words: apt, systemd, and what Debian does not carry |
 | [[file:portable.org][A medium, a stick, and a vault]] | The four portable shapes and what each survives: a live stick that keeps its changes, an encrypted system on a USB disk, a vault of files, and the recipe for each |

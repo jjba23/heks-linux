@@ -591,9 +591,11 @@ the profiles, the hardening and what each preference does.
 
 If the machine is wrong in a way this page does not cover, the installed system
 snapshots its root subvolume daily and keeps the newest fourteen. Booting the
-medium, swapping ~@~ for a snapshot and rebooting is a five-command operation,
+medium, handing it the top level of the filesystem and rebooting is four commands,
 and it does not touch ~@home~ or the boot partition:
-[[file:installation.org::#snapshots][Snapshots, and going back]].
+[[file:snapshots.org][BTRFS and the snapshots a machine keeps]] is the whole of
+it, including the one check that comes after a rollback — a kernel whose modules
+the snapshot predates.
 
 That is the last resort, not the first. A desktop whose every file is rendered
 from a parameter is a desktop that a re-render usually fixes, and ~maak audit~

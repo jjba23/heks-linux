@@ -544,6 +544,133 @@ is worth three checks:
   systemctl --failed                   # nothing of the session's is failed
 #+end_src
 
+* 15. Snapshots, if the root is BTRFS
+:PROPERTIES:
+:CUSTOM_ID: debian-btrfs
+:END:
+
+Optional, and the only step on this page that is: a machine without it is a
+desktop all the same. What it buys is the one thing a rolling machine cannot buy
+back — the state of the system a week ago.
+
+Debian's installer can format BTRFS and cannot make subvolumes, and the snapshots
+on [[file:snapshots.org][the snapshots page]] need three: =@= at =/=, =@home= at
+=/home= and =@snapshots= at =/.snapshots=. BTRFS also refuses to snapshot a
+subvolume into itself, so a plain BTRFS root — where =/= *is* the filesystem — has
+nowhere to put a snapshot of itself. **An ext4 root cannot be converted at all**;
+BTRFS is the requirement, chosen when Debian was installed (guided partitioning,
+then *BTRFS* as the filesystem for =/=), and everything below is one boot from a
+live medium.
+
+** Convert the tree into the three subvolumes
+
+Boot a live system that has =btrfs-progs= — Debian's own live image does — and
+work from the top level of the filesystem, which is where the subvolumes are
+directories side by side. A BTRFS tree that already has subvolumes is not this
+recipe's case, so the first command is the one that has to print nothing:
+
+#+begin_src shell
+  sudo cryptsetup open /dev/nvme0n1p3 cryptroot   # skip if the root is not encrypted
+  sudo mount -o subvolid=5 /dev/mapper/cryptroot /mnt
+  sudo btrfs subvolume list /mnt                  # nothing: this is a plain tree
+#+end_src
+
+=subvolid=5= is the top level. Without it the mount is the root of the
+filesystem, which is the very thing being split up.
+
+#+begin_src shell
+  cd /mnt
+  sudo btrfs subvolume create @ @home @snapshots
+  sudo sh -c 'for entry in *; do
+      case "$entry" in @|@home|@snapshots) ;; *) mv -- "$entry" @/ ;; esac
+  done'
+  ls @                                            # bin  boot  etc  home  usr  var  ...
+#+end_src
+
+The loop is renames inside one filesystem — instant, and it moves the whole tree
+into =@= while leaving the three subvolumes where they are. =@/home= ends up an
+empty directory, which is what the next command mounts =@home= over.
+
+** Point the machine at the new layout
+
+Two files inside the moved tree decide how it boots. =/etc/fstab= gains the
+subvolume on the root line and the two new mounts:
+
+#+begin_src shell
+  sudo btrfs filesystem show /mnt                 # the UUID the lines below need
+  sudoedit /mnt/@/etc/fstab
+#+end_src
+
+#+begin_src conf
+  UUID=<btrfs-uuid>  /            btrfs  compress=zstd,noatime,subvol=@                        0 0
+  UUID=<btrfs-uuid>  /home        btrfs  compress=zstd,noatime,nodev,nosuid,subvol=@home       0 0
+  UUID=<btrfs-uuid>  /.snapshots  btrfs  compress=zstd,noatime,nodev,nosuid,noexec,subvol=@snapshots 0 0
+#+end_src
+
+The kernel has to be told the same thing, because the initramfs mounts the root
+from the command line the boot loader hands it:
+
+#+begin_src shell
+  sudoedit /mnt/@/etc/default/grub
+#+end_src
+
+#+begin_src conf
+  GRUB_CMDLINE_LINUX_DEFAULT="quiet rootflags=subvol=@"
+#+end_src
+
+** Regenerate the boot files, because the old ones point at the whole filesystem
+
+This is the step that cannot be skipped: the =grub.cfg= on disk was written for a
+root that *was* the filesystem, and a machine booted from those entries would look
+for =/sbin/init= at the top level, where there is nothing but three directories.
+=update-grub= and =update-initramfs= both have to run inside the tree that
+moved:
+
+#+begin_src shell
+  sudo mount /dev/nvme0n1p2 /mnt/@/boot           # only if /boot is a partition of its own
+  for dir in dev proc sys; do sudo mount --bind /$dir /mnt/@/$dir; done
+  sudo chroot /mnt/@ update-initramfs -u -k all
+  sudo chroot /mnt/@ update-grub
+#+end_src
+
+~lsblk -f~ says which partition =/boot= is; =/boot/efi= is the ESP, which GRUB
+reads from the firmware rather than from this tree, and it does not move.
+
+Check that the new entries carry the flag, then unmount and reboot:
+
+#+begin_src shell
+  sudo grep -m1 rootflags /mnt/@/boot/grub/grub.cfg   # rootflags=subvol=@
+  for dir in dev proc sys; do sudo umount /mnt/@/$dir; done
+  sudo umount /mnt/@/boot
+  sudo umount /mnt && sudo cryptsetup close cryptroot
+  sudo reboot
+#+end_src
+
+A machine that comes back to the prompt is a machine with the layout:
+
+#+begin_src shell
+  findmnt -no SOURCE,TARGET / /home /.snapshots   # three mounts of one filesystem
+  cat /proc/cmdline                               # rootflags=subvol=@ is in it
+#+end_src
+
+** Give it a schedule
+
+Nothing has taken a snapshot yet: the layout is there and the program is not.
+One task installs the program and the daily schedule for this machine's own init
+system — a oneshot service and a timer, on Debian — and says so when
+=/.snapshots= is not a mounted subvolume, which is the check above:
+
+#+begin_src shell
+  maak install-snapshots
+  sudo heks-snapshot create before-anything-else
+  heks-snapshot list
+#+end_src
+
+The timer starts at the next boot and takes one five minutes after it, then one a
+day. [[file:snapshots.org][BTRFS and the snapshots a machine keeps]]
+has the rest — every verb, the way back to a snapshot, and the kernel-modules
+check that follows a rollback.
+
 * When something does not work
 
 ** =guix= is the installer's, not the pulled one
@@ -624,6 +751,10 @@ and Guix.  The editor is not on any of them - ~maak rebuild-emacs~ is what moves
 that - and neither are the collection's programs: ~maak deb-build~ and
 ~maak install-collection~ are their update, because they are packages this
 repository builds.
+
+A machine with the layout of step 15 can take a snapshot first, which is the one
+thing an update cannot: ~sudo heks-snapshot create before-update~.  The way back
+to it is [[file:snapshots.org][on the snapshots page]].
 
 * Removing it again
 
