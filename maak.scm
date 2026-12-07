@@ -25,6 +25,7 @@
                    image-check image-clean image-debian image-debian-check
                    image-debian-render image-leftover-mounts? image-render
                    install-apt install-apps install-balkr install-bash-bridge
+                   install-agents
                    install-btop
                    install-dconf install-distrobox install-eca install-emacs-bridge
                    install-fastfetch install-flatpak
@@ -217,7 +218,8 @@
 ;;; Waybar, Rofi, Mako and rmpc used to be here and are in `theme-surfaces'
 ;;; instead: their files embed palette colours, so a switch has to write them.
 (define home-surfaces
-  '((capture capture)
+  '((agents heks-agent)
+    (capture capture)
     (eca eca)
     (git git)
     (session session)
@@ -761,6 +763,18 @@ and this task is the one that downloads."
   (run-heks-install-config-script 'eca
                                   #:config-suffix? #f
                                   #:verbose? #t))
+
+(define (install-agents)
+  "Install every assistant the machine declares, through its own installer.
+
+The table in =src/heks-linux/agents.scm= is the whole list: a machine that
+declares no agents installs none, and a second agent is a record there plus its
+own settings module - nothing here changes.  The menu the key opens is rendered
+by =maak home-reconfigure= with the rest of the dotfiles."
+  (time-machine-manifest-shell
+   (list "guile" "-L" "./src" "-c"
+         "'((@(heks-linux agents) install-agents))'")
+   #:verbose? #t))
 
 (define (install-zen)
   "Install the Zen Browser user.js and uBlock Origin in every profile."

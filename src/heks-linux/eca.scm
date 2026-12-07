@@ -37,6 +37,7 @@
 
 (define-module (heks-linux eca)
   #:declarative? #t
+  #:use-module (heks-linux agents)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux vendor)
   #:use-module (json)
@@ -239,17 +240,26 @@ machine may have installed another way."
 (define (install-eca-config)
   "Write @file{config.json} to @code{eca-config-dir}.
 
+A machine that does not declare ECA in @code{(heks-linux agents)} gets no file:
+the table is what says whether this machine has an assistant, and a
+reconfigure that wrote one anyway would be a reconfigure that turns it on.
+
 Local overrides come from @code{$XDG_CONFIG_HOME/heks-linux/eca-settings.scm},
 which is where a machine points the key command at its own key or adds a model.
 The file is readable by its owner only: it names no secret, but which provider a
 machine pays for is nobody else's business."
-  (log-info s "Installing ECA configuration")
-  (load-local-overrides '(heks-linux eca) 'eca-settings)
-  (install-config-file! #:name (eca-config-filename)
-                        #:dir (eca-config-dir)
-                        #:contents (eca-serialize-config)
-                        #:perms 384)
-  (log-success s "Installed ECA configuration"))
+  (cond
+    [(not (agent-declared? 'eca))
+     (log-info s
+               "ECA is not a declared agent: no configuration is written")]
+    [else
+      (log-info s "Installing ECA configuration")
+      (load-local-overrides '(heks-linux eca) 'eca-settings)
+      (install-config-file! #:name (eca-config-filename)
+                            #:dir (eca-config-dir)
+                            #:contents (eca-serialize-config)
+                            #:perms 384)
+      (log-success s "Installed ECA configuration")]))
 
 (define (install-eca-cli)
   "Install @command{eca-cli} at the pinned version into @code{eca-cli-dir}.

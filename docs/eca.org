@@ -83,11 +83,39 @@ eca-cli -c "and now add tests"
 ~C-c x m~. Chats are per workspace and survive the terminal: ~-c~ continues the
 latest one, ~--list-chats~ shows them.
 
-heks-bash wraps that in a short command: ~ai~. Run from anywhere inside a
-project it passes the work tree root as ~--workspace~, so the chat is the
-project's chat and not the subdirectory's, and every argument goes through -
-~ai -p "..."~, ~ai -c~ and a bare ~ai~ are all ~eca-cli~ with the workspace
-already set.
+heks-bash wraps that in a short command: ~ai~, which is that checkout's own
+wrapper and not one this tree renders: run from anywhere inside a project it
+passes the work tree root as ~--workspace~, so the chat is the project's chat
+and not the subdirectory's, and every argument goes through - ~ai -p "..."~,
+~ai -c~ and a bare ~ai~ are all ~eca-cli~ with the workspace already set.  What
+this tree gives you instead is the key described next, which does the same thing
+from the desktop and knows about any agent the machine declares.
+
+** The key, and the table behind it
+
+~Mod+j~ runs ~heks-agent~, a menu over the assistants this machine declares -
+not a client of its own.  The table is =src/heks-linux/agents.scm=, and the
+entry for the terminal client is the whole of what the key needs:
+
+#+begin_src scheme
+(ai-agent 'eca
+          #:label "Chat with ECA"
+          #:command "eca-cli"
+          #:config-file "~/.config/eca/config.json"
+          #:installer 'install-eca
+          #:workspace? #t)
+#+end_src
+
+One agent declared means the key starts it, in the work tree root when the
+record says ~#:workspace? #t~ - the same thing ~ai~ passes by hand.  Several
+mean the key opens the menu, which is hittir's, the same way the palette picker
+is.  A machine that declares none has no assistant: no configuration is written
+for one, and the key says so instead of opening an empty menu.  A second agent
+is a record there plus the settings module it needs; the key, the menu and
+~maak install-agents~ follow without another edit.
+
+~maak install-agents~ installs every declared agent through its own installer,
+and ~maak home-reconfigure~ writes the menu with the rest of the dotfiles.
 
 ** The same accounts in another window
 
