@@ -29,6 +29,7 @@
                mk-kv-conf-lines
                serialize-rec-conf-item
                mk-rec-kv-conf-lines
+               serialize-toml
                spaced-equal-conf-pair
                equal-conf-pair
                equal-conf-quote-value-pair
@@ -348,6 +349,82 @@ port=8080
                            (for-each (lambda (item)
                                        (serialize-rec-conf-item template item))
                                      pairs))))
+
+(define (toml-escape text)
+  "Return @var{text} escaped for a TOML basic string.
+
+A basic string carries no raw quote, no raw backslash and no control character
+but a tab, so each one is written as the escape that spells it.  Everything else
+is written as itself, which is what makes a value nobody typed by hand - a
+machine name with a quote in it, a command with a backslash - a value the file's
+reader still sees in one piece."
+  (string-join (map (lambda (character)
+                      (let ((code (char->integer character)))
+                        (cond
+                          [(char=? character #\") "\\\""]
+                          [(char=? character #\\) "\\\\"]
+                          [(char=? character #\backspace) "\\b"]
+                          [(char=? character #\tab) "\\t"]
+                          [(char=? character #\newline) "\\n"]
+                          [(char=? character #\page) "\\f"]
+                          [(char=? character #\return) "\\r"]
+                          [(or (< code #x20) (= code #x7f))
+                           (format #f "\\u~4,'0X" code)]
+                          [else (string character)])))
+                    (string->list text))
+               ""))
+
+(define (serialize-toml-value value)
+  "Return @var{value} spelled the way TOML spells it.
+
+A boolean is TOML's own word for it, a number is bare, a string is a basic
+string, and a list is an array."
+  (cond
+    [(eq? value #t) "true"]
+    [(eq? value #f) "false"]
+    [(string? value) (format #f "\"~a\"" (toml-escape value))]
+    [(list? value)
+     (format #f "[~a]" (string-join (map serialize-toml-value value) ", "))]
+    [else (format #f "~a" value)]))
+
+(define (serialize-toml document)
+  "Return @var{document} as TOML text.
+
+@var{document} is a list of elements, written in the order they are given.  A
+string element is written as it is, which is how the comment block that says a
+file is generated gets in; nothing else is prose, so a table cannot be written
+out as one by mistake.  A pair element is a table: its car names it, and its cdr
+is an alist of keys and values, rendered by @code{serialize-toml-value}.
+
+A document is the whole file, so this is what a module rendering one reaches for
+instead of @code{format} with an escaper that remembers half of TOML's escapes.
+
+@example
+(serialize-toml (list \"# generated, DO NOT EDIT!\"
+                      (cons 'terminal '((vt . 1)))))
+@result{} \"# generated, DO NOT EDIT!
+
+[terminal]
+vt = 1
+\"
+@end example"
+  (string-append
+   (string-join
+    (map (lambda (element)
+           (if (string? element)
+             element
+             (format #f "[~a]~%~a"
+                     (car element)
+                     (string-join (map (lambda (entry)
+                                         (format #f "~a = ~a"
+                                                 (car entry)
+                                                 (serialize-toml-value
+                                                  (cdr entry))))
+                                       (cdr element))
+                                  "\n"))))
+         document)
+    "\n\n")
+   "\n"))
 
 (define spaced-equal-conf-pair
   "~a = ~a\n")
