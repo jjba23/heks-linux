@@ -38,8 +38,8 @@
 (define-module (heks-linux eca)
   #:declarative? #t
   #:use-module (heks-linux prelude)
+  #:use-module (heks-linux vendor)
   #:use-module (json)
-  #:use-module (srfi srfi-1)
   #:use-module (scriba scriba)
   #:use-module (scriba auto)
   #:export (eca-config-dir
@@ -140,7 +140,7 @@ expects for a model that takes its defaults.
 
 (define (eca-cli-machine)
   "Return this machine's architecture as @command{uname -m} spells it."
-  (string-trim-both (or (syscall "uname -m" #:silent? #t) "")))
+  (vendor-machine))
 
 (define (eca-cli-asset machine)
   "Return the ECA release asset for @var{machine}, as @command{uname} names it.
@@ -162,19 +162,45 @@ asset name is the only thing about them that depends on the machine.
   "Return the ECA release asset this machine installs."
   (eca-cli-asset (eca-cli-machine)))
 
+(define (eca-cli-urls)
+  "Return the archive the client publishes for each architecture.
+
+Both are listed rather than only this machine's: the record is a declaration of
+what the release ships, and the pick between them happens at install time.
+@code{eca-cli-asset} spells the architecture the way the release does."
+  (map (lambda (machine)
+         (cons machine
+               (string-append
+                "https://github.com/editor-code-assistant/eca-cli/releases/"
+                "download/"
+                (format #f "~a/~a"
+                        (eca-cli-version) (eca-cli-asset machine)))))
+       '("x86_64" "aarch64")))
+
+(define (eca-cli-release)
+  "Return the pinned terminal client as a vendor release.
+
+The destination is read when this is called, so @code{eca-cli-dir} - and a
+settings file that sets it - is where the client lands, rather than a path
+written into the record when the module loaded."
+  (vendor-release 'eca-cli
+                  #:version (eca-cli-version)
+                  #:urls (eca-cli-urls)
+                  #:binary (eca-cli-filename)
+                  #:destinations (list (list (eca-cli-dir)
+                                             (eca-cli-filename)))))
+
 (define (eca-cli-url)
   "Return the download URL of the pinned @command{eca-cli} release.
 
 @example
 (eca-cli-url)
 @end example"
-  (format #f
-          "https://github.com/editor-code-assistant/eca-cli/releases/download/~a/~a"
-          (eca-cli-version) (eca-cli-asset-name)))
+  (vendor-release-url (eca-cli-release)))
 
 (define (eca-cli-binary)
   "Return the path the terminal client is installed at."
-  (format #f "~a/~a" (eca-cli-dir) (eca-cli-filename)))
+  (vendor-release-binary-path (eca-cli-release)))
 
 ;; The editor's ECA package runs `(executable-find "eca")' while the release
 ;; calls the binary `eca-cli', so a machine with the client installed still has
@@ -200,33 +226,13 @@ profile keeps the two names pointing at one program."
            (lambda _ #f))
     (symlink (eca-cli-filename) link)))
 
-(define (eca-cli-run args)
-  "Run @var{args}, reporting the command line, and return @code{#t} on success."
-  (format #t "\nExecuting command: ~a\n"
-          (string-join args " "))
-  (let ((status (apply system* args)))
-    (cond
-      [(eq? status #f)
-       (format (current-error-port) "could not execute ~a\n"
-               (string-join args " ")) #f]
-      [(zero? status)
-       #t]
-      [else (format (current-error-port) "~a exited with status ~a\n"
-                    (car args) status) #f])))
-
 (define (eca-cli-current?)
   "Return @code{#t} when the installed client already reports the pinned version.
 
 An installed client is asked for its version instead of being downloaded again:
 the download is 26 MB, and this answers the same question about a binary the
 machine may have installed another way."
-  (let ((binary (eca-cli-binary)))
-    (and (file-exists? binary)
-      (let ((reported (syscall (format #f "~a --version" binary)
-                               #:silent? #t)))
-        (and reported
-          (not (eq? #f (string-contains reported (eca-cli-version))))
-          #t)))))
+  (vendor-release-current? (eca-cli-release)))
 
 ;; --- Installing ---
 
@@ -248,36 +254,14 @@ machine pays for is nobody else's business."
 (define (install-eca-cli)
   "Install @command{eca-cli} at the pinned version into @code{eca-cli-dir}.
 
-The tarball holds one binary, which is moved into place with mode #o755 and the
-download removed: nothing of the release is kept beside it, because the client
-keeps its own server under @file{~/.cache/eca}."
+The release is one record (see @code{(heks-linux vendor)}): a pin, the archive
+each architecture takes, the binary inside it and where it lands.  The tarball
+holds that one binary, which is placed with mode #o755 and the download removed:
+nothing of the release is kept beside it, because the client keeps its own
+server under @file{~/.cache/eca}.  A client already at the pin is left alone, so
+re-running the task costs no download."
   (load-local-overrides '(heks-linux eca) 'eca-settings)
-  (let* ((work (format #f "~a/heks-eca-~a"
-                       (or (getenv "TMPDIR") "/tmp") (getpid)))
-         (tarball (format #f "~a/~a" work (eca-cli-asset-name)))
-         (extracted (format #f "~a/eca-cli" work)))
-    (cond
-      [(eca-cli-current?)
-       (log-info s "eca-cli ~a is already installed" (eca-cli-version))]
-      [else
-        (log-info s "Installing eca-cli ~a" (eca-cli-version))
-        (ensure-directory-tree! (eca-cli-dir))
-        (ensure-directory-tree! work)
-        (unless (and (eca-cli-run (list "curl" "-fsSL" "-o" tarball (eca-cli-url)))
-                  (eca-cli-run (list "tar" "-xzf" tarball "-C" work))
-                  (eca-cli-run (list "install" "-m" "755" extracted
-                                     (eca-cli-binary))))
-          (when (file-exists? extracted)
-            (delete-file extracted))
-          (when (file-exists? tarball)
-            (delete-file tarball))
-          (rmdir work)
-          (error "install-eca-cli: could not install eca-cli"
-                 (eca-cli-version)))
-        (delete-file extracted)
-        (delete-file tarball)
-        (rmdir work)
-        (log-success s "Installed eca-cli ~a" (eca-cli-version))]))
+  (install-vendor-release (eca-cli-release))
   ;; After either branch: a machine that already had the client still needs the
   ;; name the editor looks for, and linking is free.
   (install-eca-command-link))

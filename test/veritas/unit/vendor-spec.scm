@@ -1,0 +1,196 @@
+;; heks-linux
+;;
+;; SPDX-License-Identifier: MIT
+;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
+
+;;; Commentary:
+;;
+;; Unit tests for (heks-linux vendor), the one record a pinned vendor release
+;; is declared with: the URL a machine takes, the binary it runs, and whether
+;; there is anything left to do.
+;;
+;; The release a case installs is built here rather than downloaded: a tarball
+;; holding one shell script that answers @code{--version} the way the terminal
+;; client does, and a @code{file://} URL @command{curl} copies without a
+;; network.  The break these cases catch is the one a copy per tool cannot: a
+;; machine already at the pinned version must not fetch anything, and a fetch
+;; that lands must land the binary the record names in the directory it names.
+
+;;; Code:
+
+(define-module (veritas unit vendor-spec)
+  #:use-module (veritas veritas)
+  #:use-module (heks-linux vendor)
+  #:use-module (heks-linux prelude)
+  #:use-module (ice-9 textual-ports)
+  #:use-module (srfi srfi-13)
+  #:export (spec))
+
+(define scratch-counter 0)
+
+(define* (scratch-directory #:optional (name "vendor"))
+  "Return a fresh directory no other case renders into.
+
+The counter is not decoration: the suites run as concurrent tasks, and two
+cases that asked for the same directory would install one release over the
+other."
+  (set! scratch-counter (+ scratch-counter 1))
+  (let ((root (format #f "/tmp/heks-vendor-spec-~a/~a-~a"
+                      (getpid) name scratch-counter)))
+    (ensure-directory-tree! root)
+    root))
+
+(define (write-executable path contents)
+  "Write @var{contents} to @var{path}, executable."
+  (call-with-output-file path (lambda (port) (display contents port)))
+  (chmod path #o755))
+
+(define (file-mode path)
+  "Return the permission bits of @var{path}, without the file's type."
+  (logand (stat:mode (stat path)) #o7777))
+
+(define (read-file path)
+  "Return the text of @var{path}."
+  (call-with-input-file path get-string-all))
+
+(define (contains? text fragment)
+  "Return @code{#t} when @var{fragment} is in @var{text}."
+  (and (string-contains text fragment) #t))
+
+;; --- The release every case declares -------------------------------------
+
+(define* (release #:key (url #f) (sha256 #f))
+  "Return a vendor release of the tool the cases install.
+
+@var{url} overrides the archive a fresh machine fetches, so a case can point
+the installer at one that is not there; @var{sha256} is the digest the record
+carries, and a case that hands it a wrong one asks whether the archive was
+checked."
+  (let* ((directory (scratch-directory "release"))
+         (bin (format #f "~a/bin" directory)))
+    (vendor-release 'spec-tool
+                    #:version "1.2.3"
+                    #:urls (list (cons "x86_64"
+                                       (or url
+                                         "https://example.org/spec-tool-linux-amd64.tar.gz"))
+                                 (cons "aarch64"
+                                       "https://example.org/spec-tool-linux-arm64.tar.gz"))
+                    #:binary "spec-tool"
+                    #:destinations (list (list bin "spec-tool"))
+                    #:sha256 sha256)))
+
+(define (pinned-archive-file directory)
+  "Return the path of an archive holding a @command{spec-tool} at the pinned version.
+
+The tarball is built with @command{tar}, because unpacking one is the step the
+installer has to get right; a case that faked the unpack would not be asking
+that question.  It is not compressed: the suite runs in a container that carries
+@command{tar} and no compressor, and the installer reads either."
+  (let* ((payload (format #f "~a/payload" directory))
+         (archive (format #f "~a/spec-tool-linux-amd64.tar" directory)))
+    (ensure-directory-tree! payload)
+    (write-executable (format #f "~a/spec-tool" payload)
+                      "#!/bin/sh
+echo 'spec-tool 1.2.3'
+")
+    (unless (zero? (system* "tar" "-cf" archive "-C" payload "spec-tool"))
+      (error "could not build the release archive" archive))
+    archive))
+
+(define vendor-suite
+  (suite "Vendor Release Suite"
+
+    (test "The Url Follows The Architecture, And Its Aliases"
+      ;; What the release publishes is per architecture, and `uname -m' is not
+      ;; the only spelling a machine answers to: a build system says amd64 where
+      ;; the kernel says x86_64, and both are the same archive.
+      (assert-equal #:expect
+        "https://example.org/spec-tool-linux-amd64.tar.gz"
+        #:got (vendor-release-url (release) #:machine "x86_64")
+        #:name "An x86_64 machine takes the amd64 archive")
+      (assert-equal #:expect
+        "https://example.org/spec-tool-linux-amd64.tar.gz"
+        #:got (vendor-release-url (release) #:machine "amd64")
+        #:name "amd64 is the same machine")
+      (assert-equal #:expect
+        "https://example.org/spec-tool-linux-arm64.tar.gz"
+        #:got (vendor-release-url (release) #:machine "aarch64")
+        #:name "An aarch64 machine takes the arm64 archive")
+      (assert-equal #:expect
+        "https://example.org/spec-tool-linux-arm64.tar.gz"
+        #:got (vendor-release-url (release) #:machine "arm64")
+        #:name "arm64 is the same machine"))
+
+    (test "An Architecture Nobody Listed Raises"
+      ;; A silent #f would reach curl as an argument and be reported as a
+      ;; network problem, on the one machine the release does not run on.
+      (assert-error
+        (lambda () (vendor-release-url (release) #:machine "riscv64"))
+        #:name "A machine the vendor does not build for is an error, not a download"))
+
+    (test "The Binary Is Where The Record Says It Lands"
+      (let ((tool (vendor-release 'spec-tool
+                                  #:version "1.2.3"
+                                  #:urls '(("x86_64" . "https://example.org/x.tar.gz"))
+                                  #:binary "spec-tool"
+                                  #:destinations '(("/home/me/.local/bin"
+                                                    "spec-tool")))))
+        (assert-equal #:expect "/home/me/.local/bin/spec-tool"
+          #:got (vendor-release-binary-path tool)
+          #:name "The path is the destination directory and the name it lands under")))
+
+    (test "A Machine With No Client Downloads One"
+      (let* ((directory (scratch-directory "fresh"))
+             (archive (pinned-archive-file directory))
+             (tool (release #:url (format #f "file://~a" archive))))
+        (assert-equal #:expect #f
+          #:got (vendor-release-current? tool)
+          #:name "Nothing is installed, so there is nothing to skip")
+        (install-vendor-release tool)
+        (assert-equal #:expect '(#t #t)
+          #:got (list (file-exists? (vendor-release-binary-path tool))
+                      (vendor-release-current? tool))
+          #:name "The binary is placed and reports the pinned version")
+        (assert-equal #:expect 493
+          #:got (file-mode (vendor-release-binary-path tool))
+          #:name "It is executable, which is what a program in ~/.local/bin is")
+        (assert-true
+          (contains? (read-file (vendor-release-binary-path tool))
+                     "spec-tool 1.2.3")
+          #:name "The file that landed is the one in the archive")))
+
+    (test "A Machine Already At The Pinned Version Fetches Nothing"
+      ;; The archive this record names does not exist: a downloader that ran
+      ;; would fail instead of answering, so the case fails if the skip does.
+      (let* ((directory (scratch-directory "current"))
+             (tool (release #:url
+                            (format #f "file://~a/not-there.tar.gz" directory)))
+             (binary (vendor-release-binary-path tool)))
+        (ensure-directory-tree! (dirname binary))
+        (write-executable binary "#!/bin/sh
+echo 'spec-tool 1.2.3'
+")
+        (install-vendor-release tool)
+        (assert-equal #:expect #t
+          #:got (vendor-release-current? tool)
+          #:name "The installed client still answers with the pin")
+        (assert-true
+          (contains? (read-file binary) "spec-tool 1.2.3")
+          #:name "And the file was not replaced by the fetch that did not happen")))
+
+    (test "A Digest The Archive Does Not Match Is Refused"
+      ;; The field exists so the first release that publishes a digest is
+      ;; checked rather than trusted; an archive replaced in transit must not
+      ;; land in ~/.local/bin.
+      (let* ((directory (scratch-directory "digest"))
+             (archive (pinned-archive-file directory))
+             (tool (release #:url (format #f "file://~a" archive)
+                            #:sha256 (make-string 64 #\0))))
+        (assert-error (lambda () (install-vendor-release tool))
+          #:name "A recorded digest that does not match the archive stops the install")
+        (assert-equal #:expect #f
+          #:got (file-exists? (vendor-release-binary-path tool))
+          #:name "And nothing is placed on the way to refusing")))))
+
+(define (spec)
+  (veritas-run vendor-suite))
