@@ -316,7 +316,61 @@ with a regular file?"
       (assert-equal #:expect "[display]\ncolumns = [20, 38, 42]\n"
         #:got (serialize-toml (list (cons 'display
                                           '((columns . (20 38 42))))))
-        #:name "A list of numbers is an array, not the word a list prints as"))))
+        #:name "A list of numbers is an array, not the word a list prints as"))
+
+    (test "KDL Writes A Node Around Its Declarations"
+      (assert-equal #:expect "layout {\n  gaps 10\n}"
+        #:got (serialize-kdl (rul 'layout (dec 'gaps 10))
+                             #:indent "  ")
+        #:name "A rule opens with its selector and closes over its declarations"))
+
+    (test "KDL Writes The Shapes A Declaration Carries"
+      (assert-equal #:expect "on"
+        #:got (serialize-declaration (dec 'on #t))
+        #:name "A true value is the property alone, with no trailing space")
+      (assert-equal #:expect ""
+        #:got (serialize-declaration (dec 'off #f))
+        #:name "A false value writes nothing at all")
+      (assert-equal #:expect "ratio 1.0"
+        #:got (serialize-declaration (dec 'ratio 1.0))
+        #:name "A number is bare")
+      (assert-equal #:expect "draw true"
+        #:got (serialize-declaration (dec 'draw 'true))
+        #:name "A symbol is KDL's own word, written as it is"))
+
+    (test "KDL Escapes A String It Writes Into"
+      ;; Niri's config is valid KDL or it is a file `niri validate' refuses, and
+      ;; the validator is what gates the install: one unescaped quote is a
+      ;; reconfigure that fails on a config nobody was asked to change.
+      (let ((value (string-append "a" (string #\")
+                                  "b" (string #\\)
+                                  "c" (string #\newline)
+                                  (string #\tab)
+                                  (string (integer->char 1)))))
+        (assert-equal #:expect "title \"a\\\"b\\\\c\\n\\t\\u{1}\""
+          #:got (serialize-declaration (dec 'title value))
+          #:name "A quote, a backslash, a newline, a tab and a control character are escaped")))
+
+    (test "KDL Writes A Number As It Was Spelled"
+      ;; Guile prints this value as 1.0e-4, and a config a person reads should
+      ;; say 0.0001: the number travels as a `kdl-number' and is written bare.
+      (assert-equal #:expect "epsilon 0.0001"
+        #:got (serialize-declaration (dec 'epsilon (kdl-number "0.0001")))
+        #:name "The spelling a person wrote is the spelling the file keeps"))
+
+    (test "KDL Writes A Property Group With Its Strings Quoted Once"
+      ;; A caller used to pass `"\"^kitty$\""' - quotes it had written itself,
+      ;; through a serializer that quoted nothing - so the group was the one
+      ;; place in the tree where a string's delimiters lived in the caller.
+      (assert-equal #:expect "match namespace=\"^kitty$\""
+        #:got (serialize-declaration (dec 'match
+                                          (prop '((namespace "^kitty$")))))
+        #:name "A string in a property group is a KDL string the serializer writes")
+      (assert-equal #:expect "offset x=0 y=8"
+        #:got (serialize-declaration (dec 'offset
+                                          (prop '((x 0)
+                                                  (y 8)))))
+        #:name "A number in a property group stays bare"))))
 
 (define (spec)
   (veritas-run prelude-suite serializer-suite))

@@ -18,29 +18,13 @@
   #:use-module (scriba scriba)
   #:use-module (scriba auto)
   #:use-module (srfi srfi-1)
-  #:use-module (srfi srfi-9)
+  ;; The node-and-declaration shape and its writer live in `(heks-linux prelude)'
+  ;; now, beside the other serializers; this module re-exports the one name its
+  ;; readers call, so `(serialize-kdl (niri-config))' still reads the same.
+  #:re-export (serialize-kdl)
   #:export (niri-config install-niri-config
                         niri-bindings
-                        serialize-kdl
                         serialize-bindings
-                        serialize-declaration
-                        rule
-                        make-rule
-                        rule?
-                        rule-selector
-                        rule-declarations
-                        set-rule-selector!
-                        declaration
-                        make-declaration
-                        declaration?
-                        declaration-property
-                        declaration-value
-                        prop
-                        make-declaration-prop
-                        declaration-prop
-                        declaration-prop-props
-                        rul
-                        dec
                         niri-config-dir
                         niri-config-filename
                         niri-palette
@@ -83,46 +67,6 @@
 
 (define s
   (scriba-auto-logger))
-
-(define-record-type rule
-  (make-rule selector declarations) rule?
-  (selector rule-selector set-rule-selector!)
-  (declarations rule-declarations set-rule-declarations!))
-
-(define* (rul selector . args)
-  "Construct a KDL @code{rule} node with a given @var{selector} symbol and nested arguments.
-
-@example
-(rul 'cursor (dec 'size 24))
-@end example"
-  (make-rule selector
-             (flatten-list args)))
-
-(define-record-type declaration
-  (make-declaration property value) declaration?
-  (property declaration-property)
-  (value declaration-value))
-
-(define (dec property value)
-  "Construct a KDL @code{declaration} node from a property and its value.
-
-The property is usually a symbol such as @code{layout} or @code{theme}; the value
-is whatever that property expects, a string being rendered as a quoted KDL value.
-Declarations are grouped into rules by @code{rul} and written out by
-@code{serialize-declaration}."
-  (make-declaration property value))
-
-(define-record-type declaration-prop
-  (make-declaration-prop props) declaration-prop?
-  (props declaration-prop-props))
-
-(define (prop props)
-  "Construct a KDL @code{declaration-prop} node from a list of properties.
-
-Unlike @code{dec}, which carries a single property and its value, this wraps a
-whole group.  That is how Niri rules express nested tables, such as a window
-rule's property list."
-  (make-declaration-prop props))
 
 ;; =====================================================================
 ;; Configuration Parameters
@@ -326,7 +270,7 @@ rule's property list."
             (dec 'natural-scroll natural-scroll?))
        (dec 'warp-mouse-to-focus #t)
        (dec 'focus-follows-mouse
-            (prop '((max-scroll-amount "\"0%\""))))
+            (prop '((max-scroll-amount "0%"))))
        (dec 'workspace-auto-back-and-forth #t)))
 
 (define* (niri-layout-config #:key (palette (niri-palette)))
@@ -371,22 +315,6 @@ rule's property list."
   "// ====== Heks-Linux Niri configuration ======
 //
 // auto-generated file, DO NOT EDIT!")
-
-(define (kdl-string-escape text)
-  "Return @var{text} escaped for the KDL string it is about to be written into.
-
-KDL reads a backslash as the start of an escape, so the quoting a shell command
-carries - the @code{'\\''} a nested single quote needs, the @code{\\n} a
-@code{printf} is given - has to be doubled to reach the shell as it was written.
-A bare double quote ends the string early.  Either one leaves a file that
-@code{niri validate} rejects, and a reconfigure then refuses to install it."
-  (string-join (map (lambda (c)
-                      (case c
-                        [(#\\) "\\\\"]
-                        [(#\") "\\\""]
-                        [(#\newline) "\\n"]
-                        [else (string c)]))
-                    (string->list text)) ""))
 
 (define (spawn-sh cmd)
   "Wrap shell command string @var{cmd} inside a Niri @code{spawn-sh} directive string.
@@ -633,13 +561,13 @@ shadows are not a blur effect and must survive a machine that turns blur off."
   (if (heks-linux-blur?)
     (list (rul 'window-rule
                (dec 'match
-                    (prop '((app-id "\"^kitty$\""))))
+                    (prop '((app-id "^kitty$"))))
                (rul 'background-effect
                     (dec 'blur
                          'true)))
           (rul 'window-rule
                (dec 'match
-                    (prop '((app-id "\"^emacs$\""))))
+                    (prop '((app-id "^emacs$"))))
                (rul 'background-effect
                     (dec 'blur
                          'true))))
@@ -757,14 +685,14 @@ way the panes are, with `xray' off, because the launchpad drops over windows:
 what its glass shows is the desktop it is covering."
   (list (rul 'layer-rule
              (dec 'match
-                  (prop '((namespace "\"^balkr$\""))))
+                  (prop '((namespace "^balkr$"))))
              (niri-bar-shadow-node)
              (dec 'geometry-corner-radius
                   (balkr-bar-radius))
              (niri-glass-effect))
         (rul 'layer-rule
              (dec 'match
-                  (prop '((namespace "\"^hittir$\""))))
+                  (prop '((namespace "^hittir$"))))
              (niri-pane-shadow-node)
              (dec 'geometry-corner-radius
                   (hittir-window-radius))
@@ -774,8 +702,7 @@ what its glass shows is the desktop it is covering."
         ;; what their glass should show.
         (rul 'layer-rule
              (dec 'match
-                  (prop '((namespace
-                           "\"^gna-(notifications|toasts)$\""))))
+                  (prop '((namespace "^gna-(notifications|toasts)$"))))
              (niri-pane-shadow-node)
              (dec 'geometry-corner-radius
                   (gna-radius))
@@ -786,7 +713,7 @@ what its glass shows is the desktop it is covering."
         ;; the rule matches what `niri msg layers' prints.
         (rul 'layer-rule
              (dec 'match
-                  (prop '((namespace "\"^whelk-widget$\""))))
+                  (prop '((namespace "^whelk-widget$"))))
              (niri-pane-shadow-node)
              (dec 'geometry-corner-radius
                   (gagn-card-radius))
@@ -798,22 +725,23 @@ what its glass shows is the desktop it is covering."
         ;; both follow `heks-linux-blur?'.
         (rul 'layer-rule
              (dec 'match
-                  (prop '((namespace "\"^lambdock-launchpad$\""))))
+                  (prop '((namespace "^lambdock-launchpad$"))))
              (niri-glass-effect #:xray? #f))))
 
 (define (niri-app-id-pattern id)
-  "Return the KDL @code{match} value naming exactly the application @var{id}.
+  "Return the @code{match} value naming exactly the application @var{id}.
 
 Niri reads @code{app-id} as a regular expression, so an id is expanded into an
 anchored pattern rather than handed over as it is.  Without the anchors
 @code{obs} would also claim a window called @code{obsidian}, and a video editor
-would find itself inside the notes that mention it.
+would find itself inside the notes that mention it.  The pattern is the value
+itself: @code{prop} is what makes it a KDL string.
 
 @example
 (niri-app-id-pattern \"firefox\")
-@result{} \"\\\"^firefox$\\\"\"
+@result{} \"^firefox$\"
 @end example"
-  (format #f "\"^~a$\"" id))
+  (format #f "^~a$" id))
 
 (define (niri-app-rule id declarations)
   "Return the @code{window-rule} node matching application @var{id} with @var{declarations}.
@@ -895,15 +823,17 @@ gets a configuration without those rules instead of one with dead matches.
           (niri-floating-rules #:apps floating)
           (niri-private-rules #:apps private)))
 
+;; The spring's epsilon.  A number, spelled: `kdl-number' is what keeps the file
+;; reading `0.0001' where Guile prints the same value as `1.0e-4'.
+(define spring-epsilon (kdl-number "0.0001"))
+
 (define* (niri-spring #:key (stiffness 1000))
   "Build a spring animation declaration for the niri
 @code{animations} block: critically damped, quick and soft."
   (dec 'spring
        (prop `((damping-ratio 1.0)
                (stiffness ,stiffness)
-               ;; kept as a literal string so it serializes as 0.0001
-               ;; rather than Guile's scientific 1.0e-4.
-               (epsilon "0.0001")))))
+               (epsilon ,spring-epsilon)))))
 
 (define* (niri-config #:key (palette (niri-palette))
                       (sans-font (niri-sans-font))
@@ -929,7 +859,7 @@ gets a configuration without those rules instead of one with dead matches.
                           (get-cursor-theme palette)))
                 (rul 'layer-rule
                      (dec 'match
-                          (prop '((namespace "\"^wallpaper$\""))))
+                          (prop '((namespace "^wallpaper$"))))
                      (dec 'place-within-backdrop
                           'true))
                 ;; The directory is a setting, not a literal: the dock's
@@ -996,71 +926,6 @@ gets a configuration without those rules instead of one with dead matches.
                                      #:sans-font sans-font
                                      #:mono-font mono-font
                                      #:extra-startups extra-startups))))
-
-(define* (serialize-kdl xs
-                        #:key (indent ""))
-  "Recursively transform record definitions and vectors @var{xs} into string blocks validating KDL configuration semantics."
-  (let* ((new-indent (format #f "~a~a" indent "  ")))
-    (cond
-      [(list? xs)
-       (map (lambda (x)
-              (serialize-kdl x
-                             #:indent new-indent)) xs)]
-      [(rule? xs)
-       (format #f
-               "~a {\n~a~a\n~a}"
-               (rule-selector xs)
-               indent
-               (cond
-                 [(rule? (rule-declarations xs))
-                  (serialize-kdl (rule-declarations xs)
-                                 #:indent new-indent)]
-                 [(list? (rule-declarations xs))
-                  (string-join (map (lambda (xx)
-                                      (cond
-                                        [(rule? xx)
-                                         (serialize-kdl xx
-                                                        #:indent new-indent)]
-                                        [(declaration? xx)
-                                         (serialize-declaration xx)]
-                                        [else (format #f "~a" xx)]))
-                                    (rule-declarations xs))
-                               (format #f "\n~a" indent))]
-                 [else (begin
-                         (serialize-declaration (rule-declarations xs)))])
-               (string-drop indent 2))]
-      [(declaration? xs)
-       (serialize-declaration xs)]
-      [else (format #f "~a" xs)])))
-
-(define (serialize-declaration xs)
-  "Convert individual property-value configurations into structurally typed KDL declaration syntax values."
-  (let ((val (declaration-value xs))
-        (prop (declaration-property xs)))
-    (cond
-      ;; If the value is #f, return an empty string for the entire declaration.
-      [(not val)
-       ""]
-
-      ;; If the value is #t, just return the property (avoids a trailing space).
-      [(eq? #t val)
-       (format #f "~a" prop)]
-
-      ;; If the value is a declaration-prop, format its key-value pairs.
-      [(declaration-prop? val)
-       (format #f "~a ~a" prop
-               (string-join (map (lambda (p)
-                                   (format #f "~a=~a"
-                                           (car p)
-                                           (cadr p)))
-                                 (declaration-prop-props val)) " "))]
-
-      ;; If the value is a string, format it directly with quotes.
-      [(string? val)
-       (format #f "~a \"~a\"" prop val)]
-
-      ;; Fallback for other types (e.g., numbers).
-      [else (format #f "~a ~a" prop val)])))
 
 (define (script-text . lines)
   "Return @var{lines} as one text, one per line, ending in a newline."

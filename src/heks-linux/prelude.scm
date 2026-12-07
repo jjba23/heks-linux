@@ -6,6 +6,7 @@
 (define-module (heks-linux prelude)
   #:declarative? #f
   #:use-module (srfi srfi-1)
+  #:use-module (srfi srfi-9)
   #:use-module (ice-9 popen)
   #:use-module (ice-9 format)
   #:use-module (ice-9 rdelim)
@@ -30,6 +31,28 @@
                serialize-rec-conf-item
                mk-rec-kv-conf-lines
                serialize-toml
+               rule
+               make-rule
+               rule?
+               rule-selector
+               rule-declarations
+               set-rule-selector!
+               declaration
+               make-declaration
+               declaration?
+               declaration-property
+               declaration-value
+               prop
+               make-declaration-prop
+               declaration-prop
+               declaration-prop-props
+               rul
+               dec
+               kdl-number
+               kdl-number?
+               kdl-string-escape
+               serialize-declaration
+               serialize-kdl
                spaced-equal-conf-pair
                equal-conf-pair
                equal-conf-quote-value-pair
@@ -425,6 +448,176 @@ vt = 1
          document)
     "\n\n")
    "\n"))
+
+;; ==== KDL ====
+;;
+;; One shape for the node-and-property configs: a rule is a node with
+;; declarations (or rules) inside it, and a declaration-prop is the group of
+;; key/value pairs one property carries.  `serialize-kdl' writes them, escaping
+;; every string, so a module describes its document and never writes a quote.
+
+(define-record-type rule
+  (make-rule selector declarations) rule?
+  (selector rule-selector set-rule-selector!)
+  (declarations rule-declarations set-rule-declarations!))
+
+(define* (rul selector . args)
+  "Construct a KDL node with the given @var{selector} and nested @var{args}.
+
+A rule is a node: a selector, and the declarations or nested rules inside it.
+@code{serialize-kdl} is what turns one into text.
+
+@example
+(rul 'cursor (dec 'size 24))
+@end example"
+  (make-rule selector (flatten-list args)))
+
+(define-record-type declaration
+  (make-declaration property value) declaration?
+  (property declaration-property)
+  (value declaration-value))
+
+(define (dec property value)
+  "Construct a KDL declaration from a @var{property} and its @var{value}.
+
+The property is usually a symbol such as @code{layout} or @code{theme}; the
+value is whatever that property expects, a string being a KDL string that
+@code{serialize-declaration} quotes and escapes.  A @code{#f} value writes
+nothing, which is how a declaration is turned off without leaving a comment
+where it stood, and @code{#t} writes the property alone."
+  (make-declaration property value))
+
+(define-record-type declaration-prop
+  (make-declaration-prop props) declaration-prop?
+  (props declaration-prop-props))
+
+(define (prop props)
+  "Construct a KDL property group from a list of @var{props}.
+
+Unlike @code{dec}, which carries a single property and its value, this wraps a
+whole group of @code{(key value)} pairs after one property - which is how a
+compositor's rules express a nested table.  A string value is quoted and escaped
+here, so a caller writes the value and not its delimiters.
+
+@example
+(serialize-declaration (dec 'offset (prop '((x 0) (y 8)))))
+@result{} \"offset x=0 y=8\"
+@end example"
+  (make-declaration-prop props))
+
+(define (kdl-string-escape text)
+  "Return @var{text} escaped for the KDL string it is about to be written into.
+
+KDL reads a backslash as the start of an escape and a bare double quote ends the
+string early, so the quoting a shell command carries - the @code{'\\''} a nested
+single quote needs, the @code{\\n} a @code{printf} is given - has to be doubled
+to reach the shell as it was written.  A newline and the other control characters
+are escaped too: a single-line KDL string has no room for them.  Any one left raw
+is a file @command{niri validate} rejects, and a reconfigure then refuses to
+install a config nobody was asked to change."
+  (string-join (map (lambda (character)
+                      (let ((code (char->integer character)))
+                        (cond
+                          [(char=? character #\\) "\\\\"]
+                          [(char=? character #\") "\\\""]
+                          [(char=? character #\newline) "\\n"]
+                          [(char=? character #\return) "\\r"]
+                          [(char=? character #\tab) "\\t"]
+                          [(char=? character #\backspace) "\\b"]
+                          [(char=? character #\page) "\\f"]
+                          [(or (< code #x20) (= code #x7f))
+                           (format #f "\\u{~x}" code)]
+                          [else (string character)])))
+                    (string->list text))
+               ""))
+
+;; A number whose spelling this tree chooses: @code{0.0001}, where Guile prints
+;; @code{1.0e-4}.  A string would be quoted and a symbol is written with bars, so
+;; the value travels as its own record and the declaration writes it bare.
+(define-record-type <kdl-number>
+  (kdl-number text) kdl-number?
+  (text kdl-number-text))
+
+(define (kdl-value value)
+  "Return @var{value} spelled the way KDL spells it in a declaration.
+
+A string is a KDL string - quoted and escaped here - and everything else is
+written the way it prints, which is how a number, a symbol such as @code{true}
+and a dashless word all reach the file as themselves.  A @code{kdl-number} is
+written as it was spelled, which is how a number Guile would print in another
+notation reaches the file in the one a person wrote."
+  (cond
+    [(string? value) (format #f "\"~a\"" (kdl-string-escape value))]
+    [(kdl-number? value) (kdl-number-text value)]
+    [else (format #f "~a" value)]))
+
+(define (serialize-declaration xs)
+  "Convert the declaration @var{xs} into structurally typed KDL syntax.
+
+A @code{#f} value writes an empty string, so a declaration can be turned off and
+leave no line behind; @code{#t} writes the property alone.  A property group is
+written after its property as @code{key=value} pairs, every string among them
+quoted once."
+  (let ((val (declaration-value xs))
+        (property (declaration-property xs)))
+    (cond
+      [(not val) ""]
+      [(eq? #t val) (format #f "~a" property)]
+      [(declaration-prop? val)
+       (format #f "~a ~a" property
+               (string-join (map (lambda (entry)
+                                   (format #f "~a=~a"
+                                           (car entry)
+                                           (kdl-value (cadr entry))))
+                                 (declaration-prop-props val))
+                            " "))]
+      [else (format #f "~a ~a" property (kdl-value val))])))
+
+(define* (serialize-kdl xs
+                        #:key (indent ""))
+  "Recursively transform rules and declarations @var{xs} into KDL text.
+
+A node is written with its declarations indented inside it and its closing brace
+back at the node's own column, which @var{indent} says.  A list is serialized
+element by element, each one a node of the same level.
+
+@example
+(serialize-kdl (rul 'layout (dec 'gaps 10)) #:indent \"  \")
+@result{} \"  layout {
+  gaps 10
+}\"
+@end example"
+  (let* ((new-indent (format #f "~a~a" indent "  ")))
+    (cond
+      [(list? xs)
+       (map (lambda (x)
+              (serialize-kdl x
+                             #:indent new-indent)) xs)]
+      [(rule? xs)
+       (format #f
+               "~a {\n~a~a\n~a}"
+               (rule-selector xs)
+               indent
+               (cond
+                 [(rule? (rule-declarations xs))
+                  (serialize-kdl (rule-declarations xs)
+                                 #:indent new-indent)]
+                 [(list? (rule-declarations xs))
+                  (string-join (map (lambda (xx)
+                                      (cond
+                                        [(rule? xx)
+                                         (serialize-kdl xx
+                                                        #:indent new-indent)]
+                                        [(declaration? xx)
+                                         (serialize-declaration xx)]
+                                        [else (format #f "~a" xx)]))
+                                    (rule-declarations xs))
+                               (format #f "\n~a" indent))]
+                 [else (serialize-declaration (rule-declarations xs))])
+               (string-drop indent (min 2 (string-length indent))))]
+      [(declaration? xs)
+       (serialize-declaration xs)]
+      [else (format #f "~a" xs)])))
 
 (define spaced-equal-conf-pair
   "~a = ~a\n")

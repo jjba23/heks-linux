@@ -293,7 +293,7 @@ be the thing that depends on it."
         #:name "The vault should stay out of screenshots and screencasts")
       ;; An id is a pattern to Niri, so it is anchored: `obs' must not
       ;; claim a window that merely starts with the same letters.
-      (assert-equal #:expect "\"^obs$\"" #:got (niri-app-id-pattern "obs")
+      (assert-equal #:expect "^obs$" #:got (niri-app-id-pattern "obs")
         #:name "Application ids should be matched whole")
       ;; Every group is a setting, read when the file is rendered.
       (assert-true (not (eq? #f (string-contains
