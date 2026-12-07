@@ -52,6 +52,8 @@
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-9)
   #:use-module (srfi srfi-13)
+  #:use-module (scriba scriba)
+  #:use-module (scriba auto)
   #:export (flatpak-app flatpak-app?
                         flatpak-app-id
                         flatpak-app-remote
@@ -75,11 +77,17 @@
                         heks-linux-flatpak
                         flatpakref-url?
                         flatpakref-install-args
+                        flatpak-grants
+                        flatpak-override-plan
+                        install-flatpak-overrides
                         install-flatpak-apps-of-workstation
                         flatpak-backend
                         install-flatpak))
 
 ;; --- Declaring an application ---
+
+(define s
+  (scriba-auto-logger))
 
 ;; The Flatpak installation an application comes from.  Flathub is the one
 ;; remote with an app for almost everything, so it is the default.
@@ -410,6 +418,122 @@ them.  Two calls, so a failure names the step that failed."
               (run-flatpak (flatpakref-install-args url)))
             (heks-linux-apps-flatpakrefs)))
 
+;; --- What an application may reach ---
+;;
+;; Flatpak calls these overrides: the arguments `flatpak override' takes for one
+;; application, which narrow - or widen - what its upstream manifest asked for.
+;; They are a parameter because they are a machine's decision, and the default
+;; is empty: a grant narrows a program somebody uses every day, so this tree
+;; declares none of its own.  A machine declares them in
+;; $XDG_CONFIG_HOME/heks-linux/flatpak-settings.scm:
+;;
+;;   (flatpak-grants
+;;    '(("ai.jan.Jan" "--nofilesystem=home"
+;;                    "--filesystem=~/Documents:ro")))
+(define flatpak-grants
+  (make-parameter '()))
+
+(define (flatpak-grant-check! grant)
+  "Raise unless @var{grant} is an application id and the options it takes.
+
+A grant is data from a settings file, and the argument vector is what keeps it
+out of a shell.  The id is checked as an id, so a typo cannot become another
+application's name, and every grant is checked as an option, because a value in
+that position would reach @command{flatpak} as one more application id."
+  (unless (and (pair? grant) (flatpak-app-id? (car grant)))
+    (error "flatpak-grants: not an application id:"
+           (if (pair? grant) (car grant) grant)))
+  (for-each (lambda (argument)
+              (unless (and (string? argument)
+                        (string-prefix? "--" argument))
+                (error "flatpak-grants: not an override option:"
+                       (car grant) argument)))
+            (cdr grant)))
+
+(define (flatpak-override-commands id grants)
+  "Return the commands that make @var{grants} the overrides @var{id} has.
+
+The reset comes first, and it is what makes the render idempotent: without it a
+grant removed from the settings file stays applied forever, and
+@command{maak home-reconfigure} would stop meaning what it says.  An application
+with no grants has nothing to reset, so it gets no command at all."
+  (if (null? grants)
+    '()
+    (list (list "flatpak" "override" "--user" "--reset" id)
+          (append (list "flatpak" "override" "--user" id) grants))))
+
+(define* (flatpak-override-plan #:key (grants (flatpak-grants)))
+  "Return the argument vectors that put @var{grants} in force.
+
+@var{grants} is an association list of application id to the options
+@code{flatpak override} takes for it, and defaults to @code{flatpak-grants}.
+The result is one reset and one command per application that declares any, in
+the order declared; an application with none contributes nothing.
+
+Every grant is checked here, so a settings file typo stops before it reaches
+@command{flatpak}.
+
+@example
+(flatpak-override-plan
+ #:grants '((\"ai.jan.Jan\" \"--nofilesystem=home\")))
+@end example"
+  (append-map (lambda (grant)
+                (flatpak-grant-check! grant)
+                (flatpak-override-commands (car grant) (cdr grant)))
+              grants))
+
+(define (flatpak-installed-ids)
+  "Return the ids of the applications installed in any Flatpak installation.
+
+Empty when @command{flatpak} is not there at all: an override for an
+application the machine does not have is not a failure to report, it is a
+machine that has not installed it - yet."
+  (let ((listed (syscall "flatpak list --app --columns=application"
+                         #:silent? #t)))
+    (if listed
+      (remove string-null? (string-split listed #\newline))
+      '())))
+
+(define (install-flatpak-overrides)
+  "Apply the per-application overrides @code{flatpak-grants} declares.
+
+Local overrides come from
+@file{$XDG_CONFIG_HOME/heks-linux/flatpak-settings.scm} first, which is where a
+machine says what a program may reach; the default is no grants at all, and a
+machine with none writes nothing.  An application that is not installed has
+nothing to override, and is named in the log rather than failed over.  Each
+command goes through the runner the catalog uses, so one application that
+@command{flatpak} refuses does not stop the rest.
+
+@example
+(install-flatpak-overrides)
+@end example"
+  (load-local-overrides '(heks-linux packages flatpak)
+                        'flatpak-settings)
+  (let ((grants (flatpak-grants)))
+    (cond
+      [(null? grants)
+       (log-info s "No Flatpak overrides are declared")]
+      [else
+        (let ((installed (flatpak-installed-ids)))
+          (for-each (lambda (grant)
+                      (let ((id (car grant)))
+                        (cond
+                          [(null? (cdr grant)) #t]
+                          [(not (member id installed))
+                           (log-info s
+                                     "~a is not installed: no overrides to apply"
+                                     id)]
+                          [else
+                            (log-info s
+                                      "Applying Flatpak overrides for ~a"
+                                      id)
+                            (for-each run-flatpak
+                                      (flatpak-override-commands
+                                       id (cdr grant)))])))
+                    grants))
+        (log-success s "Applied Flatpak overrides")])))
+
 ;; The backend the protocol sees: every application in the catalog, installed
 ;; into the user installation after its remote is registered.
 (define flatpak-backend
@@ -437,7 +561,12 @@ this module's scope before the catalog is read:
 @example
 (heks-linux-extra-flatpak
  (list (flatpak-app \"org.gnome.Boxes\")))
-@end example"
+@end example
+
+The permissions of what was installed are applied last, so a fresh machine and
+a reconfigured one land in the same state; see
+@code{install-flatpak-overrides}."
   (load-local-overrides '(heks-linux packages flatpak)
                         'flatpak-settings)
-  (package-backend-install flatpak-backend (heks-linux-flatpak)))
+  (package-backend-install flatpak-backend (heks-linux-flatpak))
+  (install-flatpak-overrides))

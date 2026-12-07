@@ -27,7 +27,8 @@
                    install-apt install-apps install-balkr install-bash-bridge
                    install-btop
                    install-dconf install-distrobox install-eca install-emacs-bridge
-                   install-fastfetch install-flatpak install-fontconfig
+                   install-fastfetch install-flatpak
+                   install-flatpak-overrides install-fontconfig
                    install-font-files install-gagn
                    install-git install-gna install-gtk install-heks-tools
                    install-hittir install-home-config install-welcome
@@ -959,6 +960,19 @@ stopped run rather than a fontconfig cache built out of halves."
   (time-machine-manifest-shell (list "guile" "-L" "./src" "-c"
                                      "'((@(heks-linux packages flatpak) install-flatpak))'")
                                #:verbose? #t))
+
+(define (install-flatpak-overrides)
+  "Apply the per-application Flatpak permissions the settings declare.
+
+What a program may reach is a machine's decision, so it is written in
+=~/.config/heks-linux/flatpak-settings.scm= as a list of the arguments
+=flatpak override= takes, and this is the task that applies it.  A machine that
+declares none writes nothing; =maak install-flatpak= runs this after the
+applications, so a fresh machine and a reconfigured one land in the same state."
+  (time-machine-manifest-shell
+   (list "guile" "-L" "./src" "-c"
+         "'((@(heks-linux packages flatpak) install-flatpak-overrides))'")
+   #:verbose? #t))
 
 (define (gc-flatpak)
   "Garbage collection of Flatpak."

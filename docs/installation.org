@@ -1251,6 +1251,39 @@ the session, the shell and the palette are the same objects either way.
   its own init system - the Void medium and the system it installs are runit
   whatever the build host runs, and the Debian medium is systemd.
 
+** Flatpak permissions, declared in Lisp
+
+A Flatpak's permissions are whatever its upstream manifest asked for, and this
+tree never touched them.  `flatpak-grants` is the override: an association list
+from an application id to the arguments `flatpak override` takes for it, kept in
+the per-machine settings file because which folder a program may read is the
+machine owner's decision, not the tree's.  Nothing is declared by default: a
+grant narrows a program somebody uses every day, so this tree narrows none of
+its own.
+
+A grant may name any option `flatpak override --help` lists, and the ones worth
+knowing are `--filesystem=PATH[:ro|rw]`, `--nofilesystem=PATH`,
+`--socket=`/`--nosocket=` for a bus or a display, and `--device=` for a device
+class.  Each is one string; a value that is not an option is refused before
+anything runs, so a typo cannot become a second application's name.
+
+#+begin_src scheme
+;; ~/.config/heks-linux/flatpak-settings.scm
+(flatpak-grants
+ '(("ai.jan.Jan" "--nofilesystem=home"
+                 "--filesystem=~/Documents:ro")))
+#+end_src
+
+=maak install-flatpak-overrides= applies it, and =maak install-flatpak= runs the
+same task after the applications, so a fresh machine and a reconfigured one end
+up the same.  The reset comes first and is what makes it idempotent: a grant you
+remove from the file stops being applied, instead of staying in force forever.
+What is in force afterwards is flatpak's own answer:
+
+#+begin_src shell
+flatpak override --user --show ai.jan.Jan
+#+end_src
+
 * Updating
 
 #+begin_src shell

@@ -116,6 +116,7 @@ do if it is interrupted.
 | ~maak install-zypper~  | Install the openSUSE system package set.                   |
 | ~maak update-zypper~   | Refresh zypper's repositories and upgrade.                   |
 | ~maak install-flatpak~ | Install the Flatpak application set.                       |
+| ~maak install-flatpak-overrides~ | Apply the per-application Flatpak permissions the settings declare.  What a program may reach is a machine's decision, so nothing is declared by default; [[file:installation.org][the installation page]] says what a grant may name. |
 | ~maak install-snapshots~ | Install ~heks-snapshot~ and the daily schedule for this machine's init system - the missing half on a machine whose three subvolumes were made by hand. [[file:snapshots.org][BTRFS and snapshots]] has the layout it expects. |
 | ~maak gc-snapshots~    | Delete the oldest BTRFS snapshots, keeping the newest fourteen.       |
 | ~maak install-vm-guest~ | Install the guest tools the machine's hypervisor wants, if it is a virtual machine. |

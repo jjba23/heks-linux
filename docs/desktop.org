@@ -39,7 +39,7 @@
 | ~packages/apps.scm~          | The applications the keys open, per target, plus the Flatpak ones. | ~maak install-apps~  |
 | ~shell.scm~                  | The shell and the editor: heks-bash's and heks-emacs' own installs, and Emacs itself when there is none. | ~maak install-shell-emacs~ |
 | ~image.scm~                  | The void-mklive rootfs and live ISO.                       | ~maak image~                 |
-| ~packages/flatpak.scm~       | Flatpak catalog, remotes, and per-machine extras.          | ~maak install-flatpak~       |
+| ~packages/flatpak.scm~       | Flatpak catalog, remotes, per-machine extras and permissions. | ~maak install-flatpak~, ~maak install-flatpak-overrides~ |
 | ~packages/nix.scm~           | Nix packages the distribution does not carry (tooling).     | ~maak install-nix-packages~  |
 | ~packaging/~                 | The shell, the dock and the command line tools as native packages, with the Guile libraries they need. | ~maak install-collection~    |
 
