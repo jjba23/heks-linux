@@ -42,6 +42,7 @@
   #:use-module (heks-linux packages)
   #:use-module (heks-linux packages apt)
   #:use-module (heks-linux platform)
+  #:use-module (heks-linux polkit)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux services)
   #:use-module (heks-linux session)
@@ -668,6 +669,13 @@ live root - and the script that builds it.
                        (debian-share-dir))
                (debian-quickstart))
          (cons "config/includes.chroot/etc/issue" (debian-issue))
+         ;; The administrator at the desk: polkit's default answer to the power
+         ;; menu and the network applet is a password dialog for every suspend,
+         ;; and the group Debian puts an administrator in is `sudo'.  The rule
+         ;; names both distributions' groups, so it is the same file on both
+         ;; mediums - and, unlike sudoers, no package ships one by this name.
+         (cons (format #f "config/includes.chroot~a" (polkit-rules-path))
+               (polkit-wheel-rules))
          ;; The login prompt, and the sessions it offers.  Debian's greetd package
          ;; ships an agreety file, which is a shell and not this medium's desktop,
          ;; so the two files are rendered here - and every session entry is a

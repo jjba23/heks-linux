@@ -248,6 +248,12 @@
                               (string-split (labwc-autostart) #\newline)))
         #:name "And the dock is not started here at all"))
     (test "Autostart Starts The Shared Desktop"
+      (assert-true (holds? (labwc-autostart) "dbus-update-activation-environment")
+        #:name "The session hands D-Bus its environment, as Niri's does")
+      (assert-true (holds? (labwc-autostart) "WAYLAND_DISPLAY")
+        #:name "Including the display a portal needs before it is asked for")
+      (assert-true (not (holds? (labwc-autostart) "lambdock"))
+        #:name "And starts no dock: the bar is this session's window list")
       (assert-true (holds? (labwc-autostart) "emacs --daemon")
         #:name "The editor daemon starts with this session too")
       (assert-true (holds? (labwc-autostart) "podman system service")
@@ -270,7 +276,9 @@
       ;; The floating session wears the same bar as the tiling one; no
       ;; session-specific preset variable is exported any more.
       (assert-true (holds? (labwc-environment) "XDG_CURRENT_DESKTOP")
-        #:name "The session says which desktop it is")
+        #:name "The session names itself")
+      (assert-true (holds? (labwc-environment) "XDG_SESSION_TYPE=wayland")
+        #:name "And says what it is drawing on, as the tiling session does")
       (assert-true (not (holds? (labwc-environment) "WHELK_PRESET"))
         #:name "The bar is configured by its own settings file, not by a preset"))
     (test "The Environment Carries The Session's Variables"

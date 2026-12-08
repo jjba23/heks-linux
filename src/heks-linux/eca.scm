@@ -387,9 +387,9 @@ download.
 @var{release}, when given, is installed instead of the pin - the spec hands it a
 zip it built itself, so the migration is under test without a network."
   (load-local-overrides '(heks-linux eca) 'eca-settings)
-  (let ((release (or release (eca-server-release))))
-    (remove-eca-client-link (vendor-release-binary-path release))
-    (install-vendor-release release)))
+  (let ((chosen (or release (eca-server-release))))
+    (remove-eca-client-link (vendor-release-binary-path chosen))
+    (install-vendor-release chosen)))
 
 (define (install-eca-cli)
   "Install @command{eca-cli} at the pinned version into @code{eca-cli-dir}.

@@ -28,6 +28,7 @@
 (define-module (veritas unit image-spec)
   #:use-module (veritas veritas)
   #:use-module (heks-linux image)
+  #:use-module (heks-linux polkit)
   #:use-module (heks-linux emacs)
   #:use-module (heks-linux greeter)
   #:use-module (heks-linux grub)
@@ -463,7 +464,9 @@ runit machine is a script that did nothing and said nothing."
          (rule (format #f "~a/root~a" directory (image-wheel-sudoers-path)))
          (text (and (file-exists? rule) (call-with-input-file rule get-string-all)))
          (config (image-config-script))
-         (rootfs (image-rootfs-script)))
+         (rootfs (image-rootfs-script))
+         (polkit (format #f "~a/root~a" directory (polkit-rules-path)))
+         (polkit-text (slurp-or-empty polkit)))
     (list (assert-true (packaged? "sudo")
             #:name "The image carries sudo, which every install task in this tree runs")
           (assert-true (contains? text "%wheel ALL=(ALL:ALL) ALL")
@@ -483,7 +486,19 @@ runit machine is a script that did nothing and said nothing."
             #:name "And the build hands sudo's include directory to root, or sudo skips it")
           (assert-true (contains? config
                                   (format #f "check_path ~s" (image-wheel-sudoers-path)))
-            #:name "And the build checks that it is in the image it packs"))))
+            #:name "And the build checks that it is in the image it packs")
+          ;; The other right the account has at the desk: polkit decides whether
+          ;; the power menu and the network applet may act, and the rule that
+          ;; answers without a dialog is the file this tree writes.
+          (assert-true (contains? polkit-text "polkit.addRule")
+            #:name "And the payload carries the administrator's polkit rule")
+          (assert-true (contains? polkit-text "\"wheel\"")
+            #:name "That names wheel, which this medium's account is in")
+          (assert-equal #:expect 420 #:got (stat:perms (stat polkit))
+            #:name "0644, readable by the account polkitd drops to")
+          (assert-true (contains? config
+                                  (format #f "check_path ~s" (polkit-rules-path)))
+            #:name "And the build checks for it, as it checks for sudoers"))))
 
 (define (slurp-or-empty path)
   "Return @var{path}'s contents, or the empty string when it is not there.

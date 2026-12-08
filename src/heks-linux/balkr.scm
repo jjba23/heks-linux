@@ -306,7 +306,8 @@ Click: brighter · Right-click: full · Scroll: adjust"
 
 (define* (balkr-settings #:key (palette (heks-linux-palette))
                          (sans-font (heks-linux-sans-font))
-                         (tasks? #f))
+                         (tasks? #f)
+                         (edge #f))
   "Return the Bálkr settings file as one S-expression.
 
 @var{palette} names the palette the bar's colours come from and
@@ -317,11 +318,18 @@ wears.
 window list belongs to the floating session, whose bar *is* the taskbar, and not
 to the tiling one, where the dock already lists the same windows and a second
 list in the middle of the screen is the same information twice.  So the two
-sessions read two files, and the difference between them is this one word."
+sessions read two files, and the difference between them is this one word.
+
+@var{edge} is the screen edge the bar is drawn against, defaulting to the one
+that kind of bar belongs on: a menu bar at the top, where a desktop's menus have
+always been, and a taskbar at the bottom, where the hand already is.  A machine
+that wants its windows listed along the top passes @code{'top} and gets the
+same rows there; the value is written into the file, so the bar that re-reads it
+moves without being restarted."
   `(balkr!
     #:bars
     (list (bar #:name 'main
-               #:edge 'top
+               #:edge ,(list 'quote (if edge edge (if tasks? 'bottom 'top)))
                ;; A menu bar belongs on the top layer: niri keeps top-layer
                ;; surfaces fixed while the workspaces zoom out in its overview.
                #:layer 'top
@@ -368,11 +376,14 @@ sessions read two files, and the difference between them is this one word."
 
 (define* (balkr-config #:key (palette (heks-linux-palette))
                        (sans-font (heks-linux-sans-font))
-                       (tasks? #f))
+                       (tasks? #f)
+                       (edge #f))
   "Render the Bálkr @file{settings.scm} file as text.
 
 @var{tasks?} says whether this file is the floating session's, whose bar carries
-the window list; see @code{balkr-settings}."
+the window list; see @code{balkr-settings}.  @var{edge} is the screen edge the
+bar is drawn against, defaulting to the one that kind of bar belongs on - see
+@code{balkr-settings} too."
   (call-with-output-string
     (lambda (port)
       (format port
@@ -399,7 +410,8 @@ the window list; see @code{balkr-settings}."
       (display "(use-modules (balkr config))\n\n" port)
       (pretty-print (balkr-settings #:palette palette
                                     #:sans-font sans-font
-                                    #:tasks? tasks?)
+                                    #:tasks? tasks?
+                                    #:edge edge)
                     port)
       (newline port))))
 

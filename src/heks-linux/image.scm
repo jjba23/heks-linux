@@ -56,6 +56,7 @@
   #:use-module (heks-linux packages xbps)
   #:use-module (heks-linux palette-picker)
   #:use-module (heks-linux platform)
+  #:use-module (heks-linux polkit)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux rofi)
   #:use-module (heks-linux services)
@@ -810,6 +811,11 @@ them there before the wizard draws its second screen."
          ;; The account is in wheel; without this rule the group means nothing to
          ;; sudo, and every install task in this tree stops at its first command.
          (cons (image-wheel-sudoers-path) "who administers the machine")
+         ;; The same group at the desk: polkit is what the power menu and the
+         ;; network applet ask, and the rule in this file is what answers them
+         ;; without a dialog.
+         (cons (polkit-rules-path)
+               "the administrator's power and network rule")
          ;; The first login's own files: a session with no configuration is a
          ;; screen with a cursor on it until a store can render one.
          (cons (image-home-path ".config/niri/config.kdl")
@@ -3493,6 +3499,14 @@ build fails at the render and not an hour into mkrootfs.sh."
                         #:dir (format #f "~a/root/etc/sudoers.d" dir)
                         #:contents (image-wheel-sudoers)
                         #:perms 288)
+  ;; The other half of the same right, and the half a desktop asks for: polkit
+  ;; answers the power menu and the network applet, and its default answer to
+  ;; an account in wheel is a password dialog for every suspend.  One file, both
+  ;; distributions' group names, written where polkitd reads it.
+  (install-config-file! #:name (polkit-rules-filename)
+                        #:dir (format #f "~a/root~a" dir (polkit-rules-dir))
+                        #:contents (polkit-wheel-rules)
+                        #:perms 420)
   ;; And the first login's own files, at the path the configuration phase copies
   ;; them from: see install-image-home!.
   ;;

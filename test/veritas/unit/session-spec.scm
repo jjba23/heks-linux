@@ -50,6 +50,23 @@ login that prints a shell error instead of a greeting."
   (find (lambda (command) (not (eq? #f (string-contains command fragment))))
         (session-startup-programs)))
 
+(define (run-agent-command machine command)
+  "Run one session command against @var{machine}'s scratch PATH, as a session does.
+
+The command is written to a file and executed, not handed to another `sh -c' in
+a double-quoted string: it is a shell line of its own, and its `$' variables
+belong to the shell that runs it rather than to the one that starts it."
+  (let ((path (format #f "~a/run-agent.sh" (machine-path machine "tmp"))))
+    (call-with-output-file path
+                           (lambda (port) (display command port)))
+    (chmod path #o755)
+    (status:exit-val
+     (system (format #f "PATH=~a:$PATH XDG_RUNTIME_DIR=~a HEKS_SPEC_LOG=~a ~a"
+                     (machine-bin machine)
+                     (machine-path machine "run")
+                     (machine-log machine)
+                     path)))))
+
 (define (command-count fragment)
   "Return how many session commands contain @var{fragment}."
   (count (lambda (command) (not (eq? #f (string-contains command fragment))))
@@ -126,8 +143,54 @@ login that prints a shell error instead of a greeting."
       (assert-true (not (eq? #f (command-containing "pipewire-pulse")))
         #:name "And the PulseAudio door for the programs that still use it")
       (assert-true
-        (not (eq? #f (command-containing "polkit-gnome-authentication-agent-1")))
+        (not (eq? #f (command-containing
+                      "polkit-gnome-authentication-agent-1")))
         #:name "And the agent that asks for the password"))
+
+    (test "The Agent Is The Distribution's Own, Found By Path"
+      ;; Void's polkit-gnome installs its agent into /usr/libexec, which is not
+      ;; on a session's PATH, so a guard that asks the PATH alone skips the agent
+      ;; that is installed.  Debian 13 has no polkit-gnome at all - the package
+      ;; was removed - and its agent is mate-polkit's.  So the line asks the PATH
+      ;; and then each packaged path, checks that the file can run, and launches
+      ;; the one it found.
+      (let ((command (command-containing "heks-polkit-agent.lock"))
+            (gnome "/usr/libexec/polkit-gnome-authentication-agent-1")
+            (mate "polkit-mate-authentication-agent-1"))
+        (assert-true (not (eq? #f command))
+          #:name "The agent's line is there, under the session's lock")
+        (assert-true (not (eq? #f (string-contains command gnome)))
+          #:name "Void's agent is found where its package puts it, off the PATH")
+        (assert-true (not (eq? #f (string-contains command mate)))
+          #:name "And Debian's, which is mate-polkit's")
+        (assert-true (not (eq? #f (string-contains command "[ -x")))
+          #:name "A packaged path is asked whether it can run before it is launched")
+        (assert-true (eq? #f (string-contains command "pgrep"))
+          #:name "And nothing searches a command line for the agent's own name")))
+
+    (test "The Agent Starts Once, Even When The Compositor Reloads"
+      ;; The lock is the dock's and the clipboard's answer: a second launch finds
+      ;; it held and starts nothing, while an agent that died leaves it free and
+      ;; is started again.  `pgrep -f polkit-gnome-authentication-agent-1' is not
+      ;; an answer at all - the launcher's own `sh -c' carries that name.
+      (let* ((machine (test-machine "polkit-agent"))
+             (command (command-containing "heks-polkit-agent.lock")))
+        (stub! machine "polkit-gnome-authentication-agent-1" "sleep 1")
+        (assert-true (not (eq? #f command))
+          #:name "The line the session starts is the one under test")
+        (run-agent-command machine (string-append command " &"))
+        (let wait ((tries 0))
+          (unless (or (>= tries 60) (file-exists? (machine-log machine)))
+            (usleep 50000)
+            (wait (+ tries 1))))
+        (run-agent-command machine command)
+        (let ((calls (machine-calls machine)))
+          (assert-equal #:expect 1 #:got (length calls)
+            #:name "A reload while the agent lives starts no second agent")
+          (assert-equal #:expect "polkit-gnome-authentication-agent-1"
+            #:got (and (pair? calls) (car (car calls)))
+            #:name "And the agent that ran is the one on the machine's PATH"))
+        (usleep 1500000)))
 
     (test "Every Startup Line Is A Command The Shell Can Parse"
       ;; A wrapped line is quotes inside quotes, and the one entry that carries

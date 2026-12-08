@@ -24,6 +24,7 @@
   #:use-module (heks-linux emacs)
   #:use-module (heks-linux greeter)
   #:use-module (heks-linux image debian)
+  #:use-module (heks-linux polkit)
   #:use-module (heks-linux packages apt)
   #:use-module (ice-9 ftw)
   #:use-module (ice-9 format)
@@ -93,7 +94,7 @@
                       #:name (string-append name " is on the medium")))
                   '("labwc" "greetd" "tuigreet" "kitty" "sudo"
                     "wl-clipboard" "cliphist" "clipman" "wtype" "xdotool"
-                    "polkit-gnome" "pipewire" "wireplumber"))
+                    "mate-polkit" "pipewire" "wireplumber"))
         ;; Debian 13 carries no Niri, so live-build cannot put one on the
         ;; medium: the tiling session is built from source on the machine, and
         ;; the Debian page is where that step lives.
@@ -234,7 +235,20 @@
         ;; the failure this tree's Void medium just spent a fix on.
         (assert-true (not (any (lambda (path) (contains? path "sudoers"))
                                (rendered-paths)))
-          #:name "And no sudoers file of this tree's: Debian's own grants the sudo group")))))
+          #:name "And no sudoers file of this tree's: Debian's own grants the sudo group")
+        ;; What the medium does carry is the polkit rule: `sudo' is the group a
+        ;; Debian administrator is in, and the rule names both distributions'
+        ;; groups, so one file is right on both mediums.
+        (assert-true (contains? (described
+                                 (format #f "config/includes.chroot~a"
+                                         (polkit-rules-path)))
+                                "polkit.addRule")
+          #:name "And the administrator's polkit rule, which names the sudo group")
+        (assert-true (contains? (described
+                                 (format #f "config/includes.chroot~a"
+                                         (polkit-rules-path)))
+                                "\"sudo\"")
+          #:name "So a Debian administrator is not asked to authenticate for the power menu")))))
 
 (define (build-cases)
   (suite "The build script"
