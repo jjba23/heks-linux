@@ -40,7 +40,7 @@
                    install-rmpc install-shell-emacs install-skyla install-ssh
                    install-snapshots
                    install-tela-icons
-                   install-theme install-vindauga install-vm-guest
+                   install-theme install-unsloth install-vindauga install-vm-guest
                    install-wallpaper-files install-wallpapers install-xbps
                    install-zen install-zypper lint
                    nix-argv palette-reload-commands pins pins-check pins-update
@@ -765,6 +765,19 @@ and this task is the one that downloads."
   (run-heks-install-config-script 'eca
                                   #:config-suffix? #f
                                   #:verbose? #t))
+
+(define (install-unsloth)
+  "Install Unsloth Desktop, the local-model window no catalog carries.
+
+The release is the project's own AppImage, pinned and digest-checked in
+=(heks-linux unsloth)=.  It is a task of its own for the same reason
+=install-eca= is: the download is 170 MB, so a home reconfigure renders the rest
+of the desktop and leaves this to the person who asked for it.  A machine
+already at the pin fetches nothing."
+  (time-machine-manifest-shell
+   (list "guile" "-L" "./src" "-c"
+         "'((@(heks-linux unsloth) install-unsloth-desktop))'")
+   #:verbose? #t))
 
 (define (install-sandbox)
   "Render the sandbox runner from the profiles this machine declares.
