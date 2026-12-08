@@ -221,11 +221,15 @@ script that fails says why on it and that sentence is the assertion.
                           OPEN_READ
                           (append (list "env")
                                   child-environment
-                                  ;; stderr is merged rather than dropped: a
+                                  ;; The script is run by bash rather than
+                                  ;; through its own shebang: the pinned test
+                                  ;; shell has no /usr/bin/env, and half of this
+                                  ;; tree's programs name it there.  stderr is
+                                  ;; merged rather than dropped, because a
                                   ;; program's own account of why it failed is
                                   ;; what a case about a failure is reading.
                                   (list (find-bash) "-c" "exec \"$@\" 2>&1" "sh"
-                                        script)
+                                        (find-bash) script)
                                   arguments)))
              (output (get-string-all port)))
         (cons (status:exit-val (close-pipe port)) output)))))
