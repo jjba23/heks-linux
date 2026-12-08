@@ -149,7 +149,23 @@ handed over together."
     (test "A Read-Write Grant Is A Bind And A Read-Only One Is Not"
       (let* ((machine (test-machine "sandbox-mounts")))
         (run-status machine '("browser"))
-        (let ((args (backend-args machine)))
+        (let ((args (backend-args machine))
+              (home (machine-home machine)))
+          ;; A read-write grant on an ancestor is mounted before a read-only one
+          ;; on a child, so the child stays read-only: the other order leaves a
+          ;; writable $HOME over a "read-only" $HOME/Documents, and the page
+          ;; would be promising something the mounts do not do.
+          (let ((position-of
+                 (lambda (kind path)
+                   (let loop ((i 0))
+                     (cond [(> (+ i 2) (- (length args) 1)) #f]
+                           [(and (string=? (list-ref args i) kind)
+                              (string=? (list-ref args (+ i 1)) path))
+                            i]
+                           [else (loop (+ i 1))])))))
+            (assert-true (< (position-of "--bind" (format #f "~a/Downloads" home))
+                            (position-of "--ro-bind" (format #f "~a/Documents" home)))
+              #:name "A read-write grant is mounted before a read-only one"))
           (assert-equal #:expect 1
             #:got (length (filter (lambda (arg) (string=? arg "--bind")) args))
             #:name "One --bind, for the one read-write grant")

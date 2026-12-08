@@ -229,6 +229,37 @@
                            "--filesystem=~/Documents:ro")))
         #:name "An application's grants are one reset and one command"))
 
+    (test "A Program The Machine Does Not Have Contributes Nothing"
+      ;; It has nothing to override, and a reset for it would be a command that
+      ;; fails on a fresh machine.
+      (assert-equal #:expect '()
+        #:got (flatpak-override-plan-for
+               '(("ai.jan.Jan" "--nofilesystem=home")) '())
+        #:name "An application that is not installed is planned for nothing"))
+
+    (test "An Installed Program Is Reset, Then Granted"
+      ;; The installer asks this one question, so the reset cannot fall out of
+      ;; step with the plan the tests describe.
+      (assert-equal #:expect
+        '(("flatpak" "override" "--user" "--reset" "ai.jan.Jan")
+          ("flatpak" "override" "--user" "ai.jan.Jan"
+           "--nofilesystem=home"))
+        #:got (flatpak-override-plan-for
+               '(("ai.jan.Jan" "--nofilesystem=home")) '("ai.jan.Jan"))
+        #:name "The reset travels with the grant the installer applies"))
+
+    (test "A Grant A Typo Made Is Refused Before Anything Runs"
+      ;; The plan is built whole before the first command is handed to flatpak:
+      ;; the other way round, an invalid row runs the reset first and takes the
+      ;; restrictions away before it fails.
+      (assert-true
+        (catch #t
+               (lambda ()
+                 (flatpak-override-plan-for
+                  '(("ai.jan.Jan" "not-an-option")) '("ai.jan.Jan")))
+               (lambda _ #t))
+        #:name "An argument that is not an option stops the plan"))
+
     (test "An Application With No Grants Gets No Command"
       ;; An override file written for every application is an override file
       ;; somebody has to read back; touching nothing is the default.

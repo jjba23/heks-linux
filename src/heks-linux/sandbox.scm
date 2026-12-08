@@ -260,15 +260,19 @@ fi
 # tmpfs so two sandboxes cannot read each other's scratch files.
 args=(--ro-bind / / --dev-bind /dev /dev --proc /proc --tmpfs /tmp)
 
-if [ \"${#read_only[@]}\" -gt 0 ]; then
-    for path in \"${read_only[@]}\"; do
-        args+=(--ro-bind \"$path\" \"$path\")
-    done
-fi
-
+# The writable grants go on first and the read-only ones over them: a later
+# mount hides an earlier one, so a read-only grant inside a writable parent is
+# read-only only in this order.  The other way round leaves Documents writable
+# under a writable home, which is what the page promises it is not.
 if [ \"${#read_write[@]}\" -gt 0 ]; then
     for path in \"${read_write[@]}\"; do
         args+=(--bind \"$path\" \"$path\")
+    done
+fi
+
+if [ \"${#read_only[@]}\" -gt 0 ]; then
+    for path in \"${read_only[@]}\"; do
+        args+=(--ro-bind \"$path\" \"$path\")
     done
 fi
 

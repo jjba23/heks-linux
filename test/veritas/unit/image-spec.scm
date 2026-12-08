@@ -253,6 +253,11 @@ phase, with nobody watching."
         ;; a fresh install had no `gh' until a task was run by hand.
         (assert-true (packaged? "github-cli")
           #:name "The GitHub CLI is on the medium, not only in the dev set")
+        ;; The sandbox's backend is a program the medium has to carry: the runner
+        ;; refuses to start without it, so a medium without it advertises a
+        ;; sandbox and has none.
+        (assert-true (packaged? "bubblewrap")
+          #:name "The sandbox's backend is on the medium, not only in the dev set")
         (assert-true (packaged? "nix")
           #:name "The shell comes from Nix, so the store is on the image")
         (assert-true (packaged? "git")

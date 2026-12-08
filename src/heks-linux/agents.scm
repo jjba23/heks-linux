@@ -236,6 +236,17 @@ workspace_root() {
     git rev-parse --show-toplevel 2>/dev/null || pwd
 }
 
+# A chat is a terminal program and the key that opens it is not a terminal:
+# started bare, the client reads EOF and exits without drawing anything.  kitty
+# is the terminal this desktop starts; a machine without it still tries the
+# program, which is what a headless session gets.
+run_in_terminal() {
+    if command -v kitty >/dev/null 2>&1; then
+        exec kitty --class heks-agent -- \"$@\"
+    fi
+    exec \"$@\"
+}
+
 start_agent() {
     local id=\"$1\" command
     shift
@@ -244,9 +255,9 @@ start_agent() {
         return 1
     }
     if agent_workspace \"$id\"; then
-        exec \"$command\" --workspace \"$(workspace_root)\" \"$@\"
+        run_in_terminal \"$command\" --workspace \"$(workspace_root)\" \"$@\"
     fi
-    exec \"$command\" \"$@\"
+    run_in_terminal \"$command\" \"$@\"
 }
 
 case \"${1:-}\" in

@@ -221,6 +221,8 @@
   (make-parameter '("7zip"
                     bat
                     btop
+                    ;; The sandbox's backend, in the set the medium carries.
+                    bubblewrap
                     cmatrix
                     ed
                     fastfetch
@@ -262,8 +264,7 @@
 ;; anything.  Void's shadow package ships both, which is why the Void list has
 ;; no name for this.
 (define heks-linux-dev-apt
-  (make-parameter '(bubblewrap
-                    cargo
+  (make-parameter '(cargo
                     clang
                     curl
                     flatpak

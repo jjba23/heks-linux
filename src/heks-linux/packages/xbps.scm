@@ -277,6 +277,10 @@
   (make-parameter '("7zip"
                     bat
                     btop
+                    ;; The sandbox's backend: `heks-sandbox' refuses to start a
+                    ;; profile without it, so it lives in a set the mediums
+                    ;; carry and not in the dev one.
+                    bubblewrap
                     cmatrix
                     ed
                     fastfetch
@@ -337,8 +341,7 @@
 ;; they left the Nix list; distrobox is not, and is a program a machine installs
 ;; for itself.
 (define heks-linux-dev-xbps
-  (make-parameter '(bubblewrap
-                    cargo
+  (make-parameter '(cargo
                     curl
                     flatpak
                     gcc
