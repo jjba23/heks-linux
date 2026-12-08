@@ -312,6 +312,13 @@
                     ;; frame on.  ed stays for the machine that has nothing
                     ;; else.
                     mg
+                    ;; The host firewall.  A desktop that accepts an inbound
+                    ;; connection to every port it happens to have open is a
+                    ;; desktop whose containers, editors and dev servers are
+                    ;; reachable from the coffee-shop network; the rules this
+                    ;; tree ships are in (heks-linux image), and this is what
+                    ;; reads them: Void's package carries /etc/sv/nftables.
+                    nftables
                     ripgrep
                     ;; Every install path in this tree runs `sudo xbps-install'
                     ;; - `maak install-collection', `maak install-xbps', the

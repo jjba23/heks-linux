@@ -240,6 +240,10 @@
                     jq
                     less
                     mg
+                    ;; The host firewall, the same rules as every other backend
+                    ;; installs: (heks-linux image) writes them, and this is
+                    ;; what reads them.
+                    nftables
                     ripgrep
                     yq
                     ;; The two archive formats nothing else here opens.

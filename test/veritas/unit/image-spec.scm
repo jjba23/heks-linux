@@ -2495,6 +2495,40 @@ image is for their own machine flips one parameter."
                                                  (image-dracut-conf-filename)))
             #:name "And it is the file the render wrote, not a neighbour"))))
 
+(define (firewall-cases)
+  "Return the cases for the host firewall.
+
+A machine with no rules accepts an inbound connection to whatever it happens to
+be listening on, and the failure is silent: nothing looks wrong until somebody
+else on the same network opens the port.  So the cases are the ruleset, the
+package that reads it, and the service that applies it at boot."
+  (let* ((directory (install-image-config
+                     #:dir (format #f "/tmp/heks-image-firewall-spec-~a" (getpid))))
+         (path (format #f "~a/root~a" directory (image-firewall-path))))
+    (list (assert-true (file-exists? path)
+            #:name "The machine carries a ruleset at /etc/nftables.conf")
+          (assert-true (contains? (image-firewall-conf) "policy drop;")
+            #:name "The input chain drops what it was not told to accept")
+          (assert-true (contains? (image-firewall-conf)
+                                  "ct state established,related accept")
+            #:name "Replies to what this machine asked for get through")
+          (assert-true (contains? (image-firewall-conf) "iif lo accept")
+            #:name "So does loopback, or no local service is reachable")
+          (assert-true (contains? (image-firewall-conf) "icmp")
+            #:name "And the ICMP a network needs to work at all")
+          (assert-true (contains? (image-firewall-conf)
+                                  "udp dport 5353 accept")
+            #:name "mDNS, so the machine joins a network before it uses one")
+          (assert-true (not (contains? (image-firewall-conf) "ssh"))
+            #:name "No inbound SSH rule: no image here starts sshd")
+          (assert-true (not (eq? #f (member "nftables" (image-packages))))
+            #:name "The package that reads the ruleset is in the image")
+          (assert-true (not (eq? #f (member "nftables" image-services)))
+            #:name "And the service that applies it starts at boot")
+          (assert-true (contains? (image-config-script)
+                                  "ln -sfn /etc/sv/nftables /etc/runit/runsvdir/default/")
+            #:name "Enabled the way Void enables a service"))))
+
 (define image-suite
   (suite "Void Image Suite"
     (test "The Package List Is A Session" (package-cases))
@@ -2531,6 +2565,7 @@ image is for their own machine flips one parameter."
     (test "It Is Rendered Before It Ships" (render-cases))
     (test "The Installed System Snapshots Itself" (snapshot-cases))
     (test "The Machine Is Not A Soft Target" (hardening-cases))
+    (test "What It Was Not Asked For Does Not Get In" (firewall-cases))
     (test "The Boot Menu Is The Palette, On Both Systems" (boot-menu-cases))
     (test "The Artefacts Are Named After The Tag" (version-cases))
     (test "It Builds The Collection's Void Packages" (packaging-cases))

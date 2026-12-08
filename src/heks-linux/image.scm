@@ -125,6 +125,9 @@
             image-hardening-filename
             image-hardening-path
             image-hardening-conf
+            image-firewall-filename
+            image-firewall-path
+            image-firewall-conf
             image-home-dir
             image-locales
             image-locale-catalogue-path
@@ -439,6 +442,77 @@ net.ipv6.conf.default.use_tempaddr = 2
 # A link in a world-writable directory is not a handle on somebody else's file.
 fs.protected_symlinks = 1
 fs.protected_hardlinks = 1
+")
+
+;; The host firewall.
+;;
+;; A desktop with no rules accepts an inbound connection to every port anything
+;; on it happens to be listening on - an editor's language server, a dev server,
+;; a container's published port, a music daemon - and on the network the machine
+;; is on now, those are reachable by whoever else is on it.  What is below is the
+;; smallest ruleset that is both closed and unsurprising: replies to what this
+;; machine asked for, loopback, the ICMP a network needs to work at all, and the
+;; DHCP, mDNS and SSDP a laptop needs before it has an address.
+;;
+;; What is deliberately *not* here.  No rule for SSH: no image this tree builds
+;; starts sshd, so an inbound rule for it is a hole in front of a program that is
+;; not running, kept open for the day somebody starts it.  No @code{forward}
+;; chain either - podman installs its own chains for the traffic it forwards, and
+;; a second policy in front of them is a container whose published port is
+;; reachable on the host and not from the network.  A machine that runs a server
+;; writes its own rule for it, in a file that sorts after this one.
+(define image-firewall-filename
+  (make-parameter "nftables.conf"))
+
+(define (image-firewall-path)
+  "Return the path the firewall ruleset is installed at.
+
+@file{/etc/nftables.conf} is where Void's @code{nftables} package puts its own
+and where its runit service reads it, so a machine that enabled the service
+before this drop-in existed has it replaced by the same rule."
+  (format #f "/etc/~a" (image-firewall-filename)))
+
+(define (image-firewall-conf)
+  "Return @file{/etc/nftables.conf}: this machine's host firewall."
+  "# /etc/nftables.conf -- written by Heks-Linux.
+#
+# A stateful host firewall.  Everything arriving unasked is dropped, which is
+# what a machine that has never opened an inbound port should answer; what is
+# accepted below is the traffic that makes a network work rather than the
+# traffic that serves something.
+
+flush ruleset
+
+table inet filter {
+  chain input {
+    type filter hook input priority filter; policy drop;
+
+    # What this machine asked for, and the ICMP errors that belong to it.  The
+    # related half is what lets an FTP data channel or an ICMP error through
+    # without a rule of their own.
+    ct state established,related accept
+    # A packet that is none of the states tracked: not part of any connection.
+    ct state invalid drop
+
+    # This machine talking to itself.  Without it, a local service is a service
+    # no local program can reach.
+    iif lo accept
+
+    # The ICMP a network needs: echo for `ping', and the errors that make path
+    # MTU discovery and traceroute work instead of hang.
+    meta l4proto { icmp, ipv6-icmp } accept
+
+    # A laptop has to join a network before it can use one.
+    udp sport 67 udp dport 68 accept          # DHCPv4 reply
+    udp sport 547 udp dport 546 accept         # DHCPv6 reply
+    udp dport 5353 accept                      # mDNS, so .local resolves
+    udp dport 1900 accept                      # SSDP, so media servers appear
+
+    # Nothing else arrives unasked.  Dropped rather than rejected, so scanning
+    # this machine learns nothing from the answer it does not get.
+    counter drop
+  }
+}
 ")
 
 ;; The other half of the account's administration right.  The image builds the
@@ -1074,7 +1148,7 @@ trap 'die \"line $LINENO: $BASH_COMMAND\"' ERR
 ;; nothing anybody said about it was kept.  See (heks-linux logging).
 (define image-services
   (append '("dbus" "elogind" "polkitd" "rtkit" "NetworkManager" "chronyd"
-            "heks-snapshot" "plymouth-quit" "greetd")
+            "nftables" "heks-snapshot" "plymouth-quit" "greetd")
           logging-services))
 
 ;; What the medium does not start of those.  The medium exists to install, so it
@@ -3470,6 +3544,16 @@ build fails at the render and not an hour into mkrootfs.sh."
   (install-config-file! #:name (image-hardening-filename)
                         #:dir (format #f "~a/root/etc/sysctl.d" dir)
                         #:contents (image-hardening-conf)
+                        #:perms 420)
+  ;; The host firewall, beside the posture the same stage applies: a desktop
+  ;; that accepts an inbound connection to whatever it happens to be listening
+  ;; on is the machine next to it on the network, not this one.
+  (install-config-file! #:name (image-firewall-filename)
+                        #:dir (format #f "~a/root/etc" dir)
+                        #:contents (image-firewall-conf)
+                        ;; 0644: the ruleset is not a secret and `nft -f' reads
+                        ;; it as root either way, but a person debugging why a
+                        ;; port is closed should find it where nftables puts it.
                         #:perms 420)
   ;; heks-snapshot is the one service of this tree's that talks: its daily run
   ;; says so on failure, and without a log/run of its own it says so on the

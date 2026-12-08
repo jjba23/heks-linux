@@ -94,6 +94,13 @@ the build finishes, beside the path of the artefact it belongs to.
   that wants them writes a file that sorts after this one.  The image also
   carries =glibc-locales=, because Void's glibc ships C and POSIX only and the
   language the installer asks for would otherwise have no locale to be.
+- *The host firewall*: =/etc/nftables.conf=, applied at boot by the =nftables=
+  service, and closed by default.  Replies to what this machine asked for,
+  loopback, ICMP, and the DHCP, mDNS and SSDP a laptop needs to join a network
+  are accepted; everything else arriving unasked is dropped.  No inbound rule
+  for SSH, because no image here starts =sshd=.  A machine with no rules is a
+  machine whose language servers, dev servers and container ports are reachable
+  by everybody else on the network it just joined.
 - *The boot menu*: the first screen a machine shows is themed too.  The payload
   carries a GRUB theme (=/boot/grub/themes/heks/=), the picture it draws, and
   =/etc/grub.d/40_custom= - the entries @command{grub-mkconfig} does not

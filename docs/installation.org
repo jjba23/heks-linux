@@ -542,6 +542,27 @@ are one line in a file that sorts after this one:
   sudo sysctl --system
 #+end_src
 
+The machine also arrives with a host firewall, =/etc/nftables.conf=, applied at
+boot by the =nftables= service.  It is a *closed* firewall: replies to what this
+machine asked for, loopback, the ICMP a network needs to work at all, and the
+DHCP, mDNS and SSDP a laptop needs before it has an address - and everything
+else arriving unasked is dropped.  A desktop with no rules accepts a connection
+to every port anything on it happens to be listening on: an editor's language
+server, a dev server, a container's published port, a music daemon.  Those are
+reachable by whoever else is on the coffee-shop network, and the failure is
+silent, which is what makes it worth a default.
+
+There is no inbound rule for SSH, because no image this tree builds starts
+=sshd=: an open port in front of a program that is not running is a hole kept
+for the day somebody starts it.  A machine that runs a server adds its own rule
+in a file that sorts after this one, and checks it before it relies on it:
+
+#+begin_src shell
+  sudo nft list ruleset                       # what is actually loaded
+  sudo nft -c -f /etc/nftables.conf           # parse the file without applying it
+  sudo nft add rule inet filter input tcp dport 22 accept
+#+end_src
+
 The machine knows its own name: =/etc/hosts= carries =127.0.1.1 <hostname>=, so
 nothing resolves the machine by asking the network for it.  And the language the
 wizard asked for has a locale to be: the image carries =glibc-locales=, which

@@ -531,12 +531,62 @@ EOF
   sudo sysctl --system
 #+end_src
 
-Two of those files the medium writes itself, from ~(heks-linux image)~: the rule
-in step 8 and this sysctl drop-in.  A hand install writes the same two, and the
-only thing to keep in step with a future version of this tree is their text -
-which is why they are here as files and not as a render: the module that owns
-them reads the tree's logging library, and a first install has no reason to pull
-that in to print sixteen lines.
+The host firewall is the third file.  =nftables= is on the command line package
+list, so step 4 installed it; what it reads is this:
+
+#+begin_src shell
+  sudo tee /etc/nftables.conf >/dev/null <<'EOF'
+# /etc/nftables.conf -- written by Heks-Linux.
+#
+# A stateful host firewall.  Everything arriving unasked is dropped, which is
+# what a machine that has never opened an inbound port should answer; what is
+# accepted below is the traffic that makes a network work rather than the
+# traffic that serves something.
+
+flush ruleset
+
+table inet filter {
+  chain input {
+    type filter hook input priority filter; policy drop;
+
+    # What this machine asked for, and the ICMP errors that belong to it.
+    ct state established,related accept
+    # A packet that is none of the states tracked: not part of any connection.
+    ct state invalid drop
+
+    # This machine talking to itself.
+    iif lo accept
+
+    # The ICMP a network needs: echo for `ping', and the errors that make path
+    # MTU discovery and traceroute work instead of hang.
+    meta l4proto { icmp, ipv6-icmp } accept
+
+    # A laptop has to join a network before it can use one.
+    udp sport 67 udp dport 68 accept          # DHCPv4 reply
+    udp sport 547 udp dport 546 accept         # DHCPv6 reply
+    udp dport 5353 accept                      # mDNS, so .local resolves
+    udp dport 1900 accept                      # SSDP, so media servers appear
+
+    # Nothing else arrives unasked.
+    counter drop
+  }
+}
+EOF
+  sudo ln -sfn /etc/sv/nftables /etc/runit/runsvdir/default/
+  sudo nft -c -f /etc/nftables.conf       # parse it before anything relies on it
+  sudo sv start nftables
+  sudo nft list ruleset
+#+end_src
+
+There is no inbound rule for SSH, because nothing here starts =sshd=: a machine
+that runs a server adds its own rule, in a file that sorts after this one.
+
+Three of those files the medium writes itself, from ~(heks-linux image)~: the
+rule in step 8, the sysctl drop-in and the firewall.  A hand install writes the
+same three, and the only thing to keep in step with a future version of this tree
+is their text - which is why they are here as files and not as a render: the
+module that owns them reads the tree's logging library, and a first install has
+no reason to pull that in to print twenty lines.
 
 Check: ~cat /etc/os-release~ names Heks, ~cat /etc/issue~ is the banner a console
 prints, and ~sysctl net.ipv4.tcp_syncookies~ says ~1~.

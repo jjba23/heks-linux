@@ -103,6 +103,9 @@
     ("JSON from the shell" jq jq)
     ("the pager" less less)
     ("Emacs on a console" mg mg)
+    ;; The host firewall, the same name in all three trees: the package that
+    ;; reads the ruleset (heks-linux image) writes.
+    ("the host firewall" nftables nftables)
     ("the search" ripgrep ripgrep)
     ("YAML from the shell" yq yq)
     ("the C toolchain" gcc gcc)

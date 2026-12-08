@@ -80,6 +80,10 @@
                     htop
                     mg
                     msedit
+                    ;; The host firewall, the same rules as every other backend
+                    ;; installs: (heks-linux image) writes them, and this is
+                    ;; what reads them.
+                    nftables
                     onefetch
                     ;; opencode is the terminal chat that speaks the providers
                     ;; ECA's own login does not cover, and openSUSE packages it.
