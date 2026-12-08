@@ -12,6 +12,7 @@
 
 (define-module (veritas unit dconf-spec)
   #:use-module (veritas veritas)
+  #:use-module (veritas support)
   #:use-module (heks-linux dconf)
   #:use-module (heks-linux user-settings)
   #:export (spec))
@@ -69,5 +70,52 @@
         #:name
         "Enabling caps-to-ctrl must write true"))))
 
+(define (writing-the-settings)
+  (suite "The Writer, Executed"
+    (test "Every Setting Reaches Dconf As One Typed Argument"
+      ;; The break: a value that a shell re-splits.  The generated lines quoted
+      ;; the values and the paths, and this is the case that says so: each write
+      ;; is one path argument and one value argument, whatever the value holds.
+      (let* ((machine (test-machine "dconf-writer"))
+             (script (parameterize ((heks-linux-clone-dir "~/my code")
+                                    (heks-linux-palette 'nord))
+                       (render-script! machine "write-heks-linux-dconf-settings"
+                                       (dconf-writer-script))))
+             (run (machine-run machine script '()
+                               #:stubs '(("dconf" "exit 0")))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The writer runs")
+        (let ((writes (filter (lambda (call)
+                                (equal? (car call) "dconf"))
+                              (machine-calls machine))))
+          (assert-equal #:expect (apply + (map length
+                                               (flatten-dconf-settings
+                                                (heks-linux-dconf-settings))))
+            #:got (length writes)
+            #:name "One write per setting the tree declares")
+          (assert-true (not (eq? #f (member '("dconf" "write" "/heks-linux/palette"
+                                              "'nord'")
+                                            writes)))
+            #:name "The palette is written as the quoted value dconf reads")
+          (assert-true (not (eq? #f (member '("dconf" "write" "/heks-linux/clone-dir"
+                                              "'~/my code'")
+                                            writes)))
+            #:name "A path with a space in it stays one argument"))))
+
+    (test "Running It By Hand Says What It Is Setting"
+      ;; The echo before each write is the reason this program is readable: it
+      ;; is what a person runs to see what a machine is set to.
+      (let* ((machine (test-machine "dconf-trace"))
+             (script (render-script! machine "write-heks-linux-dconf-settings"
+                                     (dconf-writer-script)))
+             (run (machine-run machine script '()
+                               #:stubs '(("dconf" "exit 0")))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The writer runs")
+        (assert-true (not (eq? #f (string-contains (cdr run) "/heks-linux/lang --> ")))
+          #:name "Each key is named on the way past")))))
+
 (define (spec)
-  (veritas-run dconf-test-suite))
+  (veritas-run dconf-test-suite (writing-the-settings)))
