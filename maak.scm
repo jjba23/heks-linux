@@ -1091,7 +1091,12 @@ file for a machine that did not come from one.  The text is rendered as the user
 - it needs no root - and the one privileged command that puts it under
 @file{/etc/polkit-1/rules.d} asks for root through this task's own elevation, so
 a run asks once and the file is either written whole or not at all."
-  (let ((stage "/tmp") (name "49-heks-wheel.rules"))
+  ;; The staging directory is the module's, and private: the file is installed
+  ;; by root, so a predictable name under /tmp would be a rule another local
+  ;; account could have written.  The two paths this task spells are held to the
+  ;; module's own by polkit-spec.
+  (let ((stage (format #f "~a/.cache/heks-linux/polkit" (getenv "HOME")))
+        (name "49-heks-wheel.rules"))
     (run-heks-expression
      (format #f "'((@ (heks-linux polkit) stage-polkit-rules) #:dir ~s)'" stage))
     (with-elevation-asked

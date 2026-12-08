@@ -158,7 +158,9 @@ clipboard watcher do.  A reload finds it held and starts nothing; an agent that
 died leaves it free and is started again.  Reading the process table for the
 agent's own name is not an answer - the @code{sh -c} that starts it carries that
 name too."
-  "sh -c 'lock=\"${XDG_RUNTIME_DIR:-/tmp/heks-linux-$USER}/heks-polkit-agent.lock\"
+  "sh -c 'dir=${XDG_RUNTIME_DIR:-/tmp/heks-linux-$USER}
+[ -d \"$dir\" ] || mkdir -p \"$dir\" 2>/dev/null
+lock=\"$dir/heks-polkit-agent.lock\"
 agent=
 for candidate in \\
     polkit-gnome-authentication-agent-1 \\
@@ -179,7 +181,13 @@ for candidate in \\
     esac
 done
 [ -n \"$agent\" ] || exit 0
-flock -n \"$lock\" \"$agent\" >/dev/null 2>&1 || true'")
+# flock is what makes the second run of a compositor start nothing; a machine
+# without it starts the agent rather than nothing at all, which is worse.
+if command -v flock >/dev/null 2>&1; then
+    flock -n \"$lock\" \"$agent\" >/dev/null 2>&1 || true
+else
+    \"$agent\" >/dev/null 2>&1 || true
+fi'")
 
 (define* (session-environment-import-command #:key (variables '()))
   "Return the command that hands D-Bus the environment of the session.
