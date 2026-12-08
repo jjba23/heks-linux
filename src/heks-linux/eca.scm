@@ -188,8 +188,7 @@ written into the record when the module loaded."
                   #:version (eca-cli-version)
                   #:urls (eca-cli-urls)
                   #:binary (eca-cli-filename)
-                  #:destinations (list (list (eca-cli-dir)
-                                             (eca-cli-filename)))))
+                  #:dir (eca-cli-dir)))
 
 (define (eca-cli-url)
   "Return the download URL of the pinned @command{eca-cli} release.

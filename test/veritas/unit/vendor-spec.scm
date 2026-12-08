@@ -59,13 +59,15 @@ other."
 
 ;; --- The release every case declares -------------------------------------
 
-(define* (release #:key (url #f) (sha256 #f))
+(define* (release #:key (url #f) (digest #f) current?)
   "Return a vendor release of the tool the cases install.
 
-@var{url} overrides the archive a fresh machine fetches, so a case can point
-the installer at one that is not there; @var{sha256} is the digest the record
-carries, and a case that hands it a wrong one asks whether the archive was
-checked."
+@var{url} overrides the archive a fresh machine fetches, so a case can point the
+installer at one that is not there; @var{digest} is the one the record carries,
+and a case that hands it a wrong one asks whether the archive was checked.
+@var{current?}, when given, is the record's own answer to \"is it installed\",
+which is how an artefact that answers no version question - Tela's checkout -
+is declared."
   (let* ((directory (scratch-directory "release"))
          (bin (format #f "~a/bin" directory)))
     (vendor-release 'spec-tool
@@ -76,8 +78,9 @@ checked."
                                  (cons "aarch64"
                                        "https://example.org/spec-tool-linux-arm64.tar.gz"))
                     #:binary "spec-tool"
-                    #:destinations (list (list bin "spec-tool"))
-                    #:sha256 sha256)))
+                    #:dir bin
+                    #:digest digest
+                    #:current? current?)))
 
 (define (pinned-archive-file directory)
   "Return the path of an archive holding a @command{spec-tool} at the pinned version.
@@ -106,26 +109,26 @@ echo 'spec-tool 1.2.3'
       ;; the kernel says x86_64, and both are the same archive.
       (assert-equal #:expect
         "https://example.org/spec-tool-linux-amd64.tar.gz"
-        #:got (vendor-release-url (release) #:machine "x86_64")
+        #:got (vendor-release-url (release) "x86_64")
         #:name "An x86_64 machine takes the amd64 archive")
       (assert-equal #:expect
         "https://example.org/spec-tool-linux-amd64.tar.gz"
-        #:got (vendor-release-url (release) #:machine "amd64")
+        #:got (vendor-release-url (release) "amd64")
         #:name "amd64 is the same machine")
       (assert-equal #:expect
         "https://example.org/spec-tool-linux-arm64.tar.gz"
-        #:got (vendor-release-url (release) #:machine "aarch64")
+        #:got (vendor-release-url (release) "aarch64")
         #:name "An aarch64 machine takes the arm64 archive")
       (assert-equal #:expect
         "https://example.org/spec-tool-linux-arm64.tar.gz"
-        #:got (vendor-release-url (release) #:machine "arm64")
+        #:got (vendor-release-url (release) "arm64")
         #:name "arm64 is the same machine"))
 
     (test "An Architecture Nobody Listed Raises"
       ;; A silent #f would reach curl as an argument and be reported as a
       ;; network problem, on the one machine the release does not run on.
       (assert-error
-        (lambda () (vendor-release-url (release) #:machine "riscv64"))
+        (lambda () (vendor-release-url (release) "riscv64"))
         #:name "A machine the vendor does not build for is an error, not a download"))
 
     (test "The Binary Is Where The Record Says It Lands"
@@ -133,11 +136,19 @@ echo 'spec-tool 1.2.3'
                                   #:version "1.2.3"
                                   #:urls '(("x86_64" . "https://example.org/x.tar.gz"))
                                   #:binary "spec-tool"
-                                  #:destinations '(("/home/me/.local/bin"
-                                                    "spec-tool")))))
-        (assert-equal #:expect "/home/me/.local/bin/spec-tool"
+                                  #:dir "/home/me/.local/bin"
+                                  #:filename "spec-cli")))
+        (assert-equal #:expect "/home/me/.local/bin/spec-cli"
           #:got (vendor-release-binary-path tool)
-          #:name "The path is the destination directory and the name it lands under")))
+          #:name "The path is the directory and the name the record gives it")
+        (assert-equal #:expect "/home/me/.local/bin/spec-tool"
+          #:got (vendor-release-binary-path
+                 (vendor-release 'spec-tool
+                                 #:version "1.2.3"
+                                 #:urls '(("x86_64" . "https://example.org/x.tar.gz"))
+                                 #:binary "spec-tool"
+                                 #:dir "/home/me/.local/bin"))
+          #:name "A record with no filename of its own takes the binary's name")))
 
     (test "A Machine With No Client Downloads One"
       (let* ((directory (scratch-directory "fresh"))
@@ -178,6 +189,23 @@ echo 'spec-tool 1.2.3'
           (contains? (read-file binary) "spec-tool 1.2.3")
           #:name "And the file was not replaced by the fetch that did not happen")))
 
+    (test "An Artefact That Answers No Version Asks Its Own Question"
+      ;; Tela is the case: a source checkout has no --version to report, so the
+      ;; record carries the question - the tag it stamped beside the checkout -
+      ;; and the installer asks that instead of the binary.
+      (let* ((directory (scratch-directory "thunk"))
+             (asked 0)
+             (tool (release #:url (format #f "file://~a/not-there.tar.gz" directory)
+                            #:current? (lambda ()
+                                         (set! asked (1+ asked))
+                                         #t))))
+        (assert-equal #:expect (vendor-release-binary-path tool)
+          #:got (install-vendor-release tool)
+          #:name "The install answers with the path the record names")
+        (assert-equal #:expect 1
+          #:got asked
+          #:name "And the question it asked is the artefact's own")))
+
     (test "A Digest The Archive Does Not Match Is Refused"
       ;; The field exists so the first release that publishes a digest is
       ;; checked rather than trusted; an archive replaced in transit must not
@@ -185,7 +213,7 @@ echo 'spec-tool 1.2.3'
       (let* ((directory (scratch-directory "digest"))
              (archive (pinned-archive-file directory))
              (tool (release #:url (format #f "file://~a" archive)
-                            #:sha256 (make-string 64 #\0))))
+                            #:digest (make-string 64 #\0))))
         (assert-error (lambda () (install-vendor-release tool))
           #:name "A recorded digest that does not match the archive stops the install")
         (assert-equal #:expect #f

@@ -21,19 +21,18 @@
 ;;                 #:version \"0.1.109\"
 ;;                 #:urls '((\"x86_64\" . \"https://example.org/eca-cli-linux-amd64.tar.gz\"))
 ;;                 #:binary \"eca-cli\"
-;;                 #:destinations '((\"~/.local/bin\" \"eca-cli\")))
+;;                 #:dir \"~/.local/bin\")
 ;; @end example
 ;;
 ;; @heading Deciding when to install
 ;;
-;; A release is current when the binary in its destination reports the pinned
-;; version.  The version is the stamp: nothing beside the binary records it, so
-;; a machine that installed the client by another route - a package, a
-;; colleague's tarball - is correctly left alone, and a machine whose file was
-;; deleted installs again.  A release whose artefact is a source tree rather
-;; than a binary answers no version question, which is why Tela keeps its own
-;; tag stamp for now; that is the shape a stamp field would generalise when a
-;; second tree checkout arrives, and it is not built for one.
+;; A release is current when the question the record carries answers yes.  Most
+;; releases answer by asking the installed program for its version, which is why
+;; that is the default: a client installed another way - a package, a colleague's
+;; tarball - counts as installed, and a file somebody deleted installs again.
+;; An artefact that answers no version question passes @code{#:current?} instead:
+;; Tela stamps the tag it rendered beside its checkout, and that stamp is its
+;; answer.
 ;;
 ;; @heading The alternatives that lost
 ;;
@@ -63,10 +62,11 @@
             vendor-release-version
             vendor-release-urls
             vendor-release-binary
-            vendor-release-destinations
-            vendor-release-kind
-            vendor-release-sha256
+            vendor-release-dir
+            vendor-release-filename
+            vendor-release-digest
             vendor-machine
+            vendor-architecture
             vendor-release-url
             vendor-release-binary-path
             vendor-release-current?
@@ -78,15 +78,16 @@
 ;; --- Declaring a release ---
 
 (define-record-type <vendor-release>
-  (%vendor-release name version urls binary destinations kind sha256)
+  (%vendor-release name version urls binary dir filename digest current-check)
   vendor-release?
   (name vendor-release-name)
   (version vendor-release-version)
   (urls vendor-release-urls)
   (binary vendor-release-binary)
-  (destinations vendor-release-destinations)
-  (kind vendor-release-kind)
-  (sha256 vendor-release-sha256))
+  (dir vendor-release-dir)
+  (filename vendor-release-filename)
+  (digest vendor-release-digest)
+  (current-check %vendor-release-current-check))
 
 (define (url-entry? entry)
   "Return @code{#t} when @var{entry} is an architecture and the URL it takes."
@@ -94,74 +95,70 @@
     (string? (car entry))
     (string? (cdr entry))))
 
-(define (destination? entry)
-  "Return @code{#t} when @var{entry} is a directory and the name used inside it."
-  (and (pair? entry)
-    (string? (car entry))
-    (string? (cadr entry))))
-
 (define* (vendor-release name
-                         #:key version urls binary destinations
-                         (kind 'tar) sha256)
+                         #:key version urls binary
+                         (dir "~/.local/bin") (filename binary)
+                         (digest #f) (current? #f))
   "Declare one program installed from a vendor's own archive.
 
 @var{name} is a symbol naming the program, and the only thing a log line and an
 error message need to say which release they are about.  @var{version} is the
-pin, and the stamp a machine is asked for before anything is downloaded.
-@var{urls} maps an architecture, as @command{uname -m} spells it, to the
+pin.  @var{urls} maps an architecture, as @command{uname -m} spells it, to the
 artefact the vendor publishes for it.  @var{binary} is the program's name inside
-the archive, and @var{destinations} is a list of @code{(DIRECTORY NAME)} pairs
-saying where it lands - the first one is the file a caller runs.  @var{kind} is
-the archive's kind, @code{'tar} or @code{'zip}, and @var{sha256} is the digest
-the archive must have when the vendor publishes one.
+the archive, @var{dir} where it lands and @var{filename} what it is called there.
+@var{digest} is the SHA-256 the archive must have, or @code{#f} when the vendor
+publishes none.
 
-A malformed declaration raises here rather than at install time, when the
-machine is halfway through a download.
+@var{current?} is the question the installer asks before it downloads anything,
+and it is a thunk because the answer depends on the artefact: a binary asked for
+its version - which is what a release with no @var{current?} gets - or a stamp
+written beside a checkout.  A release is built when it is needed rather than when
+the module loads, so a pin a machine overrides is the pin that installs.
+
+A malformed declaration raises here rather than at install time, when the machine
+is halfway through a download.
 
 @example
 (vendor-release 'eca-cli
                 #:version \"0.1.109\"
                 #:urls '((\"x86_64\" . \"https://example.org/eca-cli-linux-amd64.tar.gz\"))
-                #:binary \"eca-cli\"
-                #:destinations '((\"~/.local/bin\" \"eca-cli\")))
+                #:binary \"eca-cli\")
 @result{} #<vendor-release>
 @end example"
+  (unless (and (string? version) (not (string-null? version)))
+    (error "vendor-release: no pinned version:" name))
   (unless (and (list? urls) (not (null? urls)) (every url-entry? urls))
     (error "vendor-release: no per-architecture URL:" name))
-  (unless (and (list? destinations)
-            (not (null? destinations))
-            (every destination? destinations))
-    (error "vendor-release: no destination for the binary:" name))
-  (unless (memq kind '(tar zip))
-    (error "vendor-release: not an archive this installer unpacks:" kind))
-  (%vendor-release name version urls binary destinations kind sha256))
+  (unless (and (string? binary) (string? dir) (string? filename))
+    (error "vendor-release: a release needs a binary and a place for it:" name))
+  (%vendor-release name version urls binary dir filename digest current?))
 
-;; --- Which artefact this machine takes ---
+;; --- Which machine, and which artefact ---
 
-;; The two architectures the desktop runs on, and the spellings a build system
-;; uses for them: the kernel says x86_64 where a release page says amd64, and
-;; both name the same archive.
-(define machine-spellings
-  '(("x86_64" "amd64")
-    ("aarch64" "arm64")))
+;; This machine's architecture, as `uname -m' spells it.  A parameter rather than
+;; a call at use time: a spec asks for the release another architecture would
+;; get, and a render for another machine is a render *of* that machine.
+(define vendor-machine
+  (make-parameter (vector-ref (uname) 4)))
 
-(define (vendor-machine)
-  "Return this machine's architecture as @command{uname -m} spells it.
+(define (vendor-architecture machine)
+  "Return the architecture @var{machine} names, as the one word a record keys it.
+
+The vendors spell the two architectures this desktop runs on both ways -
+@code{x86_64} and @code{amd64}, @code{aarch64} and @code{arm64} - so a record
+keys them one way and a machine is read either way.  A machine neither word names
+travels as its own name, which is what makes the error below say the truth.
 
 @example
-(vendor-machine)
+(vendor-architecture \"amd64\")
 @result{} \"x86_64\"
 @end example"
-  (string-trim-both (or (syscall "uname -m" #:silent? #t) "")))
+  (cond
+    [(member machine '("x86_64" "amd64")) "x86_64"]
+    [(member machine '("aarch64" "arm64")) "aarch64"]
+    [else machine]))
 
-(define (same-machine? declared machine)
-  "Return @code{#t} when @var{declared} and @var{machine} name one architecture."
-  (or (string=? declared machine)
-    (any (lambda (spellings)
-           (and (member declared spellings) (member machine spellings) #t))
-         machine-spellings)))
-
-(define* (vendor-release-url release #:key (machine (vendor-machine)))
+(define* (vendor-release-url release #:optional (machine (vendor-machine)))
   "Return the artefact @var{release} publishes for @var{machine}.
 
 @var{machine} defaults to this machine's architecture.  An architecture the
@@ -170,28 +167,24 @@ reaches @command{curl} as one more argument and is reported as a network
 problem, on the one machine the release does not run on.
 
 @example
-(vendor-release-url release #:machine \"aarch64\")
+(vendor-release-url release \"aarch64\")
 @end example"
-  (let ((entry (find (lambda (url)
-                       (same-machine? (car url) machine))
-                     (vendor-release-urls release))))
-    (unless entry
-      (error "vendor-release-url: no build for machine:" machine
-             (map car (vendor-release-urls release))))
-    (cdr entry)))
+  (let* ((architecture (vendor-architecture machine))
+         (urls (vendor-release-urls release))
+         (url (assoc-ref urls architecture)))
+    (or url
+      (error "vendor-release-url: no artefact for" machine
+             "- the release names" (map car urls)))))
 
 (define (vendor-release-binary-path release)
   "Return the path of the program @var{release} installs.
-
-It is the first destination: a release may place a second name - a link, a
-configuration - but the file a caller runs is the one the record names first.
 
 @example
 (vendor-release-binary-path release)
 @result{} \"~/.local/bin/eca-cli\"
 @end example"
-  (let ((destination (car (vendor-release-destinations release))))
-    (format #f "~a/~a" (car destination) (cadr destination))))
+  (format #f "~a/~a" (vendor-release-dir release)
+          (vendor-release-filename release)))
 
 ;; --- Asking what is on disk ---
 
@@ -210,23 +203,32 @@ caller is asking a question the answer to which is no."
                output)))
          (lambda (key . args) #f)))
 
-(define (vendor-release-current? release)
-  "Return @code{#t} when the installed program already reports the pinned version.
+(define (reports-version? binary version)
+  "Return @code{#t} when @var{binary} reports @var{version} on @command{--version}."
+  (and (file-exists? binary)
+    (let ((reported (program-output (list binary "--version"))))
+      (and reported
+        (not (eq? #f (string-contains reported version)))
+        #t))))
 
-The question is asked of the program rather than of a file this installer wrote,
-so a client installed another way counts as installed, and the answer is the
-only thing that keeps a second run from downloading a release it already has.
+(define (vendor-release-current? release)
+  "Return @code{#t} when this machine already has the pinned release.
+
+The record answers with its own thunk when it carries one, and otherwise with
+the program in its place asked for the pinned version.  Asking the program
+rather than looking for a file this installer wrote is what lets a client
+installed another way count as installed, and a file somebody deleted install
+again.
 
 @example
 (vendor-release-current? release)
 @result{} #f
 @end example"
-  (let ((binary (vendor-release-binary-path release)))
-    (and (file-exists? binary)
-      (let ((reported (program-output (list binary "--version"))))
-        (and reported
-          (not (eq? #f (string-contains reported (vendor-release-version release))))
-          #t)))))
+  (let ((check (%vendor-release-current-check release)))
+    (if check
+      (and (check) #t)
+      (reports-version? (vendor-release-binary-path release)
+                        (vendor-release-version release)))))
 
 ;; --- Installing ---
 
@@ -240,10 +242,13 @@ it stays one argument."
     (unless (and status (zero? status))
       (error "install-vendor-release: command failed:" args))))
 
-(define (archive-digest path)
+(define (file-digest path)
   "Return the SHA-256 digest @command{sha256sum} reports for @var{path}."
-  (let ((output (program-output (list "sha256sum" path))))
-    (and output (car (string-tokenize output)))))
+  (let ((port (open-pipe* OPEN_READ "sha256sum" "--" path)))
+    (let ((line (read-line port)))
+      (close-pipe port)
+      (and (string? line)
+        (car (string-tokenize line))))))
 
 (define (verify-archive release archive)
   "Raise unless @var{archive} has the digest @var{release} records.
@@ -251,79 +256,78 @@ it stays one argument."
 A release with no digest is not checked, which is every release today: neither
 vendor publishes one this tree may fetch.  The check exists so the first that
 does is verified rather than trusted."
-  (let ((expected (vendor-release-sha256 release)))
+  (let ((expected (vendor-release-digest release)))
     (when expected
-      (let ((actual (archive-digest archive)))
-        (unless (and actual (string=? (string-downcase actual)
-                                      (string-downcase expected)))
+      (let ((actual (file-digest archive)))
+        (unless (and actual (string-ci=? actual expected))
           (error "install-vendor-release: digest does not match the archive:"
                  (vendor-release-name release) expected actual))))))
 
 (define (unpack-release release archive work)
-  "Unpack @var{archive} into @var{work}, by the @var{release}'s own kind.
+  "Unpack @var{archive} into @var{work}.
 
 A tar is unpacked with @code{-xf} rather than @code{-xzf}: GNU tar reads the
 compression from the archive's own header, so a vendor that publishes
 @file{.tar.xz} tomorrow needs no change here."
-  (case (vendor-release-kind release)
-    [(tar) (run-vendor-command (list "tar" "-xf" archive "-C" work))]
-    [else (run-vendor-command (list "unzip" "-q" "-o" archive "-d" work))]))
-
-(define (place-binary release work perms)
-  "Copy the program out of @var{work} to every destination @var{release} names.
-
-@var{perms} is passed to @command{install -m} in octal, so a mode written here
-as @code{#o755} reaches it as @code{755} and not as the 493 a decimal spelling
-would mean."
+  (run-vendor-command (list "tar" "-xf" archive "-C" work))
   (let ((binary (format #f "~a/~a" work (vendor-release-binary release))))
-    (for-each (lambda (destination)
-                (ensure-directory-tree! (car destination))
-                (run-vendor-command
-                 (list "install" "-m" (format #f "~o" perms)
-                       binary
-                       (format #f "~a/~a" (car destination) (cadr destination)))))
-              (vendor-release-destinations release))))
+    (unless (file-exists? binary)
+      (error "install-vendor-release: the archive holds no"
+             (vendor-release-binary release)))
+    binary))
 
-(define* (install-vendor-release release #:key (perms 493))
+(define (place-binary release from)
+  "Copy @var{from} into the directory @var{release} names, as @code{#o755}.
+
+The mode is passed to @command{install -m} in octal, so a mode written here as
+@code{#o755} reaches it as @code{755} and not as the 493 a decimal spelling
+would mean."
+  (let ((target (vendor-release-binary-path release)))
+    (ensure-directory-tree! (vendor-release-dir release))
+    (run-vendor-command (list "install" "-m" "755" from target))
+    target))
+
+(define (install-vendor-release release)
   "Install @var{release} at its pinned version, unless it is already there.
 
 The steps are the five the per-tool copies grew one at a time: ask whether the
-installed program already reports the pin, and skip everything when it does;
-otherwise fetch the artefact this machine's architecture takes into a scratch
-directory of its own, verify it when the record carries a digest, unpack it,
-place what is inside where the record says with @var{perms} (default
-@code{#o755}), and remove the scratch directory whether it worked or not.
+machine already has the release, and skip everything when it does; otherwise
+fetch the artefact this machine's architecture takes into a scratch directory of
+its own, verify it when the record carries a digest, unpack it, place the
+program where the record says with mode @code{#o755}, and remove the scratch
+directory whether it worked or not.  The answer is the path placed, so a caller
+that needs the program right after this has it without asking the record again.
 
 @example
 (install-vendor-release (vendor-release ...))
+@result{} \"~/.local/bin/eca-cli\"
 @end example"
   (let ((name (vendor-release-name release))
         (version (vendor-release-version release))
+        (target (vendor-release-binary-path release))
         (work (format #f "~a/heks-vendor-~a-~a"
                       (or (getenv "TMPDIR") "/tmp")
                       (vendor-release-name release)
                       (getpid))))
     (cond
       [(vendor-release-current? release)
-       (log-info s "~a ~a is already installed" name version)]
+       (log-info s "~a ~a is already installed" name version)
+       target]
       [else
         (log-info s "Installing ~a ~a" name version)
         (ensure-directory-tree! work)
         (catch #t
                (lambda ()
-                 (let ((archive (format #f "~a/archive" work)))
+                 (let ((archive (format #f "~a/~a" work "archive")))
                    (run-vendor-command
                     (list "curl" "-fsSL" "-o" archive
                           (vendor-release-url release)))
                    (verify-archive release archive)
-                   (unpack-release release archive work)
-                   (place-binary release work perms)))
+                   (place-binary release
+                                 (unpack-release release archive work))))
                (lambda (key . args)
                  (remove-directory-tree! work)
                  (apply throw key args)))
         (remove-directory-tree! work)
-        (log-success s "Installed ~a ~a" name version)])))
-
-;; The program is installed without its archive: nothing of the release is kept
-;; beside it, because the client keeps its own data under ~/.cache and a second
-;; copy of a 26 MB tarball is a second thing to grow stale.
+        (log-success s "Installed ~a ~a" name version)
+        target])))
