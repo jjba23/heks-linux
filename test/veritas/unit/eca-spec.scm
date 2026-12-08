@@ -98,7 +98,7 @@
         (call-with-output-file client
           (lambda (port) (display "the client" port)))
         (symlink "eca-cli" link)
-        (install-eca-server-release
+        (install-eca-server
          (vendor-release 'eca-server
                          #:version "0.177.1"
                          #:urls (list (cons "x86_64"

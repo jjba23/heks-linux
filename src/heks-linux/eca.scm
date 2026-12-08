@@ -14,29 +14,29 @@
 ;; assistant in the same project, rendered in the terminal instead of in a
 ;; buffer.
 ;;
-;; Two programs have to be on the machine for that, and neither is packaged by
-;; openSUSE or by nixpkgs:
+;; Three things have to be on the machine for that, and none of them is packaged
+;; by openSUSE or by nixpkgs:
 ;;
 ;; - @command{eca} - the *server* the Emacs package starts.  It answers the
 ;;   protocol; the terminal client does not, so the name the editor runs is the
 ;;   server's and nothing else's.  It is the project's own native release, a zip
 ;;   holding one binary, pinned and digest-checked.
-;;
-;; - @file{~/.config/eca/config.json} - the providers and their models,
-;;   rendered here so the terminal and Emacs cannot disagree about them.  The
-;;   DeepSeek account is the personal one and its key is not in this file: the
-;;   file holds the @code{${cmd:...}} that decrypts the key when a request is
-;;   made.  GitHub Copilot needs no entry at all - ECA knows the provider and
-;;   keeps its own login - which is why a machine at work needs no key here.
 ;; - @command{eca-cli} - the terminal client, one self-contained binary from
 ;;   the project's releases, installed at a pinned version into
 ;;   @file{~/.local/bin}.  It downloads and keeps its own ECA server, so the
 ;;   server heks-emacs starts is not a prerequisite for the terminal, and both
 ;;   read the same @file{config.json}.
+;; - @file{~/.config/eca/config.json} - the providers and their models,
+;;   rendered here so the terminal and Emacs cannot disagree about them.  The
+;;   DeepSeek account is the personal one and its key is not in this file: the
+;;   file holds the @code{${cmd:...}} that decrypts the key when a request is
+;;   made.  GitHub Copilot needs no entry at all - ECA knows the provider and
+;;   keeps its own login, which @code{/login} starts inside a chat - so a
+;;   machine with no key file still has an assistant.
 ;;
-;; @code{maak install-eca} renders the config and installs the client; a home
+;; @code{maak install-eca} renders the config and installs both programs; a home
 ;; reconfigure renders the config with the rest of the dotfiles, and leaves the
-;; client alone because installing it downloads 26 MB.
+;; programs alone because installing them downloads 63 MB.
 
 ;;; Code:
 
@@ -62,19 +62,16 @@
             eca-cli-asset-name
             eca-cli-url
             eca-cli-current?
-            eca-cli-binary
             eca-arch
             eca-server-version
             eca-server-asset
             eca-server-digest
             eca-server-filename
             eca-server-release
-            eca-server-binary
             eca-deepseek-key-file
             eca-key-command
             install-eca-config
             install-eca-server
-            install-eca-server-release
             install-eca-cli
             install-eca))
 
@@ -204,6 +201,15 @@ asset name is the only thing about them that depends on the machine.
   "Return the ECA release asset this machine installs."
   (eca-cli-asset (eca-cli-machine)))
 
+(define (eca-release-url repository version asset)
+  "Return the download URL of @var{asset} in @var{repository}'s @var{version}.
+
+Both ECA releases are files on the same project's GitHub releases, one
+repository apart, and the shape of the URL is the same for both."
+  (format #f
+          "https://github.com/editor-code-assistant/~a/releases/download/~a/~a"
+          repository version asset))
+
 (define (eca-cli-urls)
   "Return the archive the client publishes for each architecture.
 
@@ -212,11 +218,9 @@ what the release ships, and the pick between them happens at install time.
 @code{eca-cli-asset} spells the architecture the way the release does."
   (map (lambda (machine)
          (cons machine
-               (string-append
-                "https://github.com/editor-code-assistant/eca-cli/releases/"
-                "download/"
-                (format #f "~a/~a"
-                        (eca-cli-version) (eca-cli-asset machine)))))
+               (eca-release-url "eca-cli"
+                                (eca-cli-version)
+                                (eca-cli-asset machine))))
        '("x86_64" "aarch64")))
 
 (define (eca-cli-release)
@@ -238,10 +242,6 @@ written into the record when the module loaded."
 (eca-cli-url)
 @end example"
   (vendor-release-url (eca-cli-release)))
-
-(define (eca-cli-binary)
-  "Return the path the terminal client is installed at."
-  (vendor-release-binary-path (eca-cli-release)))
 
 ;; --- The server the editor starts ------------------------------------------
 
@@ -291,10 +291,9 @@ reason the field exists."
   "Return the zip the server publishes for each architecture."
   (map (lambda (machine)
          (cons machine
-               (format #f
-                       "https://github.com/editor-code-assistant/eca/releases/download/~a/~a"
-                       (eca-server-version)
-                       (eca-server-asset machine))))
+               (eca-release-url "eca"
+                                (eca-server-version)
+                                (eca-server-asset machine))))
        '("x86_64" "aarch64")))
 
 (define (eca-server-release)
@@ -308,10 +307,6 @@ The destination is read when this is called, so a settings file that moves
                   #:binary (eca-server-filename)
                   #:dir (eca-cli-dir)
                   #:digest (eca-server-digest (eca-cli-machine))))
-
-(define (eca-server-binary)
-  "Return the path the ECA server is installed at."
-  (vendor-release-binary-path (eca-server-release)))
 
 (define (remove-eca-client-link path)
   "Remove the client link the previous task left under the server's name.
@@ -367,30 +362,26 @@ machine pays for is nobody else's business."
       (unless (or (eca-deepseek-key-command)
                   (file-exists? (eca-deepseek-key-file)))
         (log-warning s
-                     "No key at ~a: every chat fails at the key until one is there.  Make it with: gpg --batch --yes -q --trust-model always -e -r <your-gpg-key> -o ~a"
+                     "No key at ~a: a chat on the DeepSeek account fails at the key until one is there.  Make it with: gpg --batch --yes -q --trust-model always -e -r <your-gpg-key> -o ~a - or run /login in a chat for a provider that keeps its own, such as Copilot"
                      (eca-deepseek-key-file)
                      (eca-deepseek-key-file)))
       (log-success s "Installed ECA configuration")]))
 
-(define (install-eca-server-release release)
-  "Install @var{release} as the editor's server, clearing the old link first.
-
-Separated from the pinned release so the migration can be asked of a zip the
-spec builds itself: what is under test is that the link at the destination is
-removed before the server is written, and that the client beside it survives."
-  (remove-eca-client-link (vendor-release-binary-path release))
-  (install-vendor-release release))
-
-(define (install-eca-server)
+(define* (install-eca-server #:optional release)
   "Install the ECA server the editor starts, at the pinned release.
 
 A machine that ran the previous version of this task has @code{eca} as a link to
 @code{eca-cli}; that link is removed first, because the program written at that
 path is now the server and following the link would replace the client.  A
 server already at the pin is left alone, so re-running the task costs no
-download."
+download.
+
+@var{release}, when given, is installed instead of the pin - the spec hands it a
+zip it built itself, so the migration is under test without a network."
   (load-local-overrides '(heks-linux eca) 'eca-settings)
-  (install-eca-server-release (eca-server-release)))
+  (let ((release (or release (eca-server-release))))
+    (remove-eca-client-link (vendor-release-binary-path release))
+    (install-vendor-release release)))
 
 (define (install-eca-cli)
   "Install @command{eca-cli} at the pinned version into @code{eca-cli-dir}.
