@@ -239,6 +239,28 @@ echo 'spec-tool 1.2.3'
                      "spec-tool 1.2.3")
           #:name "And it is the file the vendor published, not one it held")))
 
+    (test "A Zip Is Unpacked With The Unpacker That Reads It"
+      ;; The ECA server is published as a zip, which tar does not read: the
+      ;; unpacker is chosen by the artefact the URL names rather than assumed
+      ;; from the bytes, because a vendor is free to change one without the
+      ;; other.
+      ;; The archive is built with -j, which stores the member under its own
+      ;; name, rather than by changing directory: the suites run as concurrent
+      ;; tasks, and a directory is one value the whole process shares.
+      (let* ((directory (scratch-directory "zip"))
+             (payload (format #f "~a/payload" directory))
+             (archive (format #f "~a/spec-tool-linux.zip" directory))
+             (binary (format #f "~a/spec-tool" payload))
+             (tool (release #:url (format #f "file://~a" archive)
+                            #:current? (lambda () #f))))
+        (ensure-directory-tree! payload)
+        (write-executable binary "#!/bin/sh\necho 'spec-tool 1.2.3'\n")
+        (unless (zero? (system* "zip" "-q" "-j" archive binary))
+          (error "could not build the release zip" archive))
+        (install-vendor-release tool)
+        (assert-true (file-exists? (vendor-release-binary-path tool))
+          #:name "The program inside the zip lands where the record says")))
+
     (test "A Digest The Archive Does Not Match Is Refused"
       ;; The field exists so the first release that publishes a digest is
       ;; checked rather than trusted; an archive replaced in transit must not

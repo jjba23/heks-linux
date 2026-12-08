@@ -54,6 +54,7 @@
   #:use-module (ice-9 textual-ports)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-9)
+  #:use-module (srfi srfi-13)
   #:use-module (scriba scriba)
   #:use-module (scriba auto)
   #:export (vendor-release
@@ -271,13 +272,25 @@ does is verified rather than trusted."
           (error "install-vendor-release: digest does not match the archive:"
                  (vendor-release-name release) expected actual))))))
 
-(define (unpack-release release archive work)
+(define (zip-artefact? url)
+  "Return @code{#t} when the artefact @var{url} names is a zip.
+
+The three shapes the vendors this tree follows publish are a tarball, a zip and
+an AppImage.  A zip is not something @command{tar} reads, so the unpacker is
+chosen by the name of the artefact rather than guessed from the bytes."
+  (string-suffix? ".zip" url))
+
+(define (unpack-release release archive work url)
   "Unpack @var{archive} into @var{work}.
 
 A tar is unpacked with @code{-xf} rather than @code{-xzf}: GNU tar reads the
 compression from the archive's own header, so a vendor that publishes
-@file{.tar.xz} tomorrow needs no change here."
-  (run-vendor-command (list "tar" "-xf" archive "-C" work))
+@file{.tar.xz} tomorrow needs no change here.  The ECA server publishes a zip,
+which @command{unzip} reads and tar does not."
+  (run-vendor-command
+   (if (zip-artefact? url)
+     (list "unzip" "-q" "-o" archive "-d" work)
+     (list "tar" "-xf" archive "-C" work)))
   (let ((binary (format #f "~a/~a" work (vendor-release-binary release))))
     (unless (file-exists? binary)
       (error "install-vendor-release: the archive holds no"
@@ -326,14 +339,14 @@ that needs the program right after this has it without asking the record again.
         (ensure-directory-tree! work)
         (catch #t
                (lambda ()
-                 (let ((archive (format #f "~a/~a" work "archive")))
+                 (let ((archive (format #f "~a/~a" work "archive"))
+                       (url (vendor-release-url release)))
                    (run-vendor-command
-                    (list "curl" "-fsSL" "-o" archive
-                          (vendor-release-url release)))
+                    (list "curl" "-fsSL" "-o" archive url))
                    (verify-archive release archive)
                    (place-binary release
                                  (if (vendor-release-archive? release)
-                                   (unpack-release release archive work)
+                                   (unpack-release release archive work url)
                                    archive))))
                (lambda (key . args)
                  (remove-directory-tree! work)
