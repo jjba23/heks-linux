@@ -22,6 +22,7 @@
   #:use-module (veritas veritas)
   #:use-module (heks-linux vendor)
   #:use-module (heks-linux prelude)
+  #:use-module (ice-9 popen)
   #:use-module (ice-9 textual-ports)
   #:use-module (srfi srfi-13)
   #:export (spec))
@@ -57,17 +58,28 @@ other."
   "Return @code{#t} when @var{fragment} is in @var{text}."
   (and (string-contains text fragment) #t))
 
+(define (digest-of path)
+  "Return the SHA-256 @var{path} has, as @command{sha256sum} prints it.
+
+Computed here rather than through the module's own reader, so a case that
+installs a matching digest is not the module agreeing with itself."
+  (let* ((port (open-pipe* OPEN_READ "sha256sum" "--" path))
+         (line (get-line port)))
+    (close-pipe port)
+    (car (string-tokenize line))))
+
 ;; --- The release every case declares -------------------------------------
 
-(define* (release #:key (url #f) (digest #f) current?)
+(define* (release #:key (url #f) (digest #f) (archive? #t) current?)
   "Return a vendor release of the tool the cases install.
 
 @var{url} overrides the archive a fresh machine fetches, so a case can point the
 installer at one that is not there; @var{digest} is the one the record carries,
 and a case that hands it a wrong one asks whether the archive was checked.
-@var{current?}, when given, is the record's own answer to \"is it installed\",
-which is how an artefact that answers no version question - Tela's checkout -
-is declared."
+@var{archive?} says whether the artefact has to be unpacked, which is the one
+thing an AppImage changes.  @var{current?}, when given, is the record's own
+answer to \"is it installed\", which is how an artefact that answers no version
+question - Tela's checkout, or an Electron AppImage - is declared."
   (let* ((directory (scratch-directory "release"))
          (bin (format #f "~a/bin" directory)))
     (vendor-release 'spec-tool
@@ -80,6 +92,7 @@ is declared."
                     #:binary "spec-tool"
                     #:dir bin
                     #:digest digest
+                    #:archive? archive?
                     #:current? current?)))
 
 (define (pinned-archive-file directory)
@@ -206,19 +219,57 @@ echo 'spec-tool 1.2.3'
           #:got asked
           #:name "And the question it asked is the artefact's own")))
 
+    (test "An Artefact That Is The Program Lands Without Unpacking"
+      ;; An AppImage is one file that is already the program: untarring it is
+      ;; the step that would fail, and placing it is the whole install.  Unsloth
+      ;; Desktop is the release this case exists for.
+      (let* ((directory (scratch-directory "artefact"))
+             (artefact (format #f "~a/spec-tool-linux.AppImage" directory))
+             (tool (release #:url (format #f "file://~a" artefact)
+                            #:archive? #f
+                            #:current? (lambda () #f))))
+        (write-executable artefact "#!/bin/sh\necho 'spec-tool 1.2.3'\n")
+        (install-vendor-release tool)
+        (assert-equal #:expect '(#t 493)
+          #:got (list (file-exists? (vendor-release-binary-path tool))
+                      (file-mode (vendor-release-binary-path tool)))
+          #:name "The artefact itself is placed, and executable")
+        (assert-true
+          (contains? (read-file (vendor-release-binary-path tool))
+                     "spec-tool 1.2.3")
+          #:name "And it is the file the vendor published, not one it held")))
+
     (test "A Digest The Archive Does Not Match Is Refused"
       ;; The field exists so the first release that publishes a digest is
       ;; checked rather than trusted; an archive replaced in transit must not
-      ;; land in ~/.local/bin.
+      ;; land in ~/.local/bin.  What the refusal *says* is asserted, not just
+      ;; that something was raised: a check that cannot read the digest at all
+      ;; also raises, and would pass an assertion that only asked for an error.
       (let* ((directory (scratch-directory "digest"))
              (archive (pinned-archive-file directory))
              (tool (release #:url (format #f "file://~a" archive)
-                            #:digest (make-string 64 #\0))))
-        (assert-error (lambda () (install-vendor-release tool))
+                            #:digest (make-string 64 #\0)))
+             (refusal (catch #t
+                        (lambda () (install-vendor-release tool) #f)
+                        (lambda (key . args)
+                          (call-with-output-string
+                           (lambda (port) (format port "~s" (cons key args))))))))
+        (assert-true (and refusal (contains? refusal "digest does not match"))
           #:name "A recorded digest that does not match the archive stops the install")
         (assert-equal #:expect #f
           #:got (file-exists? (vendor-release-binary-path tool))
-          #:name "And nothing is placed on the way to refusing")))))
+          #:name "And nothing is placed on the way to refusing")))
+
+    (test "A Digest The Archive Matches Is Accepted"
+      ;; The other half of the check: a record that names the digest its
+      ;; artefact has installs, so the guard cannot become a wall.
+      (let* ((directory (scratch-directory "digest-matches"))
+             (archive (pinned-archive-file directory))
+             (tool (release #:url (format #f "file://~a" archive)
+                            #:digest (digest-of archive))))
+        (install-vendor-release tool)
+        (assert-true (file-exists? (vendor-release-binary-path tool))
+          #:name "An archive whose digest the record names is installed")))))
 
 (define (spec)
   (veritas-run vendor-suite))

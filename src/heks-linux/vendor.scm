@@ -65,6 +65,7 @@
             vendor-release-dir
             vendor-release-filename
             vendor-release-digest
+            vendor-release-archive?
             vendor-machine
             vendor-architecture
             vendor-release-url
@@ -78,7 +79,8 @@
 ;; --- Declaring a release ---
 
 (define-record-type <vendor-release>
-  (%vendor-release name version urls binary dir filename digest current-check)
+  (%vendor-release name version urls binary dir filename digest archive?
+                   current-check)
   vendor-release?
   (name vendor-release-name)
   (version vendor-release-version)
@@ -87,6 +89,9 @@
   (dir vendor-release-dir)
   (filename vendor-release-filename)
   (digest vendor-release-digest)
+  ;; Whether what the vendor publishes holds the program (a tarball, unpacked
+  ;; into a scratch directory) or is the program (an AppImage, copied whole).
+  (archive? vendor-release-archive?)
   (current-check %vendor-release-current-check))
 
 (define (url-entry? entry)
@@ -98,7 +103,7 @@
 (define* (vendor-release name
                          #:key version urls binary
                          (dir "~/.local/bin") (filename binary)
-                         (digest #f) (current? #f))
+                         (digest #f) (archive? #t) (current? #f))
   "Declare one program installed from a vendor's own archive.
 
 @var{name} is a symbol naming the program, and the only thing a log line and an
@@ -107,7 +112,9 @@ pin.  @var{urls} maps an architecture, as @command{uname -m} spells it, to the
 artefact the vendor publishes for it.  @var{binary} is the program's name inside
 the archive, @var{dir} where it lands and @var{filename} what it is called there.
 @var{digest} is the SHA-256 the archive must have, or @code{#f} when the vendor
-publishes none.
+publishes none.  @var{archive?} says whether the artefact has to be unpacked to
+find @var{binary}: a tarball does, an AppImage does not - it is the program, so
+it is placed as it was downloaded.
 
 @var{current?} is the question the installer asks before it downloads anything,
 and it is a thunk because the answer depends on the artefact: a binary asked for
@@ -131,7 +138,8 @@ is halfway through a download.
     (error "vendor-release: no per-architecture URL:" name))
   (unless (and (string? binary) (string? dir) (string? filename))
     (error "vendor-release: a release needs a binary and a place for it:" name))
-  (%vendor-release name version urls binary dir filename digest current?))
+  (%vendor-release name version urls binary dir filename digest archive?
+                   current?))
 
 ;; --- Which machine, and which artefact ---
 
@@ -245,7 +253,7 @@ it stays one argument."
 (define (file-digest path)
   "Return the SHA-256 digest @command{sha256sum} reports for @var{path}."
   (let ((port (open-pipe* OPEN_READ "sha256sum" "--" path)))
-    (let ((line (read-line port)))
+    (let ((line (get-line port)))
       (close-pipe port)
       (and (string? line)
         (car (string-tokenize line))))))
@@ -324,7 +332,9 @@ that needs the program right after this has it without asking the record again.
                           (vendor-release-url release)))
                    (verify-archive release archive)
                    (place-binary release
-                                 (unpack-release release archive work))))
+                                 (if (vendor-release-archive? release)
+                                   (unpack-release release archive work)
+                                   archive))))
                (lambda (key . args)
                  (remove-directory-tree! work)
                  (apply throw key args)))
