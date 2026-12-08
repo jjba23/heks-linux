@@ -110,7 +110,7 @@ deleting it makes the next install fetch the artefact again, and nothing else
 reads it."
   (format #f "~a/unsloth-desktop.version"
           (or (getenv "XDG_STATE_HOME")
-              (format #f "~a/.local/state" (unsloth-home)))))
+            (format #f "~a/.local/state" (unsloth-home)))))
 
 (define (unsloth-desktop-release)
   "Return the vendor record of the pinned Unsloth Desktop release.
@@ -151,8 +151,8 @@ itself is not an option - see the commentary above."
   (let ((stamp (unsloth-desktop-stamp)))
     (ensure-directory-tree! (dirname stamp))
     (call-with-output-file stamp
-      (lambda (port)
-        (display (unsloth-desktop-version) port)))))
+                           (lambda (port)
+                             (display (unsloth-desktop-version) port)))))
 
 ;; --- The entry the launcher reads ----------------------------------------
 
@@ -164,7 +164,7 @@ Asked of the environment rather than assumed: a session that moved
 and an entry written to the directory nobody scans is an icon that never
 appears."
   (or (getenv "XDG_DATA_HOME")
-      (format #f "~a/.local/share" (unsloth-home))))
+    (format #f "~a/.local/share" (unsloth-home))))
 
 (define unsloth-desktop-entry-filename
   (make-parameter "unsloth-desktop.desktop"))

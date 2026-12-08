@@ -272,10 +272,10 @@ echo 'spec-tool 1.2.3'
              (tool (release #:url (format #f "file://~a" archive)
                             #:digest (make-string 64 #\0)))
              (refusal (catch #t
-                        (lambda () (install-vendor-release tool) #f)
-                        (lambda (key . args)
-                          (call-with-output-string
-                           (lambda (port) (format port "~s" (cons key args))))))))
+                             (lambda () (install-vendor-release tool) #f)
+                             (lambda (key . args)
+                               (call-with-output-string
+                                 (lambda (port) (format port "~s" (cons key args))))))))
         (assert-true (and refusal (contains? refusal "digest does not match"))
           #:name "A recorded digest that does not match the archive stops the install")
         (assert-equal #:expect #f

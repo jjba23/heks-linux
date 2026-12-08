@@ -128,7 +128,7 @@
 @result{} \"${cmd:gpg --batch -q -d /home/me/.config/heks/deepseek.key.gpg}\"
 @end example"
   (or (eca-deepseek-key-command)
-      (format #f "${cmd:gpg --batch -q -d ~a}" (eca-deepseek-key-file))))
+    (format #f "${cmd:gpg --batch -q -d ~a}" (eca-deepseek-key-file))))
 
 ;; The models this account offers, in the order ECA lists them.  `deepseek-flash'
 ;; is the general model and `deepseek-v4-pro' the stronger one; heks-emacs names
@@ -285,7 +285,7 @@ release would still be installed, just without the check that is the whole
 reason the field exists."
   (let ((entry (assoc (eca-arch machine) (eca-server-digests))))
     (or (and entry (cdr entry))
-        (error "eca-server-digest: no published digest for:" machine))))
+      (error "eca-server-digest: no published digest for:" machine))))
 
 (define (eca-server-urls)
   "Return the zip the server publishes for each architecture."
@@ -317,8 +317,8 @@ that path would follow the link and replace the *client* with another program,
 so the link goes first - and only the link: a machine that already has a real
 server under that name keeps it."
   (let ((type (catch 'system-error
-                (lambda () (stat:type (lstat path)))
-                (lambda _ #f))))
+                     (lambda () (stat:type (lstat path)))
+                     (lambda _ #f))))
     (when (eq? type 'symlink)
       (delete-file path)
       (log-info s "Removed the old client link at ~a" path))
@@ -360,7 +360,7 @@ machine pays for is nobody else's business."
       ;; arrives as a chat that answers nothing, long after the install printed
       ;; success.  The command is printed here so the fix is one paste away.
       (unless (or (eca-deepseek-key-command)
-                  (file-exists? (eca-deepseek-key-file)))
+                (file-exists? (eca-deepseek-key-file)))
         (log-warning s
                      "No key at ~a: a chat on the DeepSeek account fails at the key until one is there.  Make it with: gpg --batch --yes -q --trust-model always -e -r <your-gpg-key> -o ~a - or run /login in a chat for a provider that keeps its own, such as Copilot"
                      (eca-deepseek-key-file)

@@ -69,13 +69,13 @@
           #:got (vendor-release-filename release)
           #:name "The server lands under the name the editor runs")
         (assert-true (not (eq? #f (string-contains (vendor-release-url release)
-                                                  ".zip")))
+                                                   ".zip")))
           #:name "Its artefact is the zip the project publishes")
         (assert-equal #:expect 64
           #:got (string-length (vendor-release-digest release))
           #:name "And the record carries the digest the release publishes")
         (assert-true (not (eq? #f (string-contains (vendor-release-url release)
-                                                  (eca-server-version))))
+                                                   (eca-server-version))))
           #:name "The URL carries the pinned version")))
 
     (test "The Migration Clears The Client Link Before The Server Lands"
@@ -90,13 +90,13 @@
              (link (format #f "~a/eca" root)))
         (ensure-directory-tree! payload)
         (call-with-output-file (format #f "~a/eca" payload)
-          (lambda (port) (display "#!/bin/sh\necho 'eca 0.177.1'\n" port)))
+                               (lambda (port) (display "#!/bin/sh\necho 'eca 0.177.1'\n" port)))
         (chmod (format #f "~a/eca" payload) #o755)
         (unless (zero? (system* "zip" "-q" "-j" archive
                                 (format #f "~a/eca" payload)))
           (error "could not build the server zip" archive))
         (call-with-output-file client
-          (lambda (port) (display "the client" port)))
+                               (lambda (port) (display "the client" port)))
         (symlink "eca-cli" link)
         (install-eca-server
          (vendor-release 'eca-server
@@ -118,11 +118,11 @@
       ;; other; a machine that reads the key another way names its own command
       ;; and no file is looked for.
       (assert-true (not (eq? #f (string-contains (eca-key-command)
-                                                (eca-deepseek-key-file))))
+                                                 (eca-deepseek-key-file))))
         #:name "The default command decrypts the file the module names")
       (parameterize ((eca-deepseek-key-file "/tmp/spec-key.gpg"))
         (assert-true (not (eq? #f (string-contains (eca-key-command)
-                                                  "/tmp/spec-key.gpg")))
+                                                   "/tmp/spec-key.gpg")))
           #:name "Moving the file moves the command"))
       (parameterize ((eca-deepseek-key-command "${cmd:pass show eca}"))
         (assert-equal #:expect "${cmd:pass show eca}"

@@ -121,7 +121,7 @@ directory would write one machine's stamp over the other's."
                 #:name "An artefact with no stamp is not current")
               (ensure-directory-tree! state)
               (call-with-output-file stamp
-                (lambda (port) (display (unsloth-desktop-version) port)))
+                                     (lambda (port) (display (unsloth-desktop-version) port)))
               (assert-equal #:expect #t #:got (unsloth-desktop-current?)
                 #:name "The artefact and the stamp of the same release is current")
               (delete-file binary)
