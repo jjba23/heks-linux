@@ -2598,6 +2598,18 @@ if [ -x \"$target/etc/sv/NetworkManager/run\" ]; then
 else
     log 'the payload carries no NetworkManager service: the new system has no network manager'
 fi
+# Bluetooth is the same shape and a lower stake.  The link is made here for the
+# same reason - whatever the payload did - and a machine without it is not a
+# machine with a stopped service: `bluetoothctl' waits for a daemon nobody
+# started, so the reading never arrives and the process it waits in has to be
+# killed.  Said and not fatal: a desktop without Bluetooth is still a desktop.
+if [ -x \"$target/etc/sv/bluetoothd/run\" ]; then
+    install -d \"$target/etc/runit/runsvdir/default\"
+    ln -sfn /etc/sv/bluetoothd \"$target/etc/runit/runsvdir/default/\"
+    log 'bluetoothd starts at boot'
+else
+    log 'the payload carries no bluetoothd service: the new system has no Bluetooth daemon'
+fi
 if [ \"$mode\" = uefi ]; then
     # Two loaders, because a virtual machine's firmware is the least reliable
     # thing in this install: an entry it cannot write, or one left behind by the

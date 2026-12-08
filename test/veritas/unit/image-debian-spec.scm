@@ -140,6 +140,24 @@
           #:name "Asked of the binary the recipe installed, not of a PATH")
         (assert-true (not (contains? hook "command -v emacs"))
           #:name "Which is what a chroot's PATH could not answer")))
+    (test "The Daemon A Package Ships Is Enabled, Not Only Installed"
+      ;; bluez carries bluetooth.service, and a live-build rootfs is the
+      ;; installed system: a unit no hook enabled is a machine with the package,
+      ;; the hardware and no `org.bluez' behind the name.  That reads as a bar
+      ;; that says the machine has no Bluetooth, not as a service that is
+      ;; stopped, which is why it is a case and not a footnote.
+      (let ((hook (described "config/hooks/normal/0100-heks-services.hook.chroot")))
+        (assert-true (contains? hook "bluetooth.service")
+          #:name "The hook enables the Bluetooth daemon")
+        (assert-true (contains? hook "systemctl enable")
+          #:name "Through systemd's own enable, so aliases and wants are its business")
+        (assert-true (contains? hook "is-enabled")
+          #:name "And asks whether it took, rather than assuming")
+        (assert-true (contains? (described (debian-package-list-filename))
+                                "bluez")
+          #:name "With the package that ships the unit on the medium")
+        (assert-true (string-prefix? "#!" hook)
+          #:name "Written as a program, which is what live-build runs")))
     (test "The Setup Command Is On The Medium"
       ;; heks-setup is how a machine that came from this medium gets its desktop:
       ;; the stores are not in the image, and this script installs them.

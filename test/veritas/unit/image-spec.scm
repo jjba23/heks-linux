@@ -2544,6 +2544,27 @@ package that reads it, and the service that applies it at boot."
                                   "ln -sfn /etc/sv/nftables /etc/runit/runsvdir/default/")
             #:name "Enabled the way Void enables a service"))))
 
+(define (bluetooth-cases)
+  "Return the cases for the Bluetooth daemon.
+
+@code{bluez} is a package on both targets and a package is not a daemon: on Void
+nothing starts @command{bluetoothd} until its service is linked, and with no
+daemon @command{bluetoothctl show} waits instead of failing.  That is not a
+stopped service a person sees - it is a bar whose Bluetooth reading is a command
+that has to be killed, and a tile that says the machine has no Bluetooth.  So the
+case is the link, and the package that makes the link necessary."
+  (list (assert-true (not (eq? #f (member "bluez" (image-packages))))
+          #:name "The package that ships the daemon is in the image")
+        (assert-true (not (eq? #f (member "bluetoothd" image-services)))
+          #:name "And the installed system is told to start it")
+        (assert-true (contains? (image-config-script)
+                                "ln -sfn /etc/sv/bluetoothd /etc/runit/runsvdir/default/")
+          #:name "Enabled the way Void enables a service")
+        ;; The medium starts it too: a keyboard paired while the installer runs
+        ;; is a keyboard that works while the installer runs.
+        (assert-true (not (eq? #f (member "bluetoothd" (image-live-services))))
+          #:name "The medium starts it as well")))
+
 (define image-suite
   (suite "Void Image Suite"
     (test "The Package List Is A Session" (package-cases))
@@ -2581,6 +2602,7 @@ package that reads it, and the service that applies it at boot."
     (test "The Installed System Snapshots Itself" (snapshot-cases))
     (test "The Machine Is Not A Soft Target" (hardening-cases))
     (test "What It Was Not Asked For Does Not Get In" (firewall-cases))
+    (test "Bluetooth Is A Daemon, Not Only A Package" (bluetooth-cases))
     (test "The Boot Menu Is The Palette, On Both Systems" (boot-menu-cases))
     (test "The Artefacts Are Named After The Tag" (version-cases))
     (test "It Builds The Collection's Void Packages" (packaging-cases))

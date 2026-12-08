@@ -114,7 +114,7 @@ it and ~sha256sum -c~ reads it.
 |--------------------------+-----------------------------------------------------------------------+
 | 1. render                | the description into ~dist/image-debian~: ~auto/config~, the package list, the payload, the two build scripts |
 | 2. bootstrap             | ~lb config~ then ~debootstrap~ - the suite, from the mirror, into ~chroot/~ |
-| 3. chroot                | Debian's packages into ~chroot/~, then ~config/hooks/normal/0500-heks-emacs.hook.chroot~: **GNU Emacs from master**, about an hour |
+| 3. chroot                | Debian's packages into ~chroot/~, then ~config/hooks/normal/0100-heks-services.hook.chroot~: the daemons a package installs but does not start.  Then ~0500-heks-emacs.hook.chroot~: **GNU Emacs from master**, about an hour |
 | 4. binary                | the live system, the kernel and initramfs, the squashfs, GRUB and the installer medium |
 | 5. artefact              | ~xorriso~ writes the ISO, ~build-iso.sh~ names it after this tree and writes its SHA-256 |
 
@@ -220,6 +220,14 @@ that surprises people:
   creates, where Void's is ~_greeter~; and the session behind the prompt is
   LabWC, because Niri is not a package this medium could carry.  Niri is in the
   list all the same, greyed out by the prompt until a machine builds it.
+- A second live-build hook enables the daemons a package ships but does not
+  start: ~0100-heks-services.hook.chroot~ runs ~systemctl enable~ on each name
+  in ~debian-enabled-services~ and asks ~is-enabled~ whether it took.  Bluetooth
+  is the reason it exists - ~bluez~ installs ~bluetooth.service~ and a medium
+  where nothing enabled it has the package, the hardware and no ~org.bluez~
+  behind the name, so ~bluetoothctl~ waits for a daemon that is not coming
+  instead of failing, and a bar that shells out to it reads as a machine with no
+  Bluetooth.  A name in that list with no unit on the medium stops the build.
 - GNU Emacs from master, built in the chroot by a live-build hook that runs the
   same script the Void medium runs - so neither medium carries the release Debian
   packaged, and a machine installed from this one has native compilation,

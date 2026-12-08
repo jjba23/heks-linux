@@ -437,6 +437,20 @@ Check: ~systemctl is-enabled greetd~ says ~enabled~, ~grep Exec
 /usr/share/wayland-sessions/heks-niri.desktop~ prints ~Exec=niri~, and
 ~grep user /etc/greetd/config.toml~ says =_greetd=.
 
+Bluetooth is the other daemon a package does not necessarily start for you.
+=bluez= carries =bluetooth.service=, and whether Debian's own preset enabled it
+is not a thing to assume: a machine with the package and no enabled unit has
+=org.bluez= on the bus as =(activatable)= and nothing behind it, and every
+=bluetoothctl= invocation then waits for a daemon that is not coming - which
+reads as a broken bar rather than a stopped service.  The command is a no-op on
+a machine that already had it enabled:
+
+#+begin_src shell
+  sudo systemctl enable --now bluetooth.service
+  systemctl is-enabled bluetooth.service      # enabled
+  bluetoothctl show | head -3                 # the adapter, and its address
+#+end_src
+
 * 12. The four things that make a session a desktop
 
 ** The fonts

@@ -601,6 +601,48 @@ exec /usr/local/lib/heks-linux/~a \"$@\"
 ;; The description
 ;; ===========================================
 
+;; The daemons a package installs but does not start.
+;;
+;; Debian's `bluez' carries `bluetooth.service' and a preset of its own, and a
+;; medium whose enable never ran has the package, the hardware and no daemon -
+;; which does not look like a stopped service from the desktop.  `bluetoothctl'
+;; blocks waiting for `org.bluez' instead of failing, so a bar that asks it for a
+;; reading gets a command that has to be killed and a Bluetooth it reports as
+;; absent.  Enabling it is one line and the failure is silent, which is the whole
+;; reason it is written down here rather than assumed.
+(define debian-enabled-services
+  '("bluetooth.service"))
+
+(define (debian-services-hook)
+  "Return the live-build hook that enables @code{debian-enabled-services}.
+
+live-build runs a file in @file{config/hooks/normal} inside the chroot once the
+packages it names are installed, which is the first moment a unit exists to be
+enabled - and a live-build rootfs is the installed system, so a unit enabled
+here is a unit that starts on the medium.
+
+A name in that list and a missing unit is a build that stops here.  The
+alternative is a medium that boots with the package installed and the daemon
+absent, which is the state this hook exists to end: the failure is invisible
+until somebody wonders why the bar's Bluetooth tile is wrong."
+  (format #f "#!/bin/sh
+# ====== Heks-Linux: the Debian medium's services ======
+#
+# auto-generated file, DO NOT EDIT!  Edit (heks-linux image debian) instead.
+#
+# A package installs a unit; starting it is a second step.  `systemctl enable'
+# is the second step, and it works offline in a chroot because it writes a
+# symlink rather than talking to a manager.
+
+set -eu
+
+for unit in ~a; do
+    systemctl enable \"$unit\"
+    systemctl is-enabled \"$unit\"
+done
+"
+          (string-join debian-enabled-services " ")))
+
 (define (debian-emacs-hook)
   "Return the live-build hook that builds the editor this medium carries.
 
@@ -696,6 +738,8 @@ live root - and the script that builds it.
                        (emacs-build-script-filename))
                (emacs-build-script #:keep-source? #f #:target 'debian
                                    #:keep (debian-medium-packages)))
+         (cons "config/hooks/normal/0100-heks-services.hook.chroot"
+               (debian-services-hook))
          (cons "config/hooks/normal/0500-heks-emacs.hook.chroot"
                (debian-emacs-hook))
          (cons (debian-build-filename) (debian-build-script))

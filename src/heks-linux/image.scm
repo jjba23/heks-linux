@@ -1154,7 +1154,18 @@ trap 'die \"line $LINENO: $BASH_COMMAND\"' ERR
 ;; nothing anybody said about it was kept.  See (heks-linux logging).
 (define image-services
   (append '("dbus" "elogind" "polkitd" "rtkit" "NetworkManager" "chronyd"
-            "nftables" "heks-snapshot" "plymouth-quit" "greetd")
+            "nftables"
+            ;; Bluetooth.  `bluez' is on the command line list and a package is
+            ;; not a daemon: Void ships the service as `bluetoothd' and links
+            ;; nothing into the runsvdir, so a machine with the package and no
+            ;; link has no `org.bluez' behind the name.  What that looks like
+            ;; from the desktop is not an error - `bluetoothctl show' blocks
+            ;; waiting for a daemon that was never started - so the bar's
+            ;; reading is a command that has to be killed and a Bluetooth that
+            ;; is reported absent.  The service checks dbus before it execs and
+            ;; runsv restarts it until dbus answers, so the link is all it wants.
+            "bluetoothd"
+            "heks-snapshot" "plymouth-quit" "greetd")
           logging-services))
 
 ;; What the medium does not start of those.  The medium exists to install, so it
