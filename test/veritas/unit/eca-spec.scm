@@ -20,6 +20,7 @@
   #:use-module (heks-linux eca)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux vendor)
+  #:use-module (ice-9 textual-ports)
   #:use-module (srfi srfi-1)
   #:export (spec))
 
@@ -77,27 +78,65 @@
                                                   (eca-server-version))))
           #:name "The URL carries the pinned version")))
 
-    (test "The Migration Removes The Client Link And Leaves A Server Alone"
+    (test "The Migration Clears The Client Link Before The Server Lands"
       ;; `eca' used to be a symlink to the terminal client.  Writing the server
       ;; through that link would replace the client with a different program, so
-      ;; the link goes first - and only the link: a machine that already has a
-      ;; real server under that name keeps it.
-      (let* ((root (format #f "/tmp/heks-eca-spec-~a-link" (getpid)))
+      ;; the install clears it first - and the client the link pointed at is the
+      ;; thing that must still be there afterwards.
+      (let* ((root (format #f "/tmp/heks-eca-spec-~a-server" (getpid)))
+             (payload (format #f "~a/payload" root))
+             (archive (format #f "~a/eca.zip" root))
+             (client (format #f "~a/eca-cli" root))
              (link (format #f "~a/eca" root)))
-        (ensure-directory-tree! root)
-        (call-with-output-file (format #f "~a/eca-cli" root)
-          (lambda (port) (display "")))
+        (ensure-directory-tree! payload)
+        (call-with-output-file (format #f "~a/eca" payload)
+          (lambda (port) (display "#!/bin/sh\necho 'eca 0.177.1'\n" port)))
+        (chmod (format #f "~a/eca" payload) #o755)
+        (unless (zero? (system* "zip" "-q" "-j" archive
+                                (format #f "~a/eca" payload)))
+          (error "could not build the server zip" archive))
+        (call-with-output-file client
+          (lambda (port) (display "the client" port)))
         (symlink "eca-cli" link)
-        (remove-eca-client-link link)
-        (assert-equal #:expect #f
-          #:got (file-exists? link)
-          #:name "The old client link is removed before the server is written")
-        (call-with-output-file link
-          (lambda (port) (display "#!/bin/sh\necho 'eca 0.177.1'\n")))
-        (chmod link #o755)
-        (remove-eca-client-link link)
-        (assert-true (file-exists? link)
-          #:name "A server already under that name is kept")))
+        (install-eca-server-release
+         (vendor-release 'eca-server
+                         #:version "0.177.1"
+                         #:urls (list (cons "x86_64"
+                                            (format #f "file://~a" archive)))
+                         #:binary "eca"
+                         #:dir root
+                         #:current? (lambda () #f)))
+        (assert-equal #:expect 'regular
+          #:got (stat:type (lstat link))
+          #:name "A server file stands where the client link used to be")
+        (assert-equal #:expect "the client"
+          #:got (call-with-input-file client get-string-all)
+          #:name "And the client the link pointed at is untouched")))
+
+    (test "The Key Is Read From The File The Module Names"
+      ;; The default command is built from the file, so moving one moves the
+      ;; other; a machine that reads the key another way names its own command
+      ;; and no file is looked for.
+      (assert-true (not (eq? #f (string-contains (eca-key-command)
+                                                (eca-deepseek-key-file))))
+        #:name "The default command decrypts the file the module names")
+      (parameterize ((eca-deepseek-key-file "/tmp/spec-key.gpg"))
+        (assert-true (not (eq? #f (string-contains (eca-key-command)
+                                                  "/tmp/spec-key.gpg")))
+          #:name "Moving the file moves the command"))
+      (parameterize ((eca-deepseek-key-command "${cmd:pass show eca}"))
+        (assert-equal #:expect "${cmd:pass show eca}"
+          #:got (eca-key-command)
+          #:name "A machine with its own command keeps it")))
+
+    (test "An Architecture The Release Publishes No Digest For Is Refused"
+      ;; The digest is the reason the field exists; a table with a hole in it
+      ;; must not turn into an install nobody checks.
+      (assert-equal #:expect 64
+        #:got (string-length (eca-server-digest "x86_64"))
+        #:name "The published digest is loaded for this machine")
+      (assert-error (lambda () (eca-server-digest "riscv64"))
+        #:name "An architecture with no published digest is an error"))
 
     (test "The Release URL Names The Pinned Version"
       (assert-true (not (eq? #f (string-contains (eca-cli-url)

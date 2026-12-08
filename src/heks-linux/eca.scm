@@ -63,16 +63,18 @@
             eca-cli-url
             eca-cli-current?
             eca-cli-binary
+            eca-arch
             eca-server-version
-            eca-server-arch
             eca-server-asset
             eca-server-digest
             eca-server-filename
             eca-server-release
             eca-server-binary
-            remove-eca-client-link
+            eca-deepseek-key-file
+            eca-key-command
             install-eca-config
             install-eca-server
+            install-eca-server-release
             install-eca-cli
             install-eca))
 
@@ -102,12 +104,34 @@
 (define eca-deepseek-api-url
   (make-parameter "https://api.deepseek.com"))
 
-;; The key is decrypted per request, the same file heks-emacs reads.  ECA
-;; resolves `${cmd:...}' itself, so nothing here holds a secret and a
-;; reconfigure never asks for a passphrase.
+;; The file the key is kept in, encrypted to this account's own GPG key.  It is
+;; a parameter so a settings file can point at another, and the installer reads
+;; it to say whether the machine has one at all - a fresh install does not, and
+;; a chat then fails at the key with nothing said at install time.
+(define (eca-home)
+  "Return the home directory the configuration and the key live under."
+  (or (getenv "HOME") "/tmp"))
+
+(define eca-deepseek-key-file
+  (make-parameter (format #f "~a/.config/heks/deepseek.key.gpg" (eca-home))))
+
+;; The command is decrypted per request, the same file heks-emacs reads.  ECA
+;; resolves `${cmd:...}' itself, so nothing here holds a secret and a reconfigure
+;; never asks for a passphrase.  The default is #f - "the command for the file
+;; above" - so a settings file that moves the file does not also have to spell
+;; the command, and one that uses `pass' or a hardware token says so here.
 (define eca-deepseek-key-command
-  (make-parameter
-   "${cmd:gpg --batch -q -d $HOME/.config/heks/deepseek.key.gpg}"))
+  (make-parameter #f))
+
+(define (eca-key-command)
+  "Return the command ECA runs to read the API key when a request is made.
+
+@example
+(eca-key-command)
+@result{} \"${cmd:gpg --batch -q -d /home/me/.config/heks/deepseek.key.gpg}\"
+@end example"
+  (or (eca-deepseek-key-command)
+      (format #f "${cmd:gpg --batch -q -d ~a}" (eca-deepseek-key-file))))
 
 ;; The models this account offers, in the order ECA lists them.  `deepseek-flash'
 ;; is the general model and `deepseek-v4-pro' the stronger one; heks-emacs names
@@ -130,7 +154,7 @@ expects for a model that takes its defaults.
               (list (cons "deepseek"
                           (list (cons "api" "openai-chat")
                                 (cons "url" (eca-deepseek-api-url))
-                                (cons "key" (eca-deepseek-key-command))
+                                (cons "key" (eca-key-command))
                                 (cons "models"
                                       (map (lambda (model)
                                              (cons model '()))
@@ -154,6 +178,16 @@ expects for a model that takes its defaults.
   "Return this machine's architecture as @command{uname -m} spells it."
   (vendor-machine))
 
+(define (eca-arch machine)
+  "Return the architecture word both ECA releases spell @var{machine} as.
+
+One mapping for the two programmes: the client's tarball and the server's zip
+name the same architectures, and a third would have to be added to both."
+  (cond
+    [(member machine '("x86_64" "amd64")) "amd64"]
+    [(member machine '("aarch64" "arm64")) "aarch64"]
+    [else (error "eca-arch: unsupported machine:" machine)]))
+
 (define (eca-cli-asset machine)
   "Return the ECA release asset for @var{machine}, as @command{uname} names it.
 
@@ -164,11 +198,7 @@ asset name is the only thing about them that depends on the machine.
 (eca-cli-asset \"x86_64\")
 @result{} \"eca-cli-linux-amd64.tar.gz\"
 @end example"
-  (format #f "eca-cli-linux-~a.tar.gz"
-          (cond
-            [(member machine '("x86_64" "amd64")) "amd64"]
-            [(member machine '("aarch64" "arm64")) "aarch64"]
-            [else (error "eca-cli-asset: unsupported machine:" machine)])))
+  (format #f "eca-cli-linux-~a.tar.gz" (eca-arch machine)))
 
 (define (eca-cli-asset-name)
   "Return the ECA release asset this machine installs."
@@ -238,13 +268,6 @@ written into the record when the module loaded."
    '(("amd64" . "66c045219fbbbdc9cb7b20dcfe2109de099b25b51bb5ac5e3ff243cdc93110fc")
      ("aarch64" . "cc54ba7b4394bfa256f8a084c8ebefa1dbd4a8f35d2b1a657ed88d4208782a43"))))
 
-(define (eca-server-arch machine)
-  "Return the architecture word the ECA release spells @var{machine} as."
-  (cond
-    [(member machine '("x86_64" "amd64")) "amd64"]
-    [(member machine '("aarch64" "arm64")) "aarch64"]
-    [else (error "eca-server-arch: unsupported machine:" machine)]))
-
 (define (eca-server-asset machine)
   "Return the release asset the ECA server publishes for @var{machine}.
 
@@ -252,12 +275,17 @@ written into the record when the module loaded."
 (eca-server-asset \"x86_64\")
 @result{} \"eca-native-linux-amd64.zip\"
 @end example"
-  (format #f "eca-native-linux-~a.zip" (eca-server-arch machine)))
+  (format #f "eca-native-linux-~a.zip" (eca-arch machine)))
 
 (define (eca-server-digest machine)
-  "Return the SHA-256 of the asset @var{machine} takes, or @code{#f}."
-  (let ((entry (assoc (eca-server-arch machine) (eca-server-digests))))
-    (and entry (cdr entry))))
+  "Return the SHA-256 of the asset @var{machine} takes.
+
+An architecture the table does not name is an error rather than a blank: the
+release would still be installed, just without the check that is the whole
+reason the field exists."
+  (let ((entry (assoc (eca-arch machine) (eca-server-digests))))
+    (or (and entry (cdr entry))
+        (error "eca-server-digest: no published digest for:" machine))))
 
 (define (eca-server-urls)
   "Return the zip the server publishes for each architecture."
@@ -333,7 +361,25 @@ machine pays for is nobody else's business."
                             #:dir (eca-config-dir)
                             #:contents (eca-serialize-config)
                             #:perms 384)
+      ;; A fresh machine has no key file, and nothing else says so: the failure
+      ;; arrives as a chat that answers nothing, long after the install printed
+      ;; success.  The command is printed here so the fix is one paste away.
+      (unless (or (eca-deepseek-key-command)
+                  (file-exists? (eca-deepseek-key-file)))
+        (log-warning s
+                     "No key at ~a: every chat fails at the key until one is there.  Make it with: gpg --batch --yes -q --trust-model always -e -r <your-gpg-key> -o ~a"
+                     (eca-deepseek-key-file)
+                     (eca-deepseek-key-file)))
       (log-success s "Installed ECA configuration")]))
+
+(define (install-eca-server-release release)
+  "Install @var{release} as the editor's server, clearing the old link first.
+
+Separated from the pinned release so the migration can be asked of a zip the
+spec builds itself: what is under test is that the link at the destination is
+removed before the server is written, and that the client beside it survives."
+  (remove-eca-client-link (vendor-release-binary-path release))
+  (install-vendor-release release))
 
 (define (install-eca-server)
   "Install the ECA server the editor starts, at the pinned release.
@@ -344,9 +390,7 @@ path is now the server and following the link would replace the client.  A
 server already at the pin is left alone, so re-running the task costs no
 download."
   (load-local-overrides '(heks-linux eca) 'eca-settings)
-  (let ((release (eca-server-release)))
-    (remove-eca-client-link (vendor-release-binary-path release))
-    (install-vendor-release release)))
+  (install-eca-server-release (eca-server-release)))
 
 (define (install-eca-cli)
   "Install @command{eca-cli} at the pinned version into @code{eca-cli-dir}.

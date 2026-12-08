@@ -40,7 +40,7 @@ reads the argument the editor gives it as a prompt, and the chat waits at
     "deepseek": {
       "api": "openai-chat",
       "url": "https://api.deepseek.com",
-      "key": "${cmd:gpg --batch -q -d $HOME/.config/heks/deepseek.key.gpg}",
+      "key": "${cmd:gpg --batch -q -d /home/you/.config/heks/deepseek.key.gpg}",
       "models": {
         "deepseek-flash": {},
         "deepseek-v4-pro": {}
@@ -52,9 +52,11 @@ reads the argument the editor gives it as a prompt, and the chat waits at
 
 The key is a *command*, not a secret: ECA runs it when a request is made, so the
 dotfile can be rendered, backed up and committed without carrying one, and no
-reconfigure asks for a passphrase. GitHub Copilot needs no entry at all - ECA
-knows the provider and keeps its own login - which is why the work machine needs
-nothing in this file.
+reconfigure asks for a passphrase.  The path it names is written out as this
+machine spells it (=eca-deepseek-key-file= is the parameter behind it), so the
+installer can ask whether the file is there at all.  GitHub Copilot needs no
+entry at all - ECA knows the provider and keeps its own login - which is why the
+work machine needs nothing in this file.
 
 The file that command decrypts is the machine's own and is not in any
 repository, so a freshly installed machine has none - and then every chat fails
@@ -63,15 +65,23 @@ one, from the key the provider's dashboard shows:
 
 #+begin_src sh
 mkdir -p ~/.config/heks
-printf '%s' 'sk-the-deepseek-key' | gpg --batch --yes -q -e -r jjbigorra@gmail.com \
-  -o ~/.config/heks/deepseek.key.gpg
+printf '%s' 'sk-the-deepseek-key' | \
+  gpg --batch --yes -q --trust-model always -e -r jjbigorra@gmail.com \
+      -o ~/.config/heks/deepseek.key.gpg
 chmod 600 ~/.config/heks/deepseek.key.gpg
 gpg --batch -q -d ~/.config/heks/deepseek.key.gpg | wc -c     # the key's length
 #+end_src
 
 The recipient is this account's own GPG key, so the file is decrypted by the
 same key that signs commits, and nothing asks for a passphrase a reconfigure
-cannot answer.
+cannot answer.  =--trust-model always= is not decoration: a key that is in the
+keyring but not locally certified fails with "There is no assurance this key
+belongs to the named user", and nothing is written.  heks-emacs' own
+=docs/ai.org= describes the same file, read by the same two clients.
+
+~maak install-eca~ says so when it finds no file: the warning names the path and
+this command, because a chat that fails at the key is otherwise indistinguishable
+from one that has nothing to say.
 
 To point a machine somewhere else, drop a
 =~/.config/heks-linux/eca-settings.scm= that sets the parameters

@@ -278,7 +278,7 @@ does is verified rather than trusted."
 The three shapes the vendors this tree follows publish are a tarball, a zip and
 an AppImage.  A zip is not something @command{tar} reads, so the unpacker is
 chosen by the name of the artefact rather than guessed from the bytes."
-  (string-suffix? ".zip" url))
+  (string-suffix-ci? ".zip" url))
 
 (define (unpack-release release archive work url)
   "Unpack @var{archive} into @var{work}.
