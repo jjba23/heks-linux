@@ -183,6 +183,47 @@ echo 'spec-tool 1.2.3'
                      "spec-tool 1.2.3")
           #:name "The file that landed is the one in the archive")))
 
+    (test "A Record With No Directory Of Its Own Still Lands Under The Home"
+      ;; The default was the literal string "~/.local/bin", and nothing here
+      ;; expands a tilde: a record that named no directory wrote a folder called
+      ;; `~' into whatever directory the task ran from.
+      (let ((tool (vendor-release 'spec-tool
+                                  #:version "1.2.3"
+                                  #:urls '(("x86_64" . "https://example.org/x.tar.gz"))
+                                  #:binary "spec-tool")))
+        (assert-true (string-prefix? "/" (vendor-release-binary-path tool))
+          #:name "The default directory is an absolute one")
+        (assert-true (not (string-contains (vendor-release-binary-path tool) "~"))
+          #:name "And no path it writes is a directory called ~")))
+
+    (test "A Longer Version Is Not The Pinned One"
+      ;; 1.2.3 is a prefix of 1.2.30: a substring test takes the newer program
+      ;; for the pin and skips the release the record asked for.
+      (let* ((directory (scratch-directory "longer"))
+             (tool (release #:url
+                            (format #f "file://~a/not-there.tar.gz" directory)))
+             (binary (vendor-release-binary-path tool)))
+        (ensure-directory-tree! (dirname binary))
+        (write-executable binary "#!/bin/sh
+echo 'spec-tool 1.2.30'
+")
+        (assert-equal #:expect #f
+          #:got (vendor-release-current? tool)
+          #:name "A program reporting 1.2.30 does not answer for the pin 1.2.3")))
+
+    (test "Two Installs Do Not Share A Scratch Directory"
+      ;; The archive is written to the directory before its digest is checked,
+      ;; and a fixed name under /tmp is a name another process can plant.
+      (let ((first (vendor-work-dir 'spec-tool))
+            (second (vendor-work-dir 'spec-tool)))
+        (assert-true (not (string=? first second))
+          #:name "Each install gets a directory of its own")
+        (assert-true (and (file-exists? first) (file-exists? second))
+          #:name "And it is the caller's, because it was made and not found")
+        (assert-equal #:expect #o700
+          #:got (stat:perms (stat first))
+          #:name "Only its owner can read what lands there")))
+
     (test "A Machine Already At The Pinned Version Fetches Nothing"
       ;; The archive this record names does not exist: a downloader that ran
       ;; would fail instead of answering, so the case fails if the skip does.

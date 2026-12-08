@@ -72,6 +72,7 @@
             vendor-release-url
             vendor-release-binary-path
             vendor-release-current?
+            vendor-work-dir
             install-vendor-release))
 
 (define s
@@ -185,6 +186,15 @@ problem, on the one machine the release does not run on.
       (error "vendor-release-url: no artefact for" machine
              "- the release names" (map car urls)))))
 
+(define (home-path path)
+  "Return @var{path} with a leading @file{~/} replaced by the home directory.
+
+Nothing in this module runs a shell, so a tilde reaches @command{install} as a
+directory called @code{~} in whatever directory the task was run from."
+  (if (string-prefix? "~/" path)
+    (format #f "~a/~a" (or (getenv "HOME") "/tmp") (substring path 2))
+    path))
+
 (define (vendor-release-binary-path release)
   "Return the path of the program @var{release} installs.
 
@@ -192,7 +202,7 @@ problem, on the one machine the release does not run on.
 (vendor-release-binary-path release)
 @result{} \"~/.local/bin/eca-cli\"
 @end example"
-  (format #f "~a/~a" (vendor-release-dir release)
+  (format #f "~a/~a" (home-path (vendor-release-dir release))
           (vendor-release-filename release)))
 
 ;; --- Asking what is on disk ---
@@ -212,13 +222,36 @@ caller is asking a question the answer to which is no."
                output)))
          (lambda (key . args) #f)))
 
+(define (version-char? char)
+  "Return @code{#t} when @var{char} is part of a version number."
+  (or (char-numeric? char) (char=? char #\.)))
+
+(define (reports-which? output version)
+  "Return @code{#t} when @var{output} reports @var{version} as a whole version.
+
+A pin is a prefix of a longer number often enough - @code{1.2.3} of
+@code{1.2.30} - and a substring test would take the newer program for the pin
+and skip the release the record asked for."
+  (let ((width (string-length version)))
+    (let loop ((start 0))
+      (let ((at (string-contains output version start)))
+        (cond
+          [(not at) #f]
+          [else
+            (let* ((end (+ at width))
+                   (after (and (< end (string-length output))
+                            (string-ref output end)))
+                   (before (and (> at 0) (string-ref output (- at 1)))))
+              (if (and (or (not after) (not (version-char? after)))
+                    (or (not before) (not (version-char? before))))
+                #t
+                (loop (+ at 1))))])))))
+
 (define (reports-version? binary version)
   "Return @code{#t} when @var{binary} reports @var{version} on @command{--version}."
   (and (file-exists? binary)
     (let ((reported (program-output (list binary "--version"))))
-      (and reported
-        (not (eq? #f (string-contains reported version)))
-        #t))))
+      (and reported (reports-which? reported version)))))
 
 (define (vendor-release-current? release)
   "Return @code{#t} when this machine already has the pinned release.
@@ -304,9 +337,29 @@ The mode is passed to @command{install -m} in octal, so a mode written here as
 @code{#o755} reaches it as @code{755} and not as the 493 a decimal spelling
 would mean."
   (let ((target (vendor-release-binary-path release)))
-    (ensure-directory-tree! (vendor-release-dir release))
+    (ensure-directory-tree! (home-path (vendor-release-dir release)))
     (run-vendor-command (list "install" "-m" "755" from target))
     target))
+
+(define (vendor-work-dir name)
+  "Return a scratch directory for @var{name} that nothing else has claimed.
+
+It is made rather than found, and made with mode @code{#o700}: the archive is
+written there before its digest is checked, so a fixed path under
+@file{/tmp} is a path another process could have planted a link in."
+  (let ((base (or (getenv "TMPDIR") "/tmp")))
+    (let loop ((tries 0))
+      (let ((path (format #f "~a/heks-vendor-~a-~a-~a"
+                          base name (getpid) (random (expt 2 32)))))
+        (catch 'system-error
+               (lambda ()
+                 (mkdir path #o700)
+                 path)
+               (lambda (key . args)
+                 (if (< tries 16)
+                   (loop (+ tries 1))
+                   (error "vendor-work-dir: no scratch directory could be made"
+                          path))))))))
 
 (define (install-vendor-release release)
   "Install @var{release} at its pinned version, unless it is already there.
@@ -325,32 +378,28 @@ that needs the program right after this has it without asking the record again.
 @end example"
   (let ((name (vendor-release-name release))
         (version (vendor-release-version release))
-        (target (vendor-release-binary-path release))
-        (work (format #f "~a/heks-vendor-~a-~a"
-                      (or (getenv "TMPDIR") "/tmp")
-                      (vendor-release-name release)
-                      (getpid))))
+        (target (vendor-release-binary-path release)))
     (cond
       [(vendor-release-current? release)
        (log-info s "~a ~a is already installed" name version)
        target]
       [else
         (log-info s "Installing ~a ~a" name version)
-        (ensure-directory-tree! work)
-        (catch #t
-               (lambda ()
-                 (let ((archive (format #f "~a/~a" work "archive"))
-                       (url (vendor-release-url release)))
-                   (run-vendor-command
-                    (list "curl" "-fsSL" "-o" archive url))
-                   (verify-archive release archive)
-                   (place-binary release
-                                 (if (vendor-release-archive? release)
-                                   (unpack-release release archive work url)
-                                   archive))))
-               (lambda (key . args)
-                 (remove-directory-tree! work)
-                 (apply throw key args)))
-        (remove-directory-tree! work)
-        (log-success s "Installed ~a ~a" name version)
-        target])))
+        (let ((work (vendor-work-dir name)))
+          (catch #t
+                 (lambda ()
+                   (let ((archive (format #f "~a/~a" work "archive"))
+                         (url (vendor-release-url release)))
+                     (run-vendor-command
+                      (list "curl" "-fsSL" "-o" archive url))
+                     (verify-archive release archive)
+                     (place-binary release
+                                   (if (vendor-release-archive? release)
+                                     (unpack-release release archive work url)
+                                     archive))))
+                 (lambda (key . args)
+                   (remove-directory-tree! work)
+                   (apply throw key args)))
+          (remove-directory-tree! work)
+          (log-success s "Installed ~a ~a" name version)
+          target)])))
