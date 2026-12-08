@@ -83,6 +83,11 @@ belongs to the named user", and nothing is written.  heks-emacs' own
 this command, because a chat that fails at the key is otherwise indistinguishable
 from one that has nothing to say.
 
+The file is not the only way in.  GitHub Copilot needs no entry here - ECA knows
+the provider and keeps its own login - so ~/login~ typed into any chat
+authenticates that account and a machine with no key file still has an assistant.
+The DeepSeek account named above is the one that needs the file.
+
 To point a machine somewhere else, drop a
 =~/.config/heks-linux/eca-settings.scm= that sets the parameters
 (~eca-deepseek-key-command~, ~eca-deepseek-api-url~, ~eca-deepseek-models~) and
