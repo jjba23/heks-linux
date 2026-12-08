@@ -176,9 +176,9 @@ so the command exits quietly."
 ;; order given; @code{Port} is only present where it is not 22.
 ;;
 ;; This table ships to every machine that installs the distribution, so it names
-;; only services that are public already: the two forges.  Everything else a
-;; machine reaches - a home server, a storage box, a host on a tailnet - is that
-;; machine's own business, and it belongs in
+;; only a service that is public already: GitHub.  Everything else a machine
+;; reaches - a second forge, a home server, a storage box, a host on a tailnet -
+;; is that machine's own business, and it belongs in
 ;; @file{$XDG_CONFIG_HOME/heks-linux/ssh-settings.scm}, which is read before
 ;; anything below is rendered:
 ;;
@@ -208,12 +208,6 @@ so the command exits quietly."
       "HostName" "github.com"
       "User" "git"
       "IdentityFile" "~/.ssh/personal_github"
-      "IdentitiesOnly" "yes")
-
-     ("Host" "codeberg.org"
-      "HostName" "codeberg.org"
-      "User" "git"
-      "IdentityFile" "~/.ssh/gitlab_prive"
       "IdentitiesOnly" "yes"))))
 
 ;; The one global option that removes the repeated passphrase prompt.

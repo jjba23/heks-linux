@@ -101,8 +101,6 @@ does - without importing that helper, which is the module's and not the spec's."
     (test "Identities Are Declared Per Host"
       (assert-true (config-occurs? "IdentityFile ~/.ssh/personal_github")
         #:name "GitHub should use the personal key")
-      (assert-true (config-occurs? "IdentityFile ~/.ssh/gitlab_prive")
-        #:name "Codeberg should use its own key")
       ;; Every host, not merely the first: an agent that offers the whole
       ;; keyring to a host tells that host which keys this machine holds.
       (for-each (lambda (host)

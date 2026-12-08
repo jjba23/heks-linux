@@ -13,9 +13,9 @@ division between them is the whole design.
 ** The hosts table is data
 
 ~ssh-hosts~ in ~src/heks-linux/ssh.scm~ is a list of association lists, one per
-machine. What ships there is the two forges and nothing else: ~github.com~ and
-~codeberg.org~ are services anyone can reach, so naming them costs nobody
-anything. A rendered =~/.ssh/config= looks like this:
+machine. What ships there is GitHub and nothing else: ~github.com~ is a service
+anyone can reach, so naming it costs nobody anything. A rendered
+=~/.ssh/config= looks like this:
 
 #+begin_example
 AddKeysToAgent yes
@@ -25,20 +25,14 @@ Host personal.github.com
      User git
      IdentityFile ~/.ssh/personal_github
      IdentitiesOnly yes
-
-Host codeberg.org
-     HostName codeberg.org
-     User git
-     IdentityFile ~/.ssh/gitlab_prive
-     IdentitiesOnly yes
 #+end_example
 
-Everything else a machine reaches — a home server, a storage box, a host on a
-tailnet — is that machine's own business and is *not* in this file. The table
-renders into every installer's =~/.ssh/config=, so an address in it is two
-things at once: a target list once the tree is public, and a machine nobody
-asked for on every install that is not the one it belongs to. A host that is
-yours goes in your own settings file, in the next section.
+Everything else a machine reaches — a second forge, a home server, a storage
+box, a host on a tailnet — is that machine's own business and is *not* in this
+file. The table renders into every installer's =~/.ssh/config=, so an address in
+it is two things at once: a target list once the tree is public, and a machine
+nobody asked for on every install that is not the one it belongs to. A host that
+is yours goes in your own settings file, in the next section.
 
 ~AddKeysToAgent yes~ is the option that carries the weight. A passphrase-protected
 key is asked for once: the first connection that uses it hands it to the agent,
@@ -67,10 +61,10 @@ or a second shell asks the module rather than repeating the path.
 
 ** Your machine's exceptions, not a fork
 
-The shared table holds the two forges and nothing else, because those are the
-only hosts a desktop can name without naming somebody's machine. A machine that
-needs one more appends to it — note ~append~ rather than a replacement list, or
-the shared hosts disappear from the file:
+The shared table holds GitHub and nothing else, because that is the one host a
+desktop can name without naming somebody's machine. A machine that needs one
+more appends to it — note ~append~ rather than a replacement list, or the shared
+host disappears from the file:
 
 #+begin_src scheme
 ;;; ~/.config/heks-linux/ssh-settings.scm
