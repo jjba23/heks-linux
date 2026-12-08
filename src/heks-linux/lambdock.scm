@@ -34,6 +34,7 @@
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux user-settings)
   #:use-module (ice-9 pretty-print)
+  #:use-module (srfi srfi-13)
   #:use-module (scriba scriba)
   #:use-module (scriba auto)
   #:export (lambdock-config lambdock-config-dir lambdock-settings-filename
@@ -84,6 +85,18 @@
 ;; And where a browser puts things it was asked to keep.
 (define lambdock-downloads-dir
   (make-parameter (format #f "~a/Downloads" (or (getenv "HOME") "/tmp"))))
+
+(define (lambdock-expand path)
+  "Return @var{path} with a leading @file{~/} expanded to the home directory.
+
+The three stack folders are settings, and a setting is written the way a person
+writes a path - with a tilde.  A directory is created and a popover opened by
+path, and neither of those expands one: a literal @file{~/Pictures} is a folder
+called @code{~} beside the directory the install ran in, which is litter in the
+checkout and an empty stack in the dock at the same time."
+  (if (and (string? path) (string-prefix? "~/" path))
+    (format #f "~a/~a" (or (getenv "HOME") "/tmp") (substring path 2))
+    path))
 
 ;; Free-form CSS appended verbatim to @file{styles.css}: the per-machine hook for
 ;; dock look-and-feel tweaks without forking lambdock.  Set it from your
@@ -301,15 +314,15 @@
        (list (separator-item))
        (list (stack-item #:name "Screenshots"
                          #:icon "folder-pictures"
-                         #:path ,(lambdock-screenshots-dir)
+                         #:path ,(lambdock-expand (lambdock-screenshots-dir))
                          #:view-mode 'list)
              (stack-item #:name "Hacking"
                          #:icon "folder"
-                         #:path ,(lambdock-hacking-dir)
+                         #:path ,(lambdock-expand (lambdock-hacking-dir))
                          #:view-mode 'list)
              (stack-item #:name "Downloads"
                          #:icon "folder-download"
-                         #:path ,(lambdock-downloads-dir)
+                         #:path ,(lambdock-expand (lambdock-downloads-dir))
                          #:view-mode 'list))
        (list (separator-item))
        (list (trash-item))))))
@@ -320,9 +333,9 @@
 The three are created when the dock is installed: a stack whose folder does not
 exist is a dock item that opens an empty popover, which reads as broken rather
 than as empty."
-  (list (lambdock-screenshots-dir)
-        (lambdock-hacking-dir)
-        (lambdock-downloads-dir)))
+  (list (lambdock-expand (lambdock-screenshots-dir))
+        (lambdock-expand (lambdock-hacking-dir))
+        (lambdock-expand (lambdock-downloads-dir))))
 
 (define (render-lambdock-config)
   "Return the dock settings file as the text lambdock loads."
@@ -359,10 +372,15 @@ replace the dock item list or point @code{lambdock-styles} at your own CSS."
   (log-info s "Installing lambdock configuration")
   (load-local-overrides '(heks-linux lambdock)
                         'lambdock-settings)
-  (for-each (lambda (directory)
-              (ensure-directory-tree! directory)
-              (log-info s "Stack folder: ~a" directory))
-            (lambdock-stack-directories))
+  ;; The folders are this machine's.  A render for another machine - the
+  ;; medium's, which sets HOME to the home the image installs into - names them
+  ;; in the file it writes and must not create them on the build host, where
+  ;; that home is not a directory this process may make.
+  (when (local-overrides?)
+    (for-each (lambda (directory)
+                (ensure-directory-tree! directory)
+                (log-info s "Stack folder: ~a" directory))
+              (lambdock-stack-directories)))
   (install-config-file! #:name (lambdock-settings-filename)
                         #:dir (lambdock-config-dir)
                         #:contents (lambdock-config))
