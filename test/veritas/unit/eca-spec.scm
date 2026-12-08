@@ -5,12 +5,13 @@
 
 ;;; Commentary:
 ;;
-;; Unit tests for (heks-linux eca).  The module renders the configuration the
-;; Emacs client and the terminal client share, and names the release asset the
-;; installer downloads.  Both are read here the way the two clients read them: a
-;; provider whose key is a command rather than a secret, and an asset name that
-;; follows the machine.  Nothing here downloads anything - the suite is
-;; hermetic, and the release is a network away.
+;; Unit tests for (heks-linux eca).  The module renders the configuration both
+;; front ends share, and names the two releases: the server Emacs starts and the
+;; terminal client.  Both are read here the way the clients read them: a provider
+;; whose key is a command rather than a secret, an asset name that follows the
+;; machine, and a server under the name the editor looks for.  Nothing here
+;; downloads anything - the suite is hermetic, and the releases are a network
+;; away.
 
 ;;; Code:
 
@@ -18,6 +19,7 @@
   #:use-module (veritas veritas)
   #:use-module (heks-linux eca)
   #:use-module (heks-linux prelude)
+  #:use-module (heks-linux vendor)
   #:use-module (srfi srfi-1)
   #:export (spec))
 
@@ -56,23 +58,46 @@
         #:got (eca-cli-asset "aarch64")
         #:name "An aarch64 machine takes the aarch64 build"))
 
-    (test "The Editor's Name For The Client Is A Second Name"
-      ;; eca.el runs `(executable-find "eca")' while the release calls the
-      ;; binary eca-cli, so a machine with the client installed still has an
-      ;; editor that says the client is not there.
-      (let* ((root (format #f "/tmp/heks-eca-spec-~a" (getpid)))
-             (client (format #f "~a/eca-cli" root)))
-        (parameterize ((eca-cli-dir root)
-                       (eca-cli-filename "eca-cli"))
-          (ensure-directory-tree! root)
-          (call-with-output-file client (lambda (port) (display "")))
-          (install-eca-command-link)
-          (assert-equal #:expect "eca-cli"
-            #:got (readlink (eca-command-binary))
-            #:name
-            "The editor's name is a relative link, so the two names cannot drift")
-          (assert-true (file-exists? (eca-command-binary))
-            #:name "The editor's name resolves to the installed client"))))
+    (test "The Editor's Server Is A Release Of Its Own"
+      ;; The editor package starts `eca', the ECA *server*; `eca-cli' is the
+      ;; terminal client of the same project and answers a different protocol,
+      ;; so a client under the server's name is a chat that never opens.  The
+      ;; server is pinned as its own release, and its artefact is a zip.
+      (let ((release (eca-server-release)))
+        (assert-equal #:expect "eca"
+          #:got (vendor-release-filename release)
+          #:name "The server lands under the name the editor runs")
+        (assert-true (not (eq? #f (string-contains (vendor-release-url release)
+                                                  ".zip")))
+          #:name "Its artefact is the zip the project publishes")
+        (assert-equal #:expect 64
+          #:got (string-length (vendor-release-digest release))
+          #:name "And the record carries the digest the release publishes")
+        (assert-true (not (eq? #f (string-contains (vendor-release-url release)
+                                                  (eca-server-version))))
+          #:name "The URL carries the pinned version")))
+
+    (test "The Migration Removes The Client Link And Leaves A Server Alone"
+      ;; `eca' used to be a symlink to the terminal client.  Writing the server
+      ;; through that link would replace the client with a different program, so
+      ;; the link goes first - and only the link: a machine that already has a
+      ;; real server under that name keeps it.
+      (let* ((root (format #f "/tmp/heks-eca-spec-~a-link" (getpid)))
+             (link (format #f "~a/eca" root)))
+        (ensure-directory-tree! root)
+        (call-with-output-file (format #f "~a/eca-cli" root)
+          (lambda (port) (display "")))
+        (symlink "eca-cli" link)
+        (remove-eca-client-link link)
+        (assert-equal #:expect #f
+          #:got (file-exists? link)
+          #:name "The old client link is removed before the server is written")
+        (call-with-output-file link
+          (lambda (port) (display "#!/bin/sh\necho 'eca 0.177.1'\n")))
+        (chmod link #o755)
+        (remove-eca-client-link link)
+        (assert-true (file-exists? link)
+          #:name "A server already under that name is kept")))
 
     (test "The Release URL Names The Pinned Version"
       (assert-true (not (eq? #f (string-contains (eca-cli-url)

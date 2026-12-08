@@ -38,7 +38,7 @@ are grouped below.
 | ~maak install-vindauga~    | Render =~/.config/vindauga/settings.scm= (the display studio).          |
 | ~maak install-welcome~     | Render =~/.config/heill/settings.scm= (the welcome screen), then read it back with ~heill --check-config~. |
 | ~maak install-kitty~       | Render =~/.config/kitty/kitty.conf=.                                   |
-| ~maak install-eca~         | Install the ECA terminal client and the config it shares with Emacs.  It is one agent of =src/heks-linux/agents.scm=; ~maak install-agents~ installs every assistant the machine declares. |
+| ~maak install-eca~         | Install ECA's server - the program Emacs starts - and its terminal client, with the config they share.  It is one agent of =src/heks-linux/agents.scm=; ~maak install-agents~ installs every assistant the machine declares. |
 | ~maak install-agents~      | Install every assistant =src/heks-linux/agents.scm= declares, through its own installer.  A machine that declares none installs none. |
 | ~maak install-sandbox~     | Render =~/.local/bin/heks-sandbox= from the profiles the machine declares: a program and the paths it may write.  [[file:sandbox.org][One program, in a sandbox]] says what the boundary is and what it is not. |
 | ~maak install-emacs~       | Build GNU Emacs from master and install it into =/usr/local=.            |

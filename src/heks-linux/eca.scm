@@ -14,8 +14,13 @@
 ;; assistant in the same project, rendered in the terminal instead of in a
 ;; buffer.
 ;;
-;; Two things are needed for that, and neither is packaged by openSUSE or by
-;; nixpkgs:
+;; Two programs have to be on the machine for that, and neither is packaged by
+;; openSUSE or by nixpkgs:
+;;
+;; - @command{eca} - the *server* the Emacs package starts.  It answers the
+;;   protocol; the terminal client does not, so the name the editor runs is the
+;;   server's and nothing else's.  It is the project's own native release, a zip
+;;   holding one binary, pinned and digest-checked.
 ;;
 ;; - @file{~/.config/eca/config.json} - the providers and their models,
 ;;   rendered here so the terminal and Emacs cannot disagree about them.  The
@@ -58,10 +63,16 @@
             eca-cli-url
             eca-cli-current?
             eca-cli-binary
-            eca-command-filename
-            eca-command-binary
-            install-eca-command-link
+            eca-server-version
+            eca-server-arch
+            eca-server-asset
+            eca-server-digest
+            eca-server-filename
+            eca-server-release
+            eca-server-binary
+            remove-eca-client-link
             install-eca-config
+            install-eca-server
             install-eca-cli
             install-eca))
 
@@ -202,29 +213,93 @@ written into the record when the module loaded."
   "Return the path the terminal client is installed at."
   (vendor-release-binary-path (eca-cli-release)))
 
-;; The editor's ECA package runs `(executable-find "eca")' while the release
-;; calls the binary `eca-cli', so a machine with the client installed still has
-;; an editor that reports it missing.  The second name is a link rather than a
-;; copy: one download, and the editor cannot be reading a version the terminal
-;; does not have.
-(define eca-command-filename
+;; --- The server the editor starts ------------------------------------------
+
+;; ECA is two programs with one name between them: the server, which the editor
+;; package starts as `eca', and the terminal client, which the project calls
+;; `eca-cli'.  Only the server answers the editor's protocol - a client started
+;; under that name reads the server argument as a prompt and the chat waits at
+;; "Starting process" forever - so this module installs both under their own
+;; names and links neither to the other.
+;;
+;; The server's artefact is a zip holding one native binary.  The version is the
+;; release tag (`0.177.1', no leading v) and the digest is the one the project
+;; publishes beside it, per architecture.
+(define eca-server-version
+  (make-parameter "0.177.1"))
+
+(define eca-server-filename
   (make-parameter "eca"))
 
-(define (eca-command-binary)
-  "Return the path the editor looks for the client under."
-  (format #f "~a/~a" (eca-cli-dir) (eca-command-filename)))
+;; The digests the release publishes, one per asset.  A record carries one, so
+;; the one this machine's artefact has is the one its release is declared with.
+(define eca-server-digests
+  (make-parameter
+   '(("amd64" . "66c045219fbbbdc9cb7b20dcfe2109de099b25b51bb5ac5e3ff243cdc93110fc")
+     ("aarch64" . "cc54ba7b4394bfa256f8a084c8ebefa1dbd4a8f35d2b1a657ed88d4208782a43"))))
 
-(define (install-eca-command-link)
-  "Point the editor's @command{eca} at the installed @command{eca-cli}.
+(define (eca-server-arch machine)
+  "Return the architecture word the ECA release spells @var{machine} as."
+  (cond
+    [(member machine '("x86_64" "amd64")) "amd64"]
+    [(member machine '("aarch64" "arm64")) "aarch64"]
+    [else (error "eca-server-arch: unsupported machine:" machine)]))
 
-The link is relative and sits beside the binary, so moving or restoring the
-profile keeps the two names pointing at one program."
-  (let ((link (eca-command-binary)))
-    (ensure-directory-tree! (eca-cli-dir))
-    (catch 'system-error
-           (lambda () (delete-file link))
-           (lambda _ #f))
-    (symlink (eca-cli-filename) link)))
+(define (eca-server-asset machine)
+  "Return the release asset the ECA server publishes for @var{machine}.
+
+@example
+(eca-server-asset \"x86_64\")
+@result{} \"eca-native-linux-amd64.zip\"
+@end example"
+  (format #f "eca-native-linux-~a.zip" (eca-server-arch machine)))
+
+(define (eca-server-digest machine)
+  "Return the SHA-256 of the asset @var{machine} takes, or @code{#f}."
+  (let ((entry (assoc (eca-server-arch machine) (eca-server-digests))))
+    (and entry (cdr entry))))
+
+(define (eca-server-urls)
+  "Return the zip the server publishes for each architecture."
+  (map (lambda (machine)
+         (cons machine
+               (format #f
+                       "https://github.com/editor-code-assistant/eca/releases/download/~a/~a"
+                       (eca-server-version)
+                       (eca-server-asset machine))))
+       '("x86_64" "aarch64")))
+
+(define (eca-server-release)
+  "Return the pinned ECA server as a vendor release.
+
+The destination is read when this is called, so a settings file that moves
+@code{eca-cli-dir} moves both programs."
+  (vendor-release 'eca-server
+                  #:version (eca-server-version)
+                  #:urls (eca-server-urls)
+                  #:binary (eca-server-filename)
+                  #:dir (eca-cli-dir)
+                  #:digest (eca-server-digest (eca-cli-machine))))
+
+(define (eca-server-binary)
+  "Return the path the ECA server is installed at."
+  (vendor-release-binary-path (eca-server-release)))
+
+(define (remove-eca-client-link path)
+  "Remove the client link the previous task left under the server's name.
+
+@code{eca} used to be a symlink to @code{eca-cli}, from a reading of the editor
+package that had the client standing in for the server.  Writing the server at
+that path would follow the link and replace the *client* with another program,
+so the link goes first - and only the link: a machine that already has a real
+server under that name keeps it."
+  (let ((type (catch 'system-error
+                (lambda () (stat:type (lstat path)))
+                (lambda _ #f))))
+    (when (eq? type 'symlink)
+      (delete-file path)
+      (log-info s "Removed the old client link at ~a" path))
+    path))
 
 (define (eca-cli-current?)
   "Return @code{#t} when the installed client already reports the pinned version.
@@ -260,6 +335,19 @@ machine pays for is nobody else's business."
                             #:perms 384)
       (log-success s "Installed ECA configuration")]))
 
+(define (install-eca-server)
+  "Install the ECA server the editor starts, at the pinned release.
+
+A machine that ran the previous version of this task has @code{eca} as a link to
+@code{eca-cli}; that link is removed first, because the program written at that
+path is now the server and following the link would replace the client.  A
+server already at the pin is left alone, so re-running the task costs no
+download."
+  (load-local-overrides '(heks-linux eca) 'eca-settings)
+  (let ((release (eca-server-release)))
+    (remove-eca-client-link (vendor-release-binary-path release))
+    (install-vendor-release release)))
+
 (define (install-eca-cli)
   "Install @command{eca-cli} at the pinned version into @code{eca-cli-dir}.
 
@@ -270,16 +358,15 @@ nothing of the release is kept beside it, because the client keeps its own
 server under @file{~/.cache/eca}.  A client already at the pin is left alone, so
 re-running the task costs no download."
   (load-local-overrides '(heks-linux eca) 'eca-settings)
-  (install-vendor-release (eca-cli-release))
-  ;; After either branch: a machine that already had the client still needs the
-  ;; name the editor looks for, and linking is free.
-  (install-eca-command-link))
+  (install-vendor-release (eca-cli-release)))
 
 (define (install-eca)
-  "Install ECA for the terminal: the shared configuration and the client.
+  "Install ECA: the shared configuration, the server and the terminal client.
 
-Rendering the configuration is the part a home reconfigure also does; the client
-is installed here and only here, because it is a download a reconfigure should
-not repeat."
+Rendering the configuration is the part a home reconfigure also does; the two
+programs are installed here and only here, because they are downloads a
+reconfigure should not repeat.  Emacs starts the server, the terminal runs the
+client, and both read the one configuration this writes."
   (install-eca-config)
+  (install-eca-server)
   (install-eca-cli))
