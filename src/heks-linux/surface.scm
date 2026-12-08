@@ -233,6 +233,15 @@ binding is a fact about the compositor's table rather than about the file."
                  #:installer 'install-eca-config
                  #:readers '(("eca" . "eca"))
                  #:reach '("heks-agent"))
+        ;; The boundary a program can be started inside: the runner is the
+        ;; surface, and what it reads is this machine's own settings file.  It
+        ;; has no key of its own because it is not a program a person launches
+        ;; for its own sake - a profile is launched as `heks-sandbox NAME`.
+        (surface 'sandbox
+                 #:module 'sandbox
+                 #:installer 'install-sandbox-config
+                 #:readers '(("bwrap" . "bubblewrap"))
+                 #:reach '("heks-sandbox"))
         (surface 'git
                  #:module 'git
                  #:installer 'install-git-config
