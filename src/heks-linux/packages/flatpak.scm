@@ -150,15 +150,16 @@ convenience of a REPL, but the catalog uses strings.
 
 ;; Jan and Cherry Studio are the desktop windows onto the same accounts the
 ;; terminal chats with; each adds its providers in its own settings, so no key
-;; is rendered here.
+;; is rendered here.  GitHub Desktop is the same account `gh' works in, and it
+;; is the one GitHub client no distribution packages.
 (define heks-linux-dev-flatpak
   (make-parameter (list (flatpak-app "ai.jan.Jan")
-                        (flatpak-app "ai.lmstudio.lm-studio")
                         (flatpak-app "com.bardojai.ForgeSparks")
                         (flatpak-app "com.cherry_ai.CherryStudio")
                         (flatpak-app "com.github.finefindus.eyedropper")
                         (flatpak-app "com.rafaelmardojai.WebfontKitGenerator")
                         (flatpak-app "io.github.fizzyizzy05.binary")
+                        (flatpak-app "io.github.shiftey.Desktop")
                         (flatpak-app "io.gitlab.liferooter.TextPieces")
                         (flatpak-app "org.gaphor.Gaphor")
                         (flatpak-app "org.gnome.Boxes")
