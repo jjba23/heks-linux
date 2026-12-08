@@ -46,6 +46,7 @@
             render-script!
             stub!
             machine-calls
+            machine-calls-until
             machine-run))
 
 (define-record-type <test-machine>
@@ -140,10 +141,11 @@ here is also a script a stub can run by name.
   "Write a stub called @var{name} into @var{machine}'s bin and return its path.
 
 Every call is appended to the machine's log as NUL-separated words - the name,
-then each argument - so a case asserts the argument vector a program was handed
-rather than the text the program printed.  @var{body}, when given, is the shell
-the stub runs after recording the call, and the log's path is in
-@env{HEKS_SPEC_LOG} for it.
+then each argument - and an empty word ends the call, so an argument that is a
+paragraph keeps its newlines instead of being read as several calls.  A case
+therefore asserts the argument vector a program was handed rather than the text
+the program printed.  @var{body}, when given, is the shell the stub runs after
+recording the call, and the log's path is in @env{HEKS_SPEC_LOG} for it.
 
 @example
 (stub! machine \"loginctl\" \"exit 1\")
@@ -151,17 +153,34 @@ the stub runs after recording the call, and the log's path is in
   (render-script! machine name
                   (format #f "#!~a
 printf '%s\\0' ~a \"$@\" >> \"$HEKS_SPEC_LOG\"
-printf '\\n' >> \"$HEKS_SPEC_LOG\"
+printf '\\0' >> \"$HEKS_SPEC_LOG\"
 ~a"
                           (find-bash)
                           (shell-word name)
                           (string-join body "\n"))))
 
+(define (split-calls words)
+  "Return @var{words} grouped into calls: an empty word ends a call.
+
+The log is one stream of NUL-separated words rather than a line per call, because
+an argument may hold a newline - the About window's body does - and a line-based
+log would read one call as several.
+"
+  (let loop ((rest words) (call '()) (calls '()))
+    (cond
+      [(null? rest)
+       (reverse (if (null? call) calls (cons (reverse call) calls)))]
+      [(string-null? (car rest))
+       (loop (cdr rest) '()
+             (if (null? call) calls (cons (reverse call) calls)))]
+      [else (loop (cdr rest) (cons (car rest) call) calls)])))
+
 (define (machine-calls machine)
   "Return the calls @var{machine} has recorded, oldest first, as lists of words.
 
 Each word is one argument as the stub received it, so a path with a space in it
-is one word here too - which is the question a quoting bug would change.
+is one word here too - which is the question a quoting bug would change - and a
+word that holds a newline is still one word.
 
 @example
 (machine-calls machine)
@@ -169,16 +188,32 @@ is one word here too - which is the question a quoting bug would change.
 @end example"
   (let ((log (machine-log machine)))
     (if (file-exists? log)
-      (remove null?
-              (map (lambda (line)
-                     (remove string-null?
-                             (string-split line (integer->char 0))))
-                   (string-split (call-with-input-file log get-string-all)
-                                 #\newline)))
+      (split-calls (string-split (call-with-input-file log get-string-all)
+                                 (integer->char 0)))
       '())))
 
+(define* (machine-calls-until machine done? #:key (tries 100))
+  "Return the calls @var{machine} records, waiting for @var{done?} to hold.
+
+A script that detaches its work - the bar's menus all do, because Rofi reads
+their standard output as its list of rows - exits before the program it started
+has run, so the log fills a moment after the answer comes back.  @var{done?} is
+asked of the call list on every try, up to @var{tries} of twenty milliseconds;
+the last answer is returned either way, so a case that never sees the call
+fails on the assertion rather than hanging.
+
+@example
+(machine-calls-until machine (lambda (calls) (pair? calls)))
+@end example"
+  (let loop ((remaining tries))
+    (let ((calls (machine-calls machine)))
+      (cond
+        [(done? calls) calls]
+        [(zero? remaining) calls]
+        [else (usleep 20000) (loop (1- remaining))]))))
+
 (define* (machine-run machine script arguments
-                      #:key (stubs '()) (env '()))
+                      #:key (stubs '()) (env '()) (without '()))
   "Run @var{script} with @var{arguments} on @var{machine}, and answer
 @code{(@var{status} . @var{output})}.
 
@@ -190,8 +225,11 @@ The log is emptied before the run, so a case reads the calls of its own run.
 @env{XDG_DATA_HOME}, @env{XDG_RUNTIME_DIR} and @env{TMPDIR} are the machine's, so
 a script that writes writes into the scratch tree and never into the account
 running the suite.  @var{env} adds or overrides single variables, as
-@code{NAME=VALUE} words.  Standard error is merged into the output, because a
-script that fails says why on it and that sentence is the assertion.
+@code{NAME=VALUE} words, and @var{without} names programs whose directories are
+dropped from the inherited @env{PATH} - which is the only way to play a machine
+that does not have one, when the machine running the suite does.  Standard error
+is merged into the output, because a script that fails says why on it and that
+sentence is the assertion.
 
 @example
 (machine-run machine script '(\"reboot\")
@@ -203,9 +241,15 @@ script that fails says why on it and that sentence is the assertion.
     (for-each (lambda (stub)
                 (stub! machine (car stub) (cadr stub)))
               stubs)
-    (let ((path (string-join (cons (machine-bin machine)
-                                   (string-split (or (getenv "PATH") "") #\:))
-                             ":"))
+    (let ((path (string-join
+                 (cons (machine-bin machine)
+                       (remove (lambda (directory)
+                                 (any (lambda (program)
+                                        (file-exists?
+                                         (format #f "~a/~a" directory program)))
+                                      without))
+                               (string-split (or (getenv "PATH") "") #\:)))
+                 ":"))
           (home (machine-home machine)))
       (let* ((child-environment
               (append (list (format #f "PATH=~a" path)

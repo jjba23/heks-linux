@@ -20,6 +20,7 @@
 
 (define-module (veritas unit waybar-spec)
   #:use-module (veritas veritas)
+  #:use-module (veritas support)
   #:use-module (heks-linux waybar)
   #:use-module (heks-linux palette)
   #:use-module (heks-linux user-settings)
@@ -997,5 +998,362 @@ test about one ink rather than about which palette happens to be in use."
         #:name
         "A light palette should paint the warning in its own shade"))))
 
+(define (pickable-rows)
+  "Return the system menu's rows a person can click, as label and command pairs."
+  (map (lambda (row) (list (car row) (caddr row))) (menu-rows)))
+
+(define (menu-line machine label)
+  "Return the line @var{machine}'s system menu printed for @var{label}, if any."
+  (find (lambda (line) (string-prefix? (string-append label (string (integer->char 0)))
+                                       line))
+        (string-split (cdr (machine-run machine
+                                        (render-script! machine "heks-system-menu"
+                                                        (waybar-system-menu))
+                                        '()
+                                        #:env '("ROFI_RETV=0")))
+                      #\newline)))
+
+(define (system-menu-execution)
+  (suite "The System Menu, Executed"
+    (test "The Bar's Click Opens Rofi On This Very Program"
+      ;; The break: a `-modi' that names another file, and a window declared one
+      ;; row shorter than the menu it draws - which is a last row nobody can
+      ;; reach, and the reason the count is generated rather than written.
+      (let* ((machine (test-machine "system-menu-open"))
+             (script (render-script! machine "heks-system-menu"
+                                     (waybar-system-menu)))
+             (run (machine-run machine script '()
+                               #:stubs '(("rofi" "exit 0")))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The click starts Rofi")
+        (let ((call (car (machine-calls machine))))
+          (assert-true (not (eq? #f (member "-replace" call)))
+            #:name "The menu replaces an open one instead of racing it")
+          (assert-true (not (eq? #f (member "-no-hover-select" call)))
+            #:name "A pointer cannot land on a rule")
+          (assert-true (not (eq? #f (member (format #f "Heks:~a" script) call)))
+            #:name "Rofi is handed this file as its own script-mode module")
+          (assert-true (not (eq? #f
+                                 (find (lambda (word)
+                                         (and (string? word)
+                                           (string-contains word
+                                                            "lines: ")))
+                                       call)))
+            #:name "The window is sized from the row count"))))
+
+    (test "Every Row The Menu Shows Is One It Can Run"
+      ;; The break: a label printed with the icon of the row below it, or a rule
+      ;; that Rofi can select and run.  A rule is `nonselectable'; every other
+      ;; row carries the icon its entry names.
+      (let* ((machine (test-machine "system-menu-rows"))
+             (rows (pickable-rows)))
+        (assert-equal #:expect (length rows)
+          #:got (length (filter (lambda (label)
+                                  (not (eq? #f (menu-line machine label))))
+                                (map car rows)))
+          #:name "Each row the menu lists is printed, by its own label")
+        (let ((about (menu-line machine "About This Heks"))
+              (wallpaper (menu-line machine "Wallpaper")))
+          (assert-true (and about (string-contains about "icon") #t)
+            #:name "A row carries the icon its entry names")
+          (assert-true (and wallpaper
+                         (string-contains wallpaper
+                                          "preferences-desktop-wallpaper")
+                         #t)
+            #:name "And the icon of the row, not of its neighbour"))))
+
+    (test "The Row A Person Chooses Is The Command It Runs"
+      ;; The action table is a `case` of shell strings, so the only honest
+      ;; question is what a row hands the shell: `run' detaches every action, so
+      ;; it is `setsid' that records what a row decided to start.
+      (let* ((machine (test-machine "system-menu-action"))
+             (script (render-script! machine "heks-system-menu"
+                                     (waybar-system-menu)))
+             (run (machine-run machine script '("Wallpaper")
+                               #:env '("ROFI_RETV=1")
+                               #:stubs '(("setsid" "exit 0")))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The row runs")
+        (assert-equal #:expect '(("setsid" "bash" "-c" "skyla pick"))
+          #:got (machine-calls-until machine
+                                     (lambda (calls) (pair? calls)))
+          #:name "And the command it hands the shell is the row's own")))
+
+    (test "A Row No Menu Has Runs Nothing"
+      (let* ((machine (test-machine "system-menu-unknown"))
+             (script (render-script! machine "heks-system-menu"
+                                     (waybar-system-menu)))
+             (run (machine-run machine script '("Frobnicate")
+                               #:env '("ROFI_RETV=1")
+                               #:stubs '(("setsid" "exit 0")))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "An unknown answer is not an error Rofi has to report")
+        (assert-equal #:expect '()
+          #:got (machine-calls machine)
+          #:name "And nothing is started")))))
+
+(define (call-to machine program)
+  "Return the call @var{machine} recorded to @var{program}, waiting for a detached one."
+  (find (lambda (call)
+          (equal? (car call) program))
+        (machine-calls-until
+         machine
+         (lambda (calls)
+           (and (find (lambda (call)
+                        (equal? (car call) program))
+                      calls)
+             #t)))))
+
+(define (about-execution)
+  (suite "The About Window, Executed"
+    (test "It Shows The Machine In The Words The Machine Uses"
+      ;; The break: a row that opens a second Rofi, or a field that reads
+      ;; `unknown' on the machine it is describing.  The window is a dialog when
+      ;; there is one, and its text is what the case reads.
+      (let* ((machine (test-machine "about-dialog"))
+             (script (render-script! machine "heks-about" (waybar-about)))
+             (run (machine-run machine script '()
+                               #:stubs '(("zenity" "exit 0")
+                                         ("setsid" "exit 0")
+                                         ("niri" "printf 'niri 25.08\n'")))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The window opens")
+        ;; The dialog is started detached through `setsid', so that is the call
+        ;; carrying the whole argument vector - and the part a substring
+        ;; assertion cannot see.
+        (let ((dialog (call-to machine "setsid")))
+          (assert-true (not (eq? #f dialog))
+            #:name "A machine with zenity gets the dialog, detached")
+          (assert-equal #:expect '("setsid" "zenity" "--info")
+            #:got (and dialog (list-head dialog 3))
+            #:name "It is zenity, in its info mode")
+          (assert-true (and dialog
+                         (find (lambda (word)
+                                 (and (string? word)
+                                   (string-contains word
+                                                    "--title=About This Heks")))
+                               dialog)
+                         #t)
+            #:name "It is the About window, by title"))))
+
+    (test "A Machine With No Dialog Still Says What It Is"
+      ;; The fallback is the notification daemon, and its text is the dialog's
+      ;; with the markup taken out: a notification showing <b> tags is a
+      ;; fallback that reads as a bug.
+      (let* ((machine (test-machine "about-fallback"))
+             (script (render-script! machine "heks-about" (waybar-about)))
+             (run (machine-run machine script '()
+                               #:without '("zenity")
+                               #:stubs '(("fyi" "exit 0")
+                                         ("niri" "printf 'niri 25.08\n'")))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The fallback runs")
+        (let* ((notification (call-to machine "fyi"))
+               (text (if notification (last notification) "")))
+          (assert-true (not (eq? #f notification))
+            #:name "The notification daemon is what says it")
+          (assert-true (and (string-contains text "Kernel") #t)
+            #:name "The fields are there")
+          (assert-true (eq? #f (string-contains text "<b>"))
+            #:name "And the markup is not"))))
+
+    (test "With Neither, The Fields Still Reach A Person"
+      (let* ((machine (test-machine "about-stdout"))
+             (script (render-script! machine "heks-about" (waybar-about)))
+             (run (machine-run machine script '()
+                               #:without '("zenity" "fyi")
+                               #:stubs '(("niri" "printf 'niri 25.08\n'")))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "It prints instead of failing")
+        (assert-true (not (eq? #f (string-contains (cdr run) "Startup Disk")))
+          #:name "And the startup disk is one of the fields")))
+    (test "The Palette It Shows Is The One That Was Rendered"
+      (let* ((machine (test-machine "about-palette"))
+             (script (parameterize ((heks-linux-palette 'nord))
+                       (render-script! machine "heks-about" (waybar-about))))
+             (run (machine-run machine script '()
+                               #:without '("zenity")
+                               #:stubs '(("fyi" "exit 0")
+                                         ("niri" "printf 'niri 25.08\n'")))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The window opens")
+        (let* ((notification (call-to machine "fyi"))
+               (text (if notification (last notification) "")))
+          (assert-true (and (string-contains text "nord") #t)
+            #:name "The palette is the one the render baked in"))))))
+
+(define (playerctl-stub track)
+  "Return a @command{playerctl} stub that reports @var{track} and a playing state."
+  (format #f "case \"$1\" in
+    metadata) printf '%s\\n' ~a ;;
+    status) printf 'Playing\\n' ;;
+esac
+exit 0"
+          (format #f "'~a'" track)))
+
+(define (rofi-answering answer)
+  "Return a @command{rofi} stub that answers every menu with @var{answer}."
+  (format #f "printf '%s\\n' ~a
+exit 0"
+          (if (string-null? answer) "''" (format #f "'~a'" answer))))
+
+(define (niri-layouts listing)
+  "Return a @command{niri} stub whose keyboard-layouts is @var{listing}.
+
+The listing is the shape the label and its menu parse: a header line, then one
+row per layout, the one in use marked with a star in the second column."
+  (format #f "case \"$*\" in
+    'msg keyboard-layouts') printf '%s\\n' ~a ;;
+esac
+exit 0"
+          (format #f "'~a'" listing)))
+
+(define (media-execution)
+  (suite "The Media Popover, Executed"
+    (test "The Row A Person Picks Is The Player Command It Runs"
+      ;; The break: a menu whose row labels and commands disagree, which a
+      ;; substring assertion cannot see - both strings are in the file either
+      ;; way.  What the player is asked is the assertion.
+      (let* ((machine (test-machine "media-next"))
+             (script (render-script! machine "heks-media-menu"
+                                     (waybar-media-menu)))
+             (run (machine-run machine script '()
+                               #:stubs (list (list "playerctl"
+                                                   (playerctl-stub "Song — Band"))
+                                             (list "rofi" (rofi-answering "Next track"))))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The popover closes")
+        (assert-true (not (eq? #f (member '("playerctl" "next")
+                                          (machine-calls machine))))
+          #:name "The chosen row asks the player for the next track")))
+
+    (test "A Closed Popover Skips Nothing"
+      (let* ((machine (test-machine "media-cancel"))
+             (script (render-script! machine "heks-media-menu"
+                                     (waybar-media-menu)))
+             (run (machine-run machine script '()
+                               #:stubs (list (list "playerctl"
+                                                   (playerctl-stub "Song — Band"))
+                                             (list "rofi" (rofi-answering ""))))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "Closing the menu is not an error")
+        (assert-true (eq? #f (member '("playerctl" "next")
+                                     (machine-calls machine)))
+          #:name "And nothing is skipped")))
+
+    (test "The Headline Has No Markup For A Theme To Misread"
+      ;; The track is somebody else's text: a title carrying angle brackets is
+      ;; a title, not an instruction to the theme's markup renderer.
+      (let* ((machine (test-machine "media-markup"))
+             (script (render-script! machine "heks-media-menu"
+                                     (waybar-media-menu)))
+             (run (machine-run machine script '()
+                               #:stubs (list (list "playerctl"
+                                                   (playerctl-stub "<b>Loud</b> & Fast"))
+                                             (list "rofi" (rofi-answering ""))))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The popover opens")
+        (let* ((menu (find (lambda (call) (equal? (car call) "rofi"))
+                           (machine-calls machine)))
+               (headline (and menu (list-ref menu 6))))
+          (assert-true (and headline (eq? #f (string-contains headline "<")) #t)
+            #:name "The angle brackets are gone")
+          (assert-true (and headline (eq? #f (string-contains headline "&")) #t)
+            #:name "And so is the ampersand"))))))
+
+(define (language-execution)
+  (suite "The Keyboard Layout Pair, Executed"
+    (test "The Label Prints The Two Letters Of The Layout In Use"
+      (let* ((machine (test-machine "language-label"))
+             (script (parameterize ((heks-linux-keyboard-layout "us,nl,de"))
+                       (render-script! machine "heks-language-label"
+                                       (waybar-language-label))))
+             (run (machine-run machine script '()
+                               #:stubs (list (list "niri"
+                                                   (niri-layouts "Keyboard layouts
+  0 English (US)
+ * 1 Dutch
+  2 German"))))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The label answers")
+        (assert-equal #:expect "NL"
+          #:got (cdr run)
+          #:name "The layout in use is named in the two letters a bar has room for")))
+
+    (test "A Layout Nobody Configured Is Named, Not Numbered"
+      ;; The fallback: somebody edited niri by hand and the bar does not know
+      ;; the code - showing the compositor's name beats showing nothing.
+      (let* ((machine (test-machine "language-unknown"))
+             (script (parameterize ((heks-linux-keyboard-layout "us,nl"))
+                       (render-script! machine "heks-language-label"
+                                       (waybar-language-label))))
+             (run (machine-run machine script '()
+                               #:stubs (list (list "niri"
+                                                   (niri-layouts "Keyboard layouts
+  0 English (US)
+ * 2 Français"))))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The label answers")
+        (assert-equal #:expect "Français"
+          #:got (string-trim-both (cdr run))
+          #:name "A layout the list does not know is shown by the name niri gives it")))
+
+    (test "Picking The Last Layout Steps Back Once, Not Forward Twice"
+      ;; The break: a menu that always steps `next' walks the whole list to
+      ;; reach the layout before the first one - three switch commands where one
+      ;; reads the same and feels broken.
+      (let* ((machine (test-machine "language-menu-back"))
+             (script (parameterize ((heks-linux-keyboard-layout "us,nl,de"))
+                       (render-script! machine "heks-language-menu"
+                                       (waybar-language-menu))))
+             (run (machine-run machine script '()
+                               #:stubs (list (list "niri"
+                                                   (niri-layouts "Keyboard layouts
+ * 0 English (US)
+  1 Dutch
+  2 German"))
+                                             (list "rofi" (rofi-answering "  German"))
+                                             (list "pkill" "exit 0")))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The menu closes")
+        (assert-equal #:expect '(("niri" "msg" "action" "switch-layout" "prev"))
+          #:got (filter (lambda (call)
+                          (equal? (list-head call 3) '("niri" "msg" "action")))
+                        (machine-calls machine))
+          #:name "One step back is the short way to the last layout")))
+
+    (test "The Menu Pokes The Bar So The Label Repaints"
+      (let* ((machine (test-machine "language-menu-poke"))
+             (script (parameterize ((heks-linux-keyboard-layout "us,nl"))
+                       (render-script! machine "heks-language-menu"
+                                       (waybar-language-menu))))
+             (run (machine-run machine script '()
+                               #:stubs (list (list "niri"
+                                                   (niri-layouts "Keyboard layouts
+ * 0 English (US)
+  1 Dutch"))
+                                             (list "rofi" (rofi-answering "  Dutch"))
+                                             (list "pkill" "exit 0")))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The menu closes")
+        (assert-true (not (eq? #f (member '("pkill" "-RTMIN+8" "waybar")
+                                          (machine-calls machine))))
+          #:name "The bar is poked, so the label is not a poll")))))
+
 (define (spec)
-  (veritas-run waybar-suite))
+  (veritas-run waybar-suite (system-menu-execution) (about-execution)
+    (media-execution) (language-execution)))
