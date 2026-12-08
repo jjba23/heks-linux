@@ -248,7 +248,7 @@
            "--nosocket=fallback-x11"))
         #:got (flatpak-override-plan
                #:grants '(("ai.jan.Jan" "--nofilesystem=home")
-                          ("ai.lmstudio.lm-studio")
+                          ("org.gnome.Boxes")
                           ("com.cherry_ai.CherryStudio"
                            "--nosocket=fallback-x11")))
         #:name "An application with no grants is skipped, and the rest keep their order"))
