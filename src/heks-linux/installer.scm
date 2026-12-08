@@ -602,10 +602,12 @@ means here."
                     (string-append
                      "run_as_user \"cd $home/Hacking/heks-linux && maak install-xbps\""
                      " \\\n"
-                     "|| log 'the package sets did not install: run maak install-xbps after booting'")))
+                     "|| log 'the package sets did not install: "
+                     "run maak install-xbps after booting'")))
         (list (cons 'key 'apps)
               (cons 'default? #t)
-              (cons 'label "Install the desktop applications (browser, files, GIMP, OBS, vault)")
+              (cons 'label
+                    "Install the desktop applications (browser, files, GIMP, OBS, vault)")
               (cons 'command
                     (string-append
                      "run_as_user \"cd $home/Hacking/heks-linux && maak install-apps\""
@@ -618,7 +620,8 @@ means here."
                     (string-append
                      "run_as_user \"cd $home/Hacking/heks-linux && maak install-shell-emacs\""
                      " \\\n"
-                     "|| log 'the shell or the editor did not install: run maak install-shell-emacs'")))
+                     "|| log 'the shell or the editor did not install: "
+                     "run maak install-shell-emacs'")))
         (list (cons 'key 'assistant)
               (cons 'default? #t)
               (cons 'label "Install the ECA assistant the editor runs (network)")
@@ -634,7 +637,8 @@ means here."
                     (string-append
                      "run_as_user \"cd $home/Hacking/heks-linux && maak install-flatpak\""
                      " \\\n"
-                     "|| log 'the Flatpak applications did not install: run maak install-flatpak after booting'")))
+                     "|| log 'the Flatpak applications did not install: "
+                     "run maak install-flatpak after booting'")))
         (list (cons 'key 'sandbox)
               (cons 'default? #f)
               ;; Off by default, like the Flatpak set: the runner is a program a
@@ -645,16 +649,20 @@ means here."
                     (string-append
                      "run_as_user \"cd $home/Hacking/heks-linux && maak install-sandbox\""
                      " \\\n"
-                     "|| log 'the sandbox runner did not install: run maak install-sandbox after booting'")))
+                     "|| log 'the sandbox runner did not install: "
+                     "run maak install-sandbox after booting'")))
         (list (cons 'key 'emacs)
               (cons 'default? #f)
               (cons 'label "Build Emacs master with PGTK (network, about an hour)")
               (cons 'command
                     (string-append
                      "[ -d \"$home/Scratch/emacs-build/.git\" ] \\\n"
-                     "|| run_as_user \"git clone --depth 1 https://github.com/emacs-mirror/emacs.git $home/Scratch/emacs-build\"\n"
+                     "|| run_as_user \"git clone --depth 1 "
+                     "https://github.com/emacs-mirror/emacs.git "
+                     "$home/Scratch/emacs-build\"\n"
                      "run_as_user \"cd $home/Hacking/heks-emacs && maak emacs-update\" \\\n"
-                     "|| log 'the Emacs build did not finish: run maak emacs-update after booting'")))))
+                     "|| log 'the Emacs build did not finish: "
+                     "run maak emacs-update after booting'")))))
 
 (define (installer-extras-checklist)
   "Return the @code{dialog --checklist} items for the extras, as one string.
@@ -1049,7 +1057,8 @@ is_target_disk() {
 # a person can pick.
 disk_details() {
     local disk=\"$1\" size bus model table contents
-    size=\"$(lsblk -dbno SIZE \"$disk\" 2>/dev/null | awk '{ printf \"%d\", $1 / 1073741824 }')\"
+    size=\"$(lsblk -dbno SIZE \"$disk\" 2>/dev/null \\
+        | awk '{ printf \"%d\", $1 / 1073741824 }')\"
     bus=\"$(lsblk -dno TRAN \"$disk\" 2>/dev/null | tr -d '[:space:]')\"
     # No transport is a disk that is not on a bus this kernel names - a virtio
     # disk, a loop device - and its rotation flag still says what it is.
@@ -1092,7 +1101,8 @@ is_medium_partition() {
 # \"this is the one I made\".
 partition_details() {
     local part=\"$1\" size fs label
-    size=\"$(lsblk -dbno SIZE \"$part\" 2>/dev/null | awk '{ printf \"%d\", $1 / 1073741824 }')\"
+    size=\"$(lsblk -dbno SIZE \"$part\" 2>/dev/null \\
+        | awk '{ printf \"%d\", $1 / 1073741824 }')\"
     fs=\"$(lsblk -no FSTYPE \"$part\" 2>/dev/null | tr -d '[:space:]')\"
     label=\"$(lsblk -no LABEL \"$part\" 2>/dev/null | sed 's/[[:space:]]*$//')\"
     printf '%s  %s GiB' \"$part\" \"${size:-0}\"
@@ -1419,7 +1429,8 @@ EOF
     done
     [ \"$root_part\" != \"$boot_part\" ] \\
         || die \"$root_part cannot be both the root and /boot\"
-    [ -z \"$esp_part\" ] || { [ \"$esp_part\" != \"$root_part\" ] && [ \"$esp_part\" != \"$boot_part\" ]; } \\
+    [ -z \"$esp_part\" ] || { [ \"$esp_part\" != \"$root_part\" ] \\
+        && [ \"$esp_part\" != \"$boot_part\" ]; } \\
         || die \"$esp_part is already the root or /boot\"
     log \"the partitions: / on $root_part, /boot on $boot_part${esp_part:+, ESP on $esp_part}\"
 }
@@ -1494,7 +1505,8 @@ Size, bus, model, table and contents are what the machine reports about each dis
             \"${items[@]}\")\" || cancel
         disk=\"/dev/$choice\"
         [ -b \"$disk\" ] || die \"$disk is not a block device\"
-        size_gib=\"$(lsblk -dbno SIZE \"$disk\" 2>/dev/null | awk '{ printf \"%d\", $1 / 1073741824 }')\"
+        size_gib=\"$(lsblk -dbno SIZE \"$disk\" 2>/dev/null \\
+            | awk '{ printf \"%d\", $1 / 1073741824 }')\"
         if [ \"${size_gib:-0}\" -lt 8 ]; then
             ui_msg $\"$disk is ${size_gib:-0} GiB.
 

@@ -57,7 +57,9 @@
       (let ((text (os-release)))
         (assert-true (contains? text "HOME_URL=\"https://github.com/jjba23/heks-linux\"")
           #:name "The home page is where this tree lives")
-        (assert-true (contains? text "BUG_REPORT_URL=\"https://github.com/jjba23/heks-linux/issues\"")
+        (assert-true
+          (contains? text
+                     "BUG_REPORT_URL=\"https://github.com/jjba23/heks-linux/issues\"")
           #:name "And a bug goes to the place that can fix it")))
     (test "A Release Says Which Release"
       (let ((text (os-release "6.0.0")))

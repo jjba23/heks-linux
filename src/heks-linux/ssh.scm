@@ -358,7 +358,9 @@ Machine overrides are read from
      ;; session command names the plain socket, so say what is really run.
      (when (eq? (ssh-agent-provider) 'gcr)
        (log-warning s
-                    "gcr-ssh-agent.socket is a systemd unit; the session starts a plain ssh-agent"))
+                    (string-append
+                     "gcr-ssh-agent.socket is a systemd unit; "
+                     "the session starts a plain ssh-agent")))
      (log-info s "The session starts the agent on ~a" (ssh-agent-session-socket))])
 
   (warn-about-missing-keys))

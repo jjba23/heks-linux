@@ -207,7 +207,9 @@ it does not know."
 This is the file a machine's boot arguments live in, and the one grub-mkconfig
 reads before it writes a single entry."
   (let ((defaults (grub-defaults #:cmdline "rd.luks.uuid=aaaa root=UUID=bbbb rw")))
-    (list (assert-true (contains? defaults "GRUB_CMDLINE_LINUX_DEFAULT=\"rd.luks.uuid=aaaa root=UUID=bbbb rw\"")
+    (list (assert-true (contains? defaults
+                                  (string-append "GRUB_CMDLINE_LINUX_DEFAULT="
+                                                 "\"rd.luks.uuid=aaaa root=UUID=bbbb rw\""))
             #:name "The command line the install worked out is the one it boots")
           (assert-true (contains? defaults "GRUB_TIMEOUT=5")
             #:name "Five seconds: enough to read the menu, short enough to boot")
@@ -254,7 +256,9 @@ the shell parses it, and that the entries it promises are the entries it writes.
           (assert-true (contains? entries "init=/bin/sh")
             #:name "Which asks the kernel for one instead of an init system")
           (assert-true (contains? entries "fwsetup")
-            #:name "The firmware's own settings are a menu entry, guarded by whether there is firmware to ask")
+            #:name
+            (string-append "The firmware's own settings are a menu entry, guarded by "
+                           "whether there is firmware to ask"))
           (assert-true (contains? entries "reboot")
             #:name "So is a restart")
           (assert-true (contains? entries "halt")

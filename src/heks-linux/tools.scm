@@ -80,7 +80,8 @@
                    probe)
            "  exec guile --no-auto-compile -L \"$src\" -c \"$expr\" -- \"$@\""
            "fi"
-           "exec guix shell -m \"$clone/manifest.scm\" -- guile --no-auto-compile -L \"$src\" -c \"$expr\" -- \"$@\"")
+           "exec guix shell -m \"$clone/manifest.scm\" -- guile --no-auto-compile \\"
+           "    -L \"$src\" -c \"$expr\" -- \"$@\"")
      "\n")))
 
 (define (install-heks-tools)

@@ -55,11 +55,11 @@
          (start (string-contains conf
                                  (format #f "match namespace=\"^~a$\""
                                          namespace))))
-    (if (not start)
-      #f
+    (if start
       (let ((end (min (string-length conf) (+ start 300))))
         (not (eq? #f (string-contains (substring conf start end)
-                                      fragment)))))))
+                                      fragment))))
+      #f)))
 
 ;; The same question about a window rule: `open-fullscreen true' is written
 ;; once per application, so a fragment only tells when it belongs to the rule
@@ -68,11 +68,11 @@
   (let* ((conf (render-niri-config))
          (start (string-contains conf
                                  (format #f "match app-id=\"^~a$\"" app-id))))
-    (if (not start)
-      #f
+    (if start
       (let ((end (min (string-length conf) (+ start 200))))
         (not (eq? #f (string-contains (substring conf start end)
-                                      fragment)))))))
+                                      fragment))))
+      #f)))
 
 ;; --- running the focus watcher ------------------------------------------
 ;;
@@ -145,7 +145,9 @@ the fields the watcher reads - including `is_focused', which is the whole
 question: a window that maps focused was asked for, one that maps unfocused
 turned up."
   (format #f
-          "{\"WindowOpenedOrChanged\":{\"window\":{\"id\":~a,\"title\":\"~a\",\"app_id\":\"~a\",\"pid\":7,\"workspace_id\":1,\"is_focused\":~a,\"is_floating\":false,\"is_urgent\":false}}}\n"
+          "{\"WindowOpenedOrChanged\":{\"window\":{\"id\":~a,\"title\":\"~a\",\
+\"app_id\":\"~a\",\"pid\":7,\"workspace_id\":1,\"is_focused\":~a,\
+\"is_floating\":false,\"is_urgent\":false}}}\n"
           id title app-id focused?))
 
 (define (untitled-event id app-id)
@@ -155,7 +157,9 @@ The same line, spaced the way a pretty printer writes JSON: how niri spaces its
 output is not part of what it promises to keep stable, and the watcher must not
 be the thing that depends on it."
   (format #f
-          "{\"WindowOpenedOrChanged\": {\"window\": {\"id\": ~a, \"title\": null, \"app_id\": \"~a\", \"pid\": 7, \"workspace_id\": 1, \"is_focused\": false, \"is_floating\": false, \"is_urgent\": false}}}\n"
+          "{\"WindowOpenedOrChanged\": {\"window\": {\"id\": ~a, \"title\": null, \
+\"app_id\": \"~a\", \"pid\": 7, \"workspace_id\": 1, \"is_focused\": false, \
+\"is_floating\": false, \"is_urgent\": false}}}\n"
           id app-id))
 
 (define (run-focus-watcher events)
@@ -540,7 +544,8 @@ be the thing that depends on it."
       ;; The dock is a package this tree builds, so the line asks the PATH
       ;; first: a machine without it - every Debian one - starts nothing.
       (assert-true (niri-conf-occurs?
-                    "command -v lambdock >/dev/null 2>&1 && exec flock -n ${XDG_RUNTIME_DIR:-/tmp/heks-linux-$USER}/lambdock-session.lock lambdock")
+                    "command -v lambdock >/dev/null 2>&1 && exec flock -n \
+${XDG_RUNTIME_DIR:-/tmp/heks-linux-$USER}/lambdock-session.lock lambdock")
         #:name "The dock should start under a lock held for its lifetime")
       (assert-true (not (niri-conf-occurs? "spawn-sh-at-startup \"lambdock"))
         #:name "The dock should never be started under its bare name")
@@ -549,7 +554,9 @@ be the thing that depends on it."
       ;; replacement queues for it rather than failing inside that
       ;; window and leaving no dock at all.
       (assert-true (niri-conf-occurs?
-                    "pkill lambdock || true; command -v lambdock >/dev/null 2>&1 && exec flock -w 2 ${XDG_RUNTIME_DIR:-/tmp/heks-linux-$USER}/lambdock-session.lock lambdock")
+                    "pkill lambdock || true; command -v lambdock >/dev/null 2>&1 \
+&& exec flock -w 2 \
+${XDG_RUNTIME_DIR:-/tmp/heks-linux-$USER}/lambdock-session.lock lambdock")
         #:name "Restarting the dock should queue for the same lock"))
 
     (test "The Session Is The Agent's Manager Under Runit"
@@ -685,31 +692,39 @@ be the thing that depends on it."
         "Enabling the setting should emit natural-scroll into the config"))
 
     (test "Extra Keyboard Options Are Composed With Caps To Ctrl"
-      (assert-true (not (eq? #f
-                             (string-contains (parameterize ((niri-keyboard-options '("lv3:ralt_switch"
-                                                                                      "esperanto:qwerty")))
-                                                (render-niri-config))
-                                              "options \"esperanto:qwerty,lv3:ralt_switch,ctrl:nocaps\"")))
-        #:name
-        "Extra XKB options should be comma-joined with ctrl:nocaps")
-      (assert-true (not (eq? #f
-                             (string-contains (parameterize ((niri-keyboard-options '("esperanto:qwerty")))
-                                                (render-niri-config))
-                                              "options \"esperanto:qwerty,ctrl:nocaps\"")))
-        #:name
-        "A single extra option should still compose with ctrl:nocaps")
-      (assert-true (not (eq? #f
-                             (string-contains (parameterize ((niri-caps-to-ctrl?
-                                                              #f)
-                                                             (niri-keyboard-options '("esperanto:qwerty")))
-                                                (render-niri-config))
-                                              "options \"esperanto:qwerty\"")))
-        #:name "Without ctrl:nocaps the extra options stand alone")
-      (assert-true (not (eq? #f
-                             (string-contains (parameterize ((niri-keyboard-options '("ctrl:nocaps")))
-                                                (render-niri-config))
-                                              "options \"ctrl:nocaps\"")))
-        #:name "Repeated configuration does not generate redundancies"))
+      (let* ((two '("lv3:ralt_switch" "esperanto:qwerty"))
+             (joined "options \"esperanto:qwerty,lv3:ralt_switch,ctrl:nocaps\""))
+        (assert-true (not (eq? #f
+                               (string-contains
+                                (parameterize ((niri-keyboard-options two))
+                                  (render-niri-config))
+                                joined)))
+          #:name "Extra XKB options should be comma-joined with ctrl:nocaps"))
+      (let* ((one '("esperanto:qwerty"))
+             (joined "options \"esperanto:qwerty,ctrl:nocaps\""))
+        (assert-true (not (eq? #f
+                               (string-contains
+                                (parameterize ((niri-keyboard-options one))
+                                  (render-niri-config))
+                                joined)))
+          #:name "A single extra option should still compose with ctrl:nocaps"))
+      (let* ((one '("esperanto:qwerty"))
+             (joined "options \"esperanto:qwerty\""))
+        (assert-true (not (eq? #f
+                               (string-contains
+                                (parameterize ((niri-caps-to-ctrl? #f)
+                                               (niri-keyboard-options one))
+                                  (render-niri-config))
+                                joined)))
+          #:name "Without ctrl:nocaps the extra options stand alone"))
+      (let* ((caps '("ctrl:nocaps"))
+             (joined "options \"ctrl:nocaps\""))
+        (assert-true (not (eq? #f
+                               (string-contains
+                                (parameterize ((niri-keyboard-options caps))
+                                  (render-niri-config))
+                                joined)))
+          #:name "Repeated configuration does not generate redundancies")))
 
     (test "New Windows Take The Focus"
       ;; A window that opens takes the keyboard.  That is niri's own heuristic
@@ -743,7 +758,8 @@ be the thing that depends on it."
           (not (eq? #f
                     (string-contains
                      quiet
-                     "spawn-sh-at-startup \"flock -n ${XDG_RUNTIME_DIR:-/tmp/heks-linux-$USER}/heks-window-notify.lock")))
+                     "spawn-sh-at-startup \"flock -n \
+${XDG_RUNTIME_DIR:-/tmp/heks-linux-$USER}/heks-window-notify.lock")))
           #:name
           "The watcher should start under a session lock, so a reload starts no second one")))
 
@@ -755,14 +771,17 @@ be the thing that depends on it."
       (let ((log (run-focus-watcher
                   (string-append (opened-event 42 "Updater" "org.gnome.Software" "false")
                                  (opened-event 43 "term" "kitty" "true")
-                                 (opened-event 42 "Updater - installing" "org.gnome.Software" "false")
+                                 (opened-event 42 "Updater - installing"
+                                               "org.gnome.Software" "false")
                                  (untitled-event 44 "org.gnome.Nautilus")
                                  "{\"WindowClosed\":{\"id\":43}}\n"))))
         (assert-true (contains? log
-                                "fyi -i applications-other-symbolic -a org.gnome.Software Updater")
+                                "fyi -i applications-other-symbolic -a \
+org.gnome.Software Updater")
           #:name "A window that opened behind the focused one should be named")
         (assert-true (contains? log
-                                "fyi -i applications-other-symbolic -a org.gnome.Nautilus A window opened")
+                                "fyi -i applications-other-symbolic -a \
+org.gnome.Nautilus A window opened")
           #:name
           "A window with no title yet should still be announced, and spaced JSON read")
         (assert-equal #:expect 2

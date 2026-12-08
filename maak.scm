@@ -441,7 +441,8 @@ exits non-zero if any worker did."
                                "  dir=$1"
                                "  shift"
                                "  for file in \"$@\"; do"
-                               "    XDG_CACHE_HOME=\"$dir\" guild compile -L ./src -W3 \"$file\" || return 1"
+                               (string-append "    XDG_CACHE_HOME=\"$dir\" guild compile"
+                                              " -L ./src -W3 \"$file\" || return 1")
                                "  done"
                                "}") workers waited
                          (list "for dir in \"$work\"/*/; do"
@@ -2204,7 +2205,9 @@ copies the same program onto a machine whose layout is already there."
   ;; believing it has snapshots because the service is there.
   (unless (zero? (status:exit-val (system* "mountpoint" "-q" "/.snapshots")))
     (format (current-error-port)
-            "warning: /.snapshots is not a mounted subvolume, so every snapshot will fail until this machine has the layout - docs/snapshots.org~%")))
+            (string-append
+             "warning: /.snapshots is not a mounted subvolume, so every snapshot "
+             "will fail until this machine has the layout - docs/snapshots.org~%"))))
 
 (define (gc-snapshots)
   "Delete the oldest BTRFS snapshots of the root subvolume.
@@ -2401,7 +2404,8 @@ the user's back."
 ;;; gate, which is a red pipeline for something nobody wrote.  `.git' holds
 ;;; objects, not files anybody edits.
 (define formatted-file-find
-  "find . -maxdepth 8 \\( -name dist -o -name reports -o -name doc -o -name .git \\) -prune -o -name \"*.scm\" -type f -print0")
+  (string-append "find . -maxdepth 8 \\( -name dist -o -name reports -o -name doc "
+                 "-o -name .git \\) -prune -o -name \"*.scm\" -type f -print0"))
 
 (define has-formatted-already?
   #f)
@@ -2595,8 +2599,10 @@ The name is the file's own: `test-spec docs-spec'."
                 (string-join (spec-names) ", "))))
     (time-machine-manifest-container-shell
      (list "sh" "-c"
-           (format #f "'cache=$(mktemp -d)
-XDG_CACHE_HOME=$cache GUILE_LOAD_COMPILED_PATH=$cache guile -L ./src -L ./test -L . -c \"((@ (veritas unit ~a) spec))\"'"
+           (format #f (string-append
+                       "'cache=$(mktemp -d)\n"
+                       "XDG_CACHE_HOME=$cache GUILE_LOAD_COMPILED_PATH=$cache "
+                       "guile -L ./src -L ./test -L . -c \"((@ (veritas unit ~a) spec))\"'")
                    name))
      #:container? #f
      #:verbose? #t)))
@@ -2621,8 +2627,8 @@ the channel pins rather than whatever `sift' happens to be on PATH."
 ;;; in another, and the sum is the total the tree may carry, so a rule this
 ;;; table does not name has a budget of zero.
 (define lint-warning-budget
-  '((line-length . 353)
-    (negated-if . 33)
+  '((line-length . 31)
+    (negated-if . 0)
     (naming-convention . 1)))
 
 (define (lint)
@@ -2744,7 +2750,10 @@ a new warning is a red pipeline rather than a number nobody watches."
   ;; package sources a build extracted.
   (time-machine-manifest-container-shell
    (list "sh" "-c"
-         "'cache=$(mktemp -d)\nVERITAS_SCAN_DIR=./test XDG_CACHE_HOME=$cache GUILE_LOAD_COMPILED_PATH=$cache guile -L ./src -L ./test -L . -c \"((@ (veritas runner) run-tests))\"'")
+         (string-append
+          "'cache=$(mktemp -d)\nVERITAS_SCAN_DIR=./test XDG_CACHE_HOME=$cache "
+          "GUILE_LOAD_COMPILED_PATH=$cache guile -L ./src -L ./test -L . "
+          "-c \"((@ (veritas runner) run-tests))\"'"))
    #:container? #f
    #:verbose? #t)
   ;; Last, because it is the slowest answer and the least urgent: a tree that
@@ -2884,7 +2893,8 @@ was meant to remove."
     (delete-file-recursively extract-dest)
     (delete-file-recursively bin-dest)
     (curl-download (~
-                    "https://download-cdn.jetbrains.com/language-server/kotlin-server/~a/kotlin-server-~a.tar.gz"
+                    (string-append "https://download-cdn.jetbrains.com/language-server/"
+                                   "kotlin-server/~a/kotlin-server-~a.tar.gz")
                     release release)
                    #:output download-dest
                    #:verbose? #t)
@@ -3143,8 +3153,10 @@ cost, and the failure, inside the one task that needs it."
   (let ((module (resolve-module '(json)
                                 #:ensure #f)))
     (unless module
-      (error
-       "The Codeberg backup needs guile-json, which the manifest shell provides; run it inside `guix time-machine --channels=channels.scm -- shell -m manifest.scm'"))
+      (error (string-append
+              "The Codeberg backup needs guile-json, which the manifest shell provides; "
+              "run it inside `guix time-machine --channels=channels.scm -- shell -m "
+              "manifest.scm'")))
     ((module-ref module
                  'json->scm)
      (open-input-string text))))
@@ -3275,10 +3287,7 @@ between a retry and a loop that never ends."
                    (+ done 1))))]
         [else (let ((landed (find (lambda (entry)
                                     (job-done? (cadr entry))) running)))
-                (if (not landed)
-                  (begin
-                    (usleep 200000)
-                    (loop pending running failed done))
+                (if landed
                   (let* ((row (car landed))
                          (attempt (caddr landed))
                          (copied? (wait-job (cadr landed))))
@@ -3310,7 +3319,10 @@ between a retry and a loop that never ends."
                         (loop pending
                               (delq landed running)
                               (cons row failed)
-                              (+ done 1))]))))]))))
+                              (+ done 1))]))
+                  (begin
+                    (usleep 200000)
+                    (loop pending running failed done))))]))))
 
 (define (backup-codeberg)
   "Copy every repository of the Codeberg accounts and pack the copy into a tarball.
@@ -3600,7 +3612,9 @@ over general advice, and the narrowest rule here wins over the broadest.
                              (display agents-header port)
                              (for-each (lambda (skill)
                                          (format port
-                                                 "~%## ~a~%~%`~a` at `~a`, `~a`, ~a licensed.~%~%"
+                                                 (string-append
+                                                  "~%## ~a~%~%`~a` at `~a`, `~a`, "
+                                                  "~a licensed.~%~%")
                                                  (list-ref skill 0)
                                                  (list-ref skill 1)
                                                  (list-ref skill 2)

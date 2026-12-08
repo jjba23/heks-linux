@@ -35,9 +35,9 @@ every layer rule, and what these tests are about is the launchpad's own."
   (let* ((conf (string-join (serialize-kdl (niri-config)) "\n"))
          (start (string-contains conf
                                  "match namespace=\"^lambdock-launchpad$\"")))
-    (if (not start)
-      ""
-      (substring conf start (min (string-length conf) (+ start 300))))))
+    (if start
+      (substring conf start (min (string-length conf) (+ start 300)))
+      "")))
 
 (define (dock-frosts-launchpad?)
   "The value the generated dock settings give @code{dock-launchpad-blur?}."

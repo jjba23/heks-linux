@@ -77,7 +77,8 @@
   (format #t "  ~a [run] [OPTIONS]~%" program)
   (format #t "      Idle, then a full CPU load, sampling every hwmon sensor.  Writes~%")
   (format #t "      samples.csv and summary.txt under --out.~%~%")
-  (format #t "      --minutes N     load duration in minutes (default ~a; 0.5 = 30 s)~%" minutes)
+  (format #t "      --minutes N     load duration in minutes (default ~a; 0.5 = 30 s)~%"
+          minutes)
   (format #t "      --idle N        seconds of idle sampling first (default ~a)~%" idle-seconds)
   (format #t "      --interval N    seconds between samples (default ~a)~%" interval)
   (format #t "      --workers N     stress-ng workers (default one per CPU)~%")
@@ -92,7 +93,8 @@
   (format #t "  ~a self-test~%" program)
   (format #t "      Check the summary arithmetic and the comparison on synthetic samples.~%~%")
   (format #t "A run cannot see the room temperature, and a repaste judged an hour apart in a~%")
-  (format #t "warmer room reads worse than it is: keep the room, the fan curve and the session~%")
+  (format #t
+          "warmer room reads worse than it is: keep the room, the fan curve and the session~%")
   (format #t "the same, and write the ambient next to the label.~%"))
 
 ;; ===========================================

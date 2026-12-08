@@ -127,7 +127,9 @@ belong to the shell that runs it rather than to the one that starts it."
       (assert-true (not (eq? #f (parameterize ((heks-linux-session-startups
                                                 '("my-thing --flag")))
                                   (command-containing
-                                   "command -v my-thing >/dev/null 2>&1 && exec my-thing --flag"))))
+                                   (string-append
+                                    "command -v my-thing >/dev/null 2>&1"
+                                    " && exec my-thing --flag")))))
         #:name "A machine's own startup is one line in its settings"))
 
     (test "The Session Starts Sound And The Agent That Asks"

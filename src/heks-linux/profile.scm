@@ -158,8 +158,7 @@ The file is read, never loaded: a profile cannot define a procedure, call one,
 or reach the file system, which is exactly the promise that separates it from an
 override.  A missing file answers an empty profile rather than an error, because
 most machines do not have one."
-  (if (not (file-exists? path))
-    (values '() '())
+  (if (file-exists? path)
     (catch #t
            (lambda ()
              (call-with-input-file path
@@ -167,7 +166,8 @@ most machines do not have one."
                                      (let ((data (read port)))
                                        (values data '())))))
            (lambda (key . args)
-             (values #f (list (format #f "~a is not readable: ~a" path key)))))))
+             (values #f (list (format #f "~a is not readable: ~a" path key)))))
+    (values '() '())))
 
 ;; The active profile is memoized: every module's installer asks for it, and the
 ;; file is applied once per process.  `#f' means "not asked yet", `'none' means

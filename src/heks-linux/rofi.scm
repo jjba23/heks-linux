@@ -742,14 +742,16 @@ progress() {
 notify_start() {
     # fyi prints the id as id=33, not as a bare number, so the prefix comes off
     # before the id is any use to -r.
-    NOTIFICATION=$(fyi -p -i applications-graphics-symbolic -t 0 -a \"Heks Linux\" \"Applying palette: $1\" \\
+    NOTIFICATION=$(fyi -p -i applications-graphics-symbolic -t 0 -a \"Heks Linux\" \\
+        \"Applying palette: $1\" \\
         \"Reconfiguring the desktop...\" 2>/dev/null || true)
     NOTIFICATION=${NOTIFICATION#id=}
 }
 
 notify_done() {
     if [ -n \"${NOTIFICATION:-}\" ]; then
-        fyi -r \"$NOTIFICATION\" -i applications-graphics-symbolic -t 4000 -a \"Heks Linux\" \"$1\" \"$2\" || true
+        fyi -r \"$NOTIFICATION\" -i applications-graphics-symbolic -t 4000 -a \"Heks Linux\" \\
+            \"$1\" \"$2\" || true
     else
         fyi -i applications-graphics-symbolic -a \"Heks Linux\" \"$1\" \"$2\" || true
     fi
@@ -757,7 +759,8 @@ notify_done() {
 
 notify_failed() {
     if [ -n \"${NOTIFICATION:-}\" ]; then
-        fyi -r \"$NOTIFICATION\" -i dialog-error-symbolic -u critical -a \"Heks Linux\" \"$1\" \"$2\" || true
+        fyi -r \"$NOTIFICATION\" -i dialog-error-symbolic -u critical -a \"Heks Linux\" \\
+            \"$1\" \"$2\" || true
     else
         fyi -u critical -i dialog-error-symbolic -a \"Heks Linux\" \"$1\" \"$2\" || true
     fi
@@ -803,7 +806,8 @@ apply_theme() {
         # knowing it.
         progress emacs
         if command -v emacsclient >/dev/null 2>&1; then
-            emacsclient --eval \"(progn (load \\\"$BRIDGE\\\" t) (when (boundp 'heks-emacs-theme) (load-theme heks-emacs-theme t)))\" \\
+            emacsclient --eval \"(progn (load \\\"$BRIDGE\\\" t) \\
+                (when (boundp 'heks-emacs-theme) (load-theme heks-emacs-theme t)))\" \\
                 >/dev/null 2>&1 || true
         fi
         progress done

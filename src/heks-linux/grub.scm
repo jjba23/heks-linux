@@ -152,7 +152,8 @@ title-color: \"#39ff88\"
     align = \"center\"
     color = \"#1f7a3d\"
     font = \"Unifont Regular 16\"
-    text = \"e edits an entry    c is a command line    m matrix    f firmware    b reboot    p power off\"
+    text = \"e edits an entry    c is a command line    m matrix    f firmware    \
+b reboot    p power off\"
 }
 
 + label {
@@ -307,14 +308,16 @@ menuentry 'Heks GNU/Linux, ${version} (verbose)' --class heks --class gnu-linux 
     initrd ${initrd}
 }
 
-menuentry 'Heks GNU/Linux, ${version} (with the splash)' --class heks --class gnu-linux --class os {
+menuentry 'Heks GNU/Linux, ${version} (with the splash)' \
+--class heks --class gnu-linux --class os {
     search --no-floppy --fs-uuid --set=root ${boot_uuid}
     set gfxpayload=keep
     linux ${kernel} $(quote \"${quiet_cmdline} quiet splash\")
     initrd ${initrd}
 }
 
-menuentry 'Heks GNU/Linux, ${version} (rescue shell)' --class heks --class gnu-linux --class os {
+menuentry 'Heks GNU/Linux, ${version} (rescue shell)' \
+--class heks --class gnu-linux --class os {
     search --no-floppy --fs-uuid --set=root ${boot_uuid}
     set gfxpayload=keep
     linux ${kernel} $(quote \"${quiet_cmdline} init=/bin/sh rw\")

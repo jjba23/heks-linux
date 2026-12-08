@@ -565,13 +565,7 @@ then, and a store that says no must not undo it.
 @var{available?} and @var{install} are arguments rather than calls so the
 installer can be driven without a store - see the cases that hand it one that
 refuses half its list."
-  (if (not available?)
-    (begin
-      (format (current-error-port)
-              (string-append
-               "nix is not installed: the tooling it carries is not either; "
-               "run maak install-nix-packages on a machine that has it\n"))
-      '())
+  (if available?
     (let ((present (nix-profile))
           (failed '()))
       (for-each (lambda (package)
@@ -608,7 +602,13 @@ refuses half its list."
                    "~a did not install~%; the profile carries the rest, and "
                    "maak install-nix-packages finishes it\n")
                   (string-join missing ", ")))
-        missing))))
+        missing))
+    (begin
+      (format (current-error-port)
+              (string-append
+               "nix is not installed: the tooling it carries is not either; "
+               "run maak install-nix-packages on a machine that has it\n"))
+      '())))
 
 (define nix-backend
   (package-backend 'nix

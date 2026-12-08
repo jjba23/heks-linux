@@ -106,7 +106,8 @@ supply the values."
      ;; "blue", "teal", "green", "yellow", "orange", "red", "pink", "purple", "slate".
      (accent-color unquote
                    (get-gtk-accent-color palette))
-     ;; The preferred color scheme for the user interface. Valid values are “default”, “prefer-dark”, “prefer-light”.
+     ;; The preferred color scheme for the user interface. Valid values are
+     ;; “default”, “prefer-dark”, “prefer-light”.
      (color-scheme unquote
                    (if (is-dark-palette palette) "'prefer-dark'"
                      "'prefer-light'"))
@@ -191,7 +192,10 @@ Local overrides are read from
                         #:dir (gtk-dconf-script-dir)
                         #:contents (string-join (append `("#!/usr/bin/env bash"
                                                           ""
-                                                          "# ====== HEKS-LINUX dconf GTK writer ======"
+                                                          (unquote
+                                                            (string-append
+                                                             "# ====== HEKS-LINUX dconf "
+                                                             "GTK writer ======"))
                                                           "#"
                                                           "# auto-generated file, DO NOT EDIT!"
                                                           "")

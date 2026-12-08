@@ -25,9 +25,16 @@
               (cons 'enable-animations 'true))))
 
 (define expected-dconf-writer-commands
-  '("echo \"/org/gnome/desktop/interface/gtk-key-theme --> 'Emacs'\" && dconf write \"/org/gnome/desktop/interface/gtk-key-theme\" \"'Emacs'\""
-    "echo \"/org/gnome/desktop/interface/cursor-size --> 24\" && dconf write \"/org/gnome/desktop/interface/cursor-size\" \"24\""
-    "echo \"/org/gnome/desktop/interface/enable-animations --> true\" && dconf write \"/org/gnome/desktop/interface/enable-animations\" \"true\""))
+  (list
+   (string-append "echo \"/org/gnome/desktop/interface/gtk-key-theme --> 'Emacs'\""
+                  " && dconf write \"/org/gnome/desktop/interface/gtk-key-theme\""
+                  " \"'Emacs'\"")
+   (string-append "echo \"/org/gnome/desktop/interface/cursor-size --> 24\""
+                  " && dconf write \"/org/gnome/desktop/interface/cursor-size\""
+                  " \"24\"")
+   (string-append "echo \"/org/gnome/desktop/interface/enable-animations --> true\""
+                  " && dconf write \"/org/gnome/desktop/interface/enable-animations\""
+                  " \"true\"")))
 
 (define (render-dconf-settings)
   "Render every Heks Linux dconf key as one newline separated string."

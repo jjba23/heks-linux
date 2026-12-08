@@ -1639,7 +1639,8 @@ done
 phase \"is it ready?\"
 missing=0
 check_path() {
-    if [ -e \"$1\" ]; then log \"ok      $1 ($2)\"; else log \"MISSING $1 ($2)\"; missing=$((missing + 1)); fi
+    if [ -e \"$1\" ]; then log \"ok      $1 ($2)\"; else \\
+        log \"MISSING $1 ($2)\"; missing=$((missing + 1)); fi
 }
 check_command() {
     if runuser -u ~a -- bash -lc \"command -v $1 >/dev/null 2>&1\"; then
@@ -1694,7 +1695,8 @@ checkout=\"$(CDPATH= cd -- \"$here/../..\" && pwd)\"
 # with every command that writes to /dev/null failing afterwards.  A machine is
 # not worth a build that cannot be interrupted.
 if [ \"${HEKS_IMAGE_ISOLATED:-0}\" = 0 ]; then
-    if command -v unshare >/dev/null 2>&1 && unshare --mount --propagation private true 2>/dev/null; then
+    if command -v unshare >/dev/null 2>&1 \\
+        && unshare --mount --propagation private true 2>/dev/null; then
         echo \"==> isolated: this build's mounts go when it does\"
         HEKS_IMAGE_ISOLATED=1 exec unshare --mount --propagation private -- \"$self\" \"$@\"
     fi
@@ -1979,7 +1981,9 @@ if [ -d \"$checkout/~a\" ] && [ -n \"$(ls \"$checkout/~a\"/*.xbps 2>/dev/null ||
         done'
     rm -rf \"$work/tmp/heks-xbps\"
 else
-    echo \"==> no collection packages: $checkout/~a is empty, so this image carries no maak, no command line tool and no desktop program (balkr, gagn, gna, hittir, kveld, loka, skyla, vindauga, lambdock)\" >&2
+    echo \"==> no collection packages: $checkout/~a is empty, so this image carries\" \\
+        \"no maak, no command line tool and no desktop program (balkr, gagn, gna,\" \\
+        \"hittir, kveld, loka, skyla, vindauga, lambdock)\" >&2
     echo \"    build them first with: maak xbps-build\" >&2
 fi
 
@@ -2628,7 +2632,8 @@ done"]
         continue
     fi
     systemctl enable \"$service\" >/dev/null 2>&1 \\
-        || log \"could not enable $service: its unit may be missing, and the check at the end will say so\"
+        || log \"could not enable $service: its unit may be missing, and the check\" \\
+               \"at the end will say so\"
     log \"$service is enabled at boot\"
 done"]
     [else
@@ -2710,7 +2715,8 @@ fetch_guix_installer \\
 # shortcut: the answers are positional, so an installer that gains or loses a
 # question shifts every answer; read its questions again when it changes.
 printf '\\ny\\ny\\ny\\ny\\nn\\n' | bash \"$guix_installer\" \\
-    || log 'the guix installer stopped: the service below and the store check are what say whether it worked'
+    || log 'the guix installer stopped: the service below and the store check are what' \\
+           'say whether it worked'
 log 'the guix installer is done'
 /var/guix/profiles/per-user/root/current-guix/bin/guix --version >/dev/null 2>&1 \\
     || die 'the store did not install: the guix installer ran and left no guix to run'")
@@ -2851,7 +2857,8 @@ somebody edited, still leaves the copy the rest of the script runs."
    (map (lambda (checkout)
           (format #f "if [ ! -d \"$home/Hacking/~a/.git\" ]; then
     log \"cloning ~a into $home/Hacking/~a\"
-    runuser -u \"$user\" -- bash -lc \"install -d \\\"\\$HOME/Hacking\\\" && git clone ~a/~a.git \\\"\\$HOME/Hacking/~a\\\"\"
+    runuser -u \"$user\" -- bash -lc \"install -d \\\"\\$HOME/Hacking\\\" \\
+        && git clone ~a/~a.git \\\"\\$HOME/Hacking/~a\\\"\"
 else
     log \"updating ~a in $home/Hacking/~a\"
     runuser -u \"$user\" -- bash -lc \"git -C \\\"\\$HOME/Hacking/~a\\\" pull --ff-only\" \\
@@ -3012,7 +3019,8 @@ phase 'the network'
 # turns ten minutes of failing downloads into one sentence - and asking it the
 # way the wizard asks it is what keeps this phase off a working network that
 # filters ICMP.
-online || die 'no network: guix and nix arrive over it - connect this machine, then run heks-setup again'
+online || die 'no network: guix and nix arrive over it - connect this machine, then' \\
+    'run heks-setup again'
 
 phase 'what the stores need'
 # Guix's installer builds as an unprivileged user through newuidmap and
@@ -3026,7 +3034,8 @@ if ! command -v newgidmap >/dev/null 2>&1; then
         log 'installing uidmap, which the guix installer builds through'
         apt-get install -y --no-install-recommends uidmap
     else
-        die 'newgidmap is missing: install the package that provides it (uidmap on Debian), then run heks-setup again'
+        die 'newgidmap is missing: install the package that provides it (uidmap on' \\
+            'Debian), then run heks-setup again'
     fi
 fi
 
@@ -3125,7 +3134,8 @@ else
         sleep 1
     done
     stores_answer \\
-        || die 'a store did not come up: see the service status for guix-daemon and, if it is installed, nix-daemon, and the logs in /var/log'
+        || die 'a store did not come up: see the service status for guix-daemon and, if it' \\
+               'is installed, nix-daemon, and the logs in /var/log'
     log 'both stores answer: guix and nix can install here'
 fi
 
@@ -3169,7 +3179,9 @@ log 'the channels this machine pulls are the pinned ones, and trusted'
 # finds first, at whatever version the pinned channel happens to carry.  It is
 # checked here rather than at the render because both jobs below are tasks too.
 command -v maak >/dev/null 2>&1 \\
-    || die 'maak is not installed: this medium carries it as a package (Void: it is in the image; Debian: apt-get install -y /var/lib/heks/debs/*.deb), and the packages and the render need it'
+    || die 'maak is not installed: this medium carries it as a package (Void: it is in the' \\
+           'image; Debian: apt-get install -y /var/lib/heks/debs/*.deb), and the packages' \\
+           'and the render need it'
 
 phase 'the packages and the store'
 # Two jobs that share nothing but the network: the distribution's package sets
@@ -3196,7 +3208,8 @@ phase 'the packages and the store'
 packages_job=$!
 (
     echo 'pulling the pinned channels'
-    runuser -u \"$user\" -- bash -lc \"cd \\\"\\$HOME/Hacking/heks-linux\\\" && $guix_root pull --channels=channels.scm\" &&
+    runuser -u \"$user\" -- bash -lc \"cd \\\"\\$HOME/Hacking/heks-linux\\\" \\
+        && $guix_root pull --channels=channels.scm\" &&
         echo 'installing guile into the account' &&
         runuser -u \"$user\" -- bash -lc \"\\$HOME/.config/guix/current/bin/guix install guile\"
 ) 2>&1 | sed -u 's/^/[store] /' >>\"$LOG\" &
@@ -3278,7 +3291,8 @@ fi
 phase 'is it ready?'
 missing=0
 check_path() {
-    if [ -e \"$1\" ]; then log \"ok      $1 ($2)\"; else log \"MISSING $1 ($2)\"; missing=$((missing + 1)); fi
+    if [ -e \"$1\" ]; then log \"ok      $1 ($2)\"; else \\
+        log \"MISSING $1 ($2)\"; missing=$((missing + 1)); fi
 }
 check_command() {
     if runuser -u \"$user\" -- bash -lc \"command -v $1 >/dev/null 2>&1\"; then
@@ -3319,7 +3333,8 @@ if [ \"$nix_available\" = 1 ]; then
     check_service nix-daemon
     check_store nix
 else
-    log 'nix is not installed: its daemon and its store are not checked, and nothing here needs them'
+    log 'nix is not installed: its daemon and its store are not checked, and nothing' \\
+        'here needs them'
 fi
 ~a
 [ \"$missing\" -eq 0 ] || die \"$missing thing(s) missing: the desktop is not finished\"

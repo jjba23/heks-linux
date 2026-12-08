@@ -76,8 +76,7 @@ form cannot stop a script.  @code{$1} and @code{$@} are not names and are left
 out with it."
   (let loop ((index 0) (found '()))
     (let ((at (string-index text #\$ index)))
-      (if (not at)
-        (reverse (delete-duplicates found))
+      (if at
         (let ((next (and (< (+ at 1) (string-length text))
                       (string-ref text (+ at 1)))))
           (cond
@@ -101,7 +100,8 @@ out with it."
                                            (+ at 1))
                            (string-length text))))
                (loop stop (cons (substring text (+ at 1) stop) found)))]
-            [else (loop (+ at 1) found)]))))))
+            [else (loop (+ at 1) found)]))
+        (reverse (delete-duplicates found))))))
 
 (define (shell-variables-set text)
   "Return every name @var{text} gives a value: an assignment, a `for', a `read'."
@@ -141,9 +141,9 @@ none, and a mistake here can only hide a read, never invent one."
                      (substring line 0 hash)
                      line))
              (lines (cons kept lines)))
-        (if (not newline)
-          (string-join (reverse lines) "\n")
-          (loop (1+ newline) (1+ newline) lines))))))
+        (if newline
+          (loop (1+ newline) (1+ newline) lines)
+          (string-join (reverse lines) "\n"))))))
 
 (define (unbound-variables text)
   "Return the variables @var{text} reads and never sets.
@@ -185,8 +185,7 @@ phase, with nobody watching."
   (let ((prefix "/usr/local/lib/heks-linux/"))
     (let loop ((text (image-config-script)) (found '()))
       (let ((at (string-contains text prefix)))
-        (if (not at)
-          (reverse found)
+        (if at
           (let* ((tail (substring text (+ at (string-length prefix))))
                  (stop (or (string-index
                             tail
@@ -200,7 +199,8 @@ phase, with nobody watching."
               (loop tail
                     (if (or (string-null? path) (member full found))
                       found
-                      (cons full found))))))))))
+                      (cons full found)))))
+          (reverse found))))))
 
 ;; ===========================================
 ;; The suites
@@ -323,11 +323,15 @@ phase, with nobody watching."
 
 The image does not carry a prompt of its own: it carries what
 (heks-linux greeter) names, and the file greetd reads."
-  (list (assert-true (contains? (text-of (image-config-script-filename))
-                                "install -m 644 /usr/local/lib/heks-linux/greetd.toml /etc/greetd/config.toml")
+  (list (assert-true
+          (contains?
+           (text-of (image-config-script-filename))
+           "install -m 644 /usr/local/lib/heks-linux/greetd.toml /etc/greetd/config.toml")
           #:name "The image installs the greeter's own file where greetd reads it")
-        (assert-true (contains? (text-of (image-config-script-filename))
-                                "install -m 644 /usr/local/lib/heks-linux/tuigreet.toml /etc/tuigreet/config.toml")
+        (assert-true
+          (contains?
+           (text-of (image-config-script-filename))
+           "install -m 644 /usr/local/lib/heks-linux/tuigreet.toml /etc/tuigreet/config.toml")
           #:name "The prompt's own settings are installed where tuigreet reads them")
         (assert-true (contains? (greetd-config) "command = \"tuigreet --cmd")
           #:name "And the file starts the terminal prompt with the session as its one argument")
@@ -401,7 +405,10 @@ The image does not carry a prompt of its own: it carries what
             #:name "And the packages are asked for three times, not twice")
           (assert-true (contains? rootfs "xbps-install -Suy --yes $packages")
             #:name "From one loop, so a retry cannot be a copy that drifts")
-          (assert-true (contains? rootfs "chroot \"$work\" /bin/bash /usr/local/lib/heks-linux/config.sh")
+          (assert-true
+            (contains?
+             rootfs
+             "chroot \"$work\" /bin/bash /usr/local/lib/heks-linux/config.sh")
             #:name "Where the configuration phase runs"))))
 
 (define (service-cases)
@@ -424,7 +431,8 @@ runit machine is a script that did nothing and said nothing."
             #:name "The getty on greetd's console is stopped")
           (assert-true (not (contains? config "agetty-tty4"))
             #:name "And the consoles greetd does not take keep their getty")
-          (assert-true (contains? config "ln -sfn /etc/sv/NetworkManager /etc/runit/runsvdir/default/")
+          (assert-true (contains? config
+                                  "ln -sfn /etc/sv/NetworkManager /etc/runit/runsvdir/default/")
             #:name "And so is the network")
           ;; A clock that started from the firmware's idea of the time fails
           ;; every certificate check - the store's first fetch included - with
@@ -435,7 +443,7 @@ runit machine is a script that did nothing and said nothing."
             #:name "And nothing links through /var/service, which a chroot does not have")
           (assert-true (contains? (image-setup-script)
                                   "[ -x \"/etc/sv/$service/run\" ]")
-            #:name "The Guix daemon's service is written, because its installer knows only systemd")
+            #:name "The Guix daemon's service is written: its installer knows only systemd")
           (assert-true (contains? (image-setup-script)
                                   "ln -sfn \"/etc/sv/$service\" /etc/runit/runsvdir/default/")
             #:name "And both are linked where runit reads them, so a reboot starts them")
@@ -470,12 +478,12 @@ runit machine is a script that did nothing and said nothing."
     (list (assert-true (packaged? "sudo")
             #:name "The image carries sudo, which every install task in this tree runs")
           (assert-true (contains? text "%wheel ALL=(ALL:ALL) ALL")
-            #:name "And the payload carries the wheel rule, so the account in wheel can administer")
+            #:name "And the payload carries the wheel rule, so the account can administer")
           (assert-true (not (contains? text "NOPASSWD"))
-            #:name "It asks for the account's own password: an administration right, not an open machine")
+            #:name "It asks for the account's own password, not a NOPASSWD rule")
           (assert-equal #:expect 288
             #:got (stat:perms (stat rule))
-            #:name "0440, the mode sudo accepts for a sudoers file, and the one a payload copy does not keep for itself")
+            #:name "0440, the mode sudo accepts for a sudoers file")
           ;; The render runs as the account that built the medium, and `cp -a'
           ;; keeps that ownership: sudo skips an include directory that is not
           ;; root's without a word (toke.c: "A missing or insecure include dir is
@@ -630,7 +638,7 @@ the phase is one wall clock, not the sum of two.
           (assert-true (contains? (slurp-or-empty niri) "spawn-sh-at-startup")
             #:name "And the programs a session starts with")
           (assert-true (file-exists? (format #f "~a/.config/kitty/kitty.conf" home))
-            #:name "The terminal's own settings are there, so the first window is not somebody else's")
+            #:name "The terminal's own settings are there: the first window is this desktop's")
           (assert-true (file-exists? (format #f "~a/.config/balkr/settings.scm" home))
             #:name "And the bar's, for the account that will start it")
           (assert-true (file-exists? (format #f "~a/.config/gagn/settings.scm" home))
@@ -741,7 +749,7 @@ the phase is one wall clock, not the sum of two.
           (assert-true (contains? config
                                   (format #f "chown -R ~a:users ~s"
                                           (image-user) (image-user-home)))
-            #:name "Owned by the account, because a file root kept is one the session cannot write")
+            #:name "Owned by the account: a file root kept is one the session cannot write")
           (assert-equal #:expect '()
             #:got (unbound-variables config)
             #:name "And every variable it reads is one it sets, which `set -u' answers for")
@@ -768,9 +776,11 @@ loglevel that keeps the kernel off the prompt."
                                directory (snapshot-filename))))
     (list (assert-true (packaged? "socklog-void")
             #:name "The syslog Void documents for runit is on the image")
-          (assert-true (contains? config "ln -sfn /etc/sv/socklog-unix /etc/runit/runsvdir/default/")
+          (assert-true (contains? config
+                                  "ln -sfn /etc/sv/socklog-unix /etc/runit/runsvdir/default/")
             #:name "The daemon on /dev/log is enabled the runit way")
-          (assert-true (contains? config "ln -sfn /etc/sv/nanoklogd /etc/runit/runsvdir/default/")
+          (assert-true (contains? config
+                                  "ln -sfn /etc/sv/nanoklogd /etc/runit/runsvdir/default/")
             #:name "And so is the one that forwards the kernel's ring buffer to it")
           (assert-true (file-exists? sysctl)
             #:name "The console loglevel is a rendered drop-in, not a hand edit")
@@ -781,9 +791,11 @@ loglevel that keeps the kernel off the prompt."
           (assert-true (contains? config
                                   (format #f "check_path ~s" (console-sysctl-path)))
             #:name "The build checks that it is in the image it packs")
-          (assert-true (contains? config
-                                  (format #f "useradd -m -G wheel,video,audio,input,kvm,plugdev,~a"
-                                          logging-group))
+          (assert-true
+            (contains? config
+                       (format #f
+                               "useradd -m -G wheel,video,audio,input,kvm,plugdev,~a"
+                               logging-group))
             #:name "And the account that owns the machine can read /var/log/socklog")
           ;; A service of this tree's that talks without a log/run talks on the
           ;; console greetd is drawing on: the daily snapshot says so when it
@@ -826,10 +838,13 @@ compositor when it finds none."
                      (assert-true (contains? entry (format #f "Exec=~a" (cadr session)))
                        #:name (format #f "~a starts its session itself" (car session)))
                      (assert-true (not (contains? entry "niri-session"))
-                       #:name (format #f "~a does not hand the session to a service manager" (car session)))
+                       #:name (format #f "~a does not hand the session to a service manager"
+                                      (car session)))
                      (assert-true (contains? config (format #f "check_path \"~a\"" path))
-                       #:name (format #f "The build checks that ~a is in the image it packs" filename))
-                     (assert-true (contains? config (format #f "check_command ~a" (caddr session)))
+                       #:name (format #f "The build checks that ~a is in the image it packs"
+                                      filename))
+                     (assert-true (contains? config
+                                             (format #f "check_command ~a" (caddr session)))
                        #:name (format #f "And that ~a is installed" (car session))))))
            greeter-sessions)
           ;; The packages' entries go, before the prompt reads the directory: one
@@ -982,8 +997,10 @@ it.  These cases follow the work to its new home rather than dropping it."
           ;; Not fatal: the store is where the development tooling comes from and
           ;; the desktop is rendered by then, so a store that says no is a line in
           ;; the log and not a render that stops.
-          (assert-true (contains? render
-                                  "|| echo 'the nix packages did not install: run maak install-nix-packages'")
+          (assert-true
+            (contains?
+             render
+             "|| echo 'the nix packages did not install: run maak install-nix-packages'")
             #:name "A store that says no does not stop the render")
           (assert-true (contains? render "maak install-wallpaper-files")
             #:name "The wallpapers are part of the render, not a second script")
@@ -1402,8 +1419,10 @@ after the first reboot is one that worked once, on the day it was installed."
      ;; Savannah second - it is where the script is published, which makes it the
      ;; fallback when a mirror lags - and a dead host costs seconds, not a
      ;; timeout.
-     (assert-true (contains? setup
-                             "https://codeberg.org/guix/guix/raw/branch/master/etc/guix-install.sh")
+     (assert-true
+       (contains?
+        setup
+        "https://codeberg.org/guix/guix/raw/branch/master/etc/guix-install.sh")
        #:name "The Guix installer comes from the mirror Guix pushes to")
      (assert-true (< (string-contains setup "https://codeberg.org/guix/guix/raw")
                      (string-contains setup "https://git.savannah.gnu.org/cgit/guix.git/plain"))
@@ -1440,19 +1459,21 @@ the session, the disk tools and the commands that finish the job - and
      (assert-true (contains? config
                              "check_path \"/etc/greetd/config.toml\" \"the login prompt\"")
        #:name "The prompt's own file is checked too")
-     (assert-true (contains? config
-                             "check_path \"/etc/tuigreet/config.toml\" \"the way the prompt looks\"")
+     (assert-true (contains?
+                   config
+                   "check_path \"/etc/tuigreet/config.toml\" \"the way the prompt looks\"")
        #:name "And the file the prompt draws itself with")
      ;; The phrase with the apostrophe is what used to end a single-quoted
      ;; message early and swallow the checks written after it.  Both scripts
      ;; name it now - the image carries the compositor's own file, and the
      ;; setup checks the one it rendered - and both quote it as one
      ;; double-quoted word, which is what makes the apostrophe harmless.
-     (assert-true (contains? config
-                             (format #f "check_path ~s ~s"
-                                     (image-home-path ".config/niri/config.kdl")
-                                     "the compositor's configuration, before a store can render it"))
-       #:name "The compositor's file is expected by the build, in a message that cannot end a quote")
+     (assert-true (contains?
+                   config
+                   (format #f "check_path ~s ~s"
+                           (image-home-path ".config/niri/config.kdl")
+                           "the compositor's configuration, before a store can render it"))
+       #:name "The build expects the compositor's file, in a message that cannot end a quote")
      (for-each (lambda (command)
                  (assert-true (contains? config (string-append "check_command " command))
                    #:name (string-append command " is checked")))
@@ -1492,7 +1513,7 @@ is checked before the ISO is built around it."
           ;; The payload carries shadow's own file, and /etc/pam.d is in its
           ;; `conf_files', so a package upgrade leaves it in place.
           (assert-true (contains? (image-chpasswd-pam) "password\tinclude\t\tsystem-auth")
-            #:name "The payload carries shadow's own chpasswd stack, and its password line is the machine's own")
+            #:name "The payload carries shadow's chpasswd stack and password line")
           (assert-true (contains? config "check_path \"/etc/pam.d/chpasswd\"")
             #:name "And the build checks that it is in the image it packs")
           ;; The installer renames the account the desktop was rendered for, so
@@ -1532,8 +1553,9 @@ is checked before the ISO is built around it."
             #:name "The build installs the store and pulls no channels")
           (assert-true (contains? config "guix-install.sh")
             #:name "The medium carries Guix, from the project's own installer")
-          (assert-true (contains? config
-                                  "if [ -x /var/guix/profiles/per-user/root/current-guix/bin/guix ]")
+          (assert-true (contains?
+                        config
+                        "if [ -x /var/guix/profiles/per-user/root/current-guix/bin/guix ]")
             #:name "And asks whether it is already there before fetching it")
           (assert-true (contains? config ".bash_profile")
             #:name "The account's login shell reads its own rc")
@@ -1564,8 +1586,9 @@ system it writes to a disk."
           (assert-true (not (member "plymouth-quit" (image-live-services)))
             #:name "A service of this tree's is never handed to mklive")
           (assert-true (equal? "/etc/sv/plymouth-quit"
-                               (readlink (format #f "~a/~a/etc/runit/runsvdir/default/plymouth-quit"
-                                                 directory (image-live-payload-dir))))
+                               (readlink
+                                (format #f "~a/~a/etc/runit/runsvdir/default/plymouth-quit"
+                                        directory (image-live-payload-dir))))
             #:name "And its runlevel link is in the payload the medium carries")
           (assert-true (contains? iso
                                   (format #f "-S \"~a\""
@@ -1652,7 +1675,7 @@ touch the script the other consoles share."
                                         (format #f "~a/etc/runit/runsvdir/default/~a"
                                                 live (cdr console)))))))
                           consoles)
-            #:name "Every console the medium draws on owns a service, parks its getty and is started")
+            #:name "Every console owns a service, parks its getty and is started")
           (assert-equal #:expect '()
             #:got (filter (lambda (console)
                             (file-exists?
@@ -1669,7 +1692,7 @@ touch the script the other consoles share."
             #:name "And a machine with no device to draw on gets the console back")
           (assert-true (and (contains? menu "heks-install")
                          (contains? menu "runuser -u anon"))
-            #:name "The window offers the install and a shell, and the shell is the medium's account")
+            #:name "The window offers the install and a shell of the medium's account")
           (assert-true (contains? menu "heks-help")
             #:name "And the quickstart, from the command that opens it")
           ;; Live only: what an installed machine keeps is not a menu of the
@@ -2330,8 +2353,10 @@ the prompt does not own."
                     #:dir (format #f "/tmp/heks-image-identity-spec-~a" (getpid)))))
     (list (assert-true (contains? config "rm -f /etc/os-release")
             #:name "The base distribution's symlink is replaced, not written through")
-          (assert-true (contains? config
-                                  "install -m 644 /usr/local/lib/heks-linux/os-release /etc/os-release")
+          (assert-true
+            (contains?
+             config
+             "install -m 644 /usr/local/lib/heks-linux/os-release /etc/os-release")
             #:name "The image installs the file that names this system")
           (assert-true (contains? config
                                   "install -m 644 /usr/local/lib/heks-linux/issue /etc/issue")
@@ -2351,8 +2376,10 @@ the prompt does not own."
                          (and (contains? text "heks-install")
                            (not (contains? text "void-installer"))))
             #:name "And the medium's consoles say what to run, not void-installer")
-          (assert-true (contains? config
-                                  "check_path \"/etc/os-release\" \"what the system says it is\"")
+          (assert-true
+            (contains?
+             config
+             "check_path \"/etc/os-release\" \"what the system says it is\"")
             #:name "The readiness check asks for it")
           (assert-true (contains? config
                                   "check_path \"/etc/issue\" \"the banner a getty prints\"")
@@ -2379,7 +2406,8 @@ initramfs and a runit machine has no unit to quit it."
                         (format #f "~a/root/usr/share/plymouth/themes/~a/~a.script"
                                 directory plymouth-theme-name plymouth-theme-name))
             #:name "The theme's script is in the payload")
-          (assert-true (file-exists? (format #f "~a/root/etc/plymouth/plymouthd.conf" directory))
+          (assert-true (file-exists?
+                        (format #f "~a/root/etc/plymouth/plymouthd.conf" directory))
             #:name "And the daemon's settings say to use it")
           (assert-true (file-exists? (format #f "~a/root/etc/sv/plymouth-quit/run" directory))
             #:name "And the service is a run script")
@@ -2413,7 +2441,7 @@ back."
         (config (image-config-script)))
     (list (assert-true (file-exists?
                         (format #f "~a/root/etc/sv/agetty-tty1/down" directory))
-            #:name "The getty on greetd's console is parked, and stays parked across a reconfigure")
+            #:name "The getty on greetd's console is parked, and the payload keeps it parked")
           (assert-true (not (file-exists?
                              (format #f "~a/root/etc/sv/agetty-tty1/run" directory)))
             #:name "And the payload writes nothing over the script every console shares")
@@ -2472,7 +2500,7 @@ back."
                           directory (image-setup-filename))))
       (list (assert-true (contains? config
                                     "ln -sfn /etc/sv/greetd /etc/runit/runsvdir/default/")
-              #:name "A host running systemd still renders the Void image's services the runit way")
+              #:name "A systemd host still renders the Void image's services the runit way")
             (assert-true (not (contains? config "systemctl"))
               #:name "And nothing in its configuration phase calls systemctl")
             (assert-true (contains? (call-with-input-file setup get-string-all)
@@ -2580,8 +2608,10 @@ installed."
         (assert-true (not (eq? #f (member "power-profiles-daemon"
                                           image-services)))
           #:name "And the installed system is told to start the daemon")
-        (assert-true (contains? (image-config-script)
-                                "ln -sfn /etc/sv/power-profiles-daemon /etc/runit/runsvdir/default/")
+        (assert-true
+          (contains?
+           (image-config-script)
+           "ln -sfn /etc/sv/power-profiles-daemon /etc/runit/runsvdir/default/")
           #:name "Enabled the way Void enables a service")))
 
 (define image-suite

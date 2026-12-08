@@ -150,10 +150,7 @@
 (define (profile-check)
   "Validate the profile in force and say whether a render can use it."
   (let ((path (active-path)))
-    (if (not (file-exists? path))
-      (begin
-        (format #t "heks-profile: no profile in force; the defaults are used~%")
-        0)
+    (if (file-exists? path)
       (call-with-values (lambda () (read-profile path))
         (lambda (data problems)
           (if (null? problems)
@@ -168,7 +165,10 @@
                           (format (current-error-port)
                                   "heks-profile: ~a~%" problem))
                         problems)
-              1)))))))
+              1))))
+      (begin
+        (format #t "heks-profile: no profile in force; the defaults are used~%")
+        0))))
 
 (define (profile-list)
   "Print every profile this machine can choose, marking the one in force."

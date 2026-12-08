@@ -47,18 +47,25 @@ expects.  Only the non-default options are emitted.
   `(;the color theme to be used (should match heks-linux palette)
     (color_theme unquote
                  (get-btop-theme (heks-linux-palette)))
-    ;; If the theme set background should be shown, set to False if you want terminal background transparency.
+    ;; If the theme set background should be shown, set to False if you want terminal background
+    ;; transparency.
     (theme_background . false)
-    ;; Sets if 24-bit truecolor should be used, will convert 24-bit colors to 256 color (6x6x6 color cube) if false.
+    ;; Sets if 24-bit truecolor should be used, will convert 24-bit colors to 256 color (6x6x6
+    ;; color cube) if false.
     (truecolor . true)
     ;; Set to true to force tty mode regardless if a real tty has been detected or not.
-    ;; Will force 16-color mode and TTY theme, set all graph symbols to "tty" and swap out other non tty friendly symbols.
+    ;; Will force 16-color mode and TTY theme, set all graph symbols to "tty" and swap out other
+    ;; non tty friendly symbols.
     (force_tty . false)
-    ;; #* Define presets for the layout of the boxes. Preset 0 is always all boxes shown with default settings. Max 9 presets.
-    ;; Format: "box_name:P:G,box_name:P:G" P=(0 or 1) for alternate positions, G=graph symbol to use for box.
+    ;; #* Define presets for the layout of the boxes. Preset 0 is always all boxes shown with
+    ;; default settings. Max 9 presets.
+    ;; Format: "box_name:P:G,box_name:P:G" P=(0 or 1) for alternate positions, G=graph symbol to
+    ;; use for box.
     ;; Use whitespace " " as separator between different presets.
     ;; Example: "cpu:0:default,mem:0:tty,proc:1:default cpu:0:braille,proc:0:tty"
-    (presets . "\"cpu:1:default,proc:0:default cpu:0:default,mem:0:default,net:0:default cpu:0:block,net:0:tty\"")
+    (presets unquote
+             (string-append "\"cpu:1:default,proc:0:default cpu:0:default,mem:0:default,"
+                            "net:0:default cpu:0:block,net:0:tty\""))
     ;; Set to True to enable "h,j,k,l,g,G" keys for directional control in lists.
     ;; Conflicting keys for h:"help" and k:"kill" is accessible while holding shift.
     (vim_keys . false)
@@ -69,8 +76,10 @@ expects.  Only the non-default options are emitted.
     ;; Default symbols to use for graph creation, "braille", "block" or "tty".
     ;; "braille" offers the highest resolution but might not be included in all fonts.
     ;; "block" has half the resolution of braille but uses more common characters.
-    ;; "tty" uses only 3 different symbols but will work with most fonts and should work in a real TTY.
-    ;; Note that "tty" only has half the horizontal resolution of the other two, so will show a shorter historical view.
+    ;; "tty" uses only 3 different symbols but will work with most fonts and should work in a
+    ;; real TTY.
+    ;; Note that "tty" only has half the horizontal resolution of the other two, so will show a
+    ;; shorter historical view.
     (graph_symbol . braille)
     ;; Graph symbol to use for graphs in cpu box, "default", "braille", "block" or "tty".
     (graph_symbol_cpu . default)
@@ -80,12 +89,16 @@ expects.  Only the non-default options are emitted.
     (graph_symbol_net . default)
     ;; Graph symbol to use for graphs in cpu box, "default", "braille", "block" or "tty".
     (graph_symbol_proc . default)
-    ;; Manually set which boxes to show. Available values are "cpu mem net proc" and "gpu0" through "gpu5", separate values with whitespace.
+    ;; Manually set which boxes to show. Available values are "cpu mem net proc" and "gpu0"
+    ;; through "gpu5", separate values with whitespace.
     (shown_boxes . "\"cpu mem net proc\"")
-    ;; Update time in milliseconds, recommended 2000 ms or above for better sample times for graphs.
+    ;; Update time in milliseconds, recommended 2000 ms or above for better sample times for
+    ;; graphs.
     (update_ms . 3000)
-    ;; Processes sorting, "pid" "program" "arguments" "threads" "user" "memory" "cpu lazy" "cpu direct",
-    ;; "cpu lazy" sorts top process over time (easier to follow), "cpu direct" updates top process directly.
+    ;; Processes sorting, "pid" "program" "arguments" "threads" "user" "memory"
+    ;; "cpu lazy" "cpu direct",
+    ;; "cpu lazy" sorts top process over time (easier to follow), "cpu direct" updates
+    ;; top process directly.
     (proc_sorting . "\"cpu direct\"")
     ;; Reverse sorting order, True or False.
     (proc_reversed . false)
@@ -98,7 +111,8 @@ expects.  Only the non-default options are emitted.
     ;;
     ))
 
-;; #* If process cpu usage should be of the core it's running on or usage of the total available cpu power.
+;; #* If process cpu usage should be of the core it's running on or usage of the total available
+;; cpu power.
 ;; proc_per_core = false
 
 ;; #* Show process memory as bytes instead of percent.
@@ -107,7 +121,8 @@ expects.  Only the non-default options are emitted.
 ;; #* Show cpu graph for each process.
 ;; proc_cpu_graphs = true
 
-;; #* Use /proc/[pid]/smaps for memory information in the process info box (very slow but more accurate)
+;; #* Use /proc/[pid]/smaps for memory information in the process info box (very slow but more
+;; accurate)
 ;; proc_info_smaps = false
 
 ;; #* Show proc box on left side of screen instead of right.
@@ -145,25 +160,30 @@ expects.  Only the non-default options are emitted.
 ;; #* Shows the system uptime in the CPU box.
 ;; show_uptime = true
 
-;; #* Shows the CPU package current power consumption in watts. Requires running `make setcap` or `make setuid` or running with sudo.
+;; #* Shows the CPU package current power consumption in watts. Requires running `make setcap`
+;; or `make setuid` or running with sudo.
 ;; show_cpu_watts = true
 
 ;; #* Show cpu temperature.
 ;; check_temp = true
 
-;; #* Which sensor to use for cpu temperature, use options menu to select from list of available sensors.
+;; #* Which sensor to use for cpu temperature, use options menu to select from list of available
+;; sensors.
 ;; cpu_sensor = "Auto"
 
 ;; #* Show temperatures for cpu cores also if check_temp is True and sensors has been found.
 ;; show_coretemp = true
 
-;; #* Set a custom mapping between core and coretemp, can be needed on certain cpus to get correct temperature for correct core.
+;; #* Set a custom mapping between core and coretemp, can be needed on certain cpus to get
+;; correct temperature for correct core.
 ;; #* Use lm-sensors or similar to see which cores are reporting temperatures on your machine.
-;; #* Format "x:y" x=core with wrong temp, y=core with correct temp, use space as separator between multiple entries.
+;; #* Format "x:y" x=core with wrong temp, y=core with correct temp, use space as separator
+;; between multiple entries.
 ;; #* Example: "4:0 5:1 6:3"
 ;; cpu_core_map = ""
 
-;; #* Which temperature scale to use, available values: "celsius", "fahrenheit", "kelvin" and "rankine".
+;; #* Which temperature scale to use, available values: "celsius", "fahrenheit", "kelvin" and
+;; "rankine".
 ;; temp_scale = "celsius"
 
 ;; #* Use base 10 for bits/bytes sizes, KB = 1000 instead of KiB = 1024.
@@ -172,21 +192,26 @@ expects.  Only the non-default options are emitted.
 ;; #* Show CPU frequency.
 ;; show_cpu_freq = true
 
-;; #* How to calculate CPU frequency, available values: "first", "range", "lowest", "highest" and "average".
+;; #* How to calculate CPU frequency, available values: "first", "range", "lowest", "highest"
+;; and "average".
 ;; freq_mode = "first"
 
 ;; #* Draw a clock at top of screen, formatting according to strftime, empty string to disable.
 ;; #* Special formatting: /host = hostname | /user = username | /uptime = system uptime
 ;; clock_format = "%X"
 
-;; #* Update main ui in background when menus are showing, set this to false if the menus is flickering too much for comfort.
+;; #* Update main ui in background when menus are showing, set this to false if the menus is
+;; flickering too much for comfort.
 ;; background_update = true
 
 ;; #* Custom cpu model name, empty string to disable.
 ;; custom_cpu_name = ""
 
-;; #* Optional filter for shown disks, should be full path of a mountpoint, separate multiple values with whitespace " ".
-;; #* Only disks matching the filter will be shown. Prepend exclude= to only show disks not matching the filter. Examples: disk_filter="/boot /home/user", disks_filter="exclude=/boot /home/user"
+;; #* Optional filter for shown disks, should be full path of a mountpoint, separate multiple
+;; values with whitespace " ".
+;; #* Only disks matching the filter will be shown. Prepend exclude= to only show disks not
+;; matching the filter. Examples: disk_filter="/boot /home/user", disks_filter="exclude=/boot
+;; /home/user"
 ;; disks_filter = ""
 
 ;; #* Show graphs instead of meters for memory values.
@@ -207,13 +232,15 @@ expects.  Only the non-default options are emitted.
 ;; #* If mem box should be split to also show disks info.
 ;; show_disks = true
 
-;; #* Filter out non physical disks. Set this to False to include network disks, RAM disks and similar.
+;; #* Filter out non physical disks. Set this to False to include network disks, RAM disks and
+;; similar.
 ;; only_physical = true
 
 ;; #* Read disks list from /etc/fstab. This also disables only_physical.
 ;; use_fstab = true
 
-;; #* Setting this to True will hide all datasets, and only show ZFS pools. (IO stats will be calculated per-pool)
+;; #* Setting this to True will hide all datasets, and only show ZFS pools. (IO stats will be
+;; calculated per-pool)
 ;; zfs_hide_datasets = false
 
 ;; #* Set to true to show available disk space for privileged users.
@@ -228,25 +255,30 @@ expects.  Only the non-default options are emitted.
 ;; #* Set to True to show combined read/write io graphs in io mode.
 ;; io_graph_combined = false
 
-;; #* Set the top speed for the io graphs in MiB/s (100 by default), use format "mountpoint:speed" separate disks with whitespace " ".
+;; #* Set the top speed for the io graphs in MiB/s (100 by default), use format
+;; "mountpoint:speed" separate disks with whitespace " ".
 ;; #* Example: "/mnt/media:100 /:20 /boot:1".
 ;; io_graph_speeds = ""
 
-;; #* Set fixed values for network graphs in Mebibits. Is only used if net_auto is also set to False.
+;; #* Set fixed values for network graphs in Mebibits. Is only used if net_auto is also set to
+;; False.
 ;; net_download = 100
 
 ;; net_upload = 100
 
-;; #* Use network graphs auto rescaling mode, ignores any values set above and rescales down to 10 Kibibytes at the lowest.
+;; #* Use network graphs auto rescaling mode, ignores any values set above and rescales down to
+;; 10 Kibibytes at the lowest.
 ;; net_auto = true
 
-;; #* Sync the auto scaling for download and upload to whichever currently has the highest scale.
+;; #* Sync the auto scaling for download and upload to whichever currently has the highest
+;; scale.
 ;; net_sync = true
 
 ;; #* Starts with the Network Interface specified here.
 ;; net_iface = ""
 
-;; #* "True" shows bitrates in base 10 (Kbps, Mbps). "False" shows bitrates in binary sizes (Kibps, Mibps, etc.). "Auto" uses base_10_sizes.
+;; #* "True" shows bitrates in base 10 (Kbps, Mbps). "False" shows bitrates in binary sizes
+;; (Kibps, Mibps, etc.). "Auto" uses base_10_sizes.
 ;; base_10_bitrate = "Auto"
 
 ;; #* Show battery stats in top right if battery is present.
@@ -280,10 +312,11 @@ A header comment marks the file as generated.  Local overrides are read from
   (load-local-overrides '(heks-linux btop) 'btop-settings)
   (install-config-file! #:name (btop-config-filename)
                         #:dir (btop-config-dir)
-                        #:contents (mk-kv-conf-lines (append `("# ====== HEKS-LINUX btop config ======\n"
-                                                               "#\n"
-                                                               "# auto-generated file, DO NOT EDIT!\n")
-                                                             (heks-linux-btop-settings))
-                                                     #:template
-                                                     spaced-equal-conf-pair))
+                        #:contents (mk-kv-conf-lines
+                                    (append `("# ====== HEKS-LINUX btop config ======\n"
+                                              "#\n"
+                                              "# auto-generated file, DO NOT EDIT!\n")
+                                            (heks-linux-btop-settings))
+                                    #:template
+                                    spaced-equal-conf-pair))
   (log-success s "Installed BTop configuration"))

@@ -75,7 +75,9 @@ exit 0
     (call-with-input-file log
                           (lambda (port)
                             (let loop ((line (read-line port)) (lines '()))
-                              (if (eof-object? line) (reverse lines) (loop (read-line port) (cons line lines))))))
+                              (if (eof-object? line)
+                                (reverse lines)
+                                (loop (read-line port) (cons line lines))))))
     '()))
 
 (define (read-text path)

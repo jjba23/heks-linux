@@ -710,7 +710,10 @@ test about one ink rather than about which palette happens to be in use."
           (assoc-ref (waybar-bar-bg) 'background))
         #:name
         "So should the smoked material's")
-      (assert-equal #:expect "linear-gradient(180deg, rgba(255, 255, 255, 0.000) 0%, rgba(255, 255, 255, 0.000) 50%, rgba(255, 255, 255, 0.000) 100%)"
+      (assert-equal
+        #:expect
+        (string-append "linear-gradient(180deg, rgba(255, 255, 255, 0.000) 0%, "
+                       "rgba(255, 255, 255, 0.000) 50%, rgba(255, 255, 255, 0.000) 100%)")
         #:got
         (parameterize ((heks-linux-palette 'golden-gate-light)
                        (waybar-bar-sheen 0))

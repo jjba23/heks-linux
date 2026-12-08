@@ -32,12 +32,14 @@
     (test "The Prompt Is A Terminal Program And The Daemon That Runs It"
       (assert-equal #:expect '("greetd" "tuigreet")
         #:got greeter-packages
-        #:name "No compositor and no toolkit: a machine without a GPU can still be logged into"))
+        #:name
+        "No compositor and no toolkit: a machine without a GPU can still be logged into"))
     (test "Greetd Starts The Terminal Prompt On The Session"
       (assert-equal #:expect (format #f "tuigreet --cmd \"~a niri\""
                                      greeter-session-wrapper)
         #:got (greeter-command)
-        #:name "The session is passed as one argument, so a name with a space stays one name"))))
+        #:name
+        "The session is passed as one argument, so a name with a space stays one name"))))
 
 (define (prompt-cases)
   (suite "The Prompt's Own File"
@@ -78,7 +80,9 @@
       ;; One request is the fix, so the user menu is not enabled here.
       (let ((config (greeter-config)))
         (assert-true (not (contains? config "\n[user_menu]"))
-          #:name "There is no user list table beside the remembered name: the prompt asks for one session")
+          #:name
+          (string-append "There is no user list table beside the remembered "
+                         "name: the prompt asks for one session"))
         (assert-true (contains? config "\n[remember]")
           #:name "The remembered name is the request the prompt makes")))
     (test "The Password Is Typed With Feedback"
@@ -185,14 +189,17 @@
       (let ((entries (greeter-session-entries)))
         (assert-equal #:expect '("heks-niri.desktop" "heks-labwc.desktop")
           #:got (map car entries)
-          #:name "The prompt's own files, not the packages' - an entry of theirs is not ours to fix")
+          #:name
+          "The prompt's own files, not the packages' - an entry of theirs is not ours to fix")
         (for-each (lambda (entry)
                     (assert-true (contains? (cdr entry) "[Desktop Entry]")
                       #:name (format #f "~a is a desktop entry" (car entry)))
                     (assert-true (contains? (cdr entry) "Type=Application")
                       #:name (format #f "~a is an application" (car entry)))
                     (assert-true (contains? (cdr entry) "TryExec=")
-                      #:name (format #f "~a can be greyed out when its compositor is missing" (car entry))))
+                      #:name
+                      (format #f "~a can be greyed out when its compositor is missing"
+                              (car entry))))
                   entries)
         (assert-true (contains? (assoc-ref entries "heks-niri.desktop")
                                 (format #f "Exec=~a niri"
@@ -216,7 +223,9 @@
         #:name "The system's session directory, which answers F3")
       (assert-true (contains? (greeter-session-entry (car greeter-sessions))
                               "DesktopNames=niri")
-        #:name "And the desktop names itself, so the portals and the toolkit know which session they are in"))
+        #:name
+        (string-append "And the desktop names itself, so the portals and the toolkit "
+                       "know which session they are in")))
     (test "The File Says That It Is Generated"
       (assert-true (contains? (greeter-session-entry (car greeter-sessions)) "DO NOT EDIT")
         #:name "A hand edit is a change the next render overwrites"))))

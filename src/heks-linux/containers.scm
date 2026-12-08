@@ -77,5 +77,6 @@ Local overrides are read from
   (load-local-overrides '(heks-linux containers) 'containers-settings)
   (install-config-file! #:name (containers-policy-config-filename)
                         #:dir (containers-config-dir)
-                        #:contents (scm->json-string `((default . #(((type . insecureAcceptAnything)))))))
+                        #:contents (scm->json-string
+                                    `((default . #(((type . insecureAcceptAnything)))))))
   (log-success s "Installed Containers Policy configuration"))

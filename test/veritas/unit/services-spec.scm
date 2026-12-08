@@ -64,7 +64,9 @@
         #:got (parameterize ((init-system 'runit))
                 (service-enable-command "guix-daemon"))
         #:name
-        "Not /var/service: that is a chain of symlinks into /run, and a chroot being built has an empty /run, so the link would fail with 'File exists'"))
+        (string-append "Not /var/service: that is a chain of symlinks into /run, and a "
+                       "chroot being built has an empty /run, so the link would fail with "
+                       "'File exists'")))
     (test "Systemd Enables The Same Name With Its Own Tool"
       (assert-equal #:expect
         '("systemctl" "enable" "guix-daemon.service")

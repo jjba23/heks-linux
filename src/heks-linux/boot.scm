@@ -127,24 +127,30 @@ bullet_spacing = bullet_image.GetWidth() + 4;
 
 fun place_sprites ()
   {
-    global.title_sprite.SetPosition(Window.GetX() + Window.GetWidth() / 2 - global.title_image.GetWidth() / 2,
+    global.title_sprite.SetPosition(Window.GetX() + Window.GetWidth() / 2 - \
+global.title_image.GetWidth() / 2,
                                     Window.GetY() + Window.GetHeight() * 0.36,
                                     10);
-    global.rule_sprite.SetPosition(Window.GetX() + Window.GetWidth() / 2 - global.rule_image.GetWidth() / 2,
-                                   Window.GetY() + Window.GetHeight() * 0.36 + global.title_image.GetHeight() + 10,
+    global.rule_sprite.SetPosition(Window.GetX() + Window.GetWidth() / 2 - \
+global.rule_image.GetWidth() / 2,
+                                   Window.GetY() + Window.GetHeight() * 0.36 \
++ global.title_image.GetHeight() + 10,
                                    10);
     global.status_y = Window.GetY() + Window.GetHeight() * 0.52;
-    global.hint_sprite.SetPosition(Window.GetX() + Window.GetWidth() / 2 - global.hint_image.GetWidth() / 2,
+    global.hint_sprite.SetPosition(Window.GetX() + Window.GetWidth() / 2 - \
+global.hint_image.GetWidth() / 2,
                                    Window.GetY() + Window.GetHeight() * 0.62,
                                    20);
-    global.message_sprite.SetPosition(Window.GetX() + 12, Window.GetY() + Window.GetHeight() - 24, 30);
+    global.message_sprite.SetPosition(Window.GetX() + 12, \
+Window.GetY() + Window.GetHeight() - 24, 30);
   }
 
 fun set_status (text)
   {
     global.status_image = Image.Text(text, ink_red, ink_green, ink_blue);
     global.status_sprite.SetImage(global.status_image);
-    global.status_sprite.SetPosition(Window.GetX() + Window.GetWidth() / 2 - global.status_image.GetWidth() / 2,
+    global.status_sprite.SetPosition(Window.GetX() + Window.GetWidth() / 2 - \
+global.status_image.GetWidth() / 2,
                                      global.status_y,
                                      20);
   }
@@ -162,7 +168,8 @@ fun hide_bullets ()
 
 fun show_bullets (typed)
   {
-    global.bullet_left = Window.GetX() + Window.GetWidth() / 2 - (bullet_count * bullet_spacing) / 2;
+    global.bullet_left = Window.GetX() + Window.GetWidth() / 2 - \
+(bullet_count * bullet_spacing) / 2;
     global.bullet_y = Window.GetY() + Window.GetHeight() * 0.57;
     for (index = 0; index < bullet_count; index++)
       {
@@ -211,7 +218,8 @@ fun display_password_callback (prompt, typed)
 fun display_message_callback (text)
   {
     global.message_sprite.SetImage(Image.Text(text, dim_red, dim_green, dim_blue));
-    global.message_sprite.SetPosition(Window.GetX() + 12, Window.GetY() + Window.GetHeight() - 24, 30);
+    global.message_sprite.SetPosition(Window.GetX() + 12, \
+Window.GetY() + Window.GetHeight() - 24, 30);
     global.message_sprite.SetOpacity(1);
   }
 

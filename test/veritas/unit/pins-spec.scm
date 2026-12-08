@@ -33,16 +33,41 @@
     path))
 
 (define channels-text
-  ";; the pins\n(list (channel\n        (name 'guix)\n        (url \"https://git.savannah.gnu.org/git/guix.git\")\n        (branch \"master\")\n        (commit \"0123456789abcdef0123456789abcdef01234567\"))\n      (channel\n        (name 'nonguix)\n        (url \"https://gitlab.com/nonguix/nonguix\")\n        (branch \"master\")\n        (commit \"fedcba9876543210fedcba9876543210fedcba98\")))\n")
+  (string-append ";; the pins\n"
+                 "(list (channel\n"
+                 "        (name 'guix)\n"
+                 "        (url \"https://git.savannah.gnu.org/git/guix.git\")\n"
+                 "        (branch \"master\")\n"
+                 "        (commit \"0123456789abcdef0123456789abcdef01234567\"))\n"
+                 "      (channel\n"
+                 "        (name 'nonguix)\n"
+                 "        (url \"https://gitlab.com/nonguix/nonguix\")\n"
+                 "        (branch \"master\")\n"
+                 "        (commit \"fedcba9876543210fedcba9876543210fedcba98\")))\n"))
 
 (define pom-text
-  "<project>\n  <properties>\n    <guile-veritas.version>0.11.0</guile-veritas.version>\n  </properties>\n  <dependencies>\n    <dependency>\n      <groupId>org.example</groupId>\n      <artifactId>widget</artifactId>\n      <version>1.4.2</version>\n    </dependency>\n  </dependencies>\n</project>\n")
+  (string-append "<project>\n"
+                 "  <properties>\n"
+                 "    <guile-veritas.version>0.11.0</guile-veritas.version>\n"
+                 "  </properties>\n"
+                 "  <dependencies>\n"
+                 "    <dependency>\n"
+                 "      <groupId>org.example</groupId>\n"
+                 "      <artifactId>widget</artifactId>\n"
+                 "      <version>1.4.2</version>\n"
+                 "    </dependency>\n"
+                 "  </dependencies>\n"
+                 "</project>\n"))
 
 (define manifest-text
   "(specifications->manifest\n (list \"guile-veritas@0.11.0\"\n       \"guile@3.0.9\"))\n")
 
 (define flake-lock-text
-  "{\"nodes\": {\"nixpkgs\": {\"locked\": {\"rev\": \"aaaabbbbccccddddeeeeffff0000111122223333\", \"type\": \"github\"}}, \"root\": {\"inputs\": {\"nixpkgs\": \"nixpkgs\"}}}, \"root\": \"root\", \"version\": 7}\n")
+  (string-append "{\"nodes\": {\"nixpkgs\": {\"locked\": "
+                 "{\"rev\": \"aaaabbbbccccddddeeeeffff0000111122223333\", "
+                 "\"type\": \"github\"}}, \"root\": {\"inputs\": "
+                 "{\"nixpkgs\": \"nixpkgs\"}}}, \"root\": \"root\", "
+                 "\"version\": 7}\n"))
 
 (define (names-and-versions pins)
   "Return @var{pins} as (NAME VERSION) pairs, for comparing readers."

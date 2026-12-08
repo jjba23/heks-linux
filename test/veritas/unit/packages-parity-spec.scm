@@ -186,33 +186,40 @@
 ;; the other target gains the package this row fails and asks to become a shared
 ;; one.
 (define void-only
-  '(("the seat, the session id and loginctl" elogind
+  `(("the seat, the session id and loginctl" elogind
      "Debian runs systemd, whose logind provides the same interface")
     ("the administer command" sudo
-     "Debian's installer creates its user in the sudo group and installs sudo with it; Void's base-system carries neither, so this image installs both")
+     ,(string-append "Debian's installer creates its user in the sudo group and installs "
+                     "sudo with it; Void's base-system carries neither, so this image "
+                     "installs both"))
     ("Void's syslog for runit" socklog-void
      "Debian's log is the journal, which is part of systemd")
     ("Void's non-free repository" void-repo-nonfree
-     "Debian has no repository to enable: contrib and non-free-firmware are named in the medium's configuration")
+     ,(string-append "Debian has no repository to enable: contrib and non-free-firmware are "
+                     "named in the medium's configuration"))
     ("the MPD client" rmpc
      "no Debian package; build it from its own source, or use another client")
     ("the second wallpaper renderer" wbg
      "no Debian package; the wallpaper engine falls back to swaybg")
     ("the compositor" niri
-     "Debian 13 carries no Niri at all: build it from its own repository, which the Debian page walks through")
+     ,(string-append "Debian 13 carries no Niri at all: build it from its own repository, "
+                     "which the Debian page walks through"))
     ("the X11 satellite Niri starts on demand" xwayland-satellite
-     "no Debian package in any suite: build it from its own source beside Niri, which needs 0.7 or newer")
+     ,(string-append "no Debian package in any suite: build it from its own source beside "
+                     "Niri, which needs 0.7 or newer"))
     ("the screenshot annotator" satty
      "no Debian package; the Debian list carries swappy, which the same capture script drives")
     ("the bar's symbol face" nerd-fonts-symbols-ttf
-     "no package in Debian 13: install Symbols Nerd Font from the Nerd Fonts release, or let the bar fall back to Font Awesome")
+     ,(string-append "no package in Debian 13: install Symbols Nerd Font from the Nerd "
+                     "Fonts release, or let the bar fall back to Font Awesome"))
     ("Source Serif 4" font-adobe-source-serif-pro
-     "no package in Debian 13's main or contrib: install the face from its own release, or let the fontconfig fallbacks answer")
+     ,(string-append "no package in Debian 13's main or contrib: install the face from its "
+                     "own release, or let the fontconfig fallbacks answer"))
     ("the repository summary" onefetch
      "no package in Debian 13: it entered the archive with forky")))
 
 (define debian-only
-  '(("the linker and the LLVM debugger" lld
+  `(("the linker and the LLVM debugger" lld
      "Void's single llvm package carries clang, lld and lldb together")
     ("the LLVM debugger" lldb
      "Void's single llvm package carries clang, lld and lldb together")
@@ -225,7 +232,8 @@
     ("the PulseAudio-compatible server" pipewire-pulse
      "Void's pipewire package ships pipewire-pulse in the same package")
     ("the uid mapping tools Guix's installer builds through" uidmap
-     "Void's shadow package is built with subordinate ids, so newuidmap and newgidmap are already there")))
+     ,(string-append "Void's shadow package is built with subordinate ids, so newuidmap and "
+                     "newgidmap are already there"))))
 
 (define (void-names)
   "Return the names the Void backend installs."

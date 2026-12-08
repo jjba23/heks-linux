@@ -89,8 +89,7 @@ would be a second render that could disagree with the first."
          (ok? (first result))
          (output (second result))
          (writes (third result)))
-    (if (not ok?)
-      (list (list 'render-failed (surface-name surface) output))
+    (if ok?
       (map (lambda (write)
              (let* ((target (first write))
                     (state (cond
@@ -101,7 +100,8 @@ would be a second render that could disagree with the first."
                  (list state target (surface-name surface)
                        (third write) (second write))
                  (list state target (surface-name surface)))))
-           writes))))
+           writes)
+      (list (list 'render-failed (surface-name surface) output)))))
 
 (define (audit-files reports)
   "Return the reports that are about a file rather than about a render."

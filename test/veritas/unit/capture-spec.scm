@@ -393,7 +393,10 @@ with CAPTURE-OUTPUT? the program's own output is kept in @file{ROOT/output.log}.
             #:name "the shot succeeds")
           (assert-true (contains? log "grim -o eDP-1")
             #:name "grim is given the focused output")
-          (assert-true (sh-ok? (format #f "test -n \"$(ls -A ~a/*.png 2>/dev/null | head -n 1)\"" shots))
+          (assert-true
+            (sh-ok? (format #f
+                            "test -n \"$(ls -A ~a/*.png 2>/dev/null | head -n 1)\""
+                            shots))
             #:name "a PNG lands in the screenshots directory")
           (assert-true (contains? log "wl-copy --type image/png")
             #:name "the picture is copied to the clipboard"))))
@@ -494,8 +497,9 @@ with CAPTURE-OUTPUT? the program's own output is kept in @file{ROOT/output.log}.
               #:name "the recording is a non-empty file"))
           (assert-true (not (file-exists? (state-file root "video-output.pid")))
             #:name "the pid file is gone once it stopped")
-          (assert-true (contains? (read-file (format #f "~a/calls.log" root))
-                                  "fyi -i media-record-symbolic -u normal -a Capture Recording saved")
+          (assert-true
+            (contains? (read-file (format #f "~a/calls.log" root))
+                       "fyi -i media-record-symbolic -u normal -a Capture Recording saved")
             #:name "the user is told where it went"))))
     (test "wf-recorder Is The Fallback"
       (let* ((root (render! (scratch-root "video-forced-wf"))))
@@ -573,7 +577,10 @@ with CAPTURE-OUTPUT? the program's own output is kept in @file{ROOT/output.log}.
           ;; how a full-size GIF of a 2256-pixel desktop came out 640 wide.
           (assert-true (contains? log "--width 16384")
             #:name "the encoder is told not to shrink the frames")
-          (assert-true (sh-ok? (format #f "test -n \"$(ls -A ~a/gifs/*.gif 2>/dev/null | head -n 1)\"" root))
+          (assert-true
+            (sh-ok? (format #f
+                            "test -n \"$(ls -A ~a/gifs/*.gif 2>/dev/null | head -n 1)\""
+                            root))
             #:name "a GIF lands in the GIFs directory")
           (assert-true (contains? log "wl-copy --type image/gif")
             #:name "the GIF is copied to the clipboard"))))
@@ -588,7 +595,10 @@ with CAPTURE-OUTPUT? the program's own output is kept in @file{ROOT/output.log}.
             #:name "twelve frames a second at six hundred and forty pixels wide")
           (assert-true (contains? log "--lossy=80")
             #:name "gifsicle is allowed to lose what nobody will see")
-          (assert-true (sh-ok? (format #f "test -n \"$(ls -A ~a/gifs/*.gif 2>/dev/null | head -n 1)\"" root))
+          (assert-true
+            (sh-ok? (format #f
+                            "test -n \"$(ls -A ~a/gifs/*.gif 2>/dev/null | head -n 1)\""
+                            root))
             #:name "a GIF is written"))))
     (test "Without gifski The Palette Path Runs"
       (let* ((root (render! (scratch-root "gif-fallback") #:gifski? #f))
@@ -617,7 +627,8 @@ with CAPTURE-OUTPUT? the program's own output is kept in @file{ROOT/output.log}.
         ;; bash on PATH, so the interpreter is named the way run! names it.
         (assert-true
           (sh-ok? (format #f
-                          "PATH='~a/bin':\"$PATH\" GIFSKI_CHATTER=1 '~a' '~a' gif-from '~a' > '~a' 2>/dev/null"
+                          (string-append "PATH='~a/bin':\"$PATH\" GIFSKI_CHATTER=1"
+                                         " '~a' '~a' gif-from '~a' > '~a' 2>/dev/null")
                           root (find-bash) (script-path root) source printed))
           #:name "the conversion succeeds")
         (let ((answer (string-trim-both (read-file printed))))
@@ -683,7 +694,10 @@ with CAPTURE-OUTPUT? the program's own output is kept in @file{ROOT/output.log}.
                                        "--lossy" "80"))))
           (assert-equal #:expect 0 #:got status
             #:name "the edit succeeds")
-          (assert-true (contains? log "gifsicle -O3 --careful --crop 10,10+100x100 --resize-width 320 --colors 64 --lossy=80")
+          (assert-true
+            (contains? log
+                       (string-append "gifsicle -O3 --careful --crop 10,10+100x100"
+                                      " --resize-width 320 --colors 64 --lossy=80"))
             #:name "gifsicle is given the crop, the width, the palette and the loss")
           (assert-true (not (contains? log "ffmpeg"))
             #:name "no frame is decoded for a structural edit")
@@ -739,7 +753,11 @@ with CAPTURE-OUTPUT? the program's own output is kept in @file{ROOT/output.log}.
         (let-values (((status log) (run! root (list "annotate" shot))))
           (assert-equal #:expect 0 #:got status
             #:name "the editor runs and returns")
-          (assert-true (contains? log (format #f "satty --filename ~a --output-filename ~a" shot (format #f "~a-annotated.png" (string-drop-right shot 4))))
+          (assert-true
+            (contains? log
+                       (format #f "satty --filename ~a --output-filename ~a"
+                               shot
+                               (format #f "~a-annotated.png" (string-drop-right shot 4))))
             #:name "satty is given the file and where to write")
           (assert-true (contains? log "wl-copy --type image/png")
             #:name "the annotation is copied to the clipboard")

@@ -415,13 +415,13 @@ printing rather than something worth hiding."
          (port (catch #t
                       (lambda () (apply open-pipe* OPEN_READ program args))
                       (lambda _ #f))))
-    (if (not port)
-      (format #f "could not run ~a\n" program)
+    (if port
       (let ((output (catch #t
                            (lambda () (get-string-all port))
                            (lambda _ ""))))
         (close-pipe port)
-        output))))
+        output)
+      (format #f "could not run ~a\n" program))))
 
 (define (manager-check-text manager)
   "Return everything @var{manager}'s check commands printed, in order."
@@ -446,17 +446,17 @@ runs can be compared."
          (mutex (make-mutex))
          (threads
           (filter-map (lambda (manager)
-                        (if (not (manager-available? manager))
-                          (begin
-                            (hash-set! results (manager-name manager)
-                                       "not installed\n")
-                            #f)
+                        (if (manager-available? manager)
                           (call-with-new-thread
                            (lambda ()
                              (let ((text (manager-check-text manager)))
                                (with-mutex mutex
                                            (hash-set! results (manager-name manager)
-                                                      text)))))))
+                                                      text)))))
+                          (begin
+                            (hash-set! results (manager-name manager)
+                                       "not installed\n")
+                            #f)))
                       managers)))
     (for-each join-thread threads)
     (for-each (lambda (manager)

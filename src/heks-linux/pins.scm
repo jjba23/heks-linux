@@ -106,8 +106,7 @@ part of this module."
 The file is read as data, never evaluated: what a check needs is where a channel
 lives and which commit it is held at, and @code{channel} means nothing outside a
 Guix process."
-  (if (not (file-exists? file))
-    '()
+  (if (file-exists? file)
     (catch #t
            (lambda ()
              (map (lambda (form)
@@ -126,7 +125,8 @@ Guix process."
              (format (current-error-port)
                      "heks-pins: ~a could not be read as a channels file (~a)~%"
                      file key)
-             '()))))
+             '()))
+    '()))
 
 (define (git-output args)
   "Run @command{git} with @var{args} and return its stdout, or @code{#f}."
@@ -162,14 +162,12 @@ A node is a pin when it has a @code{locked} value with a @code{rev}: the root
 node does not, and a node that points at a path has nothing to move.  The latest
 revision is left unknown on purpose - only @command{nix flake update} can resolve
 what an input's branch points at - and the status says so."
-  (if (not (file-exists? file))
-    '()
+  (if (file-exists? file)
     (catch #t
            (lambda ()
              (let* ((document (call-with-input-file file json->scm))
                     (nodes (assoc-ref document "nodes")))
-               (if (not (and (list? nodes) (pair? nodes)))
-                 '()
+               (if (and (list? nodes) (pair? nodes))
                  (filter-map (lambda (node)
                                (let ((locked (assoc-ref (cdr node) "locked")))
                                  (and (list? locked)
@@ -179,12 +177,14 @@ what an input's branch points at - and the status says so."
                                         (car node)
                                         (assoc-ref locked "rev")
                                         #:locator (car node)))))
-                             nodes))))
+                             nodes)
+                 '())))
            (lambda (key . args)
              (format (current-error-port)
                      "heks-pins: ~a could not be read as a flake lock (~a)~%"
                      file key)
-             '()))))
+             '()))
+    '()))
 
 ;;; ====== Maven ======
 
@@ -192,9 +192,9 @@ what an input's branch points at - and the status says so."
   "Return every submatch vector @var{pattern} finds in @var{text}."
   (let loop ((start 0) (found '()))
     (let ((match (regexp-exec pattern text start)))
-      (if (not match)
-        (reverse found)
-        (loop (match:end match 0) (cons match found))))))
+      (if match
+        (loop (match:end match 0) (cons match found))
+        (reverse found)))))
 
 (define (text-between text open close)
   "Return every piece of @var{text} between @var{open} and @var{close}, in order.
@@ -204,14 +204,14 @@ library: the tags are literal, and reading them by hand keeps the reader total -
 a malformed file answers fewer pins instead of raising from inside a report."
   (let loop ((start 0) (found '()))
     (let ((from (string-contains text open start)))
-      (if (not from)
-        (reverse found)
+      (if from
         (let* ((begin (+ from (string-length open)))
                (to (string-contains text close begin)))
-          (if (not to)
-            (reverse found)
+          (if to
             (loop (+ to (string-length close))
-                  (cons (substring text begin to) found))))))))
+                  (cons (substring text begin to) found))
+            (reverse found)))
+        (reverse found)))))
 
 (define (tag-value text tag)
   "Return the text of the first @code{<TAG>} in @var{text}, trimmed, or #f."
@@ -239,8 +239,7 @@ Only versions written as literal text are pins.  A version that is
 @code{${...}} is resolved through the file's own properties when it can be, and
 skipped when it cannot: the property is the pin, and reporting both would be
 reporting one fact twice."
-  (if (not (file-exists? file))
-    '()
+  (if (file-exists? file)
     (catch #t
            (lambda ()
              (let* ((pom (call-with-input-file file get-string-all))
@@ -274,7 +273,8 @@ reporting one fact twice."
              (format (current-error-port)
                      "heks-pins: ~a could not be read as a pom (~a)~%"
                      file key)
-             '()))))
+             '()))
+    '()))
 
 ;;; ====== Manifests that write a version down ======
 
@@ -285,8 +285,7 @@ A manifest usually pins through its channel rather than through a version, and
 then it has no pins - which is why this reports nothing for this repository.  A
 manifest that does write @code{guile-veritas@@0.11.0} as a string is a project
 that chose a release, and that string is a pin the table should show."
-  (if (not (file-exists? file))
-    '()
+  (if (file-exists? file)
     (catch #t
            (lambda ()
              (let* ((text (call-with-input-file file get-string-all))
@@ -298,7 +297,8 @@ that chose a release, and that string is a pin the table should show."
                            (match:substring match 2)
                            #:locator (match:substring match 0)))
                     (all-matches pattern text))))
-           (lambda _ '()))))
+           (lambda _ '()))
+    '()))
 
 ;;; ====== Discovery ======
 
@@ -420,11 +420,11 @@ would move the wrong pin."
          (commit-match (and start
                          (regexp-exec (make-regexp "\\(commit[[:space:]]+\"([0-9a-f]+)\"")
                                       text start))))
-    (if (not commit-match)
-      #f
+    (if commit-match
       (string-append (substring text 0 (match:start commit-match 1))
                      commit
-                     (substring text (match:end commit-match 1))))))
+                     (substring text (match:end commit-match 1)))
+      #f)))
 
 (define (replace-next-version text marker version)
   "Replace the @code{<version>} following @var{marker} in @var{text}."
@@ -434,11 +434,11 @@ would move the wrong pin."
                           (regexp-exec
                            (make-regexp "<version>[[:space:]]*([^<]+?)[[:space:]]*</version>")
                            text start))))
-    (if (not version-match)
-      #f
+    (if version-match
       (string-append (substring text 0 (match:start version-match 1))
                      version
-                     (substring text (match:end version-match 1))))))
+                     (substring text (match:end version-match 1)))
+      #f)))
 
 (define (replace-literal text old new)
   "Return @var{text} with its first literal @var{old} replaced by @var{new}."

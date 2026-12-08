@@ -183,7 +183,8 @@ is rendered as @code{<family> <size in points>}.  The returned list mixes
             ;; dismissed - which is what the reference did with the alerts it wanted an
             ;; answer to.
             (list (format #f
-                          "\n[urgency=critical]\nborder-color=~a~a\nborder-size=2\ndefault-timeout=0\n"
+                          "\n[urgency=critical]\nborder-color=~a~a\n\
+border-size=2\ndefault-timeout=0\n"
                           (get-color palette 'primary)
                           mako-accent-alpha))
             ;; Do-not-disturb mode. Toggled from the session with
@@ -212,6 +213,7 @@ run @code{makoctl reload}) afterwards for the change to take effect."
                         'mako-settings)
   (install-config-file! #:name (mako-config-filename)
                         #:dir (mako-config-dir)
-                        #:contents (mk-kv-conf-lines (mako-config #:palette (heks-linux-palette)
-                                                                  #:sans-font (heks-linux-sans-font))))
+                        #:contents (mk-kv-conf-lines (mako-config
+                                                      #:palette (heks-linux-palette)
+                                                      #:sans-font (heks-linux-sans-font))))
   (log-success s "Installed Mako configuration"))

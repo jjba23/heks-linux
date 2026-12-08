@@ -120,7 +120,52 @@ opens the top-level map."
 ;; what the spec reads to prove that no key is bound twice.
 (define rmpc-keybinds
   (make-parameter
-   "    keybinds: (\n        // Emacs is the model: C-n/C-p/C-f/C-b move, C-v and M-v page,\n        // C-s searches, C-g quits a menu, C-x C-c leaves, C-x C-s saves a\n        // playlist, C-SPC sets the mark, C-k kills the current row, C-h is the\n        // help prefix (C-h k, C-h s, C-h o).  Keys rmpc binds by default and\n        // Emacs has no meaning for stay where they were.\n        global: {\n            \"<C-x><C-c>\": Quit,\n            \"<C-x>o\": NextTab,\n            \"<C-x>O\": PreviousTab,\n            \"<A-x>\": CommandMode,\n            \"<C-h>k\": ShowHelp,\n            \"<C-h>s\": ShowCurrentSongInfo,\n            \"<C-h>o\": ShowOutputs,\n            \"<C-h>d\": ShowDownloads,\n            \"<C-h>p\": ShowDecoders,\n            \"p\": TogglePause,\n            \"s\": Stop,\n            \">\": NextTrack,\n            \"<\": PreviousTrack,\n            \"f\": SeekForward,\n            \"b\": SeekBack,\n            \"<A-Up>\": VolumeUp,\n            \"<A-Down>\": VolumeDown,\n            \"z\": ToggleRepeat,\n            \"x\": ToggleRandom,\n            \"c\": ToggleConsume,\n            \"v\": ToggleSingle,\n            \"u\": Update,\n            \"U\": Rescan,\n            \"R\": AddRandom,\n            \"oP\": Partition(),\n            \"<Tab>\": NextTab,\n            \"<S-Tab>\": PreviousTab,\n            \"1\": SwitchToTab(\"Queue\"),\n            \"2\": SwitchToTab(\"Directories\"),\n            \"3\": SwitchToTab(\"Artists\"),\n            \"4\": SwitchToTab(\"Album Artists\"),\n            \"5\": SwitchToTab(\"Albums\"),\n            \"6\": SwitchToTab(\"Playlists\"),\n            \"7\": SwitchToTab(\"Search\"),\n        },\n        navigation: {\n            \"<C-n>\": Down,\n            \"<Down>\": Down,\n            \"j\": Down,\n            \"<C-p>\": Up,\n            \"<Up>\": Up,\n            \"k\": Up,\n            \"<C-f>\": Right,\n            \"<Right>\": Right,\n            \"l\": Right,\n            \"<C-b>\": Left,\n            \"<Left>\": Left,\n            \"h\": Left,\n            \"<C-v>\": PageDown,\n            \"<PageDown>\": PageDown,\n            \"<A-v>\": PageUp,\n            \"<PageUp>\": PageUp,\n            \"<C-a>\": Top,\n            \"gg\": Top,\n            \"<C-e>\": Bottom,\n            \"G\": Bottom,\n            \"<C-u>\": UpHalf,\n            \"<C-d>\": DownHalf,\n            \"<C-w>k\": PaneUp,\n            \"<C-Up>\": PaneUp,\n            \"<C-w>j\": PaneDown,\n            \"<C-Down>\": PaneDown,\n            \"<C-w>h\": PaneLeft,\n            \"<C-Left>\": PaneLeft,\n            \"<C-w>l\": PaneRight,\n            \"<C-Right>\": PaneRight,\n            \"K\": MoveUp,\n            \"J\": MoveDown,\n            \"<Space>\": Select,\n            \"<C-Space>\": InvertSelection,\n            \"<C-g>\": Close,\n            \"<Esc>\": Close,\n            \"<CR>\": Confirm,\n            \"<C-s>\": EnterSearch,\n            \"/\": EnterSearch,\n            \"<C-r>\": PreviousResult,\n            \"n\": NextResult,\n            \"N\": PreviousResult,\n            \"<C-k>\": Delete,\n            \"D\": Delete,\n            \"a\": Add,\n            \"A\": AddAll,\n            \"<C-x><C-s>\": Save(kind: Modal(all: false, duplicates_strategy: Ask)),\n            \"<C-x><C-w>\": Save(kind: Modal(all: true, duplicates_strategy: Ask)),\n            \"<C-x>k\": Close,\n            \"<C-x><C-r>\": Rename,\n            \"i\": FocusInput,\n            \"oi\": ShowInfo,\n            \"<C-z>\": ContextMenu(),\n            \"r\": Rate(),\n        },\n        queue: {\n            \"<CR>\": Play,\n            \"d\": Delete,\n            \"D\": DeleteAll,\n            \"<C-k>\": Delete,\n            \"<C-l>\": JumpToCurrent,\n            \"C\": JumpToCurrent,\n            \"X\": Shuffle,\n        },\n    ),"))
+   (string-append
+    "    keybinds: (\n        // Emacs is the model: C-n/C-p/C-f/C-b move, C-v and M-v page,\n"
+    "        // C-s searches, C-g quits a menu, C-x C-c leaves, C-x C-s saves a\n        // "
+    "playlist, C-SPC sets the mark, C-k kills the current row, C-h is the\n        // help "
+    "prefix (C-h k, C-h s, C-h o).  Keys rmpc binds by default and\n        // Emacs has no "
+    "meaning for stay where they were.\n        global: {\n            \"<C-x><C-c>\": Quit,\n"
+    "            \"<C-x>o\": NextTab,\n            \"<C-x>O\": PreviousTab,\n            "
+    "\"<A-x>\": CommandMode,\n            \"<C-h>k\": ShowHelp,\n            \"<C-h>s\": "
+    "ShowCurrentSongInfo,\n            \"<C-h>o\": ShowOutputs,\n            \"<C-h>d\": "
+    "ShowDownloads,\n            \"<C-h>p\": ShowDecoders,\n            \"p\": TogglePause,\n "
+    "           \"s\": Stop,\n            \">\": NextTrack,\n            \"<\": PreviousTrack,"
+    "\n            \"f\": SeekForward,\n            \"b\": SeekBack,\n            \"<A-Up>\": "
+    "VolumeUp,\n            \"<A-Down>\": VolumeDown,\n            \"z\": ToggleRepeat,\n     "
+    "       \"x\": ToggleRandom,\n            \"c\": ToggleConsume,\n            \"v\": "
+    "ToggleSingle,\n            \"u\": Update,\n            \"U\": Rescan,\n            "
+    "\"R\": AddRandom,\n            \"oP\": Partition(),\n            \"<Tab>\": NextTab,\n   "
+    "         \"<S-Tab>\": PreviousTab,\n            \"1\": SwitchToTab(\"Queue\"),\n         "
+    "   \"2\": SwitchToTab(\"Directories\"),\n            \"3\": SwitchToTab(\"Artists\"),\n  "
+    "          \"4\": SwitchToTab(\"Album Artists\"),\n            \"5\": "
+    "SwitchToTab(\"Albums\"),\n            \"6\": SwitchToTab(\"Playlists\"),\n            "
+    "\"7\": SwitchToTab(\"Search\"),\n        },\n        navigation: {\n            "
+    "\"<C-n>\": Down,\n            \"<Down>\": Down,\n            \"j\": Down,\n            "
+    "\"<C-p>\": Up,\n            \"<Up>\": Up,\n            \"k\": Up,\n            "
+    "\"<C-f>\": Right,\n            \"<Right>\": Right,\n            \"l\": Right,\n          "
+    "  \"<C-b>\": Left,\n            \"<Left>\": Left,\n            \"h\": Left,\n            "
+    "\"<C-v>\": PageDown,\n            \"<PageDown>\": PageDown,\n            \"<A-v>\": "
+    "PageUp,\n            \"<PageUp>\": PageUp,\n            \"<C-a>\": Top,\n            "
+    "\"gg\": Top,\n            \"<C-e>\": Bottom,\n            \"G\": Bottom,\n            "
+    "\"<C-u>\": UpHalf,\n            \"<C-d>\": DownHalf,\n            \"<C-w>k\": PaneUp,\n  "
+    "          \"<C-Up>\": PaneUp,\n            \"<C-w>j\": PaneDown,\n            "
+    "\"<C-Down>\": PaneDown,\n            \"<C-w>h\": PaneLeft,\n            \"<C-Left>\": "
+    "PaneLeft,\n            \"<C-w>l\": PaneRight,\n            \"<C-Right>\": PaneRight,\n   "
+    "         \"K\": MoveUp,\n            \"J\": MoveDown,\n            \"<Space>\": Select,\n"
+    "            \"<C-Space>\": InvertSelection,\n            \"<C-g>\": Close,\n            "
+    "\"<Esc>\": Close,\n            \"<CR>\": Confirm,\n            \"<C-s>\": EnterSearch,\n "
+    "           \"/\": EnterSearch,\n            \"<C-r>\": PreviousResult,\n            "
+    "\"n\": NextResult,\n            \"N\": PreviousResult,\n            \"<C-k>\": Delete,\n "
+    "           \"D\": Delete,\n            \"a\": Add,\n            \"A\": AddAll,\n         "
+    "   \"<C-x><C-s>\": Save(kind: Modal(all: false, duplicates_strategy: Ask)),\n            "
+    "\"<C-x><C-w>\": Save(kind: Modal(all: true, duplicates_strategy: Ask)),\n            "
+    "\"<C-x>k\": Close,\n            \"<C-x><C-r>\": Rename,\n            \"i\": FocusInput,\n"
+    "            \"oi\": ShowInfo,\n            \"<C-z>\": ContextMenu(),\n            \"r\": "
+    "Rate(),\n        },\n        queue: {\n            \"<CR>\": Play,\n            \"d\": "
+    "Delete,\n            \"D\": DeleteAll,\n            \"<C-k>\": Delete,\n            "
+    "\"<C-l>\": JumpToCurrent,\n            \"C\": JumpToCurrent,\n            \"X\": Shuffle,"
+    "\n        },\n    ),")))
 
 ;; CAVA visualizer configuration
 (define rmpc-cava
@@ -172,7 +217,8 @@ opens the top-level map."
 ;; UI Layout / Tabs configuration
 (define rmpc-tabs
   (make-parameter
-   "    tabs: [
+   (string-append
+    "    tabs: [
         (
             name: \"Queue\",
             pane: Split(
@@ -192,7 +238,8 @@ opens the top-level map."
                                 (
                                     size: \"7\",
                                     borders: \"ALL\",
-                                    border_symbols: Inherited(parent: Rounded, top_left: \"├\", top_right: \"┤\",),
+                                    border_symbols: Inherited(parent: Rounded, top_left: "
+    "\"├\", top_right: \"┤\",),
                                     border_title: [(kind: Text(\" Lyrics \"))],
                                     border_title_alignment: Right,
                                     pane: Pane(Lyrics)
@@ -208,7 +255,8 @@ opens the top-level map."
                                 (
                                     size: \"3\",
                                     borders: \"ALL\",
-                                    border_symbols: Inherited(parent: Rounded, bottom_left: \"├\", bottom_right: \"┤\",),
+                                    border_symbols: Inherited(parent: Rounded, bottom_left: "
+    "\"├\", bottom_right: \"┤\",),
                                     pane: Split(
                                         direction: Horizontal,
                                         panes: [
@@ -255,7 +303,8 @@ opens the top-level map."
             pane: Split(
                 size: \"100%\",
                 direction: Vertical,
-                panes: [(pane: Pane(Directories), size: \"100%\", borders: \"ALL\", border_symbols: Rounded)],
+                panes: [(pane: Pane(Directories), size: \"100%\", borders: \"ALL\", "
+    "border_symbols: Rounded)],
             )
         ),
         (
@@ -265,7 +314,8 @@ opens the top-level map."
             pane: Split(
                 size: \"100%\",
                 direction: Vertical,
-                panes: [(pane: Pane(Artists), size: \"100%\", borders: \"ALL\", border_symbols: Rounded)],
+                panes: [(pane: Pane(Artists), size: \"100%\", borders: \"ALL\", "
+    "border_symbols: Rounded)],
             )
         ),
         (
@@ -275,7 +325,8 @@ opens the top-level map."
             pane: Split(
                 size: \"100%\",
                 direction: Vertical,
-                panes: [(pane: Pane(AlbumArtists), size: \"100%\", borders: \"ALL\", border_symbols: Rounded)],
+                panes: [(pane: Pane(AlbumArtists), size: \"100%\", borders: \"ALL\", "
+    "border_symbols: Rounded)],
             )
         ),
         (
@@ -285,7 +336,8 @@ opens the top-level map."
             pane: Split(
                 size: \"100%\",
                 direction: Vertical,
-                panes: [(pane: Pane(Albums), size: \"100%\", borders: \"ALL\", border_symbols: Rounded)],
+                panes: [(pane: Pane(Albums), size: \"100%\", borders: \"ALL\", "
+    "border_symbols: Rounded)],
             )
         ),
         (
@@ -295,7 +347,8 @@ opens the top-level map."
             pane: Split(
                 size: \"100%\",
                 direction: Vertical,
-                panes: [(pane: Pane(Playlists), size: \"100%\", borders: \"ALL\", border_symbols: Rounded)],
+                panes: [(pane: Pane(Playlists), size: \"100%\", borders: \"ALL\", "
+    "border_symbols: Rounded)],
             )
         ),
         (
@@ -305,11 +358,12 @@ opens the top-level map."
             pane: Split(
                 size: \"100%\",
                 direction: Vertical,
-                panes: [(pane: Pane(Search), size: \"100%\", borders: \"ALL\", border_symbols: Rounded)],
+                panes: [(pane: Pane(Search), size: \"100%\", borders: \"ALL\", "
+    "border_symbols: Rounded)],
             )
         ),
     ],
-)"))
+)")))
 
 (define (rmpc-config)
   "Return the complete @file{config.ron} for rmpc.
@@ -508,7 +562,8 @@ title, artist and duration in a fixed order."
 A vertical split stacking the header, the tab bar and the content area with the
 proportions the theme expects."
   (format #f
-          "    layout: Split(
+          (string-append
+           "    layout: Split(
         direction: Vertical,
         panes: [
             (
@@ -525,7 +580,8 @@ proportions the theme expects."
                         (
                             size: \"100%\",
                             borders: \"ALL\",
-                            border_symbols: Inherited(parent: Rounded, top_left: \"┬\", top_right: \"┬\", bottom_left: \"┴\", bottom_right: \"┴\"),
+                            border_symbols: Inherited(parent: Rounded, top_left: \"┬\", "
+           "top_right: \"┬\", bottom_left: \"┴\", bottom_right: \"┴\"),
                             pane: Component(\"header_center\")
                         ),
                         (
@@ -555,14 +611,18 @@ proportions the theme expects."
                         (
                             size: \"6\",
                             borders: \"ALL\",
-                            border_symbols: Inherited(parent: Rounded, top_right: \"┬\", bottom_right: \"┴\"),
+                            border_symbols: Inherited(parent: Rounded, top_right: \"┬\", "
+           "bottom_right: \"┴\"),
                             pane: Component(\"input_mode\")
                         ),
                         (
                             size: \"100%\",
                             borders: \"TOP | BOTTOM | RIGHT\",
                             border_symbols: Rounded,
-                            border_title: [(kind: Text(\" \")), (kind: Property(Status(QueueLength()))), (kind: Text(\" songs / \")), (kind: Property(Status(QueueTimeTotal()))), (kind: Text(\" total time \"))],
+                            border_title: [(kind: Text(\" \")), (kind: "
+           "Property(Status(QueueLength()))), (kind: Text(\" songs / \")), "
+           "(kind: Property(Status(QueueTimeTotal()))), (kind: Text(\" total "
+           "time \"))],
                             border_title_alignment: Right,
                             pane: Component(\"progress_bar\"),
                         ),
@@ -571,7 +631,7 @@ proportions the theme expects."
             ),
         ],
     ),
-"))
+")))
 
 ;; The components dictionary and closing brace
 (define (rmpc-theme-components)
@@ -579,11 +639,13 @@ proportions the theme expects."
 Each key binds a pane -- state, progress, lyrics, queue and the rest -- to its
 rendered content and to the styles of the individual elements inside it."
   (format #f
-          "    components: {
+          (string-append
+           "    components: {
         \"state\": Pane(Property(
             content: [
                 (kind: Text(\"[\"), style: (fg: \"yellow\", modifiers: \"Bold\")),
-                (kind: Property(Status(StateV2( ))), style: (fg: \"yellow\", modifiers: \"Bold\")),
+                (kind: Property(Status(StateV2( ))), style: (fg: \"yellow\", modifiers: "
+           "\"Bold\")),
                 (kind: Text(\"]\"), style: (fg: \"yellow\", modifiers: \"Bold\")),
             ], align: Left,
         )),
@@ -609,7 +671,8 @@ rendered content and to the styles of the individual elements inside it."
         \"artist_and_album\": Pane(Property(
             content: [
                 (kind: Property(Song(Artist)), style: (fg: \"yellow\", modifiers: \"Bold\"),
-                    default: (kind: Text(\"Unknown\"), style: (fg: \"yellow\", modifiers: \"Bold\"))),
+                    default: (kind: Text(\"Unknown\"), style: (fg: \"yellow\", modifiers: "
+           "\"Bold\"))),
                 (kind: Text(\" - \")),
                 (kind: Property(Song(Album)), default: (kind: Text(\"Unknown Album\"))),
             ], align: Center, scroll_speed: 1
@@ -623,7 +686,8 @@ rendered content and to the styles of the individual elements inside it."
                 ),
                 (
                     size: \"100%\",
-                    pane: Pane(Property(content: [(kind: Property(Status(InputBuffer())), style: (fg: \"blue\"), align: Left)]))
+                    pane: Pane(Property(content: [(kind: Property(Status(InputBuffer())), "
+           "style: (fg: \"blue\"), align: Left)]))
                 ),
                 (
                     size: \"6\",
@@ -666,9 +730,12 @@ rendered content and to the styles of the individual elements inside it."
         ),
         \"input_mode\": Pane(Property(
             content: [
-                (kind: Transform(Replace(content: (kind: Property(Status(InputMode()))), replacements: [
-                    (match: \"Normal\", replace: (kind: Text(\" ꞷ \"), style: (fg: \"black\", bg: ~a))),
-                    (match: \"Insert\", replace: (kind: Text(\" Δ \"), style: (fg: \"black\", bg: \"green\"))),
+                (kind: Transform(Replace(content: (kind: Property(Status(InputMode()))), "
+           "replacements: [
+                    (match: \"Normal\", replace: (kind: Text(\" ꞷ \"), style: (fg: \"black\", "
+           "bg: ~a))),
+                    (match: \"Insert\", replace: (kind: Text(\" Δ \"), style: (fg: \"black\", "
+           "bg: \"green\"))),
                 ])))
             ], align: Center
         )),
@@ -676,8 +743,10 @@ rendered content and to the styles of the individual elements inside it."
             direction: Horizontal,
             panes: [
                 (size: \"1\", pane: Pane(Empty())),
-                (size: \"100%\", pane: Pane(Volume(kind: Slider(symbols: (filled: \"─\", thumb: \"●\", track: \"─\"))))),
-                (size: \"4\", pane: Pane(Property(content: [(kind: Property(Status(Volume)))], align: Right))),
+                (size: \"100%\", pane: Pane(Volume(kind: Slider(symbols: (filled: \"─\", "
+           "thumb: \"●\", track: \"─\"))))),
+                (size: \"4\", pane: Pane(Property(content: [(kind: Property(Status(Volume)))],"
+           " align: Right))),
                 (size: \"2\", pane: Pane(Property(content: [(kind: Text(\"%\"))]))),
             ]
         ),
@@ -721,7 +790,7 @@ rendered content and to the styles of the individual elements inside it."
         )
     },
 )
-"
+")
           (ron-color (heks-linux-palette) 'primary-l)))
 
 ;; The joined final theme
@@ -830,7 +899,8 @@ fi
 ;; ============
 
 (define (install-rmpc-config)
-  "Generate and serialize the target Heks Linux system active attributes pipeline configuration directly to disk space."
+  "Generate and serialize the target Heks Linux system active attributes pipeline
+configuration directly to disk space."
   (log-info s "Installing Rmpc configuration")
   (load-local-overrides '(heks-linux rmpc)
                         'rmpc-settings)

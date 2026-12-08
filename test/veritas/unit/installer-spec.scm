@@ -303,10 +303,14 @@ test process can do on its own, and the run is one child of the whole file (see
     (false-if-exception (mkdir dir))
     (call-with-output-file script
                            (lambda (port)
-                             (parameterize ((installer-target (format #f "~a/target" dir))
-                                            (installer-log (format #f "~a/heks-install.log" dir))
-                                            (installer-lock (format #f "~a/heks-install.lock" dir))
-                                            (installer-payload-dir (format #f "~a/payload" dir)))
+                             (parameterize ((installer-target
+                                             (format #f "~a/target" dir))
+                                            (installer-log
+                                             (format #f "~a/heks-install.log" dir))
+                                            (installer-lock
+                                             (format #f "~a/heks-install.lock" dir))
+                                            (installer-payload-dir
+                                             (format #f "~a/payload" dir)))
                                (display (installer-script) port))))
     ;; A blank line per screen that only says something and waits for a key: the
     ;; run enters at the phases, so no question consumes these.
@@ -358,7 +362,8 @@ set -uo pipefail
                              (for-each (lambda (entry)
                                          (let ((dir (car entry))
                                                (argv (cdr entry)))
-                                           (format port "~a > ~a/output 2>&1; echo $? > ~a/status\n"
+                                           (format port
+                                                   "~a > ~a/output 2>&1; echo $? > ~a/status\n"
                                                    (string-join (map quoted argv) " ")
                                                    dir dir)))
                                        prepared)))
@@ -597,7 +602,9 @@ mounted, against where the ESP inside it was, against where GRUB ran."
         (assert-true (not (contains? plain "keyfile"))
           #:name "And there is no passphrase file to shred")
         (assert-true (contains? plain
-                                "step 'making the filesystem' mkfs.btrfs -L heks \"$root_part\"")
+                                (string-append
+                                 "step 'making the filesystem' "
+                                 "mkfs.btrfs -L heks \"$root_part\""))
           #:name "The filesystem is made on the partition itself")
         (assert-true (contains? plain "mount \"$root_part\" \"$target\"")
           #:name "And mounted from it")
@@ -689,7 +696,9 @@ mounted, against where the ESP inside it was, against where GRUB ran."
         (assert-true (contains? cmdline "plymouth.enable=0")
           #:name "And the passphrase is asked on the console, which every machine has")
         (assert-true (not (contains? cmdline "splash"))
-          #:name "Nothing in it starts the splash, whose box a machine it cannot draw on never shows")))
+          #:name (string-append
+                  "Nothing in it starts the splash, whose box a machine it"
+                  " cannot draw on never shows"))))
 
     (test "The Wizard Says What It Is Doing"
       ;; dialog cannot draw a progress bar while a command has the console, so
@@ -1277,8 +1286,9 @@ ask_identity")))
         #:got (map (lambda (extra)
                      (assq-ref extra 'key))
                    (installer-extras))
-        #:name
-        "Checkouts, package sets, apps, the shell and editor, the assistant, the catalog, the sandbox, Emacs"))
+        #:name (string-append
+                "Checkouts, package sets, apps, the shell and editor, the"
+                " assistant, the catalog, the sandbox, Emacs")))
 
     (test "The Extras A Workstation Wants Are On, The Long Builds Are Off"
       ;; The person who just installed a desktop wants its package sets: a
@@ -1314,7 +1324,9 @@ ask_identity")))
         (assert-true (not (eq? #f (member "skyla" projects)))
           #:name "The wallpaper engine's project is on the list")
         (assert-true (contains? script
-                                "clone_or_update lambdock https://github.com/jjba23/lambdock.git")
+                                (string-append
+                                 "clone_or_update lambdock "
+                                 "https://github.com/jjba23/lambdock.git"))
           #:name "The dock is cloned from its own page")
         (assert-true (contains? script "clone_or_update balkr")
           #:name "The bar is cloned the same way")
@@ -1893,7 +1905,9 @@ printf 'guest=[%s]\\n' \"${guest:-}\"~%"
         (assert-true (contains? script "no network: the stores")
           #:name "And says why the desktop is not set up here")
         (assert-true (contains? script "heks-setup $user_name")
-          #:name "Pointing at the command that finishes the job, by hand or by the first boot")))
+          #:name (string-append
+                  "Pointing at the command that finishes the job, by hand"
+                  " or by the first boot"))))
 
     (test "The Summary Says What An Offline Install Will Not Do"
       (assert-true (contains? (script) "No network here")
@@ -1970,11 +1984,15 @@ printf 'guest=[%s]\\n' \"${guest:-}\"~%"
       ;; private, because a pre-shared key lives in them.
       (assert-true (not (eq? #f (installed-file
                                  'uefi
-                                 "etc/NetworkManager/system-connections/heks-test.nmconnection")))
+                                 (string-append
+                                  "etc/NetworkManager/system-connections/"
+                                  "heks-test.nmconnection"))))
         #:name "The profile the medium kept is in the new system")
       (assert-true (not (eq? #f (installed-file
                                  'uefi
-                                 "etc/NetworkManager/system-connections/Wired connection 1.nmconnection")))
+                                 (string-append
+                                  "etc/NetworkManager/system-connections/"
+                                  "Wired connection 1.nmconnection"))))
         #:name "And so is the one it invented for the cable, space in its name and all")
       (assert-equal #:expect 384
         #:got (installed-perms 'uefi
@@ -2128,10 +2146,14 @@ forgotten - which is an infinite loop, not a test."
     (catch #t (lambda () (mkdir dir)) (lambda arguments #f))
     (call-with-output-file wizard
                            (lambda (port)
-                             (parameterize ((installer-target (format #f "~a/target" dir))
-                                            (installer-log (format #f "~a/log" dir))
-                                            (installer-lock (format #f "~a/lock" dir))
-                                            (installer-payload-dir (format #f "~a/payload" dir)))
+                             (parameterize ((installer-target
+                                             (format #f "~a/target" dir))
+                                            (installer-log
+                                             (format #f "~a/log" dir))
+                                            (installer-lock
+                                             (format #f "~a/lock" dir))
+                                            (installer-payload-dir
+                                             (format #f "~a/payload" dir)))
                                (display (installer-script) port))))
     (call-with-output-file queue
                            (lambda (port)

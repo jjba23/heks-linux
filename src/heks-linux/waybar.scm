@@ -606,7 +606,7 @@ which is what a menu dropping from a menu bar does.
 Every action is detached, and that is not tidiness: Rofi reads this script's
 standard output as its list of rows, so a program still writing into that pipe
 when the menu closes dies of SIGPIPE instead of opening."
-  (format #f "#!/usr/bin/env bash
+  (format #f (string-append "#!/usr/bin/env bash
 # ====== Heks-Linux system menu ======
 #
 # auto-generated file, DO NOT EDIT!
@@ -643,7 +643,10 @@ if [ -z \"${ROFI_RETV:-}\" ]; then
     # still be highlighted under the cursor and swallow the click.  A click
     # still accepts the row it lands on, so one click is still one choice.
     exec rofi -replace -show Heks -modi \"Heks:$self\" -no-hover-select \\
-        -theme-str 'window { location: north west; anchor: north west; xoffset: 12px; yoffset: ~apx; width: 26%; } entry { enabled: false; } mode-switcher { enabled: false; } inputbar { enabled: false; }' \\
+        -theme-str 'window { location: north west; anchor: north west; "
+                            "xoffset: 12px; yoffset: ~apx; width: 26%; } "
+                            "entry { enabled: false; } mode-switcher { enabled: false; } "
+                            "inputbar { enabled: false; }' \\
         -theme-str 'listview { lines: ~a; dynamic: false; }' \\
         -theme-str 'element { padding: 4px 10px; }' \\
         -theme-str 'element-icon { size: 22px; }'
@@ -657,7 +660,7 @@ case \"${ROFI_RETV:-0}\" in
 ~a    esac
     ;;
 esac
-"
+")
           (waybar-popover-offset)
           (length (waybar-system-menu-entries))
           (waybar-system-menu-rows)
@@ -681,7 +684,7 @@ machine reports as the space left on the root filesystem.
 The palette is baked in at render time, the way the palette picker's current
 name is, so the window says which palette the desktop is wearing without having
 to find and parse the settings file at click time."
-  (format #f "#!/usr/bin/env bash
+  (format #f (string-append "#!/usr/bin/env bash
 # ====== Heks-Linux About This Heks ======
 #
 # auto-generated file, DO NOT EDIT!
@@ -707,7 +710,8 @@ cpu=$(awk -F': ' '/^model name/ { print $2; exit }' /proc/cpuinfo 2>/dev/null)
 [ -n \"${cpu:-}\" ] || cpu=$(uname -m)
 memory=$(awk '/^MemTotal:/ { total = $2 } /^MemAvailable:/ { free = $2 }
               END { if (total > 0)
-                        printf \"%.1f GiB of %.1f GiB\", (total - free) / 1048576, total / 1048576 }' \\
+                        printf \"%.1f GiB of %.1f GiB\", (total - free) / 1048576, "
+                            "total / 1048576 }' \\
         /proc/meminfo 2>/dev/null)
 # Not `uptime -p': the procps of some distributions has never learned the flag,
 # and a field that reads unknown on the machine it is describing is worse than
@@ -758,7 +762,7 @@ elif command -v fyi >/dev/null 2>&1; then
 else
     printf '%s\\n' \"$body\" | sed -e 's/<[^>]*>//g'
 fi
-"
+")
           (heks-linux-palette)))
 
 (define (waybar-mark-characters text)
@@ -812,13 +816,19 @@ an outline, from the regular cut of the bar's icon face in the bar's own ink.  A
 left click opens the menu and a right click goes straight to the session rows;
 the tooltip says both."
   `(custom/heks-system-menu (format unquote (waybar-system-menu-mark))
-                            (tooltip-format . "Heks GNU/Linux — the machine's own menu\nClick: open it · Right-click: the session menu")
+                            (tooltip-format unquote
+                                            (string-append
+                                             "Heks GNU/Linux — the machine's own menu\n"
+                                             "Click: open it · Right-click: the session menu"))
                             (on-click unquote
                                       (rofi-relaunch-command
                                        (waybar-system-menu-filename)))
                             (on-click-right unquote
                                             (rofi-relaunch-command
-                                             "rofi -show power -theme-str 'entry { enabled: false; } mode-switcher { enabled: false; } inputbar { enabled: false; }'"))))
+                                             (string-append
+                                              "rofi -show power -theme-str 'entry { enabled: "
+                                              "false; } mode-switcher { enabled: false; } "
+                                              "inputbar { enabled: false; }'")))))
 
 (define (waybar-search)
   "Return the search button: one magnifier, at the right end of the row.
@@ -837,7 +847,10 @@ ligature \"fl\" there on a machine with the Microsoft core fonts.  Inside
 `waybar-icon`'s span the family is named, and a named family turns the fallback
 off - verified on this machine, which has Arial installed."
   `(custom/heks-search (format unquote (waybar-icon "\uf002"))
-                       (tooltip-format . "Search applications\nClick: the launcher · Right-click: switch windows")
+                       (tooltip-format unquote
+                                       (string-append
+                                        "Search applications\nClick: the launcher "
+                                        "· Right-click: switch windows"))
                        (on-click unquote
                                  (rofi-relaunch-command
                                   (waybar-search-command)))
@@ -856,7 +869,11 @@ button is for: the thing you just took.
 The glyph is U+F030.  The tooltip names both clicks, because a camera on a bar
 could plausibly open a camera app and this one does not."
   `(custom/heks-capture (format unquote (waybar-icon "\uf030"))
-                        (tooltip-format . "Capture — screenshot, GIF or video\nClick: choose what to take · Right-click: edit the last capture")
+                        (tooltip-format unquote
+                                        (string-append
+                                         "Capture — screenshot, GIF or video\n"
+                                         "Click: choose what to take "
+                                         "· Right-click: edit the last capture"))
                         (on-click . "heks-capture choose")
                         (on-click-right . "heks-capture studio")))
 
@@ -885,7 +902,10 @@ same kind of thing: the two halves of how the desktop looks.
 A right click shuffles instead, which is what `Mod+Shift+B' does: the wall is the
 one thing on this desktop that can be changed without being chosen."
   `(custom/heks-wallpaper (format unquote (waybar-icon "\uf03e"))
-                          (tooltip-format . "Wallpaper: the collection as a grid\nClick: the picker · Right-click: shuffle")
+                          (tooltip-format unquote
+                                          (string-append
+                                           "Wallpaper: the collection as a grid\n"
+                                           "Click: the picker · Right-click: shuffle"))
                           (on-click unquote "skyla pick")
                           (on-click-right unquote
                                           (format #f "~a random"
@@ -899,13 +919,18 @@ to show - @code{DND} - was the only sentence among the bar's glyphs.
 The tooltip is written out rather than taken from the script, because the script
 prints one glyph and nothing else.  It can be: the item is only on the bar while
 the mode is on, so the tooltip has only one thing to say."
-  `(custom/mako-dnd (format unquote (format #f "<span font_family=\"~a\">{}</span>" waybar-icon-face))
+  `(custom/mako-dnd (format unquote
+                            (format #f "<span font_family=\"~a\">{}</span>" waybar-icon-face))
                     (tooltip . #t)
-                    (tooltip-format . "Do not disturb is on — click to let notifications through")
+                    (tooltip-format unquote
+                                    (string-append "Do not disturb is on — "
+                                                   "click to let notifications through"))
                     (interval . 3)
                     ;; A slashed bell, in the bar's own alphabet: "DND" was the
                     ;; one text label among the status glyphs.
-                    (exec . "makoctl mode 2>/dev/null | grep -q do-not-disturb && printf '\\uf1f6'")
+                    (exec unquote
+                          (string-append "makoctl mode 2>/dev/null | grep -q "
+                                         "do-not-disturb && printf '\\uf1f6'"))
                     (on-click . "makoctl mode -t do-not-disturb")))
 
 (define (waybar-media)
@@ -921,10 +946,16 @@ all: a right click plays or pauses and a middle click skips, and the tooltip
 names the track and both."
   `(custom/media (format unquote (waybar-icon "\uf025"))
                  (interval . 2)
-                 (exec . "playerctl metadata --format '{{title}} — {{artist}}' 2>/dev/null || echo 'Nothing playing'")
+                 (exec unquote
+                       (string-append "playerctl metadata --format "
+                                      "'{{title}} — {{artist}}' 2>/dev/null || "
+                                      "echo 'Nothing playing'"))
                  (max-length . 40)
                  (tooltip . #t)
-                 (tooltip-format . "{text}\nClick: transport controls · Right: play or pause · Middle: next track")
+                 (tooltip-format unquote
+                                 (string-append
+                                  "{text}\nClick: transport controls · "
+                                  "Right: play or pause · Middle: next track"))
                  (on-click unquote (rofi-relaunch-command "heks-media-menu"))
                  (on-click-right . "playerctl play-pause")
                  (on-click-middle . "playerctl next")))
@@ -978,7 +1009,9 @@ launcher would otherwise swallow the click."
   `(custom/heks-password (format unquote (waybar-icon (waybar-password-icon)))
                          (tooltip-format unquote
                                          (format #f
-                                                 "~a: passwords, passkeys and one-time codes\nClick: open it"
+                                                 (string-append
+                                                  "~a: passwords, passkeys and one-time codes\n"
+                                                  "Click: open it")
                                                  (waybar-password-label)))
                          (on-click unquote
                                    (rofi-relaunch-command
@@ -992,7 +1025,7 @@ It is a Rofi dmenu menu rather than a GTK menu, so it wears the same glass as th
 launcher, shows the track and the player state above the list, and can be driven
 from the keyboard.  Every action goes through @command{playerctl}, which is what
 the bar's glyph watches."
-  (format #f "#!/usr/bin/env bash
+  (format #f (string-append "#!/usr/bin/env bash
 # ====== Heks-Linux media popover ======
 #
 # auto-generated file, DO NOT EDIT!
@@ -1011,7 +1044,9 @@ status=$(playerctl status 2>/dev/null || true)
 headline=$(printf '%s · %s' \"$status\" \"$track\" | sed -e 's/[<>&]//g')
 
 choice=$(printf '%s\\n' 'Play / Pause' 'Next track' 'Previous track' 'Stop' 'Open RMPC' \\
-    | rofi -dmenu -i -no-custom -theme-str 'entry { enabled: false; } mode-switcher { enabled: false; } inputbar { enabled: false; }' -p 'Media' \\
+    | rofi -dmenu -i -no-custom -theme-str 'entry { enabled: false; } "
+                            "mode-switcher { enabled: false; } "
+                            "inputbar { enabled: false; }' -p 'Media' \\
         -mesg \"$headline\" \\
         -theme-str 'window { width: 24%; location: north; yoffset: ~apx; }' \\
         -theme-str 'listview { lines: 5; dynamic: false; }' \\
@@ -1025,7 +1060,7 @@ case \"$choice\" in
     'Open RMPC') exec kitty rmpc ;;
     *) exit 0 ;;
 esac
-"
+")
           (waybar-popover-offset)))
 
 (define (waybar-language-label)
@@ -1079,7 +1114,7 @@ and a four row dialog around one of them is three empty rows.
 After switching it pokes waybar with @code{SIGRTMIN+8}, which is the signal the
 bar's language item watches, so the label changes at once instead of waiting for
 the next refresh."
-  (format #f "#!/usr/bin/env bash
+  (format #f (string-append "#!/usr/bin/env bash
 # ====== Heks-Linux keyboard-layout menu ======
 #
 # auto-generated file, DO NOT EDIT!
@@ -1114,7 +1149,10 @@ menu=$(printf '%s\\n' \"$rows\" | while IFS=$(printf '\\t') read -r index name; 
            fi
        done)
 
-choice=$(printf '%s\\n' \"$menu\" | rofi -dmenu -i -no-custom -theme-str 'entry { enabled: false; } mode-switcher { enabled: false; } inputbar { enabled: false; }' -p 'Keyboard layout' \\
+choice=$(printf '%s\\n' \"$menu\" | rofi -dmenu -i -no-custom "
+                            "-theme-str 'entry { enabled: false; } "
+                            "mode-switcher { enabled: false; } "
+                            "inputbar { enabled: false; }' -p 'Keyboard layout' \\
     -mesg \"Right-clicking the bar's language item steps back one layout.\" \\
     -theme-str 'window { width: 22%; location: north; yoffset: ~apx; }' \\
     -theme-str \"listview { lines: $lines; dynamic: false; }\" \\
@@ -1146,7 +1184,7 @@ done
 
 # The label is not a poll: it re-runs when waybar is poked.
 pkill -RTMIN+8 waybar 2>/dev/null || true
-"
+")
           (waybar-popover-offset)))
 
 (define (waybar-language)
@@ -1164,7 +1202,10 @@ declares.  Two letters are not a sentence either, so the tooltip is where the
 long name and the two buttons are written down."
   `(custom/heks-language (format . "{}")
                          (tooltip . #t)
-                         (tooltip-format . "Keyboard layout: {text}\nClick: choose a layout · Right-click: previous layout")
+                         (tooltip-format unquote
+                                         (string-append
+                                          "Keyboard layout: {text}\nClick: choose a layout "
+                                          "· Right-click: previous layout"))
                          (interval . "once")
                          (signal . 8)
                          (exec unquote
@@ -1173,7 +1214,10 @@ long name and the two buttons are written down."
                                        (waybar-language-script-dir)
                                        (waybar-language-label-filename)))
                          (on-click unquote (rofi-relaunch-command "heks-language-menu"))
-                         (on-click-right . "niri msg action switch-layout prev; pkill -RTMIN+8 waybar")))
+                         (on-click-right unquote
+                                         (string-append
+                                          "niri msg action switch-layout prev; "
+                                          "pkill -RTMIN+8 waybar"))))
 
 (define (waybar-audio-icon)
   "Return the PulseAudio volume indicator.
@@ -1220,7 +1264,11 @@ headset is connected."
     ;; The tooltip is the one place on this bar with room for a
     ;; sentence, so it names the device and says what the buttons do:
     ;; a menu bar hides its verbs, it does not keep them secret.
-    (tooltip-format . "Output: {desc}\nVolume: {volume}%\nClick: mixer · Right: mute · Middle: mute the microphone · Scroll: volume")
+    (tooltip-format unquote
+                    (string-append
+                     "Output: {desc}\nVolume: {volume}%\n"
+                     "Click: mixer · Right: mute · Middle: mute the microphone · "
+                     "Scroll: volume"))
     (on-click . "pavucontrol")
     (on-click-right . "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle")
     (on-click-middle . "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle")
@@ -1290,10 +1338,16 @@ nearly flat."
                                   (waybar-icon "\uf242")
                                   (waybar-icon "\uf241")
                                   (waybar-icon "\uf240")))
-            (tooltip-format . "{capacity}% — {timeTo}\nPower: {power} W · Health: {health}% · Cycles: {cycles}\nClick: session menu")
+            (tooltip-format unquote
+                            (string-append
+                             "{capacity}% — {timeTo}\n"
+                             "Power: {power} W · Health: {health}% · Cycles: {cycles}\n"
+                             "Click: session menu"))
             (on-click unquote
                       (rofi-relaunch-command
-                       "rofi -show power -theme-str 'entry { enabled: false; } mode-switcher { enabled: false; } inputbar { enabled: false; }'"))))
+                       (string-append
+                        "rofi -show power -theme-str 'entry { enabled: false; } "
+                        "mode-switcher { enabled: false; } inputbar { enabled: false; }'")))))
 
 (define (waybar-clock)
   "Return the clock.
@@ -1307,7 +1361,10 @@ because the other reason to look at a clock is to write the time down."
           (on-click-right . "wl-copy \"$(date '+%Y-%m-%d %H:%M:%S')\"")
           (format unquote
                   (waybar-clock-format))
-          (tooltip-format . "<big>{:%Y %B}</big>\n<tt><small>{calendar}</small></tt>\nClick: calendar · Right-click: copy the time")
+          (tooltip-format unquote
+                          (string-append
+                           "<big>{:%Y %B}</big>\n<tt><small>{calendar}</small></tt>\n"
+                           "Click: calendar · Right-click: copy the time"))
           (interval unquote
                     (waybar-clock-interval))))
 
@@ -1326,7 +1383,10 @@ needs to be discovered by trying it is a puzzle, not a control."
                             (vector (waybar-icon "\uf186")
                                     (waybar-icon "\uf6c4")
                                     (waybar-icon "\uf185")))
-              (tooltip-format . "Brightness: {percent}%\nClick: brighter · Right: full · Scroll: adjust")
+              (tooltip-format unquote
+                              (string-append
+                               "Brightness: {percent}%\nClick: brighter · "
+                               "Right: full · Scroll: adjust"))
               (on-click . "brightnessctl set 5%+")
               (on-click-right . "brightnessctl set 100%")
               (on-scroll-up . "brightnessctl set 5%+")
@@ -1420,7 +1480,9 @@ needs to be discovered by trying it is a puzzle, not a control."
                  (format #f "~a {usage}%"
                          (waybar-icon "\uf2db")))
          (on-click . "gnome-system-monitor")
-         (on-click-right . "sh -c 'command -v kitty >/dev/null 2>&1 && exec kitty btop || exec btop'"))
+         (on-click-right unquote
+                         (string-append "sh -c 'command -v kitty >/dev/null 2>&1 "
+                                        "&& exec kitty btop || exec btop'")))
     ;; Waybar 0.10 and later read every byte value through a printf spec, and a
     ;; bare `{used}' is `memory: argument not found' in the log with an empty
     ;; module in the bar - which is what Debian 13's 0.12 did before this line
@@ -1430,9 +1492,15 @@ needs to be discovered by trying it is a puzzle, not a control."
                             (waybar-icon "\uf0c9")))
             (interval . 5)
             (tooltip-format unquote
-                            "RAM: {used:.1f}G of {total:.1f}G ({percentage}%)\nAvailable: {avail:.1f}G\nSwap: {swapState} — {swapUsed:.1f}G of {swapTotal:.1f}G ({swapPercentage}%)\nClick: a monitor · Right: btop")
+                            (string-append
+                             "RAM: {used:.1f}G of {total:.1f}G ({percentage}%)\n"
+                             "Available: {avail:.1f}G\n"
+                             "Swap: {swapState} — {swapUsed:.1f}G of {swapTotal:.1f}G "
+                             "({swapPercentage}%)\nClick: a monitor · Right: btop"))
             (on-click . "gnome-system-monitor")
-            (on-click-right . "sh -c 'command -v kitty >/dev/null 2>&1 && exec kitty btop || exec btop'"))
+            (on-click-right unquote
+                            (string-append "sh -c 'command -v kitty >/dev/null 2>&1 "
+                                           "&& exec kitty btop || exec btop'")))
     ,(waybar-backlight)
     ,(waybar-battery)
     ,waybar-battery-2
@@ -1523,12 +1591,16 @@ strong it is is @code{waybar-bar-sheen}, which multiplies all three stops."
   (let ((sheen (max 0 (waybar-bar-sheen))))
     (if (is-dark-palette (heks-linux-palette))
       (format #f
-              "linear-gradient(180deg, rgba(255, 255, 255, ~,3f) 0%, rgba(255, 255, 255, ~,3f) 50%, rgba(0, 0, 0, ~,3f) 100%)"
+              (string-append
+               "linear-gradient(180deg, rgba(255, 255, 255, ~,3f) 0%, "
+               "rgba(255, 255, 255, ~,3f) 50%, rgba(0, 0, 0, ~,3f) 100%)")
               (* 0.16 sheen)
               (* 0.04 sheen)
               (* 0.14 sheen))
       (format #f
-              "linear-gradient(180deg, rgba(255, 255, 255, ~,3f) 0%, rgba(255, 255, 255, ~,3f) 50%, rgba(255, 255, 255, ~,3f) 100%)"
+              (string-append
+               "linear-gradient(180deg, rgba(255, 255, 255, ~,3f) 0%, "
+               "rgba(255, 255, 255, ~,3f) 50%, rgba(255, 255, 255, ~,3f) 100%)")
               (* 0.34 sheen)
               (* 0.12 sheen)
               (* 0.02 sheen)))))
@@ -1714,7 +1786,10 @@ each, and they follow the palette's light or dark choice on their own."
     ;; 1. Actions: the search, the reference, the docs, the palette, the wall
     ;;    chooser, the media popover, the clipboard history, the passwords, the
     ;;    layout menu, do-not-disturb.
-    ("#custom-heks-search, #custom-heks-palette, #custom-heks-wallpaper, #custom-media, #custom-heks-clipboard, #custom-heks-password, #custom-heks-language, #custom-mako-dnd"
+    (,(string-append "#custom-heks-search, #custom-heks-palette, "
+                     "#custom-heks-wallpaper, #custom-media, "
+                     "#custom-heks-clipboard, #custom-heks-password, "
+                     "#custom-heks-language, #custom-mako-dnd")
      unquote
      `((color unquote
               (get-color (heks-linux-palette)
@@ -1724,7 +1799,10 @@ each, and they follow the palette's light or dark choice on their own."
        (font-size . "12pt")
        (font-style . "normal")))
 
-    ("#custom-heks-search:hover, #custom-heks-palette:hover, #custom-heks-wallpaper:hover, #custom-media:hover, #custom-heks-clipboard:hover, #custom-heks-password:hover, #custom-heks-language:hover, #custom-mako-dnd:hover"
+    (,(string-append "#custom-heks-search:hover, #custom-heks-palette:hover, "
+                     "#custom-heks-wallpaper:hover, #custom-media:hover, "
+                     "#custom-heks-clipboard:hover, #custom-heks-password:hover, "
+                     "#custom-heks-language:hover, #custom-mako-dnd:hover")
      unquote
      (waybar-hover-veil))
 
@@ -1741,7 +1819,8 @@ each, and they follow the palette's light or dark choice on their own."
     ;; Everything that answers a click lights up, and nothing that does not, is
     ;; the rule; the wheel-only items keep their veil because the wheel is the
     ;; click they answer.
-    ("#cpu:hover, #memory:hover, #backlight:hover, #pulseaudio:hover, #battery:hover, #clock:hover"
+    (,(string-append "#cpu:hover, #memory:hover, #backlight:hover, "
+                     "#pulseaudio:hover, #battery:hover, #clock:hover")
      unquote
      (waybar-hover-veil))
 
@@ -1813,8 +1892,9 @@ signals it the same way."
                         'waybar-settings)
   (install-config-file! #:name (waybar-config-filename)
                         #:dir (waybar-config-dir)
-                        #:contents (scm->json-string (waybar-conf #:palette (heks-linux-palette))
-                                                     #:pretty #t))
+                        #:contents (scm->json-string
+                                    (waybar-conf #:palette (heks-linux-palette))
+                                    #:pretty #t))
   (install-config-file! #:name (waybar-style-filename)
                         #:dir (waybar-config-dir)
                         #:contents (waybar-style))

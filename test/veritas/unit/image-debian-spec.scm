@@ -268,7 +268,7 @@
                                  (format #f "config/includes.chroot~a"
                                          (polkit-rules-path)))
                                 "\"sudo\"")
-          #:name "So a Debian administrator is not asked to authenticate for the power menu")))))
+          #:name "So a Debian administrator is not asked for the power menu")))))
 
 (define (build-cases)
   (suite "The build script"

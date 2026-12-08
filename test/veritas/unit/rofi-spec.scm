@@ -171,7 +171,8 @@
       (assert-true (string-occurs? (rofi-configuration)
                                    "drun,run,ssh,window,power:")
         #:name
-        "The launcher, command line, hosts, window switcher and power modes should be registered")
+        (string-append "The launcher, command line, hosts, window switcher and "
+                       "power modes should be registered"))
       (assert-true (string-occurs? (rofi-configuration)
                                    (rofi-theme-menu-filename))
         #:name "The theme picker mode should be registered")

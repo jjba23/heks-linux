@@ -140,8 +140,7 @@ should report both.
 leaves open, and nothing else.  Whether the account exists is asked later, by
 the command that would write to it, so a declaration can be reviewed on a
 machine other than the one it describes."
-  (if (not (list? dataset))
-    (values '() (list "users.scm is a list of names"))
+  (if (list? dataset)
     (let loop ((entries dataset) (seen '()) (records '()) (problems '()))
       (if (null? entries)
         (values (reverse records) (reverse problems))
@@ -163,7 +162,8 @@ machine other than the one it describes."
                     (append (reverse (validate-settings (car entry)
                                                         (cdr entry)
                                                         (length records)))
-                            problems))]))))))
+                            problems))]))))
+    (values '() (list "users.scm is a list of names"))))
 
 (define* (read-users #:key (path (users-path)))
   "Read the declaration at @var{path} as data; return @code{(values RECORDS PROBLEMS)}.
@@ -171,8 +171,7 @@ machine other than the one it describes."
 The file is read, never loaded, for the same reason a profile is: a declaration
 cannot define a procedure, call one, or reach the file system.  A missing file
 is an empty declaration, because most machines have one account."
-  (if (not (file-exists? path))
-    (values '() '())
+  (if (file-exists? path)
     (catch #t
            (lambda ()
              (call-with-input-file path
@@ -180,7 +179,8 @@ is an empty declaration, because most machines have one account."
                                      (validate-users (read port)))))
            (lambda (key . args)
              (values '()
-                     (list (format #f "~a: cannot be read as data" path)))))))
+                     (list (format #f "~a: cannot be read as data" path)))))
+    (values '() '())))
 
 ;; --- Accounts --------------------------------------------------------------
 

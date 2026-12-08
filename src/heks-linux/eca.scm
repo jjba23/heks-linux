@@ -370,7 +370,11 @@ machine pays for is nobody else's business."
       (unless (or (eca-deepseek-key-command)
                 (file-exists? (eca-deepseek-key-file)))
         (log-warning s
-                     "No key at ~a: a chat on the DeepSeek account fails at the key until one is there.  Make it with: gpg --batch --yes -q -e -r <your-key-fingerprint>! -o ~a - or run /login in a chat for a provider that keeps its own, such as Copilot"
+                     (string-append
+                      "No key at ~a: a chat on the DeepSeek account fails at the key "
+                      "until one is there.  Make it with: gpg --batch --yes -q -e -r "
+                      "<your-key-fingerprint>! -o ~a - or run /login in a chat for a "
+                      "provider that keeps its own, such as Copilot")
                      (eca-deepseek-key-file)
                      (eca-deepseek-key-file)))
       (log-success s "Installed ECA configuration")]))

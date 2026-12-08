@@ -89,11 +89,11 @@ directory @code{[[file:docs/]]} means."
   (let ((pattern (make-regexp "\\[\\[file:([^]]+)\\]")))
     (let loop ((start 0) (found '()))
       (let ((match (regexp-exec pattern text start)))
-        (if (not match)
-          (reverse found)
+        (if match
           (loop (match:end match)
                 (cons (car (string-split (match:substring match 1) #\:))
-                      found)))))))
+                      found))
+          (reverse found))))))
 
 (define (dangling-links page)
   "Return the links in @var{page} that point at nothing, as PAGE LINK pairs.
@@ -148,9 +148,9 @@ not a task and are not asked about."
   (let ((pattern (make-regexp "[~=]maak ([a-z][a-z0-9-]*)")))
     (let loop ((start 0) (found '()))
       (let ((match (regexp-exec pattern text start)))
-        (if (not match)
-          (reverse found)
-          (loop (match:end match) (cons (match:substring match 1) found)))))))
+        (if match
+          (loop (match:end match) (cons (match:substring match 1) found))
+          (reverse found))))))
 
 (define (shape-cases)
   "Return the cases for the shape every page shares.

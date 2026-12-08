@@ -109,7 +109,8 @@ clipboard glyph reads.  One command chooses between the two, under one lock, so
 a compositor that re-runs its startup list does not start a second watcher and a
 machine with both does not store every copy twice."
   (format #f "sh -c 'lock=${XDG_RUNTIME_DIR:-/tmp/heks-linux-$USER}/heks-clipboard.lock
-if command -v hittir >/dev/null 2>&1 && command -v cliphist >/dev/null 2>&1 && command -v wl-paste >/dev/null 2>&1; then
+if command -v hittir >/dev/null 2>&1 && command -v cliphist >/dev/null 2>&1 \
+&& command -v wl-paste >/dev/null 2>&1; then
     exec flock -n \"$lock\" wl-paste --watch cliphist store
 fi
 if command -v clipman >/dev/null 2>&1; then
@@ -231,7 +232,8 @@ sends the notification it has always sent, and heill is what the machines that
 have it get instead.  A greeting is not a program, and the second one is one
 line."
   (format #f
-          "sh -c 'if command -v heill >/dev/null 2>&1; then exec ~a; fi; exec fyi -i distributor-logo-symbolic ~a ~a'"
+          "sh -c 'if command -v heill >/dev/null 2>&1; then exec ~a; fi; \
+exec fyi -i distributor-logo-symbolic ~a ~a'"
           (welcome-command)
           (shell-single-quote
            (G_ "Welcome to the Heks-Linux power user session"))
@@ -268,7 +270,8 @@ only asked for a restart - the floating session would lose its window list."
                                  bar-program bar)))
                   " ")))
     (format #f
-            "sh -c 'for p in ~a ~a; do pkill -x \"$p\" >/dev/null 2>&1 || true; done; sleep 0.3; ~a'"
+            "sh -c 'for p in ~a ~a; do pkill -x \"$p\" >/dev/null 2>&1 || true; \
+done; sleep 0.3; ~a'"
             bar-program (string-join others " ") starts)))
 
 (define (emacs-daemon-restart-command)
@@ -343,7 +346,9 @@ so a machine that installed one has the launcher and a machine that did not has
 a keybinding that says nothing.  It is the compositor's to start, not this
 list's: a second copy started here would be the one that did not export
 @env{DISPLAY}."
-  "sh -c 'if command -v hittir >/dev/null 2>&1; then exec hittir --launcher; fi; exec rofi -show drun'")
+  (string-append
+   "sh -c 'if command -v hittir >/dev/null 2>&1; then exec hittir --launcher; fi; "
+   "exec rofi -show drun'"))
 
 (define (session-lock-command)
   "Return the command the session's lock key runs.

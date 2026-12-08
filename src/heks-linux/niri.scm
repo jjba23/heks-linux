@@ -251,7 +251,8 @@
                             (keyboard-layout (niri-keyboard-layout))
                             (keyboard-options (niri-keyboard-options))
                             (natural-scroll? (niri-natural-scroll?)))
-  "Generate the KDL abstract syntax tree representing Niri keyboard and mouse input configurations."
+  "Generate the KDL abstract syntax tree representing Niri keyboard and mouse
+input configurations."
   (rul 'input
        (rul 'keyboard
             (rul 'xkb
@@ -274,7 +275,8 @@
        (dec 'workspace-auto-back-and-forth #t)))
 
 (define* (niri-layout-config #:key (palette (niri-palette)))
-  "Generate the KDL layout node matching visual elements like gaps, focus rings, and borders against a given @var{palette}."
+  "Generate the KDL layout node matching visual elements like gaps, focus rings,
+and borders against a given @var{palette}."
   (rul 'layout
        (dec 'background-color "transparent")
        (dec 'gaps 10)
@@ -324,7 +326,8 @@ escaped for the KDL string here, so a caller escapes nothing itself."
   (format #f "spawn-sh \"~a\"" (kdl-string-escape cmd)))
 
 (define (spawn-sh-at-startup cmd)
-  "Wrap shell command string @var{cmd} inside a Niri @code{spawn-sh-at-startup} directive string.
+  "Wrap shell command string @var{cmd} inside a Niri
+@code{spawn-sh-at-startup} directive string.
 
 @var{cmd} is the command as the shell is meant to read it, quoting and all: it is
 escaped for the KDL string here, so a caller escapes nothing itself."
@@ -370,7 +373,8 @@ own words still reaches the file unchanged."
                  "+")))
 
 (define (niri-translate-bind bind)
-  "Convert canonical Lisp keyboard and mouse tokens to matching hardware identifiers used by Niri layout configuration bindings."
+  "Convert canonical Lisp keyboard and mouse tokens to matching hardware
+identifiers used by Niri layout configuration bindings."
   (cond
     [(equal? "mouse-left" bind)
      "mouse:272"]
@@ -423,9 +427,9 @@ Niri reads a hotkey."
                              (locked-attr (if (assoc-ref b
                                                          'allow-when-locked?)
                                             " allow-when-locked=true" ""))
-                             (inhibiting-attr (if (not (assoc-ref b
-                                                                  'allow-inhibiting?))
-                                                " allow-inhibiting=false" ""))
+                             (inhibiting-attr (if (assoc-ref b
+                                                             'allow-inhibiting?)
+                                                "" " allow-inhibiting=false"))
                              (cmd (assoc-ref b
                                              'cmd)))
                         (format #f
@@ -442,7 +446,8 @@ Niri reads a hotkey."
               (desc #f)
               (allow-when-locked? #f)
               (allow-inhibiting? #t))
-  "Helper builder initializing safe dictionary tables mapping hotkey definitions along with optional contextual strings."
+  "Helper builder initializing safe dictionary tables mapping hotkey definitions
+along with optional contextual strings."
   `((mod unquote mod)
     (bind unquote bind)
     (cmd unquote cmd)
@@ -461,7 +466,8 @@ whose compositor went away, ending the event stream it was reading - leaves the
 lock free and is started again.  The lock lives in @code{$XDG_RUNTIME_DIR}, so it
 is the session and not the machine that gets one watcher."
   (format #f
-          "flock -n ${XDG_RUNTIME_DIR:-/tmp/heks-linux-$USER}/heks-window-notify.lock ~a/~a || true"
+          "flock -n ${XDG_RUNTIME_DIR:-/tmp/heks-linux-$USER}/heks-window-notify.lock \
+~a/~a || true"
           (niri-script-dir)
           (niri-window-notify-filename)))
 
@@ -834,7 +840,8 @@ gets a configuration without those rules instead of one with dead matches.
                       (keyboard-options (niri-keyboard-options))
                       (caps-to-ctrl? (niri-caps-to-ctrl?))
                       (extra-startups (niri-extra-startups)))
-  "Assemble the master schema manifest containing layout properties, hooks, bindings, animations and rules ready for serialization."
+  "Assemble the master schema manifest containing layout properties, hooks,
+bindings, animations and rules ready for serialization."
   (append (list (niri-intro)
                 (niri-input-config #:caps-to-ctrl? caps-to-ctrl?
                                    #:keyboard-layout keyboard-layout
@@ -965,19 +972,25 @@ appearing would be a worse bug than a looser pattern."
    "        *) continue ;;"
    "    esac"
    "    id=\"\" focused=\"\" title=\"\" app=\"\""
-   "    [[ $event =~ \\\"window\\\":[[:space:]]*\\{\\\"id\\\":[[:space:]]*([0-9]+) ]] && id=${BASH_REMATCH[1]}"
-   "    [[ $event =~ \\\"is_focused\\\":[[:space:]]*(true|false) ]] && focused=${BASH_REMATCH[1]}"
+   "    [[ $event =~ \\\"window\\\":[[:space:]]*\\{\\\"id\\\":[[:space:]]*([0-9]+) ]] \
+&& id=${BASH_REMATCH[1]}"
+   "    [[ $event =~ \\\"is_focused\\\":[[:space:]]*(true|false) ]] \
+&& focused=${BASH_REMATCH[1]}"
    "    [ -n \"$id\" ] || continue"
    "    [ -z \"${announced[$id]:-}\" ] || continue"
    "    announced[$id]=1"
    "    [ \"$focused\" = false ] || continue"
-   "    [[ $event =~ \\\"title\\\":[[:space:]]*\\\"(.*)\\\",[[:space:]]*\\\"app_id\\\" ]] && title=${BASH_REMATCH[1]}"
-   "    [[ $event =~ \\\"app_id\\\":[[:space:]]*\\\"([^\\\"]*)\\\" ]] && app=${BASH_REMATCH[1]}"
-   "    fyi -i applications-other-symbolic -a \"${app:-window}\" \"${title:-A window opened}\" || true"
+   "    [[ $event =~ \\\"title\\\":[[:space:]]*\\\"(.*)\\\",[[:space:]]*\\\"app_id\\\" ]] \
+&& title=${BASH_REMATCH[1]}"
+   "    [[ $event =~ \\\"app_id\\\":[[:space:]]*\\\"([^\\\"]*)\\\" ]] \
+&& app=${BASH_REMATCH[1]}"
+   "    fyi -i applications-other-symbolic -a \"${app:-window}\" \
+\"${title:-A window opened}\" || true"
    "done"))
 
 (define (install-niri-config)
-  "Generate and serialize the target Heks Linux system active attributes pipeline configuration directly to disk space."
+  "Generate and serialize the target Heks Linux system active attributes
+pipeline configuration directly to disk space."
   (log-info s "Installing Niri configuration")
   (load-local-overrides '(heks-linux niri)
                         'niri-settings)

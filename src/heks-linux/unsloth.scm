@@ -78,7 +78,8 @@
 (unsloth-desktop-url)
 @end example"
   (format #f
-          "https://github.com/unslothai/unsloth/releases/download/v~a/Unsloth-Desktop-Linux.AppImage"
+          "https://github.com/unslothai/unsloth/releases/download/v~a/\
+Unsloth-Desktop-Linux.AppImage"
           (unsloth-desktop-version)))
 
 ;; The project publishes the Linux AppImage for x86_64 only; an ARM64 machine
