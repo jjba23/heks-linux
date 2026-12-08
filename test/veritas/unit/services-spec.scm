@@ -18,6 +18,7 @@
 
 (define-module (veritas unit services-spec)
   #:use-module (veritas veritas)
+  #:use-module (veritas support)
   #:use-module (heks-linux hittir)
   #:use-module (heks-linux services)
   #:use-module (ice-9 format)
@@ -185,7 +186,80 @@ one place the per-init-system answer lives."
 (define (the-power-script)
   (suite "The Program Every Menu Runs"
     (test "It Asks The Session Manager First, Then The Init System, Then Root"
-      (power-script-cases))))
+      (power-script-cases))
+    (test "A Verb The Session Manager Accepts Is The Only One Asked"
+      ;; A string assertion cannot tell this from a script that asks all four
+      ;; and takes the first that works: the break is a reboot on a machine
+      ;; whose `systemctl' half-succeeds after `loginctl' refused.
+      (let* ((machine (test-machine "power-reboot"))
+             (script (render-script! machine "heks-power" (power-script)))
+             (run (machine-run machine script '("reboot")
+                               #:stubs '(("loginctl" "exit 0")
+                                         ("systemctl" "exit 0")
+                                         ("sudo" "exit 2")
+                                         ("doas" "exit 2")))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The verb is performed")
+        (assert-equal #:expect '(("loginctl" "reboot"))
+          #:got (machine-calls machine)
+          #:name "And nothing else is asked, because the first answer worked")))
+
+    (test "A Refused Verb Falls Through In Order, And Elevates Last"
+      (let* ((machine (test-machine "power-fallthrough"))
+             (script (render-script! machine "heks-power" (power-script)))
+             (run (machine-run machine script '("suspend")
+                               #:stubs '(("loginctl" "exit 1")
+                                         ("systemctl" "exit 1")
+                                         ("sudo" "exit 0")))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The machine is suspended by the last answer")
+        (assert-equal #:expect '(("loginctl" "suspend")
+                                 ("systemctl" "suspend")
+                                 ("sudo" "-n" "suspend"))
+          #:got (machine-calls machine)
+          #:name "Session manager, init system, then elevation without a prompt")))
+
+    (test "A Verb Nothing Accepted Fails And Says So"
+      (let* ((machine (test-machine "power-refused"))
+             (script (render-script! machine "heks-power" (power-script)))
+             (run (machine-run machine script '("poweroff")
+                               #:stubs '(("loginctl" "exit 1")
+                                         ("systemctl" "exit 1")
+                                         ("sudo" "exit 1")
+                                         ("doas" "exit 1")))))
+        (assert-equal #:expect 1
+          #:got (car run)
+          #:name "A row that nothing answered is a failure, not a quiet exit")
+        (assert-true (mentions? (cdr run) "did not happen")
+          #:name "And the person who clicked it is told")))
+
+    (test "A Verb Nobody Taught It Does Nothing At All"
+      (let* ((machine (test-machine "power-unknown"))
+             (script (render-script! machine "heks-power" (power-script)))
+             (run (machine-run machine script '("sleep")
+                               #:stubs '(("loginctl" "exit 0")
+                                         ("systemctl" "exit 0")))))
+        (assert-equal #:expect 2
+          #:got (car run)
+          #:name "An unknown verb is a usage error")
+        (assert-equal #:expect '()
+          #:got (machine-calls machine)
+          #:name "And nothing is asked of the machine")))
+
+    (test "Logging Out Ends The Session It Was Started In"
+      (let* ((machine (test-machine "power-logout"))
+             (script (render-script! machine "heks-power" (power-script)))
+             (run (machine-run machine script '("logout")
+                               #:env '("XDG_SESSION_ID=7")
+                               #:stubs '(("loginctl" "exit 0")))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The session manager ends the session")
+        (assert-equal #:expect '(("loginctl" "terminate-session" "7"))
+          #:got (machine-calls machine)
+          #:name "It is the session the script was started in, by id")))))
 
 (define (session-menu)
   (suite "The Session Menu This Tree Renders"
