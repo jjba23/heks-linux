@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# heks-linux
+#
+# SPDX-License-Identifier: MIT
+# Copyright © Josep Bigorra <jjbigorra@gmail.com>
+#
+# Refuse a commit that carries a secret.
+#
+# `.gitignore' is the first half of this: it keeps a key, a certificate or an
+# environment file from being added at all.  This is the second half, for the
+# cases an ignore rule cannot reach - a file that was added before the list
+# grew, one forced in with `git add -f', or a secret pasted into a file whose
+# name says nothing.
+#
+# It reads what is staged, not what is on disk: a file being edited is that
+# file's own business, and a commit is the moment it stops being.
+#
+# Enable it once per clone:
+#
+#     git config core.hooksPath .githooks
+#
+# `git config --global core.hooksPath' is not the same thing and is not
+# recommended: a path relative to the working directory follows whatever
+# repository you are in.
+#
+# Leaving is one command: `git commit --no-verify'.
+
+set -euo pipefail
+
+# Files whose names never belong in a commit, whatever is inside them.
+forbidden_names='\.(key|pem|p12|pfx|jks|kdbx|gpg|asc|netrc|keytab)$
+(^|/)id_(rsa|dsa|ecdsa|ed25519)
+(^|/)known_hosts$
+(^|/)authorized_keys$
+(^|/)\.env($|\.)
+(^|/)token\.txt$'
+
+# Content that is a secret whatever the file is called.  Each pattern is a
+# value, not a word: "CODEBERG_TOKEN" is how this tree spells a variable, and a
+# hook that refused the name would refuse its own documentation.
+forbidden_content='-----BEGIN ([A-Z]+ )?PRIVATE KEY-----
+-----BEGIN PGP PRIVATE KEY BLOCK-----
+(ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}
+github_pat_[A-Za-z0-9_]{20,}
+glpat-[A-Za-z0-9_-]{15,}
+(sk|rk)-[A-Za-z0-9]{20,}
+sk-ant-[A-Za-z0-9_-]{20,}
+AKIA[0-9A-Z]{16}
+xox[baprs]-[A-Za-z0-9-]{10,}
+AIza[0-9A-Za-z_-]{30,}
+npm_[A-Za-z0-9]{30,}'
+
+status=0
+
+# The list goes to a file rather than through a pipe: a loop on the right of a
+# pipe is a subshell, and a failure recorded in one is a failure the script
+# never sees.
+list=$(mktemp)
+trap 'rm -f "$list"' EXIT
+
+git diff --cached --name-only --diff-filter=ACM -z > "$list"
+
+while IFS= read -r -d '' path; do
+  [ -n "$path" ] || continue
+
+  # The hook is where the patterns are written: a file that spells a key's
+  # first line is not a key, and refusing this one would mean the rule could
+  # never be committed.  It is a reviewed file in version control, which is a
+  # different kind of trust from a download or a paste.
+  if [ "$path" = ".githooks/pre-commit" ]; then
+    continue
+  fi
+
+  if printf '%s\n' "$path" | grep -qE -e "$forbidden_names"; then
+    echo "pre-commit: refusing a file that is a secret by name: $path" >&2
+    status=1
+    continue
+  fi
+
+  # The staged blob, not the working file: `git add' then edit is a commit of
+  # the first, and it is the first that would carry the secret.
+  #
+  # `-a' makes grep read a binary as text instead of answering "binary file
+  # matches" with no line: a key stored beside a PNG is still a key.  `-e' is
+  # what keeps the leading `-----' of the key pattern from reading as an option.
+  if found=$(git show ":$path" 2>/dev/null | grep -nEa -e "$forbidden_content"); then
+    echo "pre-commit: refusing a secret staged in: $path" >&2
+    printf '%s\n' "$found" | cut -c1-140 | sed 's/^/    line /' >&2
+    status=1
+  fi
+done < "$list"
+
+if [ "$status" -ne 0 ]; then
+  {
+    echo
+    echo "pre-commit: nothing was committed."
+    echo "  Unstage it with:  git restore --staged <path>"
+    echo "  A secret that was ever committed before is in the history whether or"
+    echo "  not this commit happens: rotate it, do not only delete the file."
+  } >&2
+  exit 1
+fi
+
+exit 0

@@ -4,3 +4,39 @@ api-dist
 doc/api
 /dist/
 reports
+
+# ---- Secrets ---------------------------------------------------------------
+#
+# Nothing in this tree may hold a key, a certificate, a password database or an
+# environment file: the rule is written down in `maak.scm', and these are the
+# patterns that make it true for the accident as well as for the intention.
+# `git add' skips a file that matches here, which is one fewer way for a secret
+# to reach a commit.
+#
+# `.githooks/pre-commit' is the other half: it refuses a secret that is already
+# staged, which is the case an ignore rule cannot catch - a file added before
+# this list grew, or one forced in with `git add -f'.
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.kdbx
+*.gpg
+*.asc
+*.netrc
+.krb5.keytab
+id_rsa*
+id_dsa*
+id_ecdsa*
+id_ed25519*
+known_hosts
+authorized_keys
+token.txt
+secrets
+secrets.*
+.env
+.env.*
+# An example file is documentation, not a secret: it names the variables and
+# never holds a value.
+!.env.example
