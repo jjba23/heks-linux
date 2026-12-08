@@ -110,6 +110,26 @@
         #:name "And the floating session's bar carries it")
       (assert-true (not (mentions? (balkr-config) "(tasks"))
         #:name "While the tiling session's bar leaves the middle to the dock"))
+    (test "The floating session's bar sits at the bottom edge"
+      ;; A menu bar belongs at the top, where a desktop's menus have always
+      ;; been; a taskbar belongs where the hand already is.  One program draws
+      ;; both, so the edge is the second thing the two settings files disagree
+      ;; about - and it is a value in the file, not a flag read at startup, so a
+      ;; running bar can be re-rendered into the other edge.
+      (let* ((tiling (find-form (rendered (balkr-config)) 'bar))
+             (floating (find-form (rendered (balkr-config #:tasks? #t)) 'bar)))
+        (assert-equal #:expect 'top
+          #:got (unquoted (keyword-value tiling #:edge))
+          #:name "The tiling session's bar is on the top edge")
+        (assert-equal #:expect 'bottom
+          #:got (unquoted (keyword-value floating #:edge))
+          #:name "The floating session's bar is on the bottom edge")
+        (assert-equal #:expect 'top
+          #:got (unquoted (keyword-value
+                           (find-form (rendered (balkr-config #:edge 'top))
+                                      'bar)
+                           #:edge))
+          #:name "And a machine can put the taskbar back on the top")))
     (test "The launcher and the session menu are hittir's verbs"
       (let ((text (balkr-config)))
         (assert-true (mentions? text "hittir --launcher")

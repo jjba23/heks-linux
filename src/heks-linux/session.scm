@@ -38,6 +38,7 @@
             session-clipboard-startup
             session-audio-startup
             session-polkit-startup
+            session-environment-import-command
             session-dock-command
             session-installed-command
             session-desktop-commands
@@ -141,12 +142,72 @@ polkit decides whether an action is allowed; the agent is the dialog that asks a
 person for the password which says yes.  Without one, every elevation a desktop
 program asks for - installing a package, changing the network, mounting a disk -
 is refused with nothing on screen to answer, which is what a machine whose
-graphical prompts do nothing is missing.  It is guarded like every optional
-program, and it starts nothing when an agent is already running, because a
-compositor re-runs its startup list when its configuration is reloaded."
-  "sh -c 'command -v polkit-gnome-authentication-agent-1 >/dev/null 2>&1 || exit 0
-pgrep -f polkit-gnome-authentication-agent-1 >/dev/null 2>&1 && exit 0
-exec polkit-gnome-authentication-agent-1'")
+graphical prompts do nothing is missing.
+
+The program is not the same on every distribution, and it is not always on the
+@env{PATH}: Void's @code{polkit-gnome} installs its agent into
+@file{/usr/libexec}, and Debian 13 has no @code{polkit-gnome} at all - the
+package was removed - so its agent is @code{mate-polkit}'s.  The line therefore
+asks the @env{PATH} and then each packaged path, checks that what it found can
+run, and starts that same path: a guard that asks only the @env{PATH} skips an
+agent that is installed.
+
+A compositor re-runs its startup list when its configuration is reloaded, so the
+launch holds a lock for as long as the agent lives, the way the dock and the
+clipboard watcher do.  A reload finds it held and starts nothing; an agent that
+died leaves it free and is started again.  Reading the process table for the
+agent's own name is not an answer - the @code{sh -c} that starts it carries that
+name too."
+  "sh -c 'lock=\"${XDG_RUNTIME_DIR:-/tmp/heks-linux-$USER}/heks-polkit-agent.lock\"
+agent=
+for candidate in \\
+    polkit-gnome-authentication-agent-1 \\
+    /usr/libexec/polkit-gnome-authentication-agent-1 \\
+    /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 \\
+    polkit-mate-authentication-agent-1 \\
+    /usr/libexec/polkit-mate-authentication-agent-1 \\
+    /usr/lib/polkit-1/polkit-mate-authentication-agent-1 \\
+    polkit-kde-authentication-agent-1 \\
+    /usr/libexec/polkit-kde-authentication-agent-1 \\
+    lxpolkit; do
+    case \"$candidate\" in
+        */*) if [ -x \"$candidate\" ]; then agent=\"$candidate\"; break; fi ;;
+        *) if command -v \"$candidate\" >/dev/null 2>&1; then
+               agent=$(command -v \"$candidate\")
+               break
+           fi ;;
+    esac
+done
+[ -n \"$agent\" ] || exit 0
+flock -n \"$lock\" \"$agent\" >/dev/null 2>&1 || true'")
+
+(define* (session-environment-import-command #:key (variables '()))
+  "Return the command that hands D-Bus the environment of the session.
+
+A service started by D-Bus activation does not inherit the environment of the
+session: it is started by the bus, out of the activation environment, and a
+portal host that cannot find the display is a screenshot dialog that never
+appears.  Both sessions start this, because both of them start programs the bus
+may raise - the portal among them.
+
+@code{--systemd} is added when a user manager is the one starting services, so
+the import lands in the environment that manager hands them; requesting it on a
+machine without systemd is not asked of one.
+
+@var{variables} are the names only this compositor publishes, appended to the
+four every session has - a tiling session's socket, for instance.  The line is
+wrapped in @code{session-installed-command}, so a machine without
+the tool starts nothing and says nothing."
+  (session-installed-command
+   (string-join
+    (append (list "dbus-update-activation-environment")
+            (if (eq? 'user-manager (user-service-manager))
+              (list "--systemd")
+              '())
+            (list "WAYLAND_DISPLAY" "DISPLAY" "XDG_CURRENT_DESKTOP"
+                  "XDG_SESSION_TYPE")
+            variables)
+    " ")))
 
 (define (session-welcome-command)
   "Return the greeting the session opens with.

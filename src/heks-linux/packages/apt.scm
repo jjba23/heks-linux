@@ -83,7 +83,10 @@
                     polkitd
                     ;; The dialog polkit asks through: a desktop with polkitd and
                     ;; no agent refuses every elevation with nothing on screen.
-                    polkit-gnome
+                    ;; Debian 13 has no polkit-gnome - policykit-1-gnome was
+                    ;; removed - so the agent is mate-polkit's, and session
+                    ;; startup resolves it at the path its package installs.
+                    mate-polkit
                     rtkit
                     network-manager
                     pipewire

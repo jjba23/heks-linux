@@ -477,18 +477,10 @@ activation does not inherit the environment of the session: it is started by the
 bus, out of the activation environment, and a portal host that cannot find the
 display is a screenshot dialog that never appears.
 
-@code{--systemd} is added when a user manager is the one starting services, so
-the import lands in the environment that manager hands them; requesting it on a
-machine without systemd is not asked of one."
-  (session-installed-command
-   (string-join
-    (append (list "dbus-update-activation-environment")
-            (if (eq? 'user-manager (user-service-manager))
-              (list "--systemd")
-              '())
-            (list "WAYLAND_DISPLAY" "DISPLAY" "XDG_CURRENT_DESKTOP"
-                  "XDG_SESSION_TYPE" "NIRI_SOCKET"))
-    " ")))
+The list is @code{session-environment-import-command}'s, which the floating
+session starts too; what this compositor adds is @env{NIRI_SOCKET}, the one name
+only it publishes."
+  (session-environment-import-command #:variables '("NIRI_SOCKET")))
 
 (define* (niri-startup-programs #:key (palette (niri-palette))
                                 (sans-font (niri-sans-font))

@@ -37,6 +37,7 @@
                    install-icon-files install-image-tools install-kitty
                    install-kotlin-lsp install-kveld install-labwc install-lambdock
                    install-locale install-loka install-niri install-nix-packages
+                   install-polkit
                    install-rmpc install-shell-emacs install-skyla install-ssh
                    install-snapshots
                    install-tela-icons
@@ -1080,6 +1081,26 @@ profile that @code{pulled-guix} then names."
   (time-machine-manifest-shell (list "guile" "-L" "./src" "-c"
                                      "'((@(heks-linux packages xbps) install-xbps))'")
                                #:verbose? #t))
+
+(define (install-polkit)
+  "Install the polkit rule that lets the administration group power off, sleep
+and manage the network without a password.
+
+The mediums this tree builds carry the same file, at the same path; this is that
+file for a machine that did not come from one.  The text is rendered as the user
+- it needs no root - and the one privileged command that puts it under
+@file{/etc/polkit-1/rules.d} asks for root through this task's own elevation, so
+a run asks once and the file is either written whole or not at all."
+  (let ((stage "/tmp") (name "49-heks-wheel.rules"))
+    (run-heks-expression
+     (format #f "'((@ (heks-linux polkit) stage-polkit-rules) #:dir ~s)'" stage))
+    (with-elevation-asked
+      (lambda ()
+        (run (list "install" "-D" "-m" "0644"
+                   (format #f "~a/~a" stage name)
+                   "/etc/polkit-1/rules.d/49-heks-wheel.rules")
+             #:sudo? #t #:verbose? #t))
+      #:what "the polkit rule")))
 
 (define (install-apps . halves)
   "Install the applications this desktop's keys, dock and menus name.

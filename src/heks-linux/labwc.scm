@@ -440,6 +440,10 @@ process for as long as it lives."
                  "")
            (map (lambda (command) (format #f "~a &" command))
                 (append (labwc-extra-startups)
+                        ;; First, as in the tiling session: a service a later
+                        ;; entry raises by D-Bus activation has the display to
+                        ;; draw on by the time it is asked for.
+                        (list (session-environment-import-command))
                         (session-startup-programs
                          #:dock? #f
                          #:bar (balkr-stacking-command))))
@@ -469,6 +473,7 @@ machine asks for it."
       (list "# Heks-Linux LabWC session environment -- generated, do not edit."
             "XDG_CURRENT_DESKTOP=heks:labwc"
             "XDG_SESSION_DESKTOP=heks-labwc"
+            "XDG_SESSION_TYPE=wayland"
             (format #f "XKB_DEFAULT_LAYOUT=~a" (labwc-keyboard-layout))
             (format #f "XKB_DEFAULT_OPTIONS=~a" (string-join options ","))
             (format #f "XCURSOR_THEME=~a" (get-cursor-theme (labwc-palette)))

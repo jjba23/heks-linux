@@ -9,6 +9,7 @@
 |-----------------------------+-----------------------------------------------------------+------------------------------|
 | ~niri.scm~                   | Niri compositor: inputs, layouts, binds, rules, its own window watcher. | ~maak install-niri~          |
 | ~session.scm~                | Programs and variables every session starts, shared by the compositors. | - |
+| ~polkit.scm~                 | The administration rule: logind's power actions and NetworkManager's, granted to ~wheel~ and ~sudo~ with no dialog. | ~maak install-polkit~ |
 | ~balkr.scm~                  | The bar: readings, the overflow shelf and the session menu's clicks. | ~maak install-balkr~         |
 | ~gagn.scm~                   | The desktop cards: clock, calendar, weather, notes, stocks and the rest. | ~maak install-gagn~          |
 | ~gna.scm~                    | Notifications and the notification centre.                 | ~maak install-gna~           |
@@ -102,23 +103,39 @@ compositors read that one list.
   to and goes quiet for the rest of the session.
 - ~wireplumber~, the session manager that hands the server the machine's
   devices.  Without it the server runs and hears nothing.
-- ~polkit-gnome-authentication-agent-1~, the dialog polkit asks through.  polkit
-  decides whether an action is allowed; with no agent there is nobody to ask, so
-  every elevation a desktop program requests - installing a package, changing
-  the network, mounting a disk - is refused with nothing on screen.  The agent
-  is the whole difference between a prompt that works and one that does nothing,
-  and it is what ~maak install-xbps~ and every other install path's elevation
-  needs.
+- the polkit agent, the dialog polkit asks through.  polkit decides whether an
+  action is allowed; with no agent there is nobody to ask, so every elevation a
+  desktop program requests - installing a package, changing the network,
+  mounting a disk - is refused with nothing on screen.  The agent is the whole
+  difference between a prompt that works and one that does nothing, and it is
+  what ~maak install-xbps~ and every other install path's elevation needs.
+  Which program that is, is the distribution's: Void's ~polkit-gnome~ installs
+  the agent into ~/usr/libexec~, which is not on a session's ~PATH~, and
+  Debian 13 has no ~polkit-gnome~ at all - ~policykit-1-gnome~ was removed - so
+  its agent is ~mate-polkit~'s.  So the session asks the ~PATH~ and then each
+  packaged path, and starts the one that is there and executable.
 
 Every line is guarded on its program, so a machine without sound or without the
-agent starts nothing and says nothing at login, and the agent is not started
-twice when a compositor reloads its configuration.  ~polkit-gnome~ is on every
-package list this tree writes; ~pipewire~ and ~wireplumber~ were there already -
-what was missing was somebody to start them.
+agent starts nothing and says nothing at login.  The agent's launch holds a lock
+in ~$XDG_RUNTIME_DIR~ for as long as it lives - a compositor re-runs its startup
+list on a reload, and a lock is what makes the second run start nothing, while an
+agent that died leaves it free.  ~pipewire~ and ~wireplumber~ were on the
+package lists already; what was missing was somebody to start them.
 
 To check a session: ~wpctl status~ prints the devices WirePlumber found, and
 ~pactl info~ the server the PulseAudio door is talking to.  A machine where both
 answer has sound whatever the application expects.
+
+The dialog is for the account that is not an administrator.  The one that is
+should not be asked before every lid close: polkit's default answer to logind's
+power actions and to NetworkManager's is a password, so this tree writes
+~49-heks-wheel.rules~ into ~/etc/polkit-1/rules.d/~ - the two families of
+actions, granted to the group each distribution calls its administrator's
+(~wheel~ on Void, ~sudo~ on Debian), and no opinion about anything else, which
+leaves the distribution's own answer standing.  Both mediums carry the file at
+build time, and ~maak install-polkit~ writes it on a machine that did not come
+from one.  ~polkit.addRule~ is the whole file; editing it, or deleting it, is how
+a machine gets the prompts back.
 
 ** The bar's right half, and its chevron
 
@@ -439,13 +456,21 @@ was a ~<windowSwitcher>~ in ~<core>~, where LabWC does not look for it, and a
 ~CloseMenu~ action no LabWC release has ever had.  A session on a screen is the
 one test this page cannot do for you.
 
-*The bar is Bálkr here, and it is the only bar.*  The floating session wears the
-same top bar as Niri: the readings come from ~src/heks-linux/balkr.scm~, so a
-change made there reaches both sessions.  What differs is one file: this session
-starts the bar with ~--config~ and ~labwc-settings.scm~, whose middle is the
-window list, and Niri starts the same program with its default file, whose middle
-is empty because the dock holds that list.  There is no session-specific preset
-variable any more; ~labwc.scm~ names the file and does not second-guess the bar.
+*The bar is Bálkr here, and it is the only bar.*  The readings come from
+~src/heks-linux/balkr.scm~, so a change made there reaches both sessions.  What
+differs is one file: this session starts the bar with ~--config~ and
+~labwc-settings.scm~, whose middle is the window list, and Niri starts the same
+program with its default file, whose middle is empty because the dock holds that
+list.  There is no session-specific preset variable any more; ~labwc.scm~ names
+the file and does not second-guess the bar.
+
+The bar also sits on the *bottom* edge here, and on the top edge under Niri.  A
+menu bar belongs where a desktop's menus have always been, and a taskbar belongs
+where the hand already is; the edge is a value in the settings file
+(~#:edge 'bottom~), so a bar that re-reads the file moves without a restart.  The
+default follows the kind of bar: ~balkr-settings~ draws a bar with the window
+list on the bottom edge and one without it on the top, and a machine that wants
+its windows listed along the top passes ~#:edge 'top~.
 
 The dock is not started here.  The bar keeps the window list, so a dock beside it
 would be a second place to click the same thing - ~maak install-labwc~ and the
@@ -455,7 +480,19 @@ Bálkr's ~tasks~ reading comes from ~wlr-foreign-toplevel-management~, which Lab
 publishes through wlroots; a compositor that does not publish it leaves the task
 area empty rather than breaking the bar.  ~W-Tab~ and ~A-Tab~ are LabWC's own
 ~NextWindow~, which reads the same foreign-toplevel list, so the switcher works
-whether or not the bar's reading is available.
+whether or not the bar's reading is available.  The taskbar's clicks are the
+dock's vocabulary: a left click focuses the window, and the middle button closes
+it.
+
+Two lines that were Niri's alone are both sessions' now.  The first is
+~dbus-update-activation-environment~: a portal host, the keyring and every other
+service the bus raises do not inherit the session's environment, they inherit
+the bus's activation environment, so a session that never imports its display is
+a screenshot dialog that never appears.  Niri's line adds ~NIRI_SOCKET~; LabWC's
+is the shared one, because ~session-environment-import-command~ is where the
+list lives.  The second is ~XDG_SESSION_TYPE=wayland~ in the environment file,
+which Niri's configuration block always carried and which a toolkit reads to
+decide how to draw.
 
 The keybindings are LabWC's own ~<keybind>~ vocabulary with ~W~ for Super, and
 they deliberately mirror Niri's where the action has a counterpart: ~W-t~ for a
