@@ -157,6 +157,10 @@ refused rather than exiting quietly."
        #:name "The session manager is asked before the init system, and root last")
      (assert-true (mentions? script "doas -n \"$verb\"")
        #:name "A machine that elevates with doas is not left without a way out")
+     (assert-true (mentions? script "niri msg action quit")
+       #:name "A session without logind still leaves through niri")
+     (assert-true (mentions? script "labwc --exit")
+       #:name "And the floating session leaves through labwc")
      (assert-true (mentions? script "exit 1")
        #:name "A verb that did not happen fails, rather than saying nothing"))))
 
