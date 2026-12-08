@@ -47,6 +47,7 @@
   #:export (polkit-rules-dir
             polkit-rules-filename
             polkit-rules-path
+            polkit-staging-dir
             polkit-admin-groups
             polkit-power-actions
             polkit-network-prefix
@@ -129,20 +130,22 @@ back without giving up the rest."
  * get the distributions' answers back.
  */
 
-var heks-admin-groups = [~a];
-var heks-power-actions = [~a];
-var heks-network-prefix = ~a;
+/* Names are camelCase on purpose: JavaScript has no hyphens in identifiers,
+ * and a rule polkitd cannot parse is a rule that grants nothing - silently. */
+var heksAdminGroups = [~a];
+var heksPowerActions = [~a];
+var heksNetworkPrefix = ~a;
 
 polkit.addRule(function (action, subject) {
     var i;
-    for (i = 0; i < heks-admin-groups.length; i = i + 1) {
-        if (!subject.isInGroup(heks-admin-groups[i])) {
+    for (i = 0; i < heksAdminGroups.length; i = i + 1) {
+        if (!subject.isInGroup(heksAdminGroups[i])) {
             continue;
         }
-        if (heks-power-actions.indexOf(action.id) !== -1) {
+        if (heksPowerActions.indexOf(action.id) !== -1) {
             return polkit.Result.YES;
         }
-        if (action.id.indexOf(heks-network-prefix) === 0) {
+        if (action.id.indexOf(heksNetworkPrefix) === 0) {
             return polkit.Result.YES;
         }
         return null;
@@ -180,15 +183,31 @@ them."
                         #:perms 420)
   (log-success s "Installed the polkit administration rule"))
 
-(define* (stage-polkit-rules #:key (dir "/tmp"))
+(define polkit-staging-dir
+  (make-parameter
+   (format #f "~a/.cache/heks-linux/polkit" (or (getenv "HOME") "/tmp"))
+   (lambda (dir)
+     "Return the private directory a task stages the rule in before root installs it.
+
+Not a fixed path under @file{/tmp}: the file is installed by root, so a
+predictable name another account can write is a way to have root install a rule
+of that account's choosing - and a polkit rule is code.  This one is under the
+user's own cache, made private, so only the      account that renders it can replace it."
+     dir)))
+
+(define* (stage-polkit-rules #:key (dir (polkit-staging-dir)))
   "Write the rule into @var{dir} under the name it is installed as, and say where.
 
 A task that installs into @file{/etc} runs as root, and the renderer needs no
 root at all: this writes the text where the user can, prints the path, and
-leaves the one privileged command to the task that asked for it.  The file is
-written readable by everyone, which is what @command{install -m 0644} then
-keeps."
+leaves the one privileged command to the task that asked for it.  @var{dir}
+defaults to @code{polkit-staging-dir}, which is private to the user and not a
+name another account can predict and replace.  The file is written readable by
+everyone, because polkitd stops being root before it reads one."
   (install-polkit-rules #:dir dir)
+  ;; The directory, not the file: root reads the file, and only this account
+  ;; may replace it in between.
+  (chmod dir #o700)
   (let ((path (format #f "~a/~a" dir (polkit-rules-filename))))
     (chmod path 420)
     (format #t "~a~%" path)

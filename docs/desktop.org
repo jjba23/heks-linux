@@ -137,6 +137,15 @@ build time, and ~maak install-polkit~ writes it on a machine that did not come
 from one.  ~polkit.addRule~ is the whole file; editing it, or deleting it, is how
 a machine gets the prompts back.
 
+The file is JavaScript for polkit's own engine, and a file polkitd cannot parse
+grants nothing while the dialog goes on asking - the failure is a line in its
+log, not a message.  So a machine checks the rule rather than trusting it:
+~pkcheck --action-id org.freedesktop.login1.power-off --process $$~ answers
+~authorized~ for an administrator and ~not authorized~ for anyone else, and
+~pkcheck --action-id org.freedesktop.NetworkManager.network-control --process
+$$~ asks the second question.  A rule that is installed but not loaded still
+answers ~not authorized~ for the administrator.
+
 ** The bar's right half, and its chevron
 
 The right half carries what is read all day: what is playing and what is copied,

@@ -8,17 +8,21 @@
 ;; Unit tests for (heks-linux polkit): the rule that makes the administration
 ;; group an administrator at the desk.
 ;;
-;; The file is JavaScript for polkit's engine, and this suite cannot run that
-;; engine - it pins the two things a render can be wrong about: which actions the
-;; rule answers, and that it answers nothing else.  A rule that granted
-;; everything would pass a test that only looked for the actions, so the count of
-;; grants is part of the test as well.
+;; The file is JavaScript for polkit's engine.  Where gjs is installed - it is the
+;; engine polkitd itself uses - the rule is loaded against a mock and asked the
+;; questions polkit asks; what is left for a machine without it is the shape: the
+;; actions the rule names, that it names nothing else, and that every name it
+;; declares is one JavaScript can read.  The last one is not pedantry: a hyphen
+;; in a name is a parse error, and a rule that does not parse grants nothing
+;; while the dialog goes on asking.
 
 ;;; Code:
 
 (define-module (veritas unit polkit-spec)
   #:use-module (veritas veritas)
   #:use-module (heks-linux polkit)
+  #:use-module (ice-9 popen)
+  #:use-module (ice-9 regex)
   #:use-module (ice-9 textual-ports)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-13)
@@ -39,6 +43,61 @@
 (define (slurp path)
   "Return the whole of @var{path} as a string."
   (call-with-input-file path get-string-all))
+
+;; gjs is polkit's JavaScript engine, so the rule can be loaded and asked the
+;; questions polkit asks rather than only read for the strings it was built from.
+;; A rule polkitd cannot parse is a rule that grants nothing, and it fails where
+;; nobody looks - the daemon's log - so the parse is a test of its own.
+(define gjs-mock
+  "var registered = [];
+var polkit = { Result: { YES: \"yes\" },
+               addRule: function (rule) { registered.push(rule); } };")
+
+(define gjs-checks
+  "function subject(groups) {
+    return { isInGroup: function (group) { return groups.indexOf(group) !== -1; } };
+}
+var admin = subject([\"wheel\"]);
+var guest = subject([\"users\"]);
+var answers = registered.map(function (rule) {
+    return [
+        rule({ id: \"org.freedesktop.login1.power-off\" }, admin),
+        rule({ id: \"org.freedesktop.login1.reboot-multiple-sessions\" }, admin),
+        rule({ id: \"org.freedesktop.NetworkManager.network-control\" }, admin),
+        rule({ id: \"org.freedesktop.policykit.exec\" }, admin),
+        rule({ id: \"org.freedesktop.login1.power-off\" }, guest)
+    ];
+});
+print(JSON.stringify(answers));")
+
+(define (gjs-available?)
+  "Return @code{#t} when the suite can run the rule instead of reading it."
+  (catch 'system-error
+         (lambda ()
+           (zero? (status:exit-val
+                   (system* "sh" "-c" "command -v gjs >/dev/null 2>&1"))))
+         (lambda arguments #f)))
+
+(define (behaviour-suite)
+  (suite "The rule under JavaScript"
+    (test "It Loads, And Answers Only Its Own Two Families"
+      (let* ((path (format #f "/tmp/heks-polkit-spec-~a.js" (getpid)))
+             (harness (format #f "~a\n~a\n~a"
+                              gjs-mock (polkit-wheel-rules) gjs-checks)))
+        (call-with-output-file path
+                               (lambda (port) (display harness port)))
+        (let* ((port (open-input-pipe (format #f "gjs ~a" path)))
+               (out (string-trim-both (get-string-all port)))
+               (status (close-pipe port)))
+          (delete-file path)
+          (assert-equal #:expect 0
+            #:got (status:exit-val status)
+            #:name "The file is a script gjs loads, not text that looks like one")
+          (assert-equal #:expect "[[\"yes\",\"yes\",\"yes\",null,null]]"
+            #:got out
+            #:name (string-append "Power and the network answer yes for an "
+                                  "administrator; anything else, and a guest, "
+                                  "answer nothing")))))))
 
 (define (rules-suite)
   (suite "The administration rule"
@@ -70,14 +129,32 @@
                                   (contains? action "-multiple-sessions"))
                                 (polkit-power-actions)))
           #:name "Each with the spelling polkit asks when a second account is on")
-        (assert-true (contains? text "heks-power-actions.indexOf(action.id)")
+        (assert-true (contains? text "heksPowerActions.indexOf(action.id)")
           #:name "And the rule is what reads the list")))
     (test "The Network Is One Right, Not A Menu Of Them"
       (let ((text (polkit-wheel-rules)))
-        (assert-true (contains? text "heks-network-prefix")
+        (assert-true (contains? text "heksNetworkPrefix")
           #:name "The prefix the rule matches is named")
-        (assert-true (contains? text "indexOf(heks-network-prefix) === 0")
+        (assert-true (contains? text "indexOf(heksNetworkPrefix) === 0")
           #:name "And matched from its start, so a look-alike action is not it")))
+    (test "Every Name It Declares Is A JavaScript Identifier"
+      ;; A hyphen is not an identifier character in any ECMAScript grammar, so
+      ;; `var heks-admin-groups' is a file polkitd refuses to parse - and a rule
+      ;; that does not parse grants nothing, silently, which is the one failure
+      ;; this feature cannot have.  The suite asks the text, not the author.
+      (let* ((text (polkit-wheel-rules))
+             (names (fold-matches (make-regexp "var ([^ =]+) =")
+                                  text
+                                  '()
+                                  (lambda (match names)
+                                    (cons (match:substring match 1) names)))))
+        (assert-true (pair? names)
+          #:name "The rule declares its lists as variables")
+        (assert-equal #:expect '()
+          #:got (filter (lambda (name)
+                          (not (string-match "^[A-Za-z_][A-Za-z0-9_]*$" name)))
+                        names)
+          #:name "And every one of them is a name JavaScript can read")))
     (test "Nothing Else Is Granted"
       ;; Two grants, one per family, and a `null' on every other path: a third
       ;; `polkit.Result.YES' is a right this rule was not meant to give.
@@ -108,9 +185,25 @@
         (assert-equal #:expect "/etc/polkit-1/rules.d/49-heks-wheel.rules"
           #:got (polkit-rules-path)
           #:name "And the path is the one both mediums write to")
-        (system* "rm" "-rf" dir)))))
+        (system* "rm" "-rf" dir))))
+  (test "The Task Installs What The Module Renders"
+    ;; The task is the one place that spells the privileged paths, and the
+    ;; module is the one place that knows them: this is the assertion that
+    ;; keeps a rename in one from leaving the other pointing at a file
+    ;; nothing renders - or at a predictable name under /tmp, which root would
+    ;; install for whoever wrote it.
+    (let ((task (slurp "maak.scm")))
+      (assert-true (contains? task (polkit-rules-path))
+        #:name "The target the task installs to is the module's path")
+      (assert-true (contains? task ".cache/heks-linux/polkit")
+        #:name "And it stages in the private directory, not a name under /tmp")
+      (assert-true (string-suffix? ".cache/heks-linux/polkit"
+                                   (polkit-staging-dir))
+        #:name "Which is the directory the module names"))))
 
 (define (spec)
-  (veritas-run
-    (rules-suite)
-    (install-suite)))
+  ;; The behavioural case runs where gjs is; the rest of the suite is the same
+  ;; either way, so a machine without it still holds the rule to its shape.
+  (apply veritas-run
+         (append (list (rules-suite) (install-suite))
+                 (if (gjs-available?) (list (behaviour-suite)) '()))))
