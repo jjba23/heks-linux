@@ -147,6 +147,8 @@
                     pipewire
                     pipewire-pulseaudio
                     polkit
+                    ;; polkit's dialog: without an agent nothing can elevate.
+                    polkit-gnome
                     ;; The bar's power-profile reading is powerprofilesctl, and
                     ;; the module goes quiet when nothing provides it; the
                     ;; daemon is what backs the toggle as well as the reading.

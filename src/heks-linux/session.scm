@@ -36,6 +36,8 @@
             session-wrapper-script
             session-password-startup
             session-clipboard-startup
+            session-audio-startup
+            session-polkit-startup
             session-dock-command
             session-installed-command
             session-desktop-commands
@@ -113,6 +115,38 @@ if command -v clipman >/dev/null 2>&1; then
     exec flock -n \"$lock\" clipman store
 fi
 exit 0'"))
+
+(define (session-audio-startup)
+  "Return the command that starts the session's sound.
+
+PipeWire is three programs and a socket: the server, the session manager that
+hands it the machine's devices, and the PulseAudio door for the applications
+that still speak that protocol.  Nothing else starts them on Void - runit has no
+per-user supervisor, and this tree does not assume systemd - so the session is
+their manager: the server first, then the two that talk to it once its socket
+answers.  A machine without the server starts nothing and says nothing."
+  "sh -c 'command -v pipewire >/dev/null 2>&1 || exit 0
+pipewire >/dev/null 2>&1 &
+socket=\"${XDG_RUNTIME_DIR:-/tmp}/pipewire-0\"
+tries=0
+while [ ! -S \"$socket\" ] && [ \"$tries\" -lt 50 ]; do tries=$((tries + 1)); sleep 0.1; done
+command -v wireplumber >/dev/null 2>&1 && wireplumber >/dev/null 2>&1 &
+command -v pipewire-pulse >/dev/null 2>&1 && pipewire-pulse >/dev/null 2>&1 &
+exit 0'")
+
+(define (session-polkit-startup)
+  "Return the command that starts the authentication agent.
+
+polkit decides whether an action is allowed; the agent is the dialog that asks a
+person for the password which says yes.  Without one, every elevation a desktop
+program asks for - installing a package, changing the network, mounting a disk -
+is refused with nothing on screen to answer, which is what a machine whose
+graphical prompts do nothing is missing.  It is guarded like every optional
+program, and it starts nothing when an agent is already running, because a
+compositor re-runs its startup list when its configuration is reloaded."
+  "sh -c 'command -v polkit-gnome-authentication-agent-1 >/dev/null 2>&1 || exit 0
+pgrep -f polkit-gnome-authentication-agent-1 >/dev/null 2>&1 && exit 0
+exec polkit-gnome-authentication-agent-1'")
 
 (define (session-welcome-command)
   "Return the greeting the session opens with.
@@ -349,6 +383,10 @@ program with two files: the tiling session's bar has no window list in the middl
 @code{balkr-stacking-command}.  It is a command line, not a program name, so the
 presence check looks at its first word."
   (append
+   ;; The session's own machinery before the surfaces that draw on it: sound, and
+   ;; the dialog that asks for a password when something wants to elevate.
+   (list (session-audio-startup)
+         (session-polkit-startup))
    (map session-installed-command
         (cons bar (cdr (session-desktop-commands))))
    ;; A machine without Bálkr still gets a bar; one with it draws nothing here.

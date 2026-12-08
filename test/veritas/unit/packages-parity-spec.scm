@@ -48,6 +48,9 @@
 (define shared-requirements
   '(("the message bus and its tools" dbus dbus)
     ("the policy kit" polkit polkitd)
+    ;; polkit decides, the agent asks: a desktop with the daemon and nobody to
+    ;; ask refuses every elevation with nothing on screen.
+    ("the dialog polkit asks through" polkit-gnome polkit-gnome)
     ("the realtime kit" rtkit rtkit)
     ("the network manager" NetworkManager network-manager)
     ("the sound server" pipewire pipewire)

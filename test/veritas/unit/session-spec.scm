@@ -113,6 +113,22 @@ login that prints a shell error instead of a greeting."
                                    "command -v my-thing >/dev/null 2>&1 && exec my-thing --flag"))))
         #:name "A machine's own startup is one line in its settings"))
 
+    (test "The Session Starts Sound And The Agent That Asks"
+      ;; Nothing else starts either on Void: runit has no per-user supervisor,
+      ;; so the session is the manager.  And without an authentication agent
+      ;; every elevation a desktop program asks for is refused with nothing on
+      ;; screen to answer - which is the machine that cannot install a package
+      ;; from a graphical prompt.
+      (assert-true (not (eq? #f (command-containing "pipewire")))
+        #:name "The sound server is started with the session")
+      (assert-true (not (eq? #f (command-containing "wireplumber")))
+        #:name "And the policy manager that gives it the machine's devices")
+      (assert-true (not (eq? #f (command-containing "pipewire-pulse")))
+        #:name "And the PulseAudio door for the programs that still use it")
+      (assert-true
+        (not (eq? #f (command-containing "polkit-gnome-authentication-agent-1")))
+        #:name "And the agent that asks for the password"))
+
     (test "Every Startup Line Is A Command The Shell Can Parse"
       ;; A wrapped line is quotes inside quotes, and the one entry that carries
       ;; its own single-quoted words - the welcome message - is what makes the

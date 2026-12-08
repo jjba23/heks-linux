@@ -88,6 +88,38 @@ daemon, the container service or a VPN client starts nothing and says nothing -
 and the default list is the two a Heks machine is built around rather than one
 person's desktop written into everybody's.
 
+** Sound, and the dialog that asks for a password
+
+Two things a desktop cannot do for itself, and neither is started by anything
+else on Void: runit has no per-user supervisor, and a session handed to greetd
+begins with no user manager at all.  So the list every session starts - see
+~session-startup-programs~ in ~session.scm~ - carries them, and both
+compositors read that one list.
+
+- ~pipewire~, the sound server, and ~pipewire-pulse~, the door an application
+  that still speaks PulseAudio opens.  The second waits for the server's socket
+  in ~$XDG_RUNTIME_DIR~, because a client that starts first has nothing to talk
+  to and goes quiet for the rest of the session.
+- ~wireplumber~, the session manager that hands the server the machine's
+  devices.  Without it the server runs and hears nothing.
+- ~polkit-gnome-authentication-agent-1~, the dialog polkit asks through.  polkit
+  decides whether an action is allowed; with no agent there is nobody to ask, so
+  every elevation a desktop program requests - installing a package, changing
+  the network, mounting a disk - is refused with nothing on screen.  The agent
+  is the whole difference between a prompt that works and one that does nothing,
+  and it is what ~maak install-xbps~ and every other install path's elevation
+  needs.
+
+Every line is guarded on its program, so a machine without sound or without the
+agent starts nothing and says nothing at login, and the agent is not started
+twice when a compositor reloads its configuration.  ~polkit-gnome~ is on every
+package list this tree writes; ~pipewire~ and ~wireplumber~ were there already -
+what was missing was somebody to start them.
+
+To check a session: ~wpctl status~ prints the devices WirePlumber found, and
+~pactl info~ the server the PulseAudio door is talking to.  A machine where both
+answer has sound whatever the application expects.
+
 ** The bar's right half, and its chevron
 
 The right half carries what is read all day: what is playing and what is copied,

@@ -81,6 +81,9 @@
 (define heks-linux-session-apt
   (make-parameter '(dbus
                     polkitd
+                    ;; The dialog polkit asks through: a desktop with polkitd and
+                    ;; no agent refuses every elevation with nothing on screen.
+                    polkit-gnome
                     rtkit
                     network-manager
                     pipewire

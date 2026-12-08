@@ -258,6 +258,11 @@ phase, with nobody watching."
         ;; sandbox and has none.
         (assert-true (packaged? "bubblewrap")
           #:name "The sandbox's backend is on the medium, not only in the dev set")
+        ;; Without an agent, polkit has nobody to ask: every elevation a desktop
+        ;; program requests is refused with nothing on screen, which is a
+        ;; machine whose graphical prompts do nothing.
+        (assert-true (packaged? "polkit-gnome")
+          #:name "The authentication agent is on the medium")
         (assert-true (packaged? "nix")
           #:name "The shell comes from Nix, so the store is on the image")
         (assert-true (packaged? "git")
