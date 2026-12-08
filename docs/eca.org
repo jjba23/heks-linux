@@ -66,7 +66,7 @@ one, from the key the provider's dashboard shows:
 #+begin_src sh
 mkdir -p ~/.config/heks
 printf '%s' 'sk-the-deepseek-key' | \
-  gpg --batch --yes -q --trust-model always -e -r jjbigorra@gmail.com \
+  gpg --batch --yes -q -e -r <your-key-fingerprint>! \
       -o ~/.config/heks/deepseek.key.gpg
 chmod 600 ~/.config/heks/deepseek.key.gpg
 gpg --batch -q -d ~/.config/heks/deepseek.key.gpg | wc -c     # the key's length
@@ -74,10 +74,17 @@ gpg --batch -q -d ~/.config/heks/deepseek.key.gpg | wc -c     # the key's length
 
 The recipient is this account's own GPG key, so the file is decrypted by the
 same key that signs commits, and nothing asks for a passphrase a reconfigure
-cannot answer.  =--trust-model always= is not decoration: a key that is in the
-keyring but not locally certified fails with "There is no assurance this key
-belongs to the named user", and nothing is written.  heks-emacs' own
-=docs/ai.org= describes the same file, read by the same two clients.
+cannot answer. Get the fingerprint with ~gpg --list-secret-keys --keyid-format
+long~ and paste the fingerprint, not the address: the address is a mailbox name,
+and more than one key can claim one.
+
+The ~!~ on the end is not decoration. A key that is in the keyring but not
+locally certified otherwise fails with "There is no assurance this key belongs
+to the named user", and nothing is written; ~!~ tells gpg to encrypt to exactly
+the key named and skip that question. It is the precise form of the older
+~--trust-model always~, which skipped the same question but for *any* key that
+claimed the name it was handed. heks-emacs' own =docs/ai.org= describes the same
+file, read by the same two clients.
 
 ~maak install-eca~ says so when it finds no file: the warning names the path and
 this command, because a chat that fails at the key is otherwise indistinguishable

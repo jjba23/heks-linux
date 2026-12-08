@@ -36,6 +36,18 @@
   (filter (lambda (line) (string-prefix? "Host " line))
           (host-blocks)))
 
+(define (host-fields host)
+  "Return one flat host plist as @code{(KEY . VALUE)} pairs.
+
+The table is a plist because that is how ssh_config reads; the tests ask it
+questions by keyword, so they turn it back into pairs the same way the module
+does - without importing that helper, which is the module's and not the spec's."
+  (let loop ((items host) (pairs '()))
+    (if (null? items)
+      (reverse pairs)
+      (loop (cddr items)
+            (cons (cons (car items) (cadr items)) pairs)))))
+
 (define ssh-suite
   (suite "SSH Suite"
 
@@ -51,12 +63,33 @@
         #:got (length (host-lines))
         #:name
         "There should be exactly one Host line per entry")
-      (assert-true (config-occurs? "Host personal.github.com")
-        #:name "The GitHub alias should be rendered")
-      (assert-true (config-occurs? "Host codeberg.org")
-        #:name "The Codeberg host should be rendered")
-      (assert-true (config-occurs? "Host wolk-jjba")
-        #:name "The wolk-jjba host should be rendered"))
+      ;; Asked of the table rather than of a hardcoded alias: which forges this
+      ;; table names changes, and a test that spells one of them out is a test
+      ;; that has to be edited with it.
+      (for-each (lambda (host)
+                  (let ((name (assoc-ref (host-fields host) "Host")))
+                    (assert-true (config-occurs? (format #f "Host ~a" name))
+                      #:name
+                      (format #f "The ~a host should be rendered" name))))
+                (ssh-hosts)))
+
+    (test "The Shipped Table Names No Machine Of Somebody Else's"
+      ;; This table renders into every installer's ~/.ssh/config.  An address
+      ;; literal is one person's server: it is a target list once the tree is
+      ;; public, and a host nobody asked for on every other machine.  A host
+      ;; that is somebody's goes in ~/.config/heks-linux/ssh-settings.scm.
+      (let ((ipv4 (make-regexp "^[0-9]{1,3}(\\.[0-9]{1,3}){3}$")))
+        (for-each (lambda (host)
+                    (let* ((pairs (host-fields host))
+                           (name (assoc-ref pairs "Host"))
+                           (hostname (assoc-ref pairs "HostName")))
+                      (assert-true (not (and hostname
+                                          (regexp-exec ipv4 hostname)))
+                        #:name
+                        (format #f
+                                "~a should name a service, not an address"
+                                name))))
+                  (ssh-hosts))))
 
     (test "Host Keywords Start In The First Column"
       (assert-true (not (config-occurs? "\n     Host "))
@@ -70,15 +103,33 @@
         #:name "GitHub should use the personal key")
       (assert-true (config-occurs? "IdentityFile ~/.ssh/gitlab_prive")
         #:name "Codeberg should use its own key")
-      (assert-true (config-occurs? "IdentitiesOnly yes")
-        #:name
-        "A host that pins one key should not offer the rest"))
+      ;; Every host, not merely the first: an agent that offers the whole
+      ;; keyring to a host tells that host which keys this machine holds.
+      (for-each (lambda (host)
+                  (let ((name (assoc-ref (host-fields host) "Host")))
+                    (assert-equal #:expect "yes"
+                      #:got (assoc-ref (host-fields host) "IdentitiesOnly")
+                      #:name
+                      (format #f "~a should pin the identity it offers" name))))
+                (ssh-hosts)))
 
     (test "Non-Default Ports Are Rendered"
-      (assert-true (config-occurs? "Port 2323")
-        #:name "The wolk-jjba host listens on 2323")
-      (assert-true (config-occurs? "Port 23")
-        #:name "The Storage Box listens on 23"))
+      ;; No shipped host listens off 22 - both are forges - so a table of its
+      ;; own is what puts a port through the renderer.
+      (let ((before (ssh-hosts)))
+        (dynamic-wind
+          (lambda () #t)
+          (lambda ()
+            (ssh-hosts '(("Host" "nas"
+                          "HostName" "nas.example.invalid"
+                          "User" "me"
+                          "Port" "2323"
+                          "IdentityFile" "~/.ssh/nas"
+                          "IdentitiesOnly" "yes")))
+            (assert-true (config-occurs? "\n     Port 2323")
+              #:name
+              "A host on a non-default port should carry it, as an option"))
+          (lambda () (ssh-hosts before)))))
 
     (test "The Environment File Names The Agent Socket"
       (let ((rendered (ssh-agent-environment)))

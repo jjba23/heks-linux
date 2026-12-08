@@ -30,14 +30,36 @@
   "Return the @var{role} colour of @var{palette} as a RON string."
   (serialize-ron (get-color palette role)))
 
+;; The password @file{config.ron} carries.  The file is written 0600 - it holds
+;; this - so a machine that sets a real one here is not publishing it to every
+;; other account on the machine.
 (define rmpc-password
   (make-parameter "***"))
 
+;; The stream the on-song-change script starts mpv on, and the MPD the client
+;; talks to.
+;;
+;; Both default to this machine: @code{localhost} is the MPD a desktop's own
+;; package starts, and the stream is empty, which is a machine with no radio
+;; rather than a machine pointed at somebody else's.  The pair this desktop was
+;; built around is a remote server over plain @code{http:} and a remote MPD with
+;; a password on port 6600 - and neither of those is a default to hand every
+;; install: plaintext @code{http:} is listening habits on the wire, and a
+;; hostname in a public tree is one person's server.
+;;
+;; A machine that has a radio sets its own in
+;; @code{$XDG_CONFIG_HOME/heks-linux/rmpc-settings.scm}, and prefers
+;; @code{https:} or a tunnel where the server speaks it:
+;;
+;; @example
+;; (rmpc-mpd-url "192.0.2.10:6600")
+;; (rmpc-audio-stream-url "https://music.example.com/radio.opus")
+;; @end example
 (define rmpc-audio-stream-url
-  (make-parameter "http://mpd-server.jointhefreeworld.org:6690/radio.opus"))
+  (make-parameter ""))
 
 (define rmpc-mpd-url
-  (make-parameter "mpd-server.jointhefreeworld.org:6600"))
+  (make-parameter "localhost:6600"))
 
 ;; Core connection & general settings
 (define (rmpc-header)
@@ -753,23 +775,33 @@ fyi -i \"${ALBUM_ART_PATH}\" \"Now Playing\" \"$ARTIST - $TITLE\"
 
 (define (rmpc-on-song-change)
   "Return the shell script rmpc runs whenever the song changes.
-It triggers the notification script and then makes sure the radio is playing.
-The stream is continuous, so an MPV that is already running carries the next
-song by itself: restarting it would only cost a reconnect, a fresh buffer and
-the silence while both happen."
-  (format #f "
+It triggers the notification script and, on a machine that has a radio, makes
+sure the radio is playing.  The stream is continuous, so an MPV that is already
+running carries the next song by itself: restarting it would only cost a
+reconnect, a fresh buffer and the silence while both happen.
+
+A machine with no stream gets the notification and nothing else: @command{mpv}
+handed an empty URL fails into a log at every track boundary, which is a log
+nobody reads filled by a program that was never meant to run."
+  (let ((stream (rmpc-audio-stream-url)))
+    (format #f "
 #!/usr/bin/env bash
 
 bash \"$HOME/.config/rmpc/notify\" || true
-
+~a"
+            (if (string-null? stream)
+              "
+# No radio on this machine: set rmpc-audio-stream-url in
+# ~/.config/heks-linux/rmpc-settings.scm and this script starts mpv for it.
+"
+              (format #f "
 # The song changed inside MPV, not for it.  Start the radio's MPV on the first
 # song, or when it is no longer running, and leave the playing one alone so
 # the stream runs without a break at every track boundary.
 if ! pgrep -f -- 'mpv .*radio[.]opus' >/dev/null; then
   setsid sh -c 'mpv -v --no-video ~a > /tmp/heks-mpv.log 2>&1' &
 fi
-"
-          (rmpc-audio-stream-url)))
+" stream)))))
 
 ;; =====================================================================
 ;; Configuration Parameters
@@ -804,7 +836,12 @@ fi
                         'rmpc-settings)
   (install-config-file! #:name (rmpc-config-filename)
                         #:dir (rmpc-config-dir)
-                        #:contents (rmpc-config))
+                        #:contents (rmpc-config)
+                        ;; 0600: the file carries the MPD password, and the
+                        ;; default 0644 is readable by every account on the
+                        ;; machine.  The directory stays 0755 - the theme and
+                        ;; the two scripts beside it are not secrets.
+                        #:perms 384)
   (install-config-file! #:name (rmpc-theme-filename)
                         #:dir (rmpc-theme-dir)
                         #:contents (rmpc-theme))

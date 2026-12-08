@@ -42,11 +42,20 @@
 ;; The stocks the card follows, as Yahoo Finance tickers.  gagn reads this
 ;; option as one line of text and splits it on commas; a list reaches the
 ;; runtime as a Scheme list, which the card silently ignores and replaces with
-;; its built-in AAPL/MSFT/NVDA.  Six is gagn's maximum, so this is six Euronext
-;; Amsterdam names, with Ahold Delhaize first because it is the one this desktop
-;; was asked to follow.
+;; its built-in AAPL/MSFT/NVDA.  Six is gagn's maximum.
+;;
+;; What ships is an empty string, which is the card with no list of its own -
+;; the same "claims nothing" rule the timezone and the language follow.  A
+;; ticker list is a small statement about where somebody lives and what they
+;; work on, and the one this desktop was built around is exactly that: a single
+;; exchange's names, one of them the employer's own.  A machine that wants a
+;; card sets its own in @file{gagn-settings.scm}:
+;;
+;; @example
+;; (gagn-stocks-symbols "AAPL,MSFT,NVDA")
+;; @end example
 (define gagn-stocks-symbols
-  (make-parameter "AD.AS,ASML.AS,HEIA.AS,INGA.AS,PHIA.AS,ADYEN.AS"))
+  (make-parameter ""))
 
 ;; The corner radius of a card, in pixels.  Niri rounds the blur and the shadow
 ;; behind each card with the same number, so the two surfaces agree.
@@ -58,14 +67,19 @@
 ;; strings because the card reads them as text, and a Scheme number is not text:
 ;; a numeric pair would leave the card pointing at gagn's built-in San
 ;; Francisco while printing whatever location it was given.
+;;
+;; The shipped pair is gagn's own built-in one, so the label and the coordinates
+;; agree on a machine that never opens @file{gagn-settings.scm}.  A city in the
+;; defaults is a city the person who wrote them lived in, read as a statement by
+;; everybody who installs the distribution: put yours in your settings file.
 (define gagn-weather-location
-  (make-parameter "Amsterdam"))
+  (make-parameter "San Francisco"))
 
 (define gagn-weather-latitude
-  (make-parameter "52.3676"))
+  (make-parameter "37.7749"))
 
 (define gagn-weather-longitude
-  (make-parameter "4.9041"))
+  (make-parameter "-122.4194"))
 
 (define (gagn-cards)
   "Return the desktop's cards, one @code{(card ...)} form each.

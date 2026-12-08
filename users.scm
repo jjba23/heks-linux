@@ -30,6 +30,22 @@
 ;;
 ;;; Code:
 
-((joe))
+;; The declaration ships empty.  This file is the *one* place a checkout says
+;; which accounts exist on the machine it describes, and a name in it is the
+;; name of whoever wrote the file - reading as "every machine has this account"
+;; to everybody who installs it.  An empty list is the desktop rendered for the
+;; account that runs the command, which is what `heks-users' answers when there
+;; is nothing to declare.
+;;
+;; A machine with more than one account writes its own list here:
+;;
+;; @example
+;; ((joe))                             ; one account, which the profile's own file
+;;                                     ; already describes
+;; ((joe)
+;;  (alice . ((profile . laptop)       ; and a second, wearing a different
+;;            (palette . windows-xp)))) ; profile and palette
+;; @end example
+()
 
 ;;; users.scm ends here

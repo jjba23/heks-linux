@@ -78,8 +78,8 @@ growing.
 
 All features are opt-in and modular. The modules render configuration files
 rather than distribution state, so another distribution is a package backend
-away, but [[https://voidlinux.org/][Void]] is the one Joe runs daily and the one
-every instruction here is written against.
+away, but [[https://voidlinux.org/][Void]] is the one this desktop is built and
+tested on, and the one every instruction here is written against.
 
 The whole project is the picture below: settings go in, renderers turn them into
 files, and the programs that read those files are the desktop. The loop back is

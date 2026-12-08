@@ -359,10 +359,18 @@ machine pays for is nobody else's business."
       ;; A fresh machine has no key file, and nothing else says so: the failure
       ;; arrives as a chat that answers nothing, long after the install printed
       ;; success.  The command is printed here so the fix is one paste away.
+      ;;
+      ;; The recipient is a fingerprint with a `!' on the end, and both halves
+      ;; matter: the fingerprint names the key rather than whatever a mailbox
+      ;; name resolves to, and the `!' tells gpg to encrypt to exactly that key
+      ;; without asking whether it is certified.  That is what the older
+      ;; `--trust-model always' was reaching for - a key nobody has signed is
+      ;; still a key to encrypt a secret to - without also accepting a
+      ;; look-alike that merely claims the same address.
       (unless (or (eca-deepseek-key-command)
                 (file-exists? (eca-deepseek-key-file)))
         (log-warning s
-                     "No key at ~a: a chat on the DeepSeek account fails at the key until one is there.  Make it with: gpg --batch --yes -q --trust-model always -e -r <your-gpg-key> -o ~a - or run /login in a chat for a provider that keeps its own, such as Copilot"
+                     "No key at ~a: a chat on the DeepSeek account fails at the key until one is there.  Make it with: gpg --batch --yes -q -e -r <your-key-fingerprint>! -o ~a - or run /login in a chat for a provider that keeps its own, such as Copilot"
                      (eca-deepseek-key-file)
                      (eca-deepseek-key-file)))
       (log-success s "Installed ECA configuration")]))

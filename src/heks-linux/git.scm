@@ -54,20 +54,39 @@
     "dist-newstyle"))
 
 ;; Identity used for every repository under @file{~/Hacking/}, @file{~/Fork/}
-;; and @file{~/Scratch/}.  Override it in your own
-;; @code{$XDG_CONFIG_HOME/heks-linux/git-settings.scm} - this module is the one
-;; place in the tree where personal data is meaningfully hardcoded, and that is
-;; what the override mechanism exists for.
+;; and @file{~/Scratch/}.
+;;
+;; The shipped identity is a placeholder, and it is a placeholder on purpose:
+;; this file ships to every machine that installs the distribution, and a name,
+;; an address and a signing key in it are one person's - the address is where
+;; their mail goes, and the key is the one that says a commit is theirs.  Yours
+;; goes in @code{$XDG_CONFIG_HOME/heks-linux/git-settings.scm}, which is read
+;; before either identity is written:
+;;
+;; @example
+;; (gitconfig-personal
+;;  '((user (name . "Your Name")
+;;          (email . "you@example.com")
+;;          (signingkey . "0123456789ABCDEF"))))
+;; @end example
+;;
+;; @code{signingkey} is absent rather than empty here.  @code{commit.gpgsign}
+;; is on for every repository, so a machine that has not set an identity yet is
+;; told so at install time - @code{warn-about-missing-signing-key} names the line
+;; to write - rather than at the first commit, where the same absence reads as
+;; "gpg failed to sign the data" and says nothing about which key it wanted.
 (define gitconfig-personal
-  `((user (name . "Josep Bigorra")
-          (email . "jjbigorra@gmail.com")
-          (signingkey . "24F46738CE114AF6"))))
+  (make-parameter
+   `((user (name . "Your Name")
+           (email . "you@example.com")))))
 
-;; Identity used for repositories under @file{~/Work/}.
+;; Identity used for repositories under @file{~/Work/}.  A placeholder for the
+;; same reason, and empty of a real employer: the work address of the person who
+;; wrote this tree is not a default anybody else should be handed.
 (define gitconfig-work
-  `((user (name . "Josep Bigorra")
-          (email . "josepbigorraalgaba@vandebron.nl")
-          (signingkey . "3B6D20502E380697"))))
+  (make-parameter
+   `((user (name . "Your Name")
+           (email . "you@work.example.com")))))
 
 (define gitconfig
   `((core (editor . "emacsclient")
@@ -118,6 +137,33 @@
 (define gitignore-global-filename
   (make-parameter ".gitignore-global"))
 
+(define (identity-signing-key identity)
+  "Return the signing key @var{identity} names, or @code{#f} when it names none.
+
+An identity is the @code{((user (name . ...) (email . ...) (signingkey . ...)))}
+shape @file{.gitconfig-personal.ini} holds, so the key is two lookups down."
+  (let ((user (assoc-ref identity 'user)))
+    (and user (assoc-ref user 'signingkey))))
+
+(define (warn-about-missing-signing-key)
+  "Report an identity that signs commits without naming a key.
+
+@code{commit.gpgsign} is on for every repository, so an identity with no
+@code{signingkey} is a @command{git commit} that stops at gpg and says
+@code{gpg failed to sign the data} - which names neither the identity nor the
+key.  The warning names the file the answer goes in, because that is the next
+thing to open."
+  (for-each
+   (lambda (named)
+     (let ((label (car named))
+           (identity (cdr named)))
+       (unless (identity-signing-key identity)
+         (log-warning s "~a names no signing key" label)
+         (log-info s "  add (signingkey . \"<fingerprint>\") to its user block in ~a"
+                   "~/.config/heks-linux/git-settings.scm"))))
+   (list (cons "The personal identity" (gitconfig-personal))
+         (cons "The work identity" (gitconfig-work)))))
+
 (define (install-git-config)
   "Write the whole Git configuration ecosystem into @code{git-config-dir}.
 
@@ -132,16 +178,17 @@ Four files are written from one call.  Local overrides are read from
 
   (install-config-file! #:name (gitconfig-personal-filename)
                         #:dir (git-config-dir)
-                        #:contents (mk-rec-kv-conf-lines gitconfig-personal
+                        #:contents (mk-rec-kv-conf-lines (gitconfig-personal)
                                                          #:template spaced-equal-conf-pair))
 
   (install-config-file! #:name (gitconfig-work-filename)
                         #:dir (git-config-dir)
-                        #:contents (mk-rec-kv-conf-lines gitconfig-work
+                        #:contents (mk-rec-kv-conf-lines (gitconfig-work)
                                                          #:template spaced-equal-conf-pair))
 
   (install-config-file! #:name (gitignore-global-filename)
                         #:dir (git-config-dir)
                         #:contents (mk-lines gitignore-global))
 
+  (warn-about-missing-signing-key)
   (log-success s "Installed Git configuration ecosystem"))

@@ -175,8 +175,33 @@ so the command exits quietly."
 ;; Each entry is a flat plist of ssh_config keywords and values, written in the
 ;; order given; @code{Port} is only present where it is not 22.
 ;;
-;; @code{IdentitiesOnly yes} on the two shared hosts keeps the agent from
-;; offering a dozen keys before the right one: GitHub gives up after six.
+;; This table ships to every machine that installs the distribution, so it names
+;; only services that are public already: the two forges.  Everything else a
+;; machine reaches - a home server, a storage box, a host on a tailnet - is that
+;; machine's own business, and it belongs in
+;; @file{$XDG_CONFIG_HOME/heks-linux/ssh-settings.scm}, which is read before
+;; anything below is rendered:
+;;
+;; @example
+;; (ssh-hosts
+;;  (append (ssh-hosts)
+;;          '(("Host" "nas"
+;;             "HostName" "nas.example.invalid"
+;;             "User" "me"
+;;             "IdentityFile" "~/.ssh/nas"
+;;             "IdentitiesOnly" "yes"))))
+;; @end example
+;;
+;; A host with an address, an account or a port that is one person's is not a
+;; default: it is a target list once the tree is public, and it is a machine
+;; nobody asked for on every install that is not that person's.
+;; @file{test/veritas/unit/ssh-spec.scm} holds this table to that, by refusing
+;; an address literal and by rating every host it is given.
+;;
+;; @code{IdentitiesOnly yes} keeps the agent from offering a dozen keys before
+;; the right one: GitHub gives up after six.  Every host carries it, including
+;; one a machine appends, because the key list an agent offers is a fingerprint
+;; of the machine's own keys and the host at the other end did not ask for it.
 (define ssh-hosts
   (make-parameter
    '(("Host" "personal.github.com"
@@ -189,19 +214,7 @@ so the command exits quietly."
       "HostName" "codeberg.org"
       "User" "git"
       "IdentityFile" "~/.ssh/gitlab_prive"
-      "IdentitiesOnly" "yes")
-
-     ("Host" "wolk-jjba"
-      "HostName" "178.105.172.226"
-      "User" "joe"
-      "Port" "2323"
-      "IdentityFile" "~/.ssh/wolk_id")
-
-     ("Host" "wolkenschlosslagerung"
-      "HostName" "u600604.your-storagebox.de"
-      "User" "u600604"
-      "Port" "23"
-      "IdentityFile" "~/.ssh/wolk_id"))))
+      "IdentitiesOnly" "yes"))))
 
 ;; The one global option that removes the repeated passphrase prompt.
 (define ssh-global-options

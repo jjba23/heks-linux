@@ -13,28 +13,43 @@ division between them is the whole design.
 ** The hosts table is data
 
 ~ssh-hosts~ in ~src/heks-linux/ssh.scm~ is a list of association lists, one per
-machine. A rendered =~/.ssh/config= looks like this — the addresses and key names
-here are examples, and the real ones live in the table:
+machine. What ships there is the two forges and nothing else: ~github.com~ and
+~codeberg.org~ are services anyone can reach, so naming them costs nobody
+anything. A rendered =~/.ssh/config= looks like this:
 
 #+begin_example
-Host git.example.com
-     HostName git.example.com
-     User git
-     IdentityFile ~/.ssh/example.com
-     AddKeysToAgent yes
+AddKeysToAgent yes
 
-Host nas
-     HostName nas.example.invalid
-     User joe
-     IdentityFile ~/.ssh/nas
-     AddKeysToAgent yes
+Host personal.github.com
+     HostName github.com
+     User git
+     IdentityFile ~/.ssh/personal_github
+     IdentitiesOnly yes
+
+Host codeberg.org
+     HostName codeberg.org
+     User git
+     IdentityFile ~/.ssh/gitlab_prive
+     IdentitiesOnly yes
 #+end_example
+
+Everything else a machine reaches — a home server, a storage box, a host on a
+tailnet — is that machine's own business and is *not* in this file. The table
+renders into every installer's =~/.ssh/config=, so an address in it is two
+things at once: a target list once the tree is public, and a machine nobody
+asked for on every install that is not the one it belongs to. A host that is
+yours goes in your own settings file, in the next section.
 
 ~AddKeysToAgent yes~ is the option that carries the weight. A passphrase-protected
 key is asked for once: the first connection that uses it hands it to the agent,
 and every later connection in that session reuses it. Without the line, every
 ~git push~, every ~scp~ and every ~ssh~ asks again, and the passphrase becomes
 something people remove from the key instead of something the agent remembers.
+
+~IdentitiesOnly yes~ is the other one, and every host carries it. Without it the
+agent offers the whole keyring before the right key, which GitHub gives up on
+after six — and, more to the point, tells the host at the other end exactly
+which public keys this machine holds.
 
 ** The agent belongs to the session
 
@@ -52,9 +67,10 @@ or a second shell asks the module rather than repeating the path.
 
 ** Your machine's exceptions, not a fork
 
-The shared table holds the hosts the desktop itself needs. A machine that needs
-one more appends to it — note ~append~ rather than a replacement list, or the
-shared hosts disappear from the file:
+The shared table holds the two forges and nothing else, because those are the
+only hosts a desktop can name without naming somebody's machine. A machine that
+needs one more appends to it — note ~append~ rather than a replacement list, or
+the shared hosts disappear from the file:
 
 #+begin_src scheme
 ;;; ~/.config/heks-linux/ssh-settings.scm
@@ -64,7 +80,8 @@ shared hosts disappear from the file:
          '(("Host" "nas"
             "HostName" "nas.tailnet.ts.net"
             "User" "joe"
-            "IdentityFile" "~/.ssh/nas"))))
+            "IdentityFile" "~/.ssh/nas"
+            "IdentitiesOnly" "yes"))))
 
 ;; Pin the plain agent on a machine where another one is available but should
 ;; not keep the keys.
