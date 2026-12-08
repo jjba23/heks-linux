@@ -24,6 +24,7 @@
   #:use-module (ice-9 format)
   #:use-module (ice-9 rdelim)
   #:use-module (srfi srfi-1)
+  #:use-module (srfi srfi-13)
   #:export (spec))
 
 ;; A directory every detection case gets of its own.  The probe reads a
@@ -261,10 +262,51 @@ one place the per-init-system answer lives."
           #:got (machine-calls machine)
           #:name "It is the session the script was started in, by id")))))
 
+(define (session-menu-rows machine)
+  "Return the rows the session menu prints on @var{machine}, as word lists.
+
+hittir reads one row per line - a label, a tab, the command - and runs the
+command when the row is chosen, so this is the answer a person clicking gets."
+  (let ((script (render-script! machine "heks-session-menu"
+                                (hittir-session-menu-script))))
+    (map (lambda (line)
+           (map string-trim-both (string-split line #\tab)))
+         (remove string-null?
+                 (string-split (cdr (machine-run machine script '()))
+                               #\newline)))))
+
 (define (session-menu)
   (suite "The Session Menu This Tree Renders"
     (test "Every Row Is A Verb That Exists Here"
-      (session-menu-cases))))
+      (session-menu-cases))
+    (test "Every Row Runs The Program It Names"
+      ;; The break: a row whose command is a chain of its own, or a label
+      ;; printed where the command belongs.  hittir runs what the second column
+      ;; says, so the second column is what is run here - one row at a time,
+      ;; with stubs that record the argument they were handed.
+      (let* ((machine (test-machine "session-menu"))
+             (rows (session-menu-rows machine))
+             (index 0))
+        (assert-equal #:expect
+          '("Lock Screen" "Log Out" "Suspend" "Hibernate" "Restart"
+            "Shut Down")
+          #:got (map car rows)
+          #:name "The rows a session menu needs, in the order a person reads them")
+        (for-each (lambda (row)
+                    (set! index (1+ index))
+                    (let* ((label (car row))
+                           (command (string-split (cadr row) #\space))
+                           (script (render-script!
+                                    machine (format #f "row-~a" index)
+                                    (cadr row))))
+                      (machine-run machine script '()
+                                   #:stubs '(("heks-power" "exit 0")
+                                             ("hittir" "exit 0")))
+                      (assert-equal #:expect (list command)
+                        #:got (machine-calls machine)
+                        #:name (format #f "~a runs exactly ~a"
+                                       label (string-join command " ")))))
+                  rows)))))
 
 (define (written-scripts)
   (suite "The Two Programs Land Where A Session Looks"
