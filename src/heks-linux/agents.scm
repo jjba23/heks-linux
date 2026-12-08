@@ -68,6 +68,7 @@
             ai-agents
             agent-declared?
             heks-agent-script
+            heks-agent-terminal
             heks-agent-filename
             heks-agent-dir
             install-heks-agent-config
@@ -211,6 +212,11 @@ one entry asks nothing.
 
 set -u
 
+# The terminal a chat opens in.  It is a parameter rather than a name written
+# here so a machine can say which terminal it starts, and so a test can say
+# which one to look for without depending on what the machine has installed.
+terminal=~a
+
 agent_list() {
 ~a
 }
@@ -237,12 +243,12 @@ workspace_root() {
 }
 
 # A chat is a terminal program and the key that opens it is not a terminal:
-# started bare, the client reads EOF and exits without drawing anything.  kitty
-# is the terminal this desktop starts; a machine without it still tries the
-# program, which is what a headless session gets.
+# started bare, the client reads EOF and exits without drawing anything.  A
+# machine without the terminal still tries the program, which is what a
+# headless session gets.
 run_in_terminal() {
-    if command -v kitty >/dev/null 2>&1; then
-        exec kitty --class heks-agent -- \"$@\"
+    if command -v \"$terminal\" >/dev/null 2>&1; then
+        exec \"$terminal\" --class heks-agent -- \"$@\"
     fi
     exec \"$@\"
 }
@@ -291,9 +297,13 @@ agent_list | while IFS=$'\\t' read -r id label config; do
     printf '%s\\0display\\x1f%s\\0icon\\x1futilities-terminal\\n' \"$id\" \"$label\"
 done
 "
+          (shell-single-quote (heks-agent-terminal))
           (agent-list-body)
           (agent-command-rows)
           (agent-workspace-rows)))
+
+(define heks-agent-terminal
+  (make-parameter "kitty"))
 
 (define heks-agent-filename
   (make-parameter "heks-agent"))
