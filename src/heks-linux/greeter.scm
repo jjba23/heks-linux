@@ -59,6 +59,7 @@
   #:declarative? #t
   #:use-module (ice-9 format)
   #:use-module (heks-linux identity)
+  #:use-module (heks-linux prelude)
   #:export (greeter-user
             greeter-vt
             greeter-autologin-user
@@ -208,19 +209,6 @@ name this returns."
   "Return the command greetd runs the prompt with, for @var{session}."
   (format #f "tuigreet --cmd ~s" session))
 
-(define (toml-string text)
-  "Return @var{text} as a TOML basic string body.
-
-TOML escapes a backslash and a double quote with a backslash.  A command line
-that carries no quotes at all is the common case, and this keeps the
-@code{tuigreet} one - which passes the session as one argument - readable."
-  (string-join (map (lambda (character)
-                      (if (memv character '(#\\ #\"))
-                        (string #\\ character)
-                        (string character)))
-                    (string->list text))
-               ""))
-
 (define greetd-config-path
   "/etc/greetd/config.toml")
 
@@ -258,7 +246,9 @@ it gets one: the remembered name stays - it is the older of the two, and it is
 what puts the account in the field before the first keypress - and the menu
 waits for a tuigreet whose two paths cannot both run.  A machine with several
 accounts types the name it wants, and the field is editable."
-  (format #f "# ~a: the login prompt's own file
+  (serialize-toml
+   (list (format #f
+                 "# ~a: the login prompt's own file
 #
 # auto-generated file, DO NOT EDIT!
 #
@@ -273,43 +263,35 @@ accounts types the name it wants, and the field is editable."
 # two session requests when a remembered name and a user menu with one eligible
 # account are both enabled, greetd refuses the second one, and the prompt reports
 # an authentication failure on every boot because of it.  The name is remembered
-# instead, which is one request.
-
-[display]
-show_time = true
-time_format = \"%a %d %b %H:%M\"
-custom_title = \"~a\"
-greeting = \"Log in to your machine\"
-battery = true
-
-[remember]
-username = true
-session = true
-user_session = true
-
-[secret]
-mode = \"characters\"
-
-[layout]
-width = 60
-window_padding = 2
-container_padding = 2
-prompt_padding = 1
-
-[theme]
-container = \"black\"
-border = \"green\"
-text = \"white\"
-title = \"yellow\"
-greet = \"green\"
-time = \"green\"
-prompt = \"green\"
-input = \"white\"
-action = \"yellow\"
-button = \"green\"
-"
-          heks-name
-          heks-name))
+# instead, which is one request."
+                 heks-name)
+         (cons 'display
+               (list (cons 'show_time #t)
+                     (cons 'time_format "%a %d %b %H:%M")
+                     (cons 'custom_title heks-name)
+                     (cons 'greeting "Log in to your machine")
+                     (cons 'battery #t)))
+         (cons 'remember
+               '((username . #t)
+                 (session . #t)
+                 (user_session . #t)))
+         (cons 'secret '((mode . "characters")))
+         (cons 'layout
+               '((width . 60)
+                 (window_padding . 2)
+                 (container_padding . 2)
+                 (prompt_padding . 1)))
+         (cons 'theme
+               '((container . "black")
+                 (border . "green")
+                 (text . "white")
+                 (title . "yellow")
+                 (greet . "green")
+                 (time . "green")
+                 (prompt . "green")
+                 (input . "white")
+                 (action . "yellow")
+                 (button . "green"))))))
 
 (define* (greetd-config #:key (user (greeter-user)) (session greeter-session))
   "Return @file{/etc/greetd/config.toml}, as text.
@@ -324,33 +306,24 @@ Void's greetd package creates @code{_greeter} and Debian's creates
 @code{_greetd}, and a file that names the other one is a prompt that does not
 start; the session behind the prompt is the one that is installed, which is not
 the same on a medium that can carry niri and one that cannot."
-  (format #f "# ~a: the login prompt
+  (serialize-toml
+   (append (list (format #f
+                         "# ~a: the login prompt
 #
 # auto-generated file, DO NOT EDIT!
 #
 # Rendered by heks-linux.  The prompt is tuigreet, and the session behind it is
-# ~a.
-
-[terminal]
-vt = ~a
-
-[default_session]
-command = \"~a\"
-user = \"~a\"
-~a"
-          heks-name
-          session
-          (greeter-vt)
-          (toml-string (greeter-command session))
-          (toml-string user)
-          (if (greeter-autologin-user)
-            (format #f "
-# The session that starts before the prompt: a live image logs its own user
-# in, and the greeter is what a person sees when that session ends.
-[initial_session]
-command = \"~a\"
-user = \"~a\"
-"
-                    (toml-string session)
-                    (toml-string (greeter-autologin-user)))
-            "")))
+# ~a."
+                         heks-name session)
+                 (cons 'terminal (list (cons 'vt (greeter-vt))))
+                 (cons 'default_session
+                       (list (cons 'command (greeter-command session))
+                             (cons 'user user))))
+           (if (greeter-autologin-user)
+             (list
+              "# The session that starts before the prompt: a live image logs its
+# own user in, and the greeter is what a person sees when that session ends."
+              (cons 'initial_session
+                    (list (cons 'command session)
+                          (cons 'user (greeter-autologin-user)))))
+             '()))))

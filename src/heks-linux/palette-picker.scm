@@ -400,7 +400,10 @@ case \"${WHELK_RETV:-0}\" in
         done < <(palette_list)
         ;;
     1)
-        case \"$1\" in
+        # A closed menu arrives as no argument at all, and `set -u' makes
+        # reading it an unbound-variable error, which a cancelled switch would
+        # be reported as.  The default spelling is what is read instead.
+        case \"${1:-}\" in
             '') exit 0 ;;
             *) apply_theme \"$1\" ;;
         esac

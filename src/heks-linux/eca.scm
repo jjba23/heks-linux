@@ -14,32 +14,38 @@
 ;; assistant in the same project, rendered in the terminal instead of in a
 ;; buffer.
 ;;
-;; Two things are needed for that, and neither is packaged by openSUSE or by
-;; nixpkgs:
+;; Three things have to be on the machine for that, and none of them is packaged
+;; by openSUSE or by nixpkgs:
 ;;
-;; - @file{~/.config/eca/config.json} - the providers and their models,
-;;   rendered here so the terminal and Emacs cannot disagree about them.  The
-;;   DeepSeek account is the personal one and its key is not in this file: the
-;;   file holds the @code{${cmd:...}} that decrypts the key when a request is
-;;   made.  GitHub Copilot needs no entry at all - ECA knows the provider and
-;;   keeps its own login - which is why a machine at work needs no key here.
+;; - @command{eca} - the *server* the Emacs package starts.  It answers the
+;;   protocol; the terminal client does not, so the name the editor runs is the
+;;   server's and nothing else's.  It is the project's own native release, a zip
+;;   holding one binary, pinned and digest-checked.
 ;; - @command{eca-cli} - the terminal client, one self-contained binary from
 ;;   the project's releases, installed at a pinned version into
 ;;   @file{~/.local/bin}.  It downloads and keeps its own ECA server, so the
 ;;   server heks-emacs starts is not a prerequisite for the terminal, and both
 ;;   read the same @file{config.json}.
+;; - @file{~/.config/eca/config.json} - the providers and their models,
+;;   rendered here so the terminal and Emacs cannot disagree about them.  The
+;;   DeepSeek account is the personal one and its key is not in this file: the
+;;   file holds the @code{${cmd:...}} that decrypts the key when a request is
+;;   made.  GitHub Copilot needs no entry at all - ECA knows the provider and
+;;   keeps its own login, which @code{/login} starts inside a chat - so a
+;;   machine with no key file still has an assistant.
 ;;
-;; @code{maak install-eca} renders the config and installs the client; a home
+;; @code{maak install-eca} renders the config and installs both programs; a home
 ;; reconfigure renders the config with the rest of the dotfiles, and leaves the
-;; client alone because installing it downloads 26 MB.
+;; programs alone because installing them downloads 63 MB.
 
 ;;; Code:
 
 (define-module (heks-linux eca)
   #:declarative? #t
+  #:use-module (heks-linux agents)
   #:use-module (heks-linux prelude)
+  #:use-module (heks-linux vendor)
   #:use-module (json)
-  #:use-module (srfi srfi-1)
   #:use-module (scriba scriba)
   #:use-module (scriba auto)
   #:export (eca-config-dir
@@ -56,11 +62,16 @@
             eca-cli-asset-name
             eca-cli-url
             eca-cli-current?
-            eca-cli-binary
-            eca-command-filename
-            eca-command-binary
-            install-eca-command-link
+            eca-arch
+            eca-server-version
+            eca-server-asset
+            eca-server-digest
+            eca-server-filename
+            eca-server-release
+            eca-deepseek-key-file
+            eca-key-command
             install-eca-config
+            install-eca-server
             install-eca-cli
             install-eca))
 
@@ -90,12 +101,34 @@
 (define eca-deepseek-api-url
   (make-parameter "https://api.deepseek.com"))
 
-;; The key is decrypted per request, the same file heks-emacs reads.  ECA
-;; resolves `${cmd:...}' itself, so nothing here holds a secret and a
-;; reconfigure never asks for a passphrase.
+;; The file the key is kept in, encrypted to this account's own GPG key.  It is
+;; a parameter so a settings file can point at another, and the installer reads
+;; it to say whether the machine has one at all - a fresh install does not, and
+;; a chat then fails at the key with nothing said at install time.
+(define (eca-home)
+  "Return the home directory the configuration and the key live under."
+  (or (getenv "HOME") "/tmp"))
+
+(define eca-deepseek-key-file
+  (make-parameter (format #f "~a/.config/heks/deepseek.key.gpg" (eca-home))))
+
+;; The command is decrypted per request, the same file heks-emacs reads.  ECA
+;; resolves `${cmd:...}' itself, so nothing here holds a secret and a reconfigure
+;; never asks for a passphrase.  The default is #f - "the command for the file
+;; above" - so a settings file that moves the file does not also have to spell
+;; the command, and one that uses `pass' or a hardware token says so here.
 (define eca-deepseek-key-command
-  (make-parameter
-   "${cmd:gpg --batch -q -d $HOME/.config/heks/deepseek.key.gpg}"))
+  (make-parameter #f))
+
+(define (eca-key-command)
+  "Return the command ECA runs to read the API key when a request is made.
+
+@example
+(eca-key-command)
+@result{} \"${cmd:gpg --batch -q -d /home/me/.config/heks/deepseek.key.gpg}\"
+@end example"
+  (or (eca-deepseek-key-command)
+    (format #f "${cmd:gpg --batch -q -d ~a}" (eca-deepseek-key-file))))
 
 ;; The models this account offers, in the order ECA lists them.  `deepseek-flash'
 ;; is the general model and `deepseek-v4-pro' the stronger one; heks-emacs names
@@ -118,7 +151,7 @@ expects for a model that takes its defaults.
               (list (cons "deepseek"
                           (list (cons "api" "openai-chat")
                                 (cons "url" (eca-deepseek-api-url))
-                                (cons "key" (eca-deepseek-key-command))
+                                (cons "key" (eca-key-command))
                                 (cons "models"
                                       (map (lambda (model)
                                              (cons model '()))
@@ -140,7 +173,17 @@ expects for a model that takes its defaults.
 
 (define (eca-cli-machine)
   "Return this machine's architecture as @command{uname -m} spells it."
-  (string-trim-both (or (syscall "uname -m" #:silent? #t) "")))
+  (vendor-machine))
+
+(define (eca-arch machine)
+  "Return the architecture word both ECA releases spell @var{machine} as.
+
+One mapping for the two programmes: the client's tarball and the server's zip
+name the same architectures, and a third would have to be added to both."
+  (cond
+    [(member machine '("x86_64" "amd64")) "amd64"]
+    [(member machine '("aarch64" "arm64")) "aarch64"]
+    [else (error "eca-arch: unsupported machine:" machine)]))
 
 (define (eca-cli-asset machine)
   "Return the ECA release asset for @var{machine}, as @command{uname} names it.
@@ -152,15 +195,45 @@ asset name is the only thing about them that depends on the machine.
 (eca-cli-asset \"x86_64\")
 @result{} \"eca-cli-linux-amd64.tar.gz\"
 @end example"
-  (format #f "eca-cli-linux-~a.tar.gz"
-          (cond
-            [(member machine '("x86_64" "amd64")) "amd64"]
-            [(member machine '("aarch64" "arm64")) "aarch64"]
-            [else (error "eca-cli-asset: unsupported machine:" machine)])))
+  (format #f "eca-cli-linux-~a.tar.gz" (eca-arch machine)))
 
 (define (eca-cli-asset-name)
   "Return the ECA release asset this machine installs."
   (eca-cli-asset (eca-cli-machine)))
+
+(define (eca-release-url repository version asset)
+  "Return the download URL of @var{asset} in @var{repository}'s @var{version}.
+
+Both ECA releases are files on the same project's GitHub releases, one
+repository apart, and the shape of the URL is the same for both."
+  (format #f
+          "https://github.com/editor-code-assistant/~a/releases/download/~a/~a"
+          repository version asset))
+
+(define (eca-cli-urls)
+  "Return the archive the client publishes for each architecture.
+
+Both are listed rather than only this machine's: the record is a declaration of
+what the release ships, and the pick between them happens at install time.
+@code{eca-cli-asset} spells the architecture the way the release does."
+  (map (lambda (machine)
+         (cons machine
+               (eca-release-url "eca-cli"
+                                (eca-cli-version)
+                                (eca-cli-asset machine))))
+       '("x86_64" "aarch64")))
+
+(define (eca-cli-release)
+  "Return the pinned terminal client as a vendor release.
+
+The destination is read when this is called, so @code{eca-cli-dir} - and a
+settings file that sets it - is where the client lands, rather than a path
+written into the record when the module loaded."
+  (vendor-release 'eca-cli
+                  #:version (eca-cli-version)
+                  #:urls (eca-cli-urls)
+                  #:binary (eca-cli-filename)
+                  #:dir (eca-cli-dir)))
 
 (define (eca-cli-url)
   "Return the download URL of the pinned @command{eca-cli} release.
@@ -168,51 +241,88 @@ asset name is the only thing about them that depends on the machine.
 @example
 (eca-cli-url)
 @end example"
-  (format #f
-          "https://github.com/editor-code-assistant/eca-cli/releases/download/~a/~a"
-          (eca-cli-version) (eca-cli-asset-name)))
+  (vendor-release-url (eca-cli-release)))
 
-(define (eca-cli-binary)
-  "Return the path the terminal client is installed at."
-  (format #f "~a/~a" (eca-cli-dir) (eca-cli-filename)))
+;; --- The server the editor starts ------------------------------------------
 
-;; The editor's ECA package runs `(executable-find "eca")' while the release
-;; calls the binary `eca-cli', so a machine with the client installed still has
-;; an editor that reports it missing.  The second name is a link rather than a
-;; copy: one download, and the editor cannot be reading a version the terminal
-;; does not have.
-(define eca-command-filename
+;; ECA is two programs with one name between them: the server, which the editor
+;; package starts as `eca', and the terminal client, which the project calls
+;; `eca-cli'.  Only the server answers the editor's protocol - a client started
+;; under that name reads the server argument as a prompt and the chat waits at
+;; "Starting process" forever - so this module installs both under their own
+;; names and links neither to the other.
+;;
+;; The server's artefact is a zip holding one native binary.  The version is the
+;; release tag (`0.177.1', no leading v) and the digest is the one the project
+;; publishes beside it, per architecture.
+(define eca-server-version
+  (make-parameter "0.177.1"))
+
+(define eca-server-filename
   (make-parameter "eca"))
 
-(define (eca-command-binary)
-  "Return the path the editor looks for the client under."
-  (format #f "~a/~a" (eca-cli-dir) (eca-command-filename)))
+;; The digests the release publishes, one per asset.  A record carries one, so
+;; the one this machine's artefact has is the one its release is declared with.
+(define eca-server-digests
+  (make-parameter
+   '(("amd64" . "66c045219fbbbdc9cb7b20dcfe2109de099b25b51bb5ac5e3ff243cdc93110fc")
+     ("aarch64" . "cc54ba7b4394bfa256f8a084c8ebefa1dbd4a8f35d2b1a657ed88d4208782a43"))))
 
-(define (install-eca-command-link)
-  "Point the editor's @command{eca} at the installed @command{eca-cli}.
+(define (eca-server-asset machine)
+  "Return the release asset the ECA server publishes for @var{machine}.
 
-The link is relative and sits beside the binary, so moving or restoring the
-profile keeps the two names pointing at one program."
-  (let ((link (eca-command-binary)))
-    (ensure-directory-tree! (eca-cli-dir))
-    (catch 'system-error
-           (lambda () (delete-file link))
-           (lambda _ #f))
-    (symlink (eca-cli-filename) link)))
+@example
+(eca-server-asset \"x86_64\")
+@result{} \"eca-native-linux-amd64.zip\"
+@end example"
+  (format #f "eca-native-linux-~a.zip" (eca-arch machine)))
 
-(define (eca-cli-run args)
-  "Run @var{args}, reporting the command line, and return @code{#t} on success."
-  (format #t "\nExecuting command: ~a\n"
-          (string-join args " "))
-  (let ((status (apply system* args)))
-    (cond
-      [(eq? status #f)
-       (format (current-error-port) "could not execute ~a\n"
-               (string-join args " ")) #f]
-      [(zero? status)
-       #t]
-      [else (format (current-error-port) "~a exited with status ~a\n"
-                    (car args) status) #f])))
+(define (eca-server-digest machine)
+  "Return the SHA-256 of the asset @var{machine} takes.
+
+An architecture the table does not name is an error rather than a blank: the
+release would still be installed, just without the check that is the whole
+reason the field exists."
+  (let ((entry (assoc (eca-arch machine) (eca-server-digests))))
+    (or (and entry (cdr entry))
+      (error "eca-server-digest: no published digest for:" machine))))
+
+(define (eca-server-urls)
+  "Return the zip the server publishes for each architecture."
+  (map (lambda (machine)
+         (cons machine
+               (eca-release-url "eca"
+                                (eca-server-version)
+                                (eca-server-asset machine))))
+       '("x86_64" "aarch64")))
+
+(define (eca-server-release)
+  "Return the pinned ECA server as a vendor release.
+
+The destination is read when this is called, so a settings file that moves
+@code{eca-cli-dir} moves both programs."
+  (vendor-release 'eca-server
+                  #:version (eca-server-version)
+                  #:urls (eca-server-urls)
+                  #:binary (eca-server-filename)
+                  #:dir (eca-cli-dir)
+                  #:digest (eca-server-digest (eca-cli-machine))))
+
+(define (remove-eca-client-link path)
+  "Remove the client link the previous task left under the server's name.
+
+@code{eca} used to be a symlink to @code{eca-cli}, from a reading of the editor
+package that had the client standing in for the server.  Writing the server at
+that path would follow the link and replace the *client* with another program,
+so the link goes first - and only the link: a machine that already has a real
+server under that name keeps it."
+  (let ((type (catch 'system-error
+                     (lambda () (stat:type (lstat path)))
+                     (lambda _ #f))))
+    (when (eq? type 'symlink)
+      (delete-file path)
+      (log-info s "Removed the old client link at ~a" path))
+    path))
 
 (define (eca-cli-current?)
   "Return @code{#t} when the installed client already reports the pinned version.
@@ -220,73 +330,78 @@ profile keeps the two names pointing at one program."
 An installed client is asked for its version instead of being downloaded again:
 the download is 26 MB, and this answers the same question about a binary the
 machine may have installed another way."
-  (let ((binary (eca-cli-binary)))
-    (and (file-exists? binary)
-      (let ((reported (syscall (format #f "~a --version" binary)
-                               #:silent? #t)))
-        (and reported
-          (not (eq? #f (string-contains reported (eca-cli-version))))
-          #t)))))
+  (vendor-release-current? (eca-cli-release)))
 
 ;; --- Installing ---
 
 (define (install-eca-config)
   "Write @file{config.json} to @code{eca-config-dir}.
 
+A machine that does not declare ECA in @code{(heks-linux agents)} gets no file:
+the table is what says whether this machine has an assistant, and a
+reconfigure that wrote one anyway would be a reconfigure that turns it on.
+
 Local overrides come from @code{$XDG_CONFIG_HOME/heks-linux/eca-settings.scm},
 which is where a machine points the key command at its own key or adds a model.
 The file is readable by its owner only: it names no secret, but which provider a
 machine pays for is nobody else's business."
-  (log-info s "Installing ECA configuration")
+  (cond
+    [(not (agent-declared? 'eca))
+     (log-info s
+               "ECA is not a declared agent: no configuration is written")]
+    [else
+      (log-info s "Installing ECA configuration")
+      (load-local-overrides '(heks-linux eca) 'eca-settings)
+      (install-config-file! #:name (eca-config-filename)
+                            #:dir (eca-config-dir)
+                            #:contents (eca-serialize-config)
+                            #:perms 384)
+      ;; A fresh machine has no key file, and nothing else says so: the failure
+      ;; arrives as a chat that answers nothing, long after the install printed
+      ;; success.  The command is printed here so the fix is one paste away.
+      (unless (or (eca-deepseek-key-command)
+                (file-exists? (eca-deepseek-key-file)))
+        (log-warning s
+                     "No key at ~a: a chat on the DeepSeek account fails at the key until one is there.  Make it with: gpg --batch --yes -q --trust-model always -e -r <your-gpg-key> -o ~a - or run /login in a chat for a provider that keeps its own, such as Copilot"
+                     (eca-deepseek-key-file)
+                     (eca-deepseek-key-file)))
+      (log-success s "Installed ECA configuration")]))
+
+(define* (install-eca-server #:optional release)
+  "Install the ECA server the editor starts, at the pinned release.
+
+A machine that ran the previous version of this task has @code{eca} as a link to
+@code{eca-cli}; that link is removed first, because the program written at that
+path is now the server and following the link would replace the client.  A
+server already at the pin is left alone, so re-running the task costs no
+download.
+
+@var{release}, when given, is installed instead of the pin - the spec hands it a
+zip it built itself, so the migration is under test without a network."
   (load-local-overrides '(heks-linux eca) 'eca-settings)
-  (install-config-file! #:name (eca-config-filename)
-                        #:dir (eca-config-dir)
-                        #:contents (eca-serialize-config)
-                        #:perms 384)
-  (log-success s "Installed ECA configuration"))
+  (let ((release (or release (eca-server-release))))
+    (remove-eca-client-link (vendor-release-binary-path release))
+    (install-vendor-release release)))
 
 (define (install-eca-cli)
   "Install @command{eca-cli} at the pinned version into @code{eca-cli-dir}.
 
-The tarball holds one binary, which is moved into place with mode #o755 and the
-download removed: nothing of the release is kept beside it, because the client
-keeps its own server under @file{~/.cache/eca}."
+The release is one record (see @code{(heks-linux vendor)}): a pin, the archive
+each architecture takes, the binary inside it and where it lands.  The tarball
+holds that one binary, which is placed with mode #o755 and the download removed:
+nothing of the release is kept beside it, because the client keeps its own
+server under @file{~/.cache/eca}.  A client already at the pin is left alone, so
+re-running the task costs no download."
   (load-local-overrides '(heks-linux eca) 'eca-settings)
-  (let* ((work (format #f "~a/heks-eca-~a"
-                       (or (getenv "TMPDIR") "/tmp") (getpid)))
-         (tarball (format #f "~a/~a" work (eca-cli-asset-name)))
-         (extracted (format #f "~a/eca-cli" work)))
-    (cond
-      [(eca-cli-current?)
-       (log-info s "eca-cli ~a is already installed" (eca-cli-version))]
-      [else
-        (log-info s "Installing eca-cli ~a" (eca-cli-version))
-        (ensure-directory-tree! (eca-cli-dir))
-        (ensure-directory-tree! work)
-        (unless (and (eca-cli-run (list "curl" "-fsSL" "-o" tarball (eca-cli-url)))
-                  (eca-cli-run (list "tar" "-xzf" tarball "-C" work))
-                  (eca-cli-run (list "install" "-m" "755" extracted
-                                     (eca-cli-binary))))
-          (when (file-exists? extracted)
-            (delete-file extracted))
-          (when (file-exists? tarball)
-            (delete-file tarball))
-          (rmdir work)
-          (error "install-eca-cli: could not install eca-cli"
-                 (eca-cli-version)))
-        (delete-file extracted)
-        (delete-file tarball)
-        (rmdir work)
-        (log-success s "Installed eca-cli ~a" (eca-cli-version))]))
-  ;; After either branch: a machine that already had the client still needs the
-  ;; name the editor looks for, and linking is free.
-  (install-eca-command-link))
+  (install-vendor-release (eca-cli-release)))
 
 (define (install-eca)
-  "Install ECA for the terminal: the shared configuration and the client.
+  "Install ECA: the shared configuration, the server and the terminal client.
 
-Rendering the configuration is the part a home reconfigure also does; the client
-is installed here and only here, because it is a download a reconfigure should
-not repeat."
+Rendering the configuration is the part a home reconfigure also does; the two
+programs are installed here and only here, because they are downloads a
+reconfigure should not repeat.  Emacs starts the server, the terminal runs the
+client, and both read the one configuration this writes."
   (install-eca-config)
+  (install-eca-server)
   (install-eca-cli))

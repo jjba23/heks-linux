@@ -15,6 +15,7 @@
 
 (define-module (veritas unit session-spec)
   #:use-module (veritas veritas)
+  #:use-module (veritas support)
   #:use-module (heks-linux session)
   #:use-module (heks-linux services)
   #:use-module (heks-linux ssh)
@@ -288,8 +289,61 @@ login that prints a shell error instead of a greeting."
         #:got (command-count "xwayland-satellite")
         #:name "The satellite is the compositor's to start, not the session's"))))
 
+(define (the-wrapper-running)
+  (suite "The Wrapper, Executed"
+    (test "A Session With No Bus Starts One Around The Command It Was Given"
+      ;; The break a substring assertion cannot see: a wrapper that starts the
+      ;; bus with the compositor's name only, or that replaces PATH instead of
+      ;; prepending to it.  Both leave a session that looks configured.
+      (let* ((machine (test-machine "session-bus"))
+             (script (render-script! machine "heks-session"
+                                     (session-wrapper-script)))
+             (command (list "bash" "-c" "printf '%s' \"$PATH\""))
+             (run (machine-run machine script command
+                               ;; An empty address is no address to the wrapper,
+                               ;; and it is the one way to give a case a session
+                               ;; with no bus: `env' cannot unset a variable.
+                               #:env '("DBUS_SESSION_BUS_ADDRESS=")
+                               #:stubs
+                               '(("dbus-run-session"
+                                  "printf '%s' \"$PATH\"")))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The session starts")
+        (assert-equal #:expect
+          (list (cons "dbus-run-session" (cons "--" command)))
+          #:got (machine-calls machine)
+          #:name "The bus wraps the command whole, every word of it")
+        (assert-true (string-prefix?
+                      (format #f "~a/.local/bin:~a/.cargo/bin:"
+                              (machine-home machine) (machine-home machine))
+                      (cdr run))
+          #:name "And the PATH is prepended before it, so the session finds its programs")))
+
+    (test "A Session That Already Has A Bus Starts No Second One"
+      ;; On systemd the user manager's bus is the session's, and a second bus
+      ;; under it leaves the portals talking to a bus their managers are not on.
+      (let* ((machine (test-machine "session-existing-bus"))
+             (script (render-script! machine "heks-session"
+                                     (session-wrapper-script)))
+             (run (machine-run machine script
+                               (list "bash" "-c" "printf '%s' \"$PATH\"")
+                               #:env '("DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent")
+                               #:stubs '(("dbus-run-session" "exit 99")))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The session starts")
+        (assert-equal #:expect '()
+          #:got (machine-calls machine)
+          #:name "A session with a bus is left on it")
+        (assert-true (string-prefix?
+                      (format #f "~a/.local/bin:~a/.cargo/bin:"
+                              (machine-home machine) (machine-home machine))
+                      (cdr run))
+          #:name "The command still ran with the session's own PATH")))))
+
 (define (spec)
   ;; The session's shape follows the init system, so the suite pins the one the
   ;; target runs; see (veritas unit services-spec) for why.
   (parameterize ((init-system 'runit))
-    (veritas-run session-suite)))
+    (veritas-run session-suite (the-wrapper-running))))

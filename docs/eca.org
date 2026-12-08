@@ -14,13 +14,20 @@ and reads the same global configuration. The terminal client, ~eca-cli~, is
 therefore the same assistant in the same project, on the same providers and the
 same models, rendered in the terminal instead of in a buffer.
 
-=(heks-linux eca)= renders =~/.config/eca/config.json= and installs ~eca-cli~
-into =~/.local/bin=. Both are needed because ~eca-cli~ is packaged nowhere this tree installs from,
-and the configuration is a file the two clients have to agree on.
+=(heks-linux eca)= renders =~/.config/eca/config.json= and installs two
+programs into =~/.local/bin=: ~eca~, the server heks-emacs starts, and
+~eca-cli~, the terminal client. Both are needed because neither is packaged
+anywhere this tree installs from, and the configuration is a file the two
+clients have to agree on.
+
+The names are not interchangeable. ECA is a server with many clients, and only
+the server answers the editor's protocol: a client started under the name ~eca~
+reads the argument the editor gives it as a prompt, and the chat waits at
+"Starting process" for an answer that never comes.
 
 | Command            | What it does                                                   |
 |--------------------+----------------------------------------------------------------|
-| ~maak install-eca~ | Render =~/.config/eca/config.json= and install ~eca-cli~.       |
+| ~maak install-eca~ | Render =~/.config/eca/config.json= and install the server and the client. |
 | ~maak home-reconfigure~ | Render the configuration with the rest of the dotfiles (no download). |
 
 ** The configuration
@@ -33,7 +40,7 @@ and the configuration is a file the two clients have to agree on.
     "deepseek": {
       "api": "openai-chat",
       "url": "https://api.deepseek.com",
-      "key": "${cmd:gpg --batch -q -d $HOME/.config/heks/deepseek.key.gpg}",
+      "key": "${cmd:gpg --batch -q -d /home/you/.config/heks/deepseek.key.gpg}",
       "models": {
         "deepseek-flash": {},
         "deepseek-v4-pro": {}
@@ -45,14 +52,59 @@ and the configuration is a file the two clients have to agree on.
 
 The key is a *command*, not a secret: ECA runs it when a request is made, so the
 dotfile can be rendered, backed up and committed without carrying one, and no
-reconfigure asks for a passphrase. GitHub Copilot needs no entry at all - ECA
-knows the provider and keeps its own login - which is why the work machine needs
-nothing in this file.
+reconfigure asks for a passphrase.  The path it names is written out as this
+machine spells it (=eca-deepseek-key-file= is the parameter behind it), so the
+installer can ask whether the file is there at all.  GitHub Copilot needs no
+entry at all - ECA knows the provider and keeps its own login - which is why the
+work machine needs nothing in this file.
+
+The file that command decrypts is the machine's own and is not in any
+repository, so a freshly installed machine has none - and then every chat fails
+at the key, which ECA logs at startup as the ~gpg~ command and its error. To make
+one, from the key the provider's dashboard shows:
+
+#+begin_src sh
+mkdir -p ~/.config/heks
+printf '%s' 'sk-the-deepseek-key' | \
+  gpg --batch --yes -q --trust-model always -e -r jjbigorra@gmail.com \
+      -o ~/.config/heks/deepseek.key.gpg
+chmod 600 ~/.config/heks/deepseek.key.gpg
+gpg --batch -q -d ~/.config/heks/deepseek.key.gpg | wc -c     # the key's length
+#+end_src
+
+The recipient is this account's own GPG key, so the file is decrypted by the
+same key that signs commits, and nothing asks for a passphrase a reconfigure
+cannot answer.  =--trust-model always= is not decoration: a key that is in the
+keyring but not locally certified fails with "There is no assurance this key
+belongs to the named user", and nothing is written.  heks-emacs' own
+=docs/ai.org= describes the same file, read by the same two clients.
+
+~maak install-eca~ says so when it finds no file: the warning names the path and
+this command, because a chat that fails at the key is otherwise indistinguishable
+from one that has nothing to say.
+
+The file is not the only way in.  GitHub Copilot needs no entry here - ECA knows
+the provider and keeps its own login - so ~/login~ typed into any chat
+authenticates that account and a machine with no key file still has an assistant.
+The DeepSeek account named above is the one that needs the file.
 
 To point a machine somewhere else, drop a
 =~/.config/heks-linux/eca-settings.scm= that sets the parameters
 (~eca-deepseek-key-command~, ~eca-deepseek-api-url~, ~eca-deepseek-models~) and
 re-run ~maak install-eca~.
+
+** The server, which the editor starts
+
+~eca~ is pinned (~eca-server-version~) and installed from the project's own
+release: one native binary in a zip, with the SHA-256 the project publishes
+beside it. It is the program heks-emacs starts when a chat opens, and it is the
+only one that speaks the editor's protocol.
+
+A machine that ran the previous version of the task has ~eca~ as a link to the
+terminal client. The installer removes that link before it writes the server -
+writing through it would replace the client with a different program - and it
+leaves a real server binary alone, so upgrading is safe on a machine that
+already has one.
 
 ** The client
 
@@ -83,11 +135,39 @@ eca-cli -c "and now add tests"
 ~C-c x m~. Chats are per workspace and survive the terminal: ~-c~ continues the
 latest one, ~--list-chats~ shows them.
 
-heks-bash wraps that in a short command: ~ai~. Run from anywhere inside a
-project it passes the work tree root as ~--workspace~, so the chat is the
-project's chat and not the subdirectory's, and every argument goes through -
-~ai -p "..."~, ~ai -c~ and a bare ~ai~ are all ~eca-cli~ with the workspace
-already set.
+heks-bash wraps that in a short command: ~ai~, which is that checkout's own
+wrapper and not one this tree renders: run from anywhere inside a project it
+passes the work tree root as ~--workspace~, so the chat is the project's chat
+and not the subdirectory's, and every argument goes through - ~ai -p "..."~,
+~ai -c~ and a bare ~ai~ are all ~eca-cli~ with the workspace already set.  What
+this tree gives you instead is the key described next, which does the same thing
+from the desktop and knows about any agent the machine declares.
+
+** The key, and the table behind it
+
+~Mod+j~ runs ~heks-agent~, a menu over the assistants this machine declares -
+not a client of its own.  The table is =src/heks-linux/agents.scm=, and the
+entry for the terminal client is the whole of what the key needs:
+
+#+begin_src scheme
+(ai-agent 'eca
+          #:label "Chat with ECA"
+          #:command "eca-cli"
+          #:config-file "~/.config/eca/config.json"
+          #:installer 'install-eca
+          #:workspace? #t)
+#+end_src
+
+One agent declared means the key starts it, in the work tree root when the
+record says ~#:workspace? #t~ - the same thing ~ai~ passes by hand.  Several
+mean the key opens the menu, which is hittir's, the same way the palette picker
+is.  A machine that declares none has no assistant: no configuration is written
+for one, and the key says so instead of opening an empty menu.  A second agent
+is a record there plus the settings module it needs; the key, the menu and
+~maak install-agents~ follow without another edit.
+
+~maak install-agents~ installs every declared agent through its own installer,
+and ~maak home-reconfigure~ writes the menu with the rest of the dotfiles.
 
 ** The same accounts in another window
 

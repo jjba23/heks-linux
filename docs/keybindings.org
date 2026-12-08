@@ -56,6 +56,7 @@ The programs a session opens, by name.
 | Mod+Shift+T | Open an Eshell window |
 | Mod+I | Open the browser |
 | Mod+D | Open the file manager |
+| Mod+J | Ask the assistant |
 | Mod+Shift+M | Open RMPC in the terminal |
 | Mod+Y | Browse the clipboard |
 | Mod+Shift+C | Open the palette chooser |
@@ -215,6 +216,7 @@ The programs a session opens, by name.
 | Mod+Shift+T | Open an Eshell window |
 | Mod+I | Open the browser |
 | Mod+B | Open the file manager |
+| Mod+J | Ask the assistant |
 | Mod+M | Open RMPC in the terminal |
 | Mod+V | Browse the clipboard |
 | Mod+Shift+C | Open the palette chooser |

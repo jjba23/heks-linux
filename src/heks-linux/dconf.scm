@@ -14,6 +14,7 @@
                                      dconf-config-filename
                                      dconf-config-dir
                                      heks-linux-dconf-settings
+                                     dconf-writer-script
                                      install-dconf-config))
 
 (define s
@@ -93,6 +94,25 @@ keyed by the @code{/heks-linux} schema path so it can also be read back with
 (define dconf-config-filename
   (make-parameter "write-heks-linux-dconf-settings"))
 
+(define (dconf-writer-script)
+  "Return the whole @file{write-heks-linux-dconf-settings} program as text.
+
+One @code{dconf write} per key, in the order the settings tree declares them, and
+an @code{echo} of the path before each one - which is what makes the program
+readable when a person runs it by hand to see what a machine is set to.  The
+values are written already quoted, because a dconf value has a type of its own:
+@code{'en'} is a string, @code{true} a boolean, and @code{24} an integer.
+"
+  (string-join (append (list "#!/usr/bin/env bash"
+                             ""
+                             "# ====== HEKS-LINUX settings dconf writer ======"
+                             "#"
+                             "# auto-generated file, DO NOT EDIT!"
+                             "")
+                       (mk-nested-dconf-writer-commands
+                        (heks-linux-dconf-settings)))
+               "\n"))
+
 (define (install-dconf-config)
   "Write the dconf writer script to @code{dconf-config-dir} with mode #o755.
 Local overrides are read from
@@ -104,14 +124,6 @@ environment manages them."
                         'dconf-settings)
   (install-config-file! #:name (dconf-config-filename)
                         #:dir (dconf-config-dir)
-                        #:contents (string-join (append `("#!/usr/bin/env bash"
-                                                          ""
-                                                          "# ====== HEKS-LINUX settings dconf writer ======"
-                                                          "#"
-                                                          "# auto-generated file, DO NOT EDIT!"
-                                                          "")
-                                                        (mk-nested-dconf-writer-commands
-                                                         (heks-linux-dconf-settings)))
-                                                "\n")
+                        #:contents (dconf-writer-script)
                         #:perms 493)
   (log-success s "Installed DConf configuration"))

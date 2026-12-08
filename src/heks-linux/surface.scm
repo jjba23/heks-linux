@@ -158,7 +158,7 @@ binding is a fact about the compositor's table rather than about the file."
                  #:installer 'install-hittir-config
                  #:readers '(("hittir" . "hittir"))
                  #:reach '("hittir --launcher" "hittir --lock"
-                           "hittir --mode clipboard" "hittir --session-menu"))
+                           "hittir --mode clipboard" "heks-session-menu"))
         (surface 'kveld
                  #:module 'kveld
                  #:installer 'install-kveld-config
@@ -185,9 +185,12 @@ binding is a fact about the compositor's table rather than about the file."
                  #:module 'palette-picker
                  #:installer 'install-palette-picker-config
                  ;; The menu is hittir's: `hittir --menu' draws the swatch list
-                 ;; this module renders and runs the switch on the answer.
+                 ;; this module renders and runs the switch on the answer.  The
+                 ;; reach names the script rather than the command, because
+                 ;; `hittir --menu' is also how the session menu is drawn and the
+                 ;; first match would be that row's key.
                  #:readers '(("hittir" . "hittir"))
-                 #:reach '("hittir --menu"))
+                 #:reach '("heks-theme-menu"))
         (surface 'kitty
                  #:module 'kitty
                  #:installer 'install-kitty-config
@@ -228,7 +231,17 @@ binding is a fact about the compositor's table rather than about the file."
         (surface 'eca
                  #:module 'eca
                  #:installer 'install-eca-config
-                 #:readers '(("eca" . "eca")))
+                 #:readers '(("eca" . "eca"))
+                 #:reach '("heks-agent"))
+        ;; The boundary a program can be started inside: the runner is the
+        ;; surface, and what it reads is this machine's own settings file.  It
+        ;; has no key of its own because it is not a program a person launches
+        ;; for its own sake - a profile is launched as `heks-sandbox NAME`.
+        (surface 'sandbox
+                 #:module 'sandbox
+                 #:installer 'install-sandbox-config
+                 #:readers '(("bwrap" . "bubblewrap"))
+                 #:reach '("heks-sandbox"))
         (surface 'git
                  #:module 'git
                  #:installer 'install-git-config

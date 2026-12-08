@@ -16,6 +16,7 @@
 
 (define-module (veritas unit rofi-spec)
   #:use-module (veritas veritas)
+  #:use-module (veritas support)
   #:use-module (heks-linux rofi)
   #:use-module (heks-linux user-settings)
   #:use-module (heks-linux palette)
@@ -329,9 +330,16 @@
                             (cadr (car (rofi-power-menu-entries)))))
         #:name
         "The first entry must use the rofi \\0icon\\x1f separator")
+      ;; The row that leaves the session is the program the session menus use,
+      ;; not a chain of its own: `systemctl' does not exist on Void, and a power
+      ;; menu whose Shut Down row fails silently is the bug heks-power exists
+      ;; for.  The execution case below runs every row.
       (assert-true (string-occurs? (make-rofi-power-menu-script)
-                                   "systemctl poweroff")
-        #:name "The power menu should expose a shutdown action"))
+                                   "heks-power poweroff")
+        #:name "The power menu exposes a shutdown action through heks-power")
+      (assert-true (eq? #f (string-contains (make-rofi-power-menu-script)
+                                            "systemctl"))
+        #:name "And names no init system's client of its own"))
 
     (test "Theme Picker Script"
       (assert-true (string-occurs? (make-rofi-theme-menu-script)
@@ -451,5 +459,59 @@
                                    "-i dialog-error-symbolic")
         #:name "A failed switch should carry the error icon"))))
 
+(define (power-menu-execution)
+  (suite "The Power Menu, Executed"
+    (test "Every Row Ends The Session Through Heks-Power"
+      ;; The break this catches: a row naming `systemctl' on Void, where the
+      ;; command does not exist - the menu closes, nothing happens, and the
+      ;; person clicks it again.  The lock row is the session's own command.
+      ;;
+      ;; A case that sets something up returns its assertions as a list: an
+      ;; assertion built inside `for-each` is a closure whose value is dropped,
+      ;; and Guile's optimizer deletes the call before the runner applies it.
+      (let* ((machine (test-machine "rofi-power"))
+             (script (render-script! machine "heks-rofi-power-menu"
+                                     (make-rofi-power-menu-script)))
+             (expected '(("Lock" . ("loka" "--lock"))
+                         ("Log Out" . ("heks-power" "logout"))
+                         ("Suspend" . ("heks-power" "suspend"))
+                         ("Hibernate" . ("heks-power" "hibernate"))
+                         ("Reboot" . ("heks-power" "reboot"))
+                         ("Shut Down" . ("heks-power" "poweroff")))))
+        (append (map (lambda (entry)
+                       (machine-run machine script (list (car entry))
+                                    #:env '("ROFI_RETV=1")
+                                    #:stubs '(("heks-power" "exit 0")
+                                              ("loka" "exit 0")))
+                       (assert-equal #:expect (list (cdr entry))
+                         #:got (machine-calls machine)
+                         #:name (format #f "~a runs ~a"
+                                        (car entry)
+                                        (string-join (cdr entry) " "))))
+                     expected)
+                (list (begin
+                        (machine-run machine script '("Frobnicate")
+                                     #:env '("ROFI_RETV=1")
+                                     #:stubs '(("heks-power" "exit 0")))
+                        (assert-equal #:expect '()
+                          #:got (machine-calls machine)
+                          #:name "A row no menu has runs nothing"))))))
+
+    (test "The Rows It Lists Are The Rows It Can Run"
+      (let* ((machine (test-machine "rofi-power-list"))
+             (script (render-script! machine "heks-rofi-power-menu"
+                                     (make-rofi-power-menu-script)))
+             (run (machine-run machine script '()
+                               #:env '("ROFI_RETV=0"))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "Listing the menu succeeds")
+        (assert-equal #:expect (map car (rofi-power-menu-entries))
+          #:got (remove string-null?
+                        (map (lambda (line)
+                               (car (string-split line (integer->char 0))))
+                             (string-split (cdr run) #\newline)))
+          #:name "One line per entry, labelled the way the row is chosen")))))
+
 (define (spec)
-  (veritas-run rofi-suite))
+  (veritas-run rofi-suite (power-menu-execution)))

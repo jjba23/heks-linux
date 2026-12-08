@@ -842,6 +842,9 @@ msgstr "エディターが動かす ECA アシスタントを入れる (ネッ�
 msgid "Install the Flatpak applications (Flathub, a few GB)"
 msgstr "Flatpak のアプリケーションを入れる (Flathub、数 GB)"
 
+msgid "Render the path sandbox runner (a program, its grants)"
+msgstr "パスサンドボックスのランナーを生成する (プログラムとその許可)"
+
 msgid "Build Emacs master with PGTK (network, about an hour)"
 msgstr "PGTK 付きの Emacs master をビルドする (ネットワーク、1 時間ほど)"
 

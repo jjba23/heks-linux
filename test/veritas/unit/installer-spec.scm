@@ -1272,11 +1272,13 @@ ask_identity")))
       ;; needs the program that set installs, and before the catalog that would
       ;; install forty of them.  The assistant is a download like the
       ;; applications and comes with them.
-      (assert-equal #:expect '(checkouts packages apps shell-emacs assistant flatpak emacs)
+      (assert-equal #:expect
+        '(checkouts packages apps shell-emacs assistant flatpak sandbox emacs)
         #:got (map (lambda (extra)
                      (assq-ref extra 'key))
                    (installer-extras))
-        #:name "Checkouts, package sets, apps, the shell and editor, the assistant, the catalog, Emacs"))
+        #:name
+        "Checkouts, package sets, apps, the shell and editor, the assistant, the catalog, the sandbox, Emacs"))
 
     (test "The Extras A Workstation Wants Are On, The Long Builds Are Off"
       ;; The person who just installed a desktop wants its package sets: a
@@ -1295,6 +1297,8 @@ ask_identity")))
         #:name "The assistant the editor runs is on by default")
       (assert-true (not (extra-field 'flatpak 'default?))
         #:name "The whole Flatpak catalog is off by default")
+      (assert-true (not (extra-field 'sandbox 'default?))
+        #:name "The path sandbox runner is off by default")
       (assert-true (not (extra-field 'emacs 'default?))
         #:name "Building Emacs from master is off by default"))
 

@@ -547,6 +547,15 @@ reader types anyway."
             #:emacs "Mod+d"
             #:cua "Mod+b"
             #:run "nautilus -w")
+   (binding 'agent
+            #:group 'apps
+            #:label "Ask the assistant"
+            #:emacs "Mod+j"
+            #:cua "Mod+j"
+            ;; The key opens the table of agents the machine declares
+            ;; (see (heks-linux agents)), not one client: with a single agent
+            ;; installed it starts it, and with several it opens the menu.
+            #:run "heks-agent")
    (binding 'music
             #:group 'apps
             #:label "Open RMPC in the terminal"

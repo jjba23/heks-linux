@@ -285,6 +285,11 @@
                     fd
                     fzf
                     gifsicle
+                    ;; `gh' on the PATH, the CLI a person drives GitHub with; its
+                    ;; desktop window is a Flatpak, because no distribution
+                    ;; packages one.  Void spells the package `github-cli' where
+                    ;; Debian says `gh'.
+                    github-cli
                     ;; htop is the monitor a console gets without a desktop:
                     ;; btop is the session's, and an install in progress or a
                     ;; recovery shell has neither btop's colours nor its config.
@@ -332,7 +337,8 @@
 ;; they left the Nix list; distrobox is not, and is a program a machine installs
 ;; for itself.
 (define heks-linux-dev-xbps
-  (make-parameter '(cargo
+  (make-parameter '(bubblewrap
+                    cargo
                     curl
                     flatpak
                     gcc

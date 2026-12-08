@@ -635,6 +635,17 @@ means here."
                      "run_as_user \"cd $home/Hacking/heks-linux && maak install-flatpak\""
                      " \\\n"
                      "|| log 'the Flatpak applications did not install: run maak install-flatpak after booting'")))
+        (list (cons 'key 'sandbox)
+              (cons 'default? #f)
+              ;; Off by default, like the Flatpak set: the runner is a program a
+              ;; machine opts into by declaring a profile, and a boundary nobody
+              ;; asked for is a program that breaks unexplainably.
+              (cons 'label "Render the path sandbox runner (a program, its grants)")
+              (cons 'command
+                    (string-append
+                     "run_as_user \"cd $home/Hacking/heks-linux && maak install-sandbox\""
+                     " \\\n"
+                     "|| log 'the sandbox runner did not install: run maak install-sandbox after booting'")))
         (list (cons 'key 'emacs)
               (cons 'default? #f)
               (cons 'label "Build Emacs master with PGTK (network, about an hour)")

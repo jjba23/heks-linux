@@ -274,5 +274,130 @@ with a regular file?"
                                       get-string-all)
           #:name "The catalogue the machine already has is the one it keeps")))))
 
+;; A serializer is judged on the escaping table and not on its happy shape: a
+;; document that renders every ordinary value is a document `format' already
+;; rendered, and the reason to have a serializer is the value nobody typed by
+;; hand - a machine name with a quote in it, a command with a backslash.
+(define serializer-suite
+  (suite "Serializers"
+    (test "TOML Writes A Table Of Values"
+      (assert-equal #:expect "[display]\nshow_time = true\nwidth = 60\n"
+        #:got (serialize-toml (list (cons 'display
+                                          '((show_time . #t)
+                                            (width . 60)))))
+        #:name "A boolean is TOML's word for it, and a number is bare"))
+
+    (test "TOML Escapes What A Basic String Cannot Carry"
+      ;; TOML forbids a raw quote, a raw backslash and every control character
+      ;; but a tab inside a basic string.  Written through unescaped, one of
+      ;; these is a config.toml greetd refuses to read - and the tree's only
+      ;; escaper remembered two of the seven characters.
+      (let ((title (string-append "he said " (string #\")
+                                  "no" (string #\")
+                                  " " (string #\\)
+                                  " " (string #\tab)
+                                  (string #\newline)
+                                  (string (integer->char 1)))))
+        (assert-equal
+          #:expect
+          (string-append "[display]\n"
+                         "custom_title = \"he said \\\"no\\\" \\\\ \\t\\n\\u0001\"\n")
+          #:got (serialize-toml (list (cons 'display
+                                            (list (cons 'custom_title title)))))
+          #:name "Every character TOML cannot carry raw gets an escape")))
+
+    (test "TOML Keeps The Comment Block A Generated File Carries"
+      (assert-equal #:expect "# generated, DO NOT EDIT!\n\n[terminal]\nvt = 1\n"
+        #:got (serialize-toml (list "# generated, DO NOT EDIT!"
+                                    (cons 'terminal '((vt . 1)))))
+        #:name "A string element is written as it is, so the file still says it is generated"))
+
+    (test "TOML Writes A List As An Array"
+      (assert-equal #:expect "[display]\ncolumns = [20, 38, 42]\n"
+        #:got (serialize-toml (list (cons 'display
+                                          '((columns . (20 38 42))))))
+        #:name "A list of numbers is an array, not the word a list prints as"))
+
+    (test "KDL Writes A Node Around Its Declarations"
+      (assert-equal #:expect "layout {\n  gaps 10\n}"
+        #:got (serialize-kdl (rul 'layout (dec 'gaps 10))
+                             #:indent "  ")
+        #:name "A rule opens with its selector and closes over its declarations"))
+
+    (test "KDL Writes The Shapes A Declaration Carries"
+      (assert-equal #:expect "on"
+        #:got (serialize-declaration (dec 'on #t))
+        #:name "A true value is the property alone, with no trailing space")
+      (assert-equal #:expect ""
+        #:got (serialize-declaration (dec 'off #f))
+        #:name "A false value writes nothing at all")
+      (assert-equal #:expect "ratio 1.0"
+        #:got (serialize-declaration (dec 'ratio 1.0))
+        #:name "A number is bare")
+      (assert-equal #:expect "draw true"
+        #:got (serialize-declaration (dec 'draw 'true))
+        #:name "A symbol is KDL's own word, written as it is"))
+
+    (test "KDL Escapes A String It Writes Into"
+      ;; Niri's config is valid KDL or it is a file `niri validate' refuses, and
+      ;; the validator is what gates the install: one unescaped quote is a
+      ;; reconfigure that fails on a config nobody was asked to change.
+      (let ((value (string-append "a" (string #\")
+                                  "b" (string #\\)
+                                  "c" (string #\newline)
+                                  (string #\tab)
+                                  (string (integer->char 1)))))
+        (assert-equal #:expect "title \"a\\\"b\\\\c\\n\\t\\u{1}\""
+          #:got (serialize-declaration (dec 'title value))
+          #:name "A quote, a backslash, a newline, a tab and a control character are escaped")))
+
+    (test "RON Writes A String With Its Quotes"
+      ;; The player's theme is a RON document whose colours are the palette's,
+      ;; and a palette is a setting a person edits: spliced between two quotes
+      ;; by hand, a colour carrying one ends the string it sits in.
+      (assert-equal #:expect "\"#89dceb\""
+        #:got (serialize-ron "#89dceb")
+        #:name "A string is a quoted RON string")
+      (assert-equal #:expect "true"
+        #:got (serialize-ron #t)
+        #:name "A boolean is RON's own word for it")
+      (assert-equal #:expect "1.5"
+        #:got (serialize-ron 1.5)
+        #:name "A number is bare")
+      (assert-equal #:expect "[\"a\", \"Bold\"]"
+        #:got (serialize-ron (list "a" "Bold"))
+        #:name "A list is a RON list, each element written the same way"))
+
+    (test "RON Escapes What Its String Cannot Carry"
+      (let ((value (string-append "a" (string #\")
+                                  "b" (string #\\)
+                                  "c" (string #\newline)
+                                  (string #\tab)
+                                  (string (integer->char 1)))))
+        (assert-equal #:expect "\"a\\\"b\\\\c\\n\\t\\u{1}\""
+          #:got (serialize-ron value)
+          #:name "A quote, a backslash, a newline, a tab and a control character are escaped")))
+
+    (test "KDL Writes A Number As It Was Spelled"
+      ;; Guile prints this value as 1.0e-4, and a config a person reads should
+      ;; say 0.0001: the number travels as a `kdl-number' and is written bare.
+      (assert-equal #:expect "epsilon 0.0001"
+        #:got (serialize-declaration (dec 'epsilon (kdl-number "0.0001")))
+        #:name "The spelling a person wrote is the spelling the file keeps"))
+
+    (test "KDL Writes A Property Group With Its Strings Quoted Once"
+      ;; A caller used to pass `"\"^kitty$\""' - quotes it had written itself,
+      ;; through a serializer that quoted nothing - so the group was the one
+      ;; place in the tree where a string's delimiters lived in the caller.
+      (assert-equal #:expect "match namespace=\"^kitty$\""
+        #:got (serialize-declaration (dec 'match
+                                          (prop '((namespace "^kitty$")))))
+        #:name "A string in a property group is a KDL string the serializer writes")
+      (assert-equal #:expect "offset x=0 y=8"
+        #:got (serialize-declaration (dec 'offset
+                                          (prop '((x 0)
+                                                  (y 8)))))
+        #:name "A number in a property group stays bare"))))
+
 (define (spec)
-  (veritas-run prelude-suite))
+  (veritas-run prelude-suite serializer-suite))

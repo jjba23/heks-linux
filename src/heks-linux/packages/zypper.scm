@@ -93,6 +93,7 @@
 
 (define heks-linux-desktop-zypper
   (make-parameter '(brightnessctl
+                    bubblewrap
                     fyi
                     cockpit
                     myrlyn

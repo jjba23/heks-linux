@@ -22,6 +22,14 @@
 (define s
   (scriba-auto-logger))
 
+;; The palette a theme fragment is drawn with, and each colour as the RON string
+;; the document needs: a colour is a setting a person edits in
+;; @file{local-settings.scm}, so it goes through the serializer rather than
+;; between two quotes that the value itself could close.
+(define (ron-color palette role)
+  "Return the @var{role} colour of @var{palette} as a RON string."
+  (serialize-ron (get-color palette role)))
+
 (define rmpc-password
   (make-parameter "***"))
 
@@ -42,8 +50,8 @@ opens the top-level map."
 #![enable(unwrap_newtypes)]
 #![enable(unwrap_variant_newtypes)]
 (
-    address: \"~a\",
-    password: \"~a\",
+    address: ~a,
+    password: ~a,
     theme: \"heks-rmpc\",
     cache_dir: None,
     on_song_change: [
@@ -74,8 +82,8 @@ opens the top-level map."
         vertical_align: Center,
         horizontal_align: Center,
     ),"
-          (rmpc-mpd-url)
-          (rmpc-password)))
+          (serialize-ron (rmpc-mpd-url))
+          (serialize-ron (rmpc-password))))
 
 ;; Keybindings configuration
 ;; Keybindings configuration
@@ -328,25 +336,26 @@ The chrome - previews, the highlighted row, the current row, the borders and
 the bookkeeping symbols - follows the palette, so a palette switch repaints the
 player with everything else.  The log levels keep their semantic colours: an
 error stays red whichever palette is on."
-  (let ((accent (get-color (heks-linux-palette) 'primary))
-        (accent-l (get-color (heks-linux-palette) 'primary-l))
-        (ink-l (get-color (heks-linux-palette) 'text-l))
-        (bg (get-color (heks-linux-palette) 'background)))
-    (format #f "    preview_label_style: (fg: \"~a\"),
-    preview_metadata_group_style: (fg: \"~a\", modifiers: \"Bold\"),
-    highlighted_item_style: (fg: \"~a\", modifiers: \"Bold\"),
-    current_item_style: (fg: \"~a\", bg: \"~a\", modifiers: \"Bold\"),
-    borders_style: (fg: \"~a\"),
-    highlight_border_style: (fg: \"~a\"),
+  (let* ((palette (heks-linux-palette))
+         (accent (ron-color palette 'primary))
+         (accent-l (ron-color palette 'primary-l))
+         (ink-l (ron-color palette 'text-l))
+         (bg (ron-color palette 'background)))
+    (format #f "    preview_label_style: (fg: ~a),
+    preview_metadata_group_style: (fg: ~a, modifiers: \"Bold\"),
+    highlighted_item_style: (fg: ~a, modifiers: \"Bold\"),
+    current_item_style: (fg: ~a, bg: ~a, modifiers: \"Bold\"),
+    borders_style: (fg: ~a),
+    highlight_border_style: (fg: ~a),
     symbols: (
         song: \"♪\",
         dir: \"▸\",
         playlist: \"≡\",
         marker: \"•\",
         ellipsis: \"…\",
-        song_style: (fg: \"~a\"),
-        dir_style: (fg: \"~a\"),
-        playlist_style: (fg: \"~a\"),
+        song_style: (fg: ~a),
+        dir_style: (fg: ~a),
+        playlist_style: (fg: ~a),
     ),
     level_styles: (
         info: (fg: \"blue\"),
@@ -372,21 +381,17 @@ cava: (
     bar_spacing: 1,
     orientation: Bottom,
     bar_color: Gradient({
-          0: \"~a\",
-         30: \"~a\",
-         50: \"~a\",
-        100: \"~a\",
+          0: ~a,
+         30: ~a,
+         50: ~a,
+        100: ~a,
     })
 ),
 "
-          (get-color (heks-linux-palette)
-                     'primary)
-          (get-color (heks-linux-palette)
-                     'text-l)
-          (get-color (heks-linux-palette)
-                     'primary-l)
-          (get-color (heks-linux-palette)
-                     'primary)))
+          (ron-color (heks-linux-palette) 'primary)
+          (ron-color (heks-linux-palette) 'text-l)
+          (ron-color (heks-linux-palette) 'primary-l)
+          (ron-color (heks-linux-palette) 'primary)))
 
 ;; Core widgets setup (Progress bar, Scrollbar, Tabs, Lyrics)
 (define (rmpc-theme-widgets)
@@ -397,32 +402,28 @@ coloured from the current palette."
           "    progress_bar: (
         symbols: [\"█\", \"█\", \"█\", \"░\", \"█\"],
         track_style: None,
-        elapsed_style: (fg: \"~a\"),
-        thumb_style: (fg: \"~a\"),
+        elapsed_style: (fg: ~a),
+        thumb_style: (fg: ~a),
         use_track_when_empty: true,
     ),
     scrollbar: (
         symbols: [\"│\", \"█\", \"▲\", \"▼\"],
         track_style: (),
         ends_style: (),
-        thumb_style: (fg: \"~a\"),
+        thumb_style: (fg: ~a),
     ),
     tab_bar: (
-        active_style: (fg: \"black\", bg: \"~a\", modifiers: \"Bold\"),
+        active_style: (fg: \"black\", bg: ~a, modifiers: \"Bold\"),
         inactive_style: (),
     ),
     lyrics: (
         timestamp: false
     ),
 "
-          (get-color (heks-linux-palette)
-                     'primary-l)
-          (get-color (heks-linux-palette)
-                     'primary-l)
-          (get-color (heks-linux-palette)
-                     'primary-l)
-          (get-color (heks-linux-palette)
-                     'primary)))
+          (ron-color (heks-linux-palette) 'primary-l)
+          (ron-color (heks-linux-palette) 'primary-l)
+          (ron-color (heks-linux-palette) 'primary-l)
+          (ron-color (heks-linux-palette) 'primary)))
 
 ;; Formats for the browser and song table
 (define (rmpc-theme-formats)
@@ -644,7 +645,7 @@ rendered content and to the styles of the individual elements inside it."
         \"input_mode\": Pane(Property(
             content: [
                 (kind: Transform(Replace(content: (kind: Property(Status(InputMode()))), replacements: [
-                    (match: \"Normal\", replace: (kind: Text(\" ꞷ \"), style: (fg: \"black\", bg: \"~a\"))),
+                    (match: \"Normal\", replace: (kind: Text(\" ꞷ \"), style: (fg: \"black\", bg: ~a))),
                     (match: \"Insert\", replace: (kind: Text(\" Δ \"), style: (fg: \"black\", bg: \"green\"))),
                 ])))
             ], align: Center
@@ -699,7 +700,7 @@ rendered content and to the styles of the individual elements inside it."
     },
 )
 "
-          (get-color (heks-linux-palette) 'primary-l)))
+          (ron-color (heks-linux-palette) 'primary-l)))
 
 ;; The joined final theme
 (define (rmpc-theme)

@@ -18,11 +18,13 @@
 
 (define-module (veritas unit services-spec)
   #:use-module (veritas veritas)
+  #:use-module (veritas support)
   #:use-module (heks-linux hittir)
   #:use-module (heks-linux services)
   #:use-module (ice-9 format)
   #:use-module (ice-9 rdelim)
   #:use-module (srfi srfi-1)
+  #:use-module (srfi srfi-13)
   #:export (spec))
 
 ;; A directory every detection case gets of its own.  The probe reads a
@@ -155,6 +157,10 @@ refused rather than exiting quietly."
        #:name "The session manager is asked before the init system, and root last")
      (assert-true (mentions? script "doas -n \"$verb\"")
        #:name "A machine that elevates with doas is not left without a way out")
+     (assert-true (mentions? script "niri msg action quit")
+       #:name "A session without logind still leaves through niri")
+     (assert-true (mentions? script "labwc --exit")
+       #:name "And the floating session leaves through labwc")
      (assert-true (mentions? script "exit 1")
        #:name "A verb that did not happen fails, rather than saying nothing"))))
 
@@ -185,12 +191,126 @@ one place the per-init-system answer lives."
 (define (the-power-script)
   (suite "The Program Every Menu Runs"
     (test "It Asks The Session Manager First, Then The Init System, Then Root"
-      (power-script-cases))))
+      (power-script-cases))
+    (test "A Verb The Session Manager Accepts Is The Only One Asked"
+      ;; A string assertion cannot tell this from a script that asks all four
+      ;; and takes the first that works: the break is a reboot on a machine
+      ;; whose `systemctl' half-succeeds after `loginctl' refused.
+      (let* ((machine (test-machine "power-reboot"))
+             (script (render-script! machine "heks-power" (power-script)))
+             (run (machine-run machine script '("reboot")
+                               #:stubs '(("loginctl" "exit 0")
+                                         ("systemctl" "exit 0")
+                                         ("sudo" "exit 2")
+                                         ("doas" "exit 2")))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The verb is performed")
+        (assert-equal #:expect '(("loginctl" "reboot"))
+          #:got (machine-calls machine)
+          #:name "And nothing else is asked, because the first answer worked")))
+
+    (test "A Refused Verb Falls Through In Order, And Elevates Last"
+      (let* ((machine (test-machine "power-fallthrough"))
+             (script (render-script! machine "heks-power" (power-script)))
+             (run (machine-run machine script '("suspend")
+                               #:stubs '(("loginctl" "exit 1")
+                                         ("systemctl" "exit 1")
+                                         ("sudo" "exit 0")))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The machine is suspended by the last answer")
+        (assert-equal #:expect '(("loginctl" "suspend")
+                                 ("systemctl" "suspend")
+                                 ("sudo" "-n" "suspend"))
+          #:got (machine-calls machine)
+          #:name "Session manager, init system, then elevation without a prompt")))
+
+    (test "A Verb Nothing Accepted Fails And Says So"
+      (let* ((machine (test-machine "power-refused"))
+             (script (render-script! machine "heks-power" (power-script)))
+             (run (machine-run machine script '("poweroff")
+                               #:stubs '(("loginctl" "exit 1")
+                                         ("systemctl" "exit 1")
+                                         ("sudo" "exit 1")
+                                         ("doas" "exit 1")))))
+        (assert-equal #:expect 1
+          #:got (car run)
+          #:name "A row that nothing answered is a failure, not a quiet exit")
+        (assert-true (mentions? (cdr run) "did not happen")
+          #:name "And the person who clicked it is told")))
+
+    (test "A Verb Nobody Taught It Does Nothing At All"
+      (let* ((machine (test-machine "power-unknown"))
+             (script (render-script! machine "heks-power" (power-script)))
+             (run (machine-run machine script '("sleep")
+                               #:stubs '(("loginctl" "exit 0")
+                                         ("systemctl" "exit 0")))))
+        (assert-equal #:expect 2
+          #:got (car run)
+          #:name "An unknown verb is a usage error")
+        (assert-equal #:expect '()
+          #:got (machine-calls machine)
+          #:name "And nothing is asked of the machine")))
+
+    (test "Logging Out Ends The Session It Was Started In"
+      (let* ((machine (test-machine "power-logout"))
+             (script (render-script! machine "heks-power" (power-script)))
+             (run (machine-run machine script '("logout")
+                               #:env '("XDG_SESSION_ID=7")
+                               #:stubs '(("loginctl" "exit 0")))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The session manager ends the session")
+        (assert-equal #:expect '(("loginctl" "terminate-session" "7"))
+          #:got (machine-calls machine)
+          #:name "It is the session the script was started in, by id")))))
+
+(define (session-menu-rows machine)
+  "Return the rows the session menu prints on @var{machine}, as word lists.
+
+hittir reads one row per line - a label, a tab, the command - and runs the
+command when the row is chosen, so this is the answer a person clicking gets."
+  (let ((script (render-script! machine "heks-session-menu"
+                                (hittir-session-menu-script))))
+    (map (lambda (line)
+           (map string-trim-both (string-split line #\tab)))
+         (remove string-null?
+                 (string-split (cdr (machine-run machine script '()))
+                               #\newline)))))
 
 (define (session-menu)
   (suite "The Session Menu This Tree Renders"
     (test "Every Row Is A Verb That Exists Here"
-      (session-menu-cases))))
+      (session-menu-cases))
+    (test "Every Row Runs The Program It Names"
+      ;; The break: a row whose command is a chain of its own, or a label
+      ;; printed where the command belongs.  hittir runs what the second column
+      ;; says, so the second column is what is run here - one row at a time,
+      ;; with stubs that record the argument they were handed.
+      (let* ((machine (test-machine "session-menu"))
+             (rows (session-menu-rows machine))
+             (index 0))
+        (assert-equal #:expect
+          '("Lock Screen" "Log Out" "Suspend" "Hibernate" "Restart"
+            "Shut Down")
+          #:got (map car rows)
+          #:name "The rows a session menu needs, in the order a person reads them")
+        (for-each (lambda (row)
+                    (set! index (1+ index))
+                    (let* ((label (car row))
+                           (command (string-split (cadr row) #\space))
+                           (script (render-script!
+                                    machine (format #f "row-~a" index)
+                                    (cadr row))))
+                      (machine-run machine script '()
+                                   #:stubs '(("heks-power" "exit 0")
+                                             ("hittir" "exit 0")))
+                      (assert-equal #:expect (list command)
+                        #:got (machine-calls machine)
+                        #:name (format #f "~a runs exactly ~a"
+                                       label (string-join command " ")))))
+                  rows)))))
 
 (define (written-scripts)
   (suite "The Two Programs Land Where A Session Looks"

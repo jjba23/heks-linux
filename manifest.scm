@@ -22,6 +22,7 @@
              (gnu packages)
              (gnu packages base)
              (gnu packages bash)
+             (gnu packages compression)
              (gnu packages curl)
              (gnu packages emacs)
              (gnu packages gawk)
@@ -53,6 +54,14 @@
                           ;; these two and unpacks it with tar.
                           curl
                           tar
+                          ;; The ECA *server* is a zip, which tar does not read:
+                          ;; the task unpacks it with unzip, and the release spec
+                          ;; builds one with zip to ask that it does.  A
+                          ;; container without them fails a test the code does
+                          ;; not fail, and an install that worked on this host
+                          ;; because /usr/sbin had one.
+                          unzip
+                          zip
                           ;; curl verifies the release download against this
                           ;; bundle; without it the shell has no trust store.
                           nss-certs

@@ -220,7 +220,13 @@ case \"$verb\" in
         # sessions are what is left when it does not.
         loginctl terminate-session \"${XDG_SESSION_ID:-}\" 2>/dev/null && exit 0
         loginctl terminate-user \"$USER\" 2>/dev/null && exit 0
-        echo 'heks-power: logout did not happen: loginctl refused' >&2
+        # A session with neither logind nor elogind still has its compositor's
+        # own exit verb: niri's on the tiling session, labwc's on the floating
+        # one.  Asking the compositor is what signalling a guessed process would
+        # have been, without the guess.
+        niri msg action quit 2>/dev/null && exit 0
+        labwc --exit 2>/dev/null && exit 0
+        echo 'heks-power: logout did not happen: loginctl and the compositor refused' >&2
         exit 1
         ;;
     *)

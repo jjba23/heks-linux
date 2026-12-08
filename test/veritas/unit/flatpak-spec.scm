@@ -212,8 +212,71 @@
                                  "org.libreoffice.LibreOffice")
         #:name "The default category is back afterwards"))))
 
+(define (permission-suite)
+  (suite "Application Permissions"
+    (test "The Plan Resets Before It Applies"
+      ;; The reset is what makes the render idempotent: without it a grant
+      ;; removed from the settings file stays applied forever, and
+      ;; `maak home-reconfigure' stops meaning what it says.
+      (assert-equal #:expect
+        '(("flatpak" "override" "--user" "--reset" "ai.jan.Jan")
+          ("flatpak" "override" "--user" "ai.jan.Jan"
+           "--nofilesystem=home"
+           "--filesystem=~/Documents:ro"))
+        #:got (flatpak-override-plan
+               #:grants '(("ai.jan.Jan"
+                           "--nofilesystem=home"
+                           "--filesystem=~/Documents:ro")))
+        #:name "An application's grants are one reset and one command"))
+
+    (test "An Application With No Grants Gets No Command"
+      ;; An override file written for every application is an override file
+      ;; somebody has to read back; touching nothing is the default.
+      (assert-equal #:expect '()
+        #:got (flatpak-override-plan #:grants '(("ai.jan.Jan")))
+        #:name "No grants, no reset, no command"))
+
+    (test "Every Application With Grants Is Planned, In The Order Declared"
+      (assert-equal #:expect
+        '(("flatpak" "override" "--user" "--reset" "ai.jan.Jan")
+          ("flatpak" "override" "--user" "ai.jan.Jan"
+           "--nofilesystem=home")
+          ("flatpak" "override" "--user" "--reset"
+           "com.cherry_ai.CherryStudio")
+          ("flatpak" "override" "--user"
+           "com.cherry_ai.CherryStudio"
+           "--nosocket=fallback-x11"))
+        #:got (flatpak-override-plan
+               #:grants '(("ai.jan.Jan" "--nofilesystem=home")
+                          ("org.gnome.Boxes")
+                          ("com.cherry_ai.CherryStudio"
+                           "--nosocket=fallback-x11")))
+        #:name "An application with no grants is skipped, and the rest keep their order"))
+
+    (test "The Plan Reads The Parameter A Settings File Sets"
+      (parameterize ((flatpak-grants '(("org.example.Tool" "--nofilesystem=host"))))
+        (assert-equal #:expect 2
+          #:got (length (flatpak-override-plan))
+          #:name "The parameter is read at call time"))
+      (assert-equal #:expect '()
+        #:got (flatpak-override-plan)
+        #:name "A machine that declares no grants plans no command"))
+
+    (test "A Grant That Is Not An Option Is Refused"
+      ;; A grant reaching flatpak in the position after the id would be read as
+      ;; another application id, so a typo is caught before the command line.
+      (assert-error (lambda ()
+                      (flatpak-override-plan
+                       #:grants '(("ai.jan.Jan" "org.evil.App"))))
+        #:name "A grant must name an option, not a value")
+      (assert-error (lambda ()
+                      (flatpak-override-plan
+                       #:grants '(("Not An Id" "--nofilesystem=host"))))
+        #:name "The id is a Flatpak id, not a sentence"))))
+
 (define (spec)
   (veritas-run (declaration-suite)
     (command-suite)
     (catalog-suite)
-    (override-suite)))
+    (override-suite)
+    (permission-suite)))

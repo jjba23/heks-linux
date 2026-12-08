@@ -111,12 +111,18 @@
     ("pkg-config" pkg-config pkg-config)
     ("the Ninja build backend" ninja ninja-build)
     ("the version control" git git)
+    ;; The GitHub CLI in both machines' spellings, because the tree installs it
+    ;; on both: `gh' is what a person types and what an editor's forge UI drives.
+    ("the GitHub CLI" github-cli gh)
     ("the downloaders" wget wget)
     ("the TLS and signing tools" gnupg gnupg)
     ("the HTTP client" curl curl)
     ("the document converter" pandoc pandoc)
     ("the containers" podman podman)
     ("the application sandbox" flatpak flatpak)
+    ;; The path sandbox the tree draws itself: a profile is a program and the
+    ;; paths it may write, and bubblewrap is the backend that draws it.
+    ("the path sandbox" bubblewrap bubblewrap)
     ("the JVM build tool" gradle gradle)
     ("the store and its daemon" nix nix-bin)
     ("the desktop fonts" dejavu-fonts-ttf fonts-dejavu)

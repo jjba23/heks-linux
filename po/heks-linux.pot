@@ -854,6 +854,9 @@ msgstr ""
 msgid "Install the Flatpak applications (Flathub, a few GB)"
 msgstr ""
 
+msgid "Render the path sandbox runner (a program, its grants)"
+msgstr ""
+
 msgid "Build Emacs master with PGTK (network, about an hour)"
 msgstr ""
 

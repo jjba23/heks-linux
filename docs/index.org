@@ -62,6 +62,7 @@ with ~maak deploy~.
 | [[file:surfaces.org][The surface manifest]] | Every surface, the files it writes, what reads them, and the key that reaches it — generated, never edited |
 | [[file:users.org][The accounts a machine declares]] | Rendering a home per user, and who may run it |
 | [[file:distrobox.org][Distrobox and .deb packages]] | A Debian box with this session's audio and GPU, for the programs with no package here |
+| [[file:sandbox.org][One program, in a sandbox]] | A profile is a program and the paths it may write: the runner, the backend, and what it does not isolate |
 | [[file:about-ssh.org][SSH hosts and keys]] | The hosts table, the agent, and what the installer refuses to invent |
 
 ** What it is for

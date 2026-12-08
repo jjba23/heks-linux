@@ -38,7 +38,9 @@ are grouped below.
 | ~maak install-vindauga~    | Render =~/.config/vindauga/settings.scm= (the display studio).          |
 | ~maak install-welcome~     | Render =~/.config/heill/settings.scm= (the welcome screen), then read it back with ~heill --check-config~. |
 | ~maak install-kitty~       | Render =~/.config/kitty/kitty.conf=.                                   |
-| ~maak install-eca~         | Install the ECA terminal client and the config it shares with Emacs.  |
+| ~maak install-eca~         | Install ECA's server - the program Emacs starts - and its terminal client, with the config they share.  It is one agent of =src/heks-linux/agents.scm=; ~maak install-agents~ installs every assistant the machine declares. |
+| ~maak install-agents~      | Install every assistant =src/heks-linux/agents.scm= declares, through its own installer.  A machine that declares none installs none. |
+| ~maak install-sandbox~     | Render =~/.local/bin/heks-sandbox= from the profiles the machine declares: a program and the paths it may write.  [[file:sandbox.org][One program, in a sandbox]] says what the boundary is and what it is not. |
 | ~maak install-emacs~       | Build GNU Emacs from master and install it into =/usr/local=.            |
 | ~maak rebuild-emacs~       | Fetch master again, recompile it and install it over the build there is. |
 | ~maak reinstall-emacs~     | ~make install~ the Emacs master that was already built, without compiling. |
@@ -116,6 +118,7 @@ do if it is interrupted.
 | ~maak install-zypper~  | Install the openSUSE system package set.                   |
 | ~maak update-zypper~   | Refresh zypper's repositories and upgrade.                   |
 | ~maak install-flatpak~ | Install the Flatpak application set.                       |
+| ~maak install-flatpak-overrides~ | Apply the per-application Flatpak permissions the settings declare.  What a program may reach is a machine's decision, so nothing is declared by default; [[file:installation.org][the installation page]] says what a grant may name. |
 | ~maak install-snapshots~ | Install ~heks-snapshot~ and the daily schedule for this machine's init system - the missing half on a machine whose three subvolumes were made by hand. [[file:snapshots.org][BTRFS and snapshots]] has the layout it expects. |
 | ~maak gc-snapshots~    | Delete the oldest BTRFS snapshots, keeping the newest fourteen.       |
 | ~maak install-vm-guest~ | Install the guest tools the machine's hypervisor wants, if it is a virtual machine. |
@@ -124,6 +127,7 @@ do if it is interrupted.
 | ~maak deb-build~       | Build the collection's Debian packages into ~dist/deb~ (Debian). |
 | ~maak rpm-build~       | Build the collection's RPM packages into ~dist/rpm~.        |
 | ~maak install-nix-packages~ | Install the development tooling the distribution does not carry. |
+| ~maak install-unsloth~ | Install Unsloth Desktop, the local-model window, from its own pinned and digest-checked release.  No catalog carries it, and the download is 170 MB, so it is a task and not part of a reconfigure.  The window lands in the launcher, with the icon the release carries. |
 | ~maak update-flatpak~  | Update Flatpak applications and garbage-collect.            |
 | ~maak update-guix~     | Pull the pinned channels and upgrade Guix packages.         |
 | ~maak update-nix~      | Upgrade Nix packages and garbage-collect.                   |

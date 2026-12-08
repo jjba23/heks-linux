@@ -23,6 +23,7 @@
 
 (define-module (veritas unit distrobox-spec)
   #:use-module (veritas veritas)
+  #:use-module (veritas support)
   #:use-module (heks-linux distrobox)
   #:use-module (heks-linux prelude)
   #:use-module (ice-9 ftw)
@@ -153,5 +154,93 @@
     (test "Installing Writes Both Files"
       (install-cases))))
 
+(define (render-heks-deb machine)
+  "Return the path of @file{heks-deb} rendered onto @var{machine}.
+
+The manifest's path is baked into the program, so the config directory the
+program is rendered for is the machine's: a case that left the suite's own home
+there would have the program read a file that is not its own."
+  (let ((config (format #f "~a/.config/distrobox" (machine-home machine))))
+    (ensure-directory-tree! config)
+    (call-with-output-file (format #f "~a/heks-deb.ini" config)
+                           (lambda (port) (display (distrobox-manifest) port)))
+    (parameterize ((distrobox-config-dir config))
+      (render-script! machine "heks-deb" (distrobox-script)))))
+
+(define (box-present-stub)
+  "Return a @command{distrobox} stub whose list names the box and whose enter
+records its argv."
+  "case \"$1\" in
+    list) printf '%s\\n' 'ID  NAME  STATUS' 'deb deb Up' ;;
+esac
+exit 0")
+
+(define (dispatching)
+  (suite "The Program, Executed"
+    (test "Running A Command Enters The Box It Names"
+      ;; The break: a verb that reaches distrobox without `--name`, which enters
+      ;; whichever box distrobox feels like, or one that assembles a box that is
+      ;; already there - which is a rebuild over somebody's installed programs.
+      (let* ((machine (test-machine "deb-run"))
+             (script #f))
+        (set! script (render-heks-deb machine))
+        (let ((run (machine-run machine script '("run" "apt-get" "update")
+                                #:stubs (list (list "distrobox"
+                                                    (box-present-stub))))))
+          (assert-equal #:expect 0
+            #:got (car run)
+            #:name "The command ran")
+          (assert-equal #:expect
+            '(("distrobox" "list")
+              ("distrobox" "enter" "--name" "deb" "--" "apt-get" "update"))
+            #:got (machine-calls machine)
+            #:name "The box is checked, named, and the command is one word per argument"))))
+
+    (test "A Box That Is Not There Is Assembled, From The Manifest"
+      (let* ((machine (test-machine "deb-create"))
+             (script #f))
+        (set! script (render-heks-deb machine))
+        (let ((run (machine-run machine script '("create")
+                                #:stubs '(("distrobox" "exit 0")))))
+          (assert-equal #:expect 0
+            #:got (car run)
+            #:name "The box was created")
+          (assert-equal #:expect
+            (list '("distrobox" "list")
+                  (list "distrobox" "assemble" "create" "--file"
+                        (format #f "~a/.config/distrobox/heks-deb.ini"
+                                (machine-home machine))))
+            #:got (machine-calls machine)
+            #:name "It asks for the list, then assembles from the manifest the render wrote"))))
+
+    (test "Install Without A File Is A Refusal, Not A Shell Line"
+      (let* ((machine (test-machine "deb-install"))
+             (script #f))
+        (set! script (render-heks-deb machine))
+        (let ((run (machine-run machine script '("install")
+                                #:stubs (list (list "distrobox"
+                                                    (box-present-stub))))))
+          (assert-equal #:expect 1
+            #:got (car run)
+            #:name "It fails")
+          (assert-equal #:expect '()
+            #:got (machine-calls machine)
+            #:name "And nothing is installed"))))
+
+    (test "A Verb Nobody Taught It Is A Usage Error"
+      (let* ((machine (test-machine "deb-unknown"))
+             (script #f))
+        (set! script (render-heks-deb machine))
+        (let ((run (machine-run machine script '("frobnicate")
+                                #:stubs '(("distrobox" "exit 0")))))
+          (assert-equal #:expect 2
+            #:got (car run)
+            #:name "It is a usage error")
+          (assert-true (occurs? (cdr run) "heks-deb create")
+            #:name "And the usage is what it prints")
+          (assert-equal #:expect '()
+            #:got (machine-calls machine)
+            #:name "And distrobox is not asked anything"))))))
+
 (define (spec)
-  (veritas-run distrobox-suite))
+  (veritas-run distrobox-suite (dispatching)))

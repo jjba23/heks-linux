@@ -834,6 +834,66 @@ Three footguns, all learned the hard way:
    ~maak docs~ dies with ~parser-error: Unknown command~. Write ~@@~ and the
    argument inside ~@file{~ or ~@code{~ renders as a single ~@~.
 
+** Rendering a structured config
+
+A config file with a grammar of its own - TOML, KDL, RON - is rendered by its
+serializer from ~(heks-linux prelude)~, never by ~format~ with an escaper
+written beside it. The serializer is the one place that knows what a string
+cannot carry, and a second copy of that knowledge is a copy that disagrees the
+first time a value arrives with a quote in it:
+
+#+begin_src scheme
+(serialize-toml (list (cons 'terminal (list (cons 'vt 1)))))
+(serialize-kdl (rul 'layout (dec 'gaps 10)) #:indent "  ")
+(serialize-ron (get-color palette 'primary))
+#+end_src
+
+A line-oriented config - ~key=value~, an INI section, a CSS ruleset - is the
+other case: ~mk-kv-conf-lines~, ~mk-rec-kv-conf-lines~ and ~mk-css-conf-lines~,
+with one of the ~*-conf-pair~ templates, render it.
+
+So a value that reaches a rendered config goes through the serializer for that
+format: a string spliced between two hand-written quotes is a string that can
+close them. The spec of a serializer asserts the escaping table - a quote, a
+backslash, a newline and a control character - and not only the happy shape that
+~format~ already rendered.
+
+** Scripts
+
+A large minority of the files this tree writes are shell rendered from strings -
+~heks-power~, ~heks-session~, the capture program, the installer - and a rendered
+script is a program the tree cannot type-check.  So it is tested by running it,
+and a spec that only reads its text is not that test: a substring passes on a
+script that would not run, cannot see the order two commands ran in, and cannot
+see the argument vector a program was handed.
+
+The shared machinery is ~test/veritas/support.scm~, the module
+~(veritas support)~.  ~test-machine~ makes a scratch machine - a ~bin~, a
+~HOME~, a ~TMPDIR~, a runtime directory - ~stub!~ writes a program that records
+its own argv, ~render-script!~ puts the rendered script where the machine looks
+for one, ~machine-run~ runs it with the stubs in front of it, and
+~machine-calls~ reads back what each stub was called with:
+
+#+begin_src scheme
+(let* ((machine (test-machine "power"))
+       (script (render-script! machine "heks-power" (power-script)))
+       (run (machine-run machine script '("reboot")
+                         #:stubs '(("loginctl" "exit 0")))))
+  (list (car run) (machine-calls machine)))
+;; => (0 (("loginctl" "reboot")))
+#+end_src
+
+Three rules go with it:
+
+1. *A generator ships with the spec that runs it.*  A new ~install-*-config~
+   that renders shell is not finished until something executes what it wrote.
+2. *The header names the break.*  The spec's commentary says which failure a
+   substring assertion would have passed, because that is the reason the case
+   exists.
+3. *No spec needs a compositor, D-Bus, a network or root.*  The suite runs in a
+   container that has none of them: a stub is the only tool a case can count on,
+   and the machine's own ~PATH~ is inherited behind the stubs.
+
 ** Module skeleton
 
 Every module looks the same, and it is worth keeping it that way:
