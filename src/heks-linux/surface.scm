@@ -246,6 +246,13 @@ binding is a fact about the compositor's table rather than about the file."
                  #:module 'ssh
                  #:installer 'install-ssh-config
                  #:readers '(("ssh" . "openssh")))
+        ;; The association database: what a double click and a link hand to a
+        ;; program.  Its reader is `xdg-open', which is the one command every
+        ;; launcher and every program reaches for.
+        (surface 'mime
+                 #:module 'mime
+                 #:installer 'install-mime-config
+                 #:readers '(("xdg-open" . "xdg-utils")))
         (surface 'fastfetch
                  #:module 'fastfetch
                  #:installer 'install-fastfetch-config

@@ -1,0 +1,133 @@
+#+title: The file types
+#+options: toc:nil
+
+[[file:../README.org][← Back to the README]]
+
+[[file:installation.org][Installation]] ·
+[[file:commands.org][The command deck]] ·
+[[file:index.org][The manual]]
+
+* The file types
+
+A double click, a link in a terminal, a launcher's "Open With" - all three end in
+the same question, and the answer is a file: =~/.config/mimeapps.list=. It is
+the association database every XDG program reads, and this tree renders it from
+=src/heks-linux/mime.scm= instead of leaving it to whatever an application wrote
+in it last.
+
+#+begin_src shell
+  maak install-mime        # ~/.config/mimeapps.list
+#+end_src
+
+=maak home-reconfigure= writes it with the rest of the dotfiles, so a machine
+brought back to the tree's state has its answers back too.
+
+** Why this file wins
+
+The association specification reads four places and stops at the first answer:
+=~/.config/mimeapps.list=, the desktop environment's own =mimeapps.list=, then
+=/etc/xdg/mimeapps.list=, then the =MimeType= line inside each application's
+=.desktop= file. The one this tree writes is the highest of the four, which is
+why it corrects a machine where a browser installed itself as the answer to
+everything - and why nothing has to be un-installed to do it.
+
+It is also the file =xdg-mime default= writes. A machine that prefers its own
+answer for one type keeps it with =xdg-mime=, one line at a time:
+
+#+begin_src shell
+  xdg-mime default zathura.desktop application/pdf   # one type, this machine
+  xdg-mime query default application/pdf             # what answers now
+#+end_src
+
+=maak install-mime= writes the file back the way the tree declares it, so a
+permanent change belongs in the module or in the override below.
+
+** What opens what
+
+| *Type*                                     | *Program*            | *Why* |
+|--------------------------------------------+----------------------+-------|
+| =x-scheme-handler/http=, =https=, =text/html=, =application/xhtml+xml= | =chromium.desktop= | the browser @kbd{Super+I} opens; both targets carry the package |
+| =application/pdf=                          | =chromium.desktop=   | no PDF reader is installed, and Chromium has one |
+| =inode/directory=                          | =org.gnome.Nautilus.desktop= | the file manager @kbd{Super+B} opens |
+| =application/zip=, =x-7z-compressed=, =x-tar=, =gzip= | =org.gnome.Nautilus.desktop= | it lists these itself and extracts through the tools the desktop carries |
+| =image/png=, =jpeg=, =gif=, =webp=, =svg+xml=, =tiff=, =avif=, =bmp=, =x-xcf= | =gimp.desktop= | the only program here that opens a picture |
+| =audio/*= and =video/*= (the twelve the file names) | =mpv.desktop= | it plays every format the session does |
+
+*Two rules decide the table, and both are about programs that are there.*
+
+- *A default names a program the machine installs.* An association is a promise:
+  =xdg-open= hands the file over and says nothing when the program is not
+  installed, so a default naming an absent application turns a double click into
+  a silence. Every id in the table belongs to a package on both targets' lists,
+  and the spec holds them there: a list that drops a package fails the test that
+  keeps its association.
+- *The "Open With" list is the applications' own job.* Chromium, Nautilus, GIMP
+  and mpv each declare their types in their =.desktop= files, and the desktop
+  builds the chooser from those. That is why =[Added Associations]= is empty: it
+  exists for a program that does *not* declare what it opens, and the one
+  candidate - Firefox, the second browser - is spelled differently on the two
+  targets (=firefox.desktop= on Void, =firefox-esr.desktop= on Debian), which is
+  exactly the drift one file rendered for both should not carry.
+
+=text/plain= is deliberately absent: no program here ships a desktop file that
+opens a text file. The editor is built from master into =/usr/local=, and
+=mg=, =ed= and =less= are console programs with no entry at all, so a default
+would be an invented answer - the chooser asks the first time instead.
+
+** The file
+
+#+begin_src conf
+  # ====== Heks-Linux file type associations ======
+  #
+  # auto-generated file, DO NOT EDIT!
+  # Source of truth: src/heks-linux/mime.scm
+  # Rendered by: maak install-mime
+
+  [Default Applications]
+  application/gzip=org.gnome.Nautilus.desktop;
+  application/pdf=chromium.desktop;
+  audio/mpeg=mpv.desktop;
+  image/png=gimp.desktop;
+  inode/directory=org.gnome.Nautilus.desktop;
+  text/html=chromium.desktop;
+  video/mp4=mpv.desktop;
+  x-scheme-handler/https=chromium.desktop;
+
+  [Added Associations]
+
+  [Removed Associations]
+#+end_src
+
+The entries are sorted by type, so the file is the same document whatever order
+the parameter was written in and a diff names the one association that changed.
+A value is a semicolon-separated list with a trailing semicolon, the form
+=xdg-mime= writes and GLib reads.
+
+** Changing it
+
+The three sections are parameters, each an association list of
+=(TYPE ID ...)= - so a machine changes one row without replacing the rest:
+
+#+begin_src scheme
+;; ~/.config/heks-linux/mime-settings.scm
+(mime-default-applications
+ (cons (cons "text/plain" '("emacsclient.desktop"))
+       (mime-default-applications)))
+
+(mime-added-associations
+ (list (cons "video/mp4" '("firefox.desktop"))))
+#+end_src
+
+Then =maak install-mime=, and =xdg-mime query default TEXT/PLAIN= says whether
+it took. The override is read before the render, like every other surface's, and
+=maak audit= shows the difference between the file on disk and the one the
+module would write.
+
+** When a file opens nothing
+
+| *Symptom* | *What it is* | *Fix* |
+|-----------------------------------+-------------------------------------+--------------------------------------|
+| a double click does nothing, no error | the program the entry names is not installed | =xdg-mime query default TYPE=, then install the program or change the row |
+| the old program keeps opening | a =mimeapps.list= further up, or an application's own default | =xdg-mime query default TYPE= names the winner; the override above replaces it |
+| a type has no entry at all | nothing here declares it | =grep -i MimeType /usr/share/applications/*.desktop= lists what could answer, then add the row |
+| a newly installed application is not in "Open With" | its desktop file landed after the cache was built | =update-desktop-database ~/.local/share/applications= |

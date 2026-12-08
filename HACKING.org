@@ -160,6 +160,8 @@ package list.
 ** Where do I add… ?
 
 - *A new configuration surface* → a new module, see [[*Adding a new module][Adding a new module]].
+- *A file type's default program* → ~mime-default-applications~ in
+  ~src/heks-linux/mime.scm~, then ~maak install-mime~.
 - *A new keybinding* → the one table in ~src/heks-linux/keybindings.scm~: a
   ~(binding id …)~ naming the group it is printed under, the sentence both the
   manual and the compositor's hotkey overlay show, the chord each layout gives it

@@ -32,6 +32,7 @@
 | ~btop.scm~                   | btop resource monitor.                                     | ~maak install-btop~          |
 | ~fastfetch.scm~              | fastfetch system summary.                                  | ~maak install-fastfetch~     |
 | ~git.scm~                    | Git config and per-directory identities.                   | ~maak install-git~           |
+| ~mime.scm~                   | =~/.config/mimeapps.list=: which program opens a page, a file, a picture and a video. | ~maak install-mime~ |
 | ~rmpc.scm~                   | RMPC music player, MPD, Cava, and palette.                 | ~maak install-rmpc~          |
 | ~containers.scm~             | Podman registries and policy.                              | ~maak install-containers-config~ |
 | ~bridges.scm~                | Emacs and Bash bridge files.                               | ~maak install-emacs-bridge~, ~maak install-bash-bridge~ |

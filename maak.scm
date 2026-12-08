@@ -36,7 +36,7 @@
                    install-hittir install-home-config install-welcome
                    install-icon-files install-image-tools install-kitty
                    install-kotlin-lsp install-kveld install-labwc install-lambdock
-                   install-locale install-loka install-niri
+                   install-locale install-loka install-mime install-niri
                    install-nix-packages
                    install-polkit
                    install-rmpc install-shell-emacs install-skyla install-ssh
@@ -230,6 +230,12 @@
     ;; it is here because every menu that ends a session runs it.
     (services power)
     (ssh ssh)
+    ;; The association database: which program a page, a file, a picture and a
+    ;; video are handed to.  It is not a palette surface - a colour has no
+    ;; business in a MIME type - and it is rendered with the rest of the dotfiles
+    ;; because a reconfigure is what puts a machine back in the state the tree
+    ;; describes.
+    (mime mime)
     (fastfetch fastfetch)
     (fontconfig fontconfig)
     (containers containers-registries)
@@ -809,6 +815,14 @@ by =maak home-reconfigure= with the rest of the dotfiles."
   "Install Btop config files."
   (mkdir-p (~ "~a/.config/btop" home))
   (run-heks-install-config-script 'btop))
+
+(define (install-mime)
+  "Write the file type associations, `~/.config/mimeapps.list`.
+
+The file is what `xdg-open' and every launcher read before the applications'
+own MimeType lines, so this is where a double click on a page, a file, a picture
+or a video is answered."
+  (run-heks-install-config-script 'mime))
 
 (define (install-git)
   "Install Git config files."

@@ -332,8 +332,11 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
 - The browser the keys open is [[https://www.chromium.org/][Chromium]] from the
   distribution's own repository - the one both targets carry - and =Super+i=,
   the dock and =x-scheme-handler/http= all reach the same binary.
-  [[https://www.mozilla.org/firefox/][Firefox]] is one line away for a machine
-  that wants the second one.
+  [[https://www.mozilla.org/firefox/][Firefox]] is one line away, and the
+  =mimeapps.list= this tree renders hands the web to Chromium by default.
+- A page, a PDF, a directory, an archive, a picture, a sound and a video each
+  have a handler from the programs this desktop installs: see
+  [[file:docs/mime-types.org][the file types]].
 
 *** The launcher, the notifications and the dock
 
@@ -550,6 +553,7 @@ reading order for the three kinds of reader.
 | [[file:docs/users.org][Other users]] | Declaring the machine's accounts and rendering each home |
 | [[file:docs/kitty.org][Kitty]] | The Emacs terminal, its keys and its modal command layer |
 | [[file:docs/eca.org][Chatting with the agents]] | The chat Emacs runs, the two terminal clients and the two desktop windows onto the same accounts |
+| [[file:docs/mime-types.org][The file types]] | ~mimeapps.list~: which program opens a page, a file, a picture and a video |
 | [[file:docs/desktop.org][The desktop, piece by piece]] | Switching palettes at runtime and the wallpaper engine |
 | [[file:docs/welcome.org][The welcome screen]] | The card a session opens with: its rows, its material and how to end it |
 | [[file:docs/bar.org][The bar]] | The menu bar's shape, its material and the shelf behind the chevron |
