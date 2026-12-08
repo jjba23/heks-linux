@@ -24,6 +24,12 @@
 ;;
 ;; @code{maak install-unsloth} installs it.  A home reconfigure leaves it alone,
 ;; because installing it downloads 170 MB.
+;;
+;; It also writes the desktop entry, because the launcher reads applications
+;; from the XDG menu and not from the PATH: a window that is only a file in
+;; @file{~/.local/bin} is one a person has to already know the name of.  The
+;; icon is copied out of the AppImage's own tree, so the entry wears the mark
+;; the project drew rather than a name no theme has.
 
 ;;; Code:
 
@@ -45,6 +51,12 @@
             unsloth-desktop-binary
             unsloth-desktop-release
             unsloth-desktop-current?
+            unsloth-desktop-entry
+            unsloth-desktop-entry-dir
+            unsloth-desktop-entry-filename
+            unsloth-desktop-icon
+            unsloth-desktop-icon-dir
+            unsloth-desktop-icon-path
             install-unsloth-desktop))
 
 (define s
@@ -142,17 +154,119 @@ itself is not an option - see the commentary above."
       (lambda (port)
         (display (unsloth-desktop-version) port)))))
 
+;; --- The entry the launcher reads ----------------------------------------
+
+(define (unsloth-data-dir)
+  "Return the XDG data directory the entry and the icon are placed under.
+
+Asked of the environment rather than assumed: a session that moved
+@env{XDG_DATA_HOME} reads @file{~/.local/share} only when nothing else is set,
+and an entry written to the directory nobody scans is an icon that never
+appears."
+  (or (getenv "XDG_DATA_HOME")
+      (format #f "~a/.local/share" (unsloth-home))))
+
+(define unsloth-desktop-entry-filename
+  (make-parameter "unsloth-desktop.desktop"))
+
+(define unsloth-desktop-entry-dir
+  (make-parameter (format #f "~a/applications" (unsloth-data-dir))))
+
+;; The icon's name in the theme, which is the name the AppImage gives the file
+;; inside its own tree.
+(define unsloth-desktop-icon
+  (make-parameter "unsloth-studio"))
+
+(define unsloth-desktop-icon-dir
+  (make-parameter
+   (format #f "~a/icons/hicolor/512x512/apps" (unsloth-data-dir))))
+
+(define (unsloth-desktop-icon-path)
+  "Return the path the icon is copied to, in the theme the session reads."
+  (format #f "~a/~a.png" (unsloth-desktop-icon-dir) (unsloth-desktop-icon)))
+
+(define (unsloth-icon-in-release)
+  "Return the path of the icon inside the AppImage's own tree."
+  (format #f "usr/share/icons/hicolor/512x512/apps/~a.png"
+          (unsloth-desktop-icon)))
+
+(define* (unsloth-desktop-entry #:key (icon (unsloth-desktop-icon)))
+  "Return the desktop entry that puts the window in the launcher.
+
+@var{icon} is a name in the icon theme: the installer passes the theme's generic
+program mark when the release would not unpack its own, so the entry always
+names something the session can draw."
+  (string-append
+   "[Desktop Entry]\n"
+   "Type=Application\n"
+   "Name=Unsloth Desktop\n"
+   "Comment=Run and tune local models on this machine\n"
+   (format #f "Exec=~a\n" (unsloth-desktop-filename))
+   (format #f "Icon=~a\n" icon)
+   "Terminal=false\n"
+   ;; One main category, because a second is a menu entry drawn twice.
+   "Categories=Development;\n"))
+
+(define (install-unsloth-icon)
+  "Copy the icon out of the AppImage, once.
+
+The AppImage is a squashfs and its runtime unpacks one path out of it with
+@code{--appimage-extract}, which needs no mount.  The answer is whether the icon
+is in the theme afterwards: a machine that refuses to unpack one gets the
+theme's generic program mark, not a failed install of a working program."
+  (let ((target (unsloth-desktop-icon-path)))
+    (if (file-exists? target)
+      #t
+      (let ((work (format #f "~a/heks-unsloth-icon-~a"
+                          (or (getenv "TMPDIR") "/tmp") (getpid))))
+        (catch #t
+               (lambda ()
+                 (ensure-directory-tree! work)
+                 (let ((previous (getcwd)))
+                   (dynamic-wind
+                     (lambda () (chdir work))
+                     (lambda ()
+                       (unless (zero? (system* (unsloth-desktop-binary)
+                                               "--appimage-extract"
+                                               (unsloth-icon-in-release)))
+                         (error
+                          "install-unsloth: the release would not unpack its icon")))
+                     (lambda () (chdir previous))))
+                 (ensure-directory-tree! (unsloth-desktop-icon-dir))
+                 (copy-file (format #f "~a/squashfs-root/~a"
+                                    work (unsloth-icon-in-release))
+                            target))
+               (lambda (key . args)
+                 (log-info s
+                           "No icon unpacked from the release (~a): the entry names the theme's"
+                           key)))
+        (when (file-exists? work)
+          (remove-directory-tree! work))
+        (file-exists? target)))))
+
 (define (install-unsloth-desktop)
   "Install Unsloth Desktop at the pinned release, unless it is already there.
 
 Local overrides are read from
 @code{$XDG_CONFIG_HOME/heks-linux/unsloth-settings.scm} first, which is where a
-machine pins a different release or places the artefact elsewhere."
+machine pins a different release or places the artefact elsewhere.
+
+What lands is the program, its stamp, the icon and the entry that puts the
+window in the launcher; the last two are written every time, because a person
+who deleted the entry wants it back without a second 170 MB download."
   (load-local-overrides '(heks-linux unsloth)
                         'unsloth-settings)
   (log-info s "Installing Unsloth Desktop")
-  (let ((path (install-vendor-release (unsloth-desktop-release))))
+  (let* ((path (install-vendor-release (unsloth-desktop-release)))
+         (icon? (install-unsloth-icon)))
     (write-unsloth-desktop-stamp)
+    (install-config-file! #:name (unsloth-desktop-entry-filename)
+                          #:dir (unsloth-desktop-entry-dir)
+                          #:contents
+                          (unsloth-desktop-entry
+                           #:icon (if icon?
+                                    (unsloth-desktop-icon)
+                                    "application-x-executable-symbolic")))
     (log-success s "Unsloth Desktop is installed at ~a" path)
     path))
 

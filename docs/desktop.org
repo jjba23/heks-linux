@@ -42,7 +42,7 @@
 | ~packages/flatpak.scm~       | Flatpak catalog, remotes, per-machine extras and permissions. | ~maak install-flatpak~, ~maak install-flatpak-overrides~ |
 | ~sandbox.scm~                | Sandbox profiles: a program and the paths it may write, run through bubblewrap. | ~maak install-sandbox~ |
 | ~packages/nix.scm~           | Nix packages the distribution does not carry (tooling).     | ~maak install-nix-packages~  |
-| ~unsloth.scm~                | Unsloth Desktop, the local-model window: a vendor AppImage pinned and digest-checked, because no catalog carries it. | ~maak install-unsloth~ |
+| ~unsloth.scm~                | Unsloth Desktop, the local-model window: a vendor AppImage pinned and digest-checked, because no catalog carries it, with the launcher entry and icon written beside it. | ~maak install-unsloth~ |
 | ~packaging/~                 | The shell, the dock and the command line tools as native packages, with the Guile libraries they need. | ~maak install-collection~    |
 
 If you only want a couple of config files, read the modules in
