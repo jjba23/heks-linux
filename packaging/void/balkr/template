@@ -11,12 +11,12 @@
 # for Wi-Fi, bluetoothctl (BlueZ), wpctl or pactl for audio, and
 # systemd-inhibit, which elogind's elogind-inhibit replaces on Void.
 #
-# Copied from balkr's own tree at v1.1.0 by this repository,
+# Copied from balkr's own tree at v1.1.1 by this repository,
 # so a build of the image and a build of its .deb read one checkout
 # instead of whatever upstream is at today.  The checksum is the one
-# `sha256sum` gives for the GitHub archive of v1.1.0.
+# `sha256sum` gives for the GitHub archive of v1.1.1.
 pkgname=balkr
-version=1.1.0
+version=1.1.1
 revision=1
 build_style=cargo
 hostmakedepends="pkg-config"
@@ -32,7 +32,11 @@ license="MIT"
 homepage="https://github.com/jjba23/balkr"
 changelog="https://raw.githubusercontent.com/jjba23/balkr/trunk/NEWS.org"
 distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
-checksum=d2111af0b4fdaf56d88f212bf93aaa866196dcfa349e2e8fad3850b552c5cce9
+# Measured here, from the archive this URL actually serves, and not copied from
+# balkr's own template: that one carries the checksum of the tree *before* the
+# template naming it was committed, which is the self-reference its own comment
+# warns about.  The value below is two downloads of the tag, agreeing.
+checksum=01550ad0b51489e48b39789ba498d46da8b500ace1a02fddf6176c35ce4c6e0c
 
 do_install() {
 	# scripts/install.sh stages the binary, the (balkr config) settings
