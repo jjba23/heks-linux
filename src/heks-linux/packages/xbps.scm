@@ -78,6 +78,13 @@
                     ;; an agent every elevation a desktop program requests is
                     ;; refused with nothing on screen to answer.
                     polkit-gnome
+                    ;; The bar's power-profile reading is `powerprofilesctl',
+                    ;; and the module goes quiet when nothing provides it - so a
+                    ;; machine without this renders a tile that can never appear,
+                    ;; which is indistinguishable from a bar that lost the
+                    ;; reading.  The daemon backs the toggle as well as the
+                    ;; reading: `powerprofilesctl cycle' is what the click runs.
+                    power-profiles-daemon
                     rtkit
                     NetworkManager
                     pipewire

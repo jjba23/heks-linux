@@ -1165,6 +1165,11 @@ trap 'die \"line $LINENO: $BASH_COMMAND\"' ERR
             ;; is reported absent.  The service checks dbus before it execs and
             ;; runsv restarts it until dbus answers, so the link is all it wants.
             "bluetoothd"
+            ;; Power profiles.  The bar's power-profile module runs
+            ;; `powerprofilesctl', which is this daemon's client; with the
+            ;; package and no service the module returns nothing and hides
+            ;; itself, so the desktop shows no power tile and nothing says why.
+            "power-profiles-daemon"
             "heks-snapshot" "plymouth-quit" "greetd")
           logging-services))
 

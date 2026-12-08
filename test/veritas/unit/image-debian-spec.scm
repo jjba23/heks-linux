@@ -149,6 +149,8 @@
       (let ((hook (described "config/hooks/normal/0100-heks-services.hook.chroot")))
         (assert-true (contains? hook "bluetooth.service")
           #:name "The hook enables the Bluetooth daemon")
+        (assert-true (contains? hook "power-profiles-daemon.service")
+          #:name "And the power-profiles daemon the bar's power tile reads")
         (assert-true (contains? hook "systemctl enable")
           #:name "Through systemd's own enable, so aliases and wants are its business")
         (assert-true (contains? hook "is-enabled")

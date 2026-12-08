@@ -611,7 +611,11 @@ exec /usr/local/lib/heks-linux/~a \"$@\"
 ;; absent.  Enabling it is one line and the failure is silent, which is the whole
 ;; reason it is written down here rather than assumed.
 (define debian-enabled-services
-  '("bluetooth.service"))
+  '("bluetooth.service"
+    ;; The bar's power-profile reading is `powerprofilesctl', which is the
+    ;; daemon's client: a medium with the package and no enabled unit renders a
+    ;; power tile that can never appear, and nothing on screen says why.
+    "power-profiles-daemon.service"))
 
 (define (debian-services-hook)
   "Return the live-build hook that enables @code{debian-enabled-services}.

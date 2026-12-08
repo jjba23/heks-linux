@@ -222,12 +222,14 @@ that surprises people:
   list all the same, greyed out by the prompt until a machine builds it.
 - A second live-build hook enables the daemons a package ships but does not
   start: ~0100-heks-services.hook.chroot~ runs ~systemctl enable~ on each name
-  in ~debian-enabled-services~ and asks ~is-enabled~ whether it took.  Bluetooth
-  is the reason it exists - ~bluez~ installs ~bluetooth.service~ and a medium
-  where nothing enabled it has the package, the hardware and no ~org.bluez~
-  behind the name, so ~bluetoothctl~ waits for a daemon that is not coming
-  instead of failing, and a bar that shells out to it reads as a machine with no
-  Bluetooth.  A name in that list with no unit on the medium stops the build.
+  in ~debian-enabled-services~ and asks ~is-enabled~ whether it took.  The two
+  names it carries are the two readings that vanish rather than fail: ~bluez~
+  installs ~bluetooth.service~ and a medium where nothing enabled it has the
+  package, the hardware and no ~org.bluez~ behind the name, so ~bluetoothctl~
+  waits for a daemon that is not coming; ~power-profiles-daemon~ is the same
+  shape, and the bar's power tile reads it through ~powerprofilesctl~, so an
+  unstarted daemon there is a tile that never appears.  A name in that list with
+  no unit on the medium stops the build.
 - GNU Emacs from master, built in the chroot by a live-build hook that runs the
   same script the Void medium runs - so neither medium carries the release Debian
   packaged, and a machine installed from this one has native compilation,

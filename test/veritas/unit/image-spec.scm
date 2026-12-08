@@ -2565,6 +2565,25 @@ case is the link, and the package that makes the link necessary."
         (assert-true (not (eq? #f (member "bluetoothd" (image-live-services))))
           #:name "The medium starts it as well")))
 
+(define (power-profile-cases)
+  "Return the cases for the power-profile daemon.
+
+The bar's power-profile module runs @command{powerprofilesctl} and hides itself
+when that prints nothing, so a machine with the module and no daemon is a
+desktop with no power tile and no way to tell a missing tile from a broken
+reading.  @code{power-profiles-daemon} is on the session list on all three
+targets for that reason; these are the cases that keep it running and not merely
+installed."
+  (list (assert-true (not (eq? #f (member "power-profiles-daemon"
+                                          (image-packages))))
+          #:name "The package the reading's client comes from is in the image")
+        (assert-true (not (eq? #f (member "power-profiles-daemon"
+                                          image-services)))
+          #:name "And the installed system is told to start the daemon")
+        (assert-true (contains? (image-config-script)
+                                "ln -sfn /etc/sv/power-profiles-daemon /etc/runit/runsvdir/default/")
+          #:name "Enabled the way Void enables a service")))
+
 (define image-suite
   (suite "Void Image Suite"
     (test "The Package List Is A Session" (package-cases))
@@ -2603,6 +2622,7 @@ case is the link, and the package that makes the link necessary."
     (test "The Machine Is Not A Soft Target" (hardening-cases))
     (test "What It Was Not Asked For Does Not Get In" (firewall-cases))
     (test "Bluetooth Is A Daemon, Not Only A Package" (bluetooth-cases))
+    (test "The Power Tile Has A Daemon Behind It" (power-profile-cases))
     (test "The Boot Menu Is The Palette, On Both Systems" (boot-menu-cases))
     (test "The Artefacts Are Named After The Tag" (version-cases))
     (test "It Builds The Collection's Void Packages" (packaging-cases))

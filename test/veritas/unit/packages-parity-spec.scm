@@ -53,6 +53,11 @@
     ("the dialog polkit asks through" polkit-gnome mate-polkit)
     ("the realtime kit" rtkit rtkit)
     ("the network manager" NetworkManager network-manager)
+    ;; The bar's power-profile reading and the toggle behind its click are one
+    ;; program, and all three trees spell it the same way: without it the module
+    ;; goes quiet, which reads as a bar that lost a reading rather than a machine
+    ;; that was never given one.
+    ("the power profiles" power-profiles-daemon power-profiles-daemon)
     ("the sound server" pipewire pipewire)
     ("the sound session manager" wireplumber wireplumber)
     ("the portal broker" xdg-desktop-portal xdg-desktop-portal)

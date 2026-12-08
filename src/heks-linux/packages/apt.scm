@@ -87,6 +87,13 @@
                     ;; removed - so the agent is mate-polkit's, and session
                     ;; startup resolves it at the path its package installs.
                     mate-polkit
+                    ;; The bar's power-profile reading is `powerprofilesctl',
+                    ;; and the module goes quiet when nothing provides it - so a
+                    ;; machine without this renders a tile that can never appear,
+                    ;; which is indistinguishable from a bar that lost the
+                    ;; reading.  Debian carries the daemon under the same name
+                    ;; Void and openSUSE do.
+                    power-profiles-daemon
                     rtkit
                     network-manager
                     pipewire

@@ -451,12 +451,14 @@ Nine services, and each one is something a session assumes:
 | =rtkit=           | audio threads that need realtime priority                             |
 | =NetworkManager=  | the network, and with it every store the desktop installs from        |
 | =bluetoothd=      | Bluetooth itself: the bar's reading, and every device the machine pairs.  =bluez= is a package and a package is not a daemon, and with no daemon =bluetoothctl= blocks instead of failing |
+| =power-profiles-daemon= | the bar's power tile: its reading is =powerprofilesctl=, which is this daemon's client, and a module that reads nothing hides itself |
 | =chronyd=         | the clock, and with a wrong clock every TLS connection                |
 | =socklog-unix=, =nanoklogd= | the log every service writes to: without it a failing service's output goes nowhere |
 | =greetd=          | the login prompt                                                     |
 
 #+begin_src shell
-  for service in dbus elogind polkitd rtkit NetworkManager bluetoothd chronyd \
+  for service in dbus elogind polkitd rtkit NetworkManager bluetoothd \
+                   power-profiles-daemon chronyd \
                    socklog-unix nanoklogd greetd; do
       sudo ln -sfn "/etc/sv/$service" "/etc/runit/runsvdir/default/$service"
   done
@@ -474,9 +476,10 @@ greeter's box:
 #+end_src
 
 Check: ~sudo sv status dbus elogind polkitd rtkit NetworkManager bluetoothd
-chronyd socklog-unix nanoklogd greetd~ says ~run~ for all ten.  The gettys on the
-other consoles stay, and that is deliberate: @kbd{Ctrl+Alt+F4} is a shell when
-the session will not start.
+power-profiles-daemon chronyd socklog-unix nanoklogd greetd~ says ~run~ for all
+eleven.  The gettys on the other
+consoles stay, and that is deliberate: @kbd{Ctrl+Alt+F4} is a shell when the
+session will not start.
 
 * 11. The machine's identity, and its hardening
 

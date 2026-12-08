@@ -442,13 +442,16 @@ Bluetooth is the other daemon a package does not necessarily start for you.
 is not a thing to assume: a machine with the package and no enabled unit has
 =org.bluez= on the bus as =(activatable)= and nothing behind it, and every
 =bluetoothctl= invocation then waits for a daemon that is not coming - which
-reads as a broken bar rather than a stopped service.  The command is a no-op on
-a machine that already had it enabled:
+reads as a broken bar rather than a stopped service.  The power tile is the same
+shape: =power-profiles-daemon= carries the daemon, and =powerprofilesctl= - the
+bar's power reading - is its client.  Both commands are no-ops on a machine that
+already had them enabled:
 
 #+begin_src shell
-  sudo systemctl enable --now bluetooth.service
-  systemctl is-enabled bluetooth.service      # enabled
+  sudo systemctl enable --now bluetooth.service power-profiles-daemon.service
+  systemctl is-enabled bluetooth.service power-profiles-daemon.service
   bluetoothctl show | head -3                 # the adapter, and its address
+  powerprofilesctl get                        # balanced / performance / power-saver
 #+end_src
 
 * 12. The four things that make a session a desktop

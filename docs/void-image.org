@@ -419,7 +419,8 @@ and a =trap= that names the line and the command that stopped it:
 2. *the login* - the greeter's =config.toml= where greetd reads it, and the
    prompt's own settings where tuigreet reads them.
 3. *the services* - =dbus=, =elogind=, =polkitd=, =rtkit=,
-   =NetworkManager=, =bluetoothd=, =chronyd=, =nftables=, =heks-snapshot=,
+   =NetworkManager=, =bluetoothd=, =power-profiles-daemon=, =chronyd=,
+   =nftables=, =heks-snapshot=,
    =plymouth-quit=, =greetd=,
    =socklog-unix= and =nanoklogd=,
    each enabled by
@@ -429,7 +430,10 @@ and a =trap= that names the line and the command that stopped it:
    =bluez= is a package and a package is not a daemon: with the package and no
    link there is no =org.bluez= on the bus, and =bluetoothctl show= waits for it
    instead of failing - which is not a stopped service a person sees, it is a bar
-   whose Bluetooth tile is wrong and a command that has to be killed.  =chronyd=
+   whose Bluetooth tile is wrong and a command that has to be killed.
+   =power-profiles-daemon= is there for the same shape of reason: the bar's power
+   tile reads =powerprofilesctl=, which is that daemon's client, and a reading
+   that comes back empty hides its module instead of reporting a fault.  =chronyd=
    is there because the
    clock is not a thing a machine can be wrong about quietly: a certificate is
    valid over a window, so a first boot in 1970 fails the store's first fetch
