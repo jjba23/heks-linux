@@ -227,6 +227,10 @@
                     fd-find
                     fzf
                     gifsicle
+                    ;; The GitHub CLI, the spelling Debian uses where Void says
+                    ;; `github-cli'; its desktop window is a Flatpak, because no
+                    ;; distribution packages one.
+                    gh
                     htop
                     jq
                     less
@@ -264,10 +268,6 @@
                     curl
                     flatpak
                     gcc
-                    ;; The GitHub CLI, Debian's spelling; Void calls the package
-                    ;; `github-cli'.  Its desktop window has no package on
-                    ;; either, so it is a Flatpak.
-                    gh
                     git
                     gnupg
                     gradle

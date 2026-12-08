@@ -285,6 +285,11 @@
                     fd
                     fzf
                     gifsicle
+                    ;; `gh' on the PATH, the CLI a person drives GitHub with; its
+                    ;; desktop window is a Flatpak, because no distribution
+                    ;; packages one.  Void spells the package `github-cli' where
+                    ;; Debian says `gh'.
+                    github-cli
                     ;; htop is the monitor a console gets without a desktop:
                     ;; btop is the session's, and an install in progress or a
                     ;; recovery shell has neither btop's colours nor its config.
@@ -338,10 +343,6 @@
                     flatpak
                     gcc
                     git
-                    ;; The GitHub CLI, `gh' on the PATH: Void spells the package
-                    ;; `github-cli' where Debian says `gh'.  Its desktop window
-                    ;; has no package on either, so it is a Flatpak.
-                    github-cli
                     ;; gpg verifies the Guix installer's download and decrypts
                     ;; the ECA key; wget is what that installer downloads with.
                     gnupg

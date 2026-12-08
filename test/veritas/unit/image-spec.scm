@@ -247,6 +247,12 @@ phase, with nobody watching."
           #:name "The prompt is the terminal greeter, which needs no GPU")
         (assert-true (packaged? "guile")
           #:name "The language the desktop is written in is on the image")
+        ;; The medium takes the session, desktop, cli and font sets and not the
+        ;; dev one, so a tool a person is told is on the PATH has to live in a
+        ;; set the medium carries: `github-cli' fell through exactly there, and
+        ;; a fresh install had no `gh' until a task was run by hand.
+        (assert-true (packaged? "github-cli")
+          #:name "The GitHub CLI is on the medium, not only in the dev set")
         (assert-true (packaged? "nix")
           #:name "The shell comes from Nix, so the store is on the image")
         (assert-true (packaged? "git")
