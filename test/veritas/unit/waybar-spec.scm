@@ -181,11 +181,11 @@ test about one ink rather than about which palette happens to be in use."
                                  "sleep")))
         #:name
         "The second Rofi should wait for the menu to close")
-      (assert-equal #:expect "systemctl poweroff"
+      (assert-equal #:expect "heks-power poweroff"
         #:got
         (caddr (row-labelled "Shut Down"))
         #:name
-        "The session rows are the power menu's own, not a second copy")
+        "The session rows are the power menu's own, and they name heks-power")
       (assert-true (not (eq? #f (row-labelled "Lock")))
         #:name "Locking the session should be one row away")
       (assert-true (not (eq? #f (row-labelled "Log Out")))

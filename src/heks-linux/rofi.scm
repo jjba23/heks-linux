@@ -8,6 +8,7 @@
   #:use-module (heks-linux bridges)
   #:use-module (heks-linux palette)
   #:use-module (heks-linux prelude)
+  #:use-module (heks-linux session)
   #:use-module (heks-linux user-settings)
   #:use-module (ice-9 string-fun)
   #:use-module (scriba scriba)
@@ -395,21 +396,30 @@ theme.  The result is rendered with @code{mk-css-conf-lines}."
 ;; ===========================================
 
 (define (rofi-power-menu-entries)
-  "Ordered list of Rofi power-menu entries, each as @code{(label icon command)}."
+  "Ordered list of Rofi power-menu entries, each as @code{(label icon command)}.
+
+Every row that ends the session runs @command{heks-power}, which is the one place
+the per-init-system answer lives: on Void there is no @command{systemctl}, so a
+menu that named it directly was a Suspend row that failed silently on the
+distribution this tree is validated against.  The lock row runs the session's
+own lock command for the same reason - the desktop's lock screen is
+@command{loka}, and @command{swaylock} is only the fallback for a machine
+without it.
+
+The entries are also what the bar's system menu lists under its ways out, so
+this is the only copy of them."
   (list (list "Lock" "system-lock-screen"
-              "swaylock -f")
-        ;; A session id that is not there would turn log out into a no-op, so
-        ;; the user's own sessions are the fallback.
+              (session-lock-command))
         (list "Log Out" "system-log-out"
-              "if [ -n \"${XDG_SESSION_ID:-}\" ]; then loginctl terminate-session \"$XDG_SESSION_ID\"; else loginctl terminate-user \"$USER\"; fi")
+              "heks-power logout")
         (list "Suspend" "system-suspend"
-              "systemctl suspend")
+              "heks-power suspend")
         (list "Hibernate" "system-hibernate"
-              "systemctl hibernate")
+              "heks-power hibernate")
         (list "Reboot" "system-reboot"
-              "systemctl reboot")
+              "heks-power reboot")
         (list "Shut Down" "system-shutdown"
-              "systemctl poweroff")))
+              "heks-power poweroff")))
 
 (define* (make-rofi-power-menu-script)
   "Generate the Bash script implementing the Rofi @code{power} script mode.
