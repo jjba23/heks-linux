@@ -117,6 +117,9 @@
     ("the document converter" pandoc pandoc)
     ("the containers" podman podman)
     ("the application sandbox" flatpak flatpak)
+    ;; The path sandbox the tree draws itself: a profile is a program and the
+    ;; paths it may write, and bubblewrap is the backend that draws it.
+    ("the path sandbox" bubblewrap bubblewrap)
     ("the JVM build tool" gradle gradle)
     ("the store and its daemon" nix nix-bin)
     ("the desktop fonts" dejavu-fonts-ttf fonts-dejavu)

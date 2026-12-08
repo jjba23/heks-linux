@@ -32,6 +32,7 @@
                    install-flatpak-overrides install-fontconfig
                    install-font-files install-gagn
                    install-git install-gna install-gtk install-heks-tools
+                   install-sandbox
                    install-hittir install-home-config install-welcome
                    install-icon-files install-image-tools install-kitty
                    install-kotlin-lsp install-kveld install-labwc install-lambdock
@@ -219,6 +220,7 @@
 ;;; instead: their files embed palette colours, so a switch has to write them.
 (define home-surfaces
   '((agents heks-agent)
+    (sandbox sandbox)
     (capture capture)
     (eca eca)
     (git git)
@@ -763,6 +765,19 @@ and this task is the one that downloads."
   (run-heks-install-config-script 'eca
                                   #:config-suffix? #f
                                   #:verbose? #t))
+
+(define (install-sandbox)
+  "Render the sandbox runner from the profiles this machine declares.
+
+The runner is a program and not a configuration file: =heks-sandbox PROFILE=
+starts a program with the grants its profile names, and =heks-sandbox --list=
+prints the profiles.  A machine that declares none gets a runner that lists
+none and starts nothing - nothing is sandboxed behind a person's back - and the
+profiles come from =$XDG_CONFIG_HOME/heks-linux/sandbox-settings.scm=."
+  (time-machine-manifest-shell
+   (list "guile" "-L" "./src" "-c"
+         "'((@(heks-linux sandbox) install-sandbox))'")
+   #:verbose? #t))
 
 (define (install-agents)
   "Install every assistant the machine declares, through its own installer.

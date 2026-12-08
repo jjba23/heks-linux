@@ -1019,6 +1019,9 @@ msgstr "Установить помощника ECA, которого запус
 msgid "Install the Flatpak applications (Flathub, a few GB)"
 msgstr "Установить приложения Flatpak (Flathub, несколько ГБ)"
 
+msgid "Render the path sandbox runner (a program, its grants)"
+msgstr "Создать раннер песочницы путей (программа и её разрешения)"
+
 msgid "Build Emacs master with PGTK (network, about an hour)"
 msgstr "Собрать Emacs из master с PGTK (сеть, около часа)"
 

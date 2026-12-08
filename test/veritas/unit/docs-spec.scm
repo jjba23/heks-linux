@@ -53,7 +53,12 @@
     ;; The page that maps the two targets' snapshots: one program, one layout,
     ;; and two schedules - the runit loop and the systemd timer - which is the
     ;; question that page exists to answer.
-    "docs/snapshots.org"))
+    "docs/snapshots.org"
+    ;; The sandbox page compares its three backends, and two of them are another
+    ;; target's: `systemd-run' hardens what systemd runs, which is Debian and
+    ;; openSUSE, and it is named there to say why it lost rather than to instruct
+    ;; a Void machine to run it.
+    "docs/sandbox.org"))
 
 ;; What the page that installs Heks on Void may not tell a reader to run: the
 ;; other target's package manager and init tool.  A Void instruction that names

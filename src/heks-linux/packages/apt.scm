@@ -258,7 +258,8 @@
 ;; anything.  Void's shadow package ships both, which is why the Void list has
 ;; no name for this.
 (define heks-linux-dev-apt
-  (make-parameter '(cargo
+  (make-parameter '(bubblewrap
+                    cargo
                     clang
                     curl
                     flatpak

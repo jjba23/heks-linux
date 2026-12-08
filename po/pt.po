@@ -1096,6 +1096,9 @@ msgstr "Instalar o assistente ECA que o editor usa (rede)"
 msgid "Install the Flatpak applications (Flathub, a few GB)"
 msgstr "Instalar as aplicações Flatpak (Flathub, alguns GB)"
 
+msgid "Render the path sandbox runner (a program, its grants)"
+msgstr "Gerar o lançador da sandbox de caminhos (um programa, as suas permissões)"
+
 msgid "Build Emacs master with PGTK (network, about an hour)"
 msgstr "Compilar o Emacs master com PGTK (rede, cerca de uma hora)"
 

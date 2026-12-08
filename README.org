@@ -565,6 +565,7 @@ reading order for the three kinds of reader.
 | [[file:docs/guides.org][Guides]] | Emacs, Flatpak, Nix, containers, browsers and the small things |
 | [[file:docs/debian-image.org][The Debian medium]] | The second-class image: Debian's live-build, Debian's installer, heks-setup afterwards |
 | [[file:docs/distrobox.org][Distrobox and .deb packages]] | A Debian box for .deb programs, with this session's audio and GPU |
+| [[file:docs/sandbox.org][One program, in a sandbox]] | A profile is a program and the paths it may write: the runner, the backend, and what it does not isolate |
 | [[file:docs/philosophy.org][Philosophy]] | Why Guix, and the four ideas worth internalizing |
 | [[file:docs/contributing.org][Contributing]] | Ways to contribute, the development quick start and review |
 | [[file:docs/troubleshooting.org][When it does not work]] | The failures that actually happen, and the page that explains each one |

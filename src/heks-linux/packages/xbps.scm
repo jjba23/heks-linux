@@ -332,7 +332,8 @@
 ;; they left the Nix list; distrobox is not, and is a program a machine installs
 ;; for itself.
 (define heks-linux-dev-xbps
-  (make-parameter '(cargo
+  (make-parameter '(bubblewrap
+                    cargo
                     curl
                     flatpak
                     gcc

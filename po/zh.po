@@ -988,6 +988,9 @@ msgstr "安装编辑器所用的 ECA 助手（联网）"
 msgid "Install the Flatpak applications (Flathub, a few GB)"
 msgstr "安装 Flatpak 应用（Flathub，几 GB）"
 
+msgid "Render the path sandbox runner (a program, its grants)"
+msgstr "生成路径沙盒运行器（一个程序及其授权）"
+
 msgid "Build Emacs master with PGTK (network, about an hour)"
 msgstr "用 PGTK 构建 Emacs master（联网，大约一小时）"
 
