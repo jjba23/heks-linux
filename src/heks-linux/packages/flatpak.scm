@@ -79,6 +79,7 @@
                         flatpakref-install-args
                         flatpak-grants
                         flatpak-override-plan
+                        flatpak-installed?
                         install-flatpak-overrides
                         install-flatpak-apps-of-workstation
                         flatpak-backend
@@ -494,6 +495,13 @@ machine that has not installed it - yet."
       (remove string-null? (string-split listed #\newline))
       '())))
 
+(define (flatpak-installed? id)
+  "Return @code{#t} when @var{id} is installed in any Flatpak installation.
+
+Asked before a grant is applied, so an application this machine does not have is
+named and skipped instead of being reset to nothing and left that way."
+  (and (member id (flatpak-installed-ids)) #t))
+
 (define (install-flatpak-overrides)
   "Apply the per-application overrides @code{flatpak-grants} declares.
 
@@ -515,23 +523,22 @@ command goes through the runner the catalog uses, so one application that
       [(null? grants)
        (log-info s "No Flatpak overrides are declared")]
       [else
-        (let ((installed (flatpak-installed-ids)))
-          (for-each (lambda (grant)
-                      (let ((id (car grant)))
-                        (cond
-                          [(null? (cdr grant)) #t]
-                          [(not (member id installed))
-                           (log-info s
-                                     "~a is not installed: no overrides to apply"
-                                     id)]
-                          [else
-                            (log-info s
-                                      "Applying Flatpak overrides for ~a"
-                                      id)
-                            (for-each run-flatpak
-                                      (flatpak-override-commands
-                                       id (cdr grant)))])))
-                    grants))
+        (for-each (lambda (grant)
+                    (let ((id (car grant)))
+                      (cond
+                        [(null? (cdr grant)) #t]
+                        [(not (flatpak-installed? id))
+                         (log-info s
+                                   "~a is not installed: no overrides to apply"
+                                   id)]
+                        [else
+                          (log-info s
+                                    "Applying Flatpak overrides for ~a"
+                                    id)
+                          (for-each run-flatpak
+                                    (flatpak-override-commands
+                                     id (cdr grant)))])))
+                  grants)
         (log-success s "Applied Flatpak overrides")])))
 
 ;; The backend the protocol sees: every application in the catalog, installed
