@@ -205,6 +205,17 @@ Click: mixer · Right-click: mute · Middle: mute the microphone · Scroll: volu
              #:tooltip "Battery: {capacity}% — {state}
 Click: the session menu"
              #:on-click ,(hittir-session-menu-command))
+    ;; The way out, on the bar and not only behind the battery: a desktop has no
+    ;; battery row at all, and a laptop with its readings folded away has no
+    ;; click that ends the session.  The row is the tree's own session menu, so
+    ;; its rows run `heks-power' - one answer per init system - rather than a
+    ;; chain compiled into another program.
+    (custom #:exec ,(balkr-icon "balkr-shut-down-symbolic")
+            #:interval 0
+            #:format "{icon}"
+            #:tooltip "The session: log out, restart or shut down
+Click: the session menu"
+            #:on-click ,(hittir-session-menu-command))
     (power-profile #:format "{icon}"
                    #:interval 5
                    #:tooltip "Power profile: {profile}
