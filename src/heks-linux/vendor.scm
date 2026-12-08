@@ -295,15 +295,52 @@ it stays one argument."
 (define (verify-archive release archive)
   "Raise unless @var{archive} has the digest @var{release} records.
 
-A release with no digest is not checked, which is every release today: neither
-vendor publishes one this tree may fetch.  The check exists so the first that
-does is verified rather than trusted."
+A release that records no digest is verified by its TLS certificate and nothing
+else, and that is said out loud rather than passed over: the check is the only
+thing between a compromised mirror and a program on this machine, and a person
+reading the log is the only one who can decide whether a certificate is enough
+for it.  A release that records a digest is checked, and a mismatch raises."
   (let ((expected (vendor-release-digest release)))
-    (when expected
+    (if expected
       (let ((actual (file-digest archive)))
         (unless (and actual (string-ci=? actual expected))
           (error "install-vendor-release: digest does not match the archive:"
-                 (vendor-release-name release) expected actual))))))
+                 (vendor-release-name release) expected actual)))
+      ;; Every release today: neither vendor publishes a digest this tree can
+      ;; fetch.  Saying so is the difference between a check that passes and a
+      ;; check that is not there.
+      (log-warning s
+                   "~a records no digest - the download is trusted on its TLS certificate alone"
+                   (vendor-release-name release)))))
+
+(define (vendor-curl-argv archive url)
+  "Return the @command{curl} command that fetches @var{url} into @var{archive}.
+
+The protocol is read off the URL rather than left to @command{curl}, and it is
+pinned twice: @code{--proto} for the request and @code{--proto-redir} for every
+redirect it follows.  Without the second, a vendor's link to a plain-http mirror
+is followed by @code{-L} and the archive comes from whoever answers for that
+name - the one downgrade a download of a program must not have.
+
+An http URL is refused rather than quietly upgraded, because a caller that asks
+for one is a caller that meant it.  @code{file:} is allowed because a mirrored
+release is a file on this machine, and it is pinned as tightly as https is."
+  (cond
+    [(string-prefix? "https:" url)
+     (list "curl" "-fsSL"
+           "--proto" "=https"
+           "--proto-redir" "=https"
+           "--tlsv1.2"
+           "-o" archive url)]
+    [(string-prefix? "file:" url)
+     (list "curl" "-fsSL"
+           "--proto" "=file"
+           "--proto-redir" "=file"
+           "-o" archive url)]
+    [else
+      (error
+       "vendor-curl-argv: a release is fetched over https or from a file, not:"
+       url)]))
 
 (define (zip-artefact? url)
   "Return @code{#t} when the artefact @var{url} names is a zip.
@@ -390,8 +427,7 @@ that needs the program right after this has it without asking the record again.
                  (lambda ()
                    (let ((archive (format #f "~a/~a" work "archive"))
                          (url (vendor-release-url release)))
-                     (run-vendor-command
-                      (list "curl" "-fsSL" "-o" archive url))
+                     (run-vendor-command (vendor-curl-argv archive url))
                      (verify-archive release archive)
                      (place-binary release
                                    (if (vendor-release-archive? release)

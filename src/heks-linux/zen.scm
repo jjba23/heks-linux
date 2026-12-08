@@ -450,6 +450,12 @@ an extension: a failed download is removed and logged instead."
                              "--silent"
                              "--show-error"
                              "--location"
+                             ;; An extension is a program this browser runs:
+                             ;; the same pin the vendor downloads carry, so a
+                             ;; redirect cannot walk it down to plain http.
+                             "--proto" "=https"
+                             "--proto-redir" "=https"
+                             "--tlsv1.2"
                              "--output"
                              destination
                              (zen-adblock-install-url))))

@@ -84,7 +84,7 @@
   (make-parameter "trixie"))
 
 (define debian-mirror
-  (make-parameter "http://deb.debian.org/debian"))
+  (make-parameter "https://deb.debian.org/debian"))
 
 ;; main is Debian; contrib is where a few of the desktop's programs live;
 ;; non-free-firmware is the firmware a wireless card needs to reach the network
