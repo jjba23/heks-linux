@@ -17,9 +17,14 @@
 
 (define-module (veritas unit palette-picker-spec)
   #:use-module (veritas veritas)
+  #:use-module (veritas support)
   #:use-module (heks-linux palette)
   #:use-module (heks-linux palette-picker)
+  #:use-module (heks-linux prelude)
+  #:use-module (heks-linux user-settings)
+  #:use-module (ice-9 textual-ports)
   #:use-module (srfi srfi-1)
+  #:use-module (srfi srfi-13)
   #:export (spec))
 
 (define (script)
@@ -95,5 +100,112 @@
       (assert-true (script-mentions? "ef-tritanopia-dark")
         #:name "heavy-metal's Emacs theme should be in the generated table"))))
 
+(define (read-file path)
+  "Return the text of @var{path}."
+  (call-with-input-file path get-string-all))
+
+(define (holds? text fragment)
+  "Return @code{#t} when @var{fragment} is in @var{text}."
+  (and (string-contains text fragment) #t))
+
+(define (called? machine program)
+  "Return @code{#t} when @var{machine} recorded a call to @var{program}."
+  (and (member program (map car (machine-calls machine))) #t))
+
+(define (settings-file machine)
+  "Return the override file the picker writes on @var{machine}."
+  (format #f "~a/.config/heks-linux/local-settings.scm"
+          (machine-home machine)))
+
+(define (picking-a-palette)
+  (suite "The Picker, Executed"
+    (test "A Switch Writes The Palette, And Keeps What A Person Wrote"
+      ;; The break: the picker rewrites the override file, and a version that
+      ;; wrote two forms and nothing else would take a machine's own settings
+      ;; with it.  It also has to run the render in the checkout, which no
+      ;; substring assertion can see.
+      (let* ((machine (test-machine "picker-apply"))
+             (clone (machine-path machine "checkout"))
+             (picker #f))
+        (mkdir clone)
+        (parameterize ((heks-linux-clone-dir clone))
+          (set! picker (render-script! machine "heks-theme-menu" (script))))
+        (ensure-directory-tree! (format #f "~a/.config/heks-linux"
+                                        (machine-home machine)))
+        (call-with-output-file (settings-file machine)
+                               (lambda (port)
+                                 (display "(heks-linux-clone-dir \"~/src\")\n"
+                                          port)))
+        (let ((run (machine-run machine picker '("nord")
+                                #:env '("WHELK_RETV=1")
+                                #:stubs '(("maak" "exit 0")
+                                          ("skyla" "exit 0")
+                                          ("fyi" "exit 0")))))
+          (assert-equal #:expect 0
+            #:got (car run)
+            #:name "The switch reports success")
+          (assert-true (called? machine "maak")
+            #:name "The render runs")
+          (assert-true (not (eq? #f (member '("maak" "install-theme")
+                                            (machine-calls machine))))
+            #:name "It is maak install-theme that renders the desktop")
+          (let ((written (read-file (settings-file machine))))
+            (assert-true (holds? written "(heks-linux-palette (quote nord))")
+              #:name "The palette that was chosen is the one written")
+            (assert-true (holds? written "(heks-linux-emacs-theme (quote ")
+              #:name "The Emacs theme is written beside it")
+            (assert-true (holds? written "(heks-linux-clone-dir")
+              #:name "And the machine's own setting is still there")))))
+
+    (test "A Name Nobody Recognises Changes Nothing"
+      ;; The settings file is the one thing here whose corruption outlives the
+      ;; run, so an unknown name is refused before anything is written.
+      (let* ((machine (test-machine "picker-unknown"))
+             (picker #f))
+        (parameterize ((heks-linux-clone-dir (machine-path machine "checkout")))
+          (set! picker (render-script! machine "heks-theme-menu" (script))))
+        (let ((run (machine-run machine picker '("not-a-palette")
+                                #:env '("WHELK_RETV=1")
+                                #:stubs '(("maak" "exit 0")
+                                          ("fyi" "exit 0")))))
+          (assert-true (not (zero? (car run)))
+            #:name "The switch fails")
+          (assert-equal #:expect #f
+            #:got (file-exists? (settings-file machine))
+            #:name "And no override file was written")
+          (assert-equal #:expect #f
+            #:got (called? machine "maak")
+            #:name "And nothing was re-rendered"))))
+
+    (test "A Closed Menu Is Not A Palette"
+      (let* ((machine (test-machine "picker-cancelled"))
+             (picker #f))
+        (parameterize ((heks-linux-clone-dir (machine-path machine "checkout")))
+          (set! picker (render-script! machine "heks-theme-menu" (script))))
+        (let ((run (machine-run machine picker '()
+                                #:env '("WHELK_RETV=1")
+                                #:stubs '(("maak" "exit 0")))))
+          (assert-equal #:expect 0
+            #:got (car run)
+            #:name "The answer to a closed menu is success")
+          (assert-equal #:expect #f
+            #:got (file-exists? (settings-file machine))
+            #:name "And nothing was written"))))
+
+    (test "The Menu Entries Are What Hittir Reads"
+      (let* ((machine (test-machine "picker-list"))
+             (picker #f))
+        (parameterize ((heks-linux-clone-dir (machine-path machine "checkout")))
+          (set! picker (render-script! machine "heks-theme-menu" (script))))
+        (let ((run (machine-run machine picker '()
+                                #:stubs '(("magick" "exit 1")))))
+          (assert-equal #:expect 0
+            #:got (car run)
+            #:name "Drawing the list needs nothing from the machine")
+          (assert-equal #:expect (length (palette-names))
+            #:got (length (filter (lambda (line) (string-contains line "display"))
+                                  (string-split (cdr run) #\newline)))
+            #:name "One entry per palette, as hittir reads them"))))))
+
 (define (spec)
-  (veritas-run entry-suite))
+  (veritas-run entry-suite (picking-a-palette)))
