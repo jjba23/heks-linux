@@ -70,7 +70,7 @@ at the few it keeps, and a symlink to the real one is how they are kept."
     (write-executable path (heks-agent-script))
     path))
 
-(define* (run-script path #:key (arguments '()) (in #f) (path-variable #f))
+(define* (run-script path #:key (arguments '()) (in #f))
   "Run the menu at @var{path} and return (STATUS . OUTPUT).
 
 @var{in} is the directory the child starts in, and it is passed as
@@ -79,17 +79,12 @@ concurrent fibers, and a working directory changed in one is a path another case
 is about to resolve.  The output is read from a pipe, because that is the only
 way a child's standard output is the port this reads.
 
-@var{path-variable}, when given, is the PATH the child searches: the script
-starts the chat in a terminal when one is installed, and which programs a
-machine has is not something a suite can assume - the pipeline's machine has a
-`kitty' and a developer's may not."
+Which terminal the script starts the chat in is a parameter, so a case names
+one instead of depending on the programs the machine running the suite has.
+"
   (let* ((port (apply open-pipe*
                       OPEN_READ
                       (append (if in (list "env" "-C" in) '())
-                              (if path-variable
-                                (list "env"
-                                      (string-append "PATH=" path-variable))
-                                '())
                               ;; An absolute bash, because a case that
                               ;; narrows PATH for the child would otherwise
                               ;; narrow it out of reach of `env'.
@@ -167,7 +162,8 @@ exit 0
                           (format #f "#!/bin/sh
 printf '%s\\n' \"$*\" > ~a
 " log))
-        (parameterize ((ai-agents (list (ai-agent 'spec
+        (parameterize ((heks-agent-terminal (format #f "~a/kitty" bin))
+                       (ai-agents (list (ai-agent 'spec
                                                   #:label "Spec chat"
                                                   #:command chat
                                                   #:config-file "~/.config/spec/config.json"
@@ -175,9 +171,7 @@ printf '%s\\n' \"$*\" > ~a
                                                   #:workspace? #t))))
           (set! path (write-script directory))
           (assert-equal #:expect 0
-            #:got (car (run-script path #:in directory
-                                   #:path-variable
-                                   (format #f "~a:/usr/bin:/bin" bin)))
+            #:got (car (run-script path #:in directory))
             #:name "The key starts the chat"))
         (assert-equal #:expect
           (format #f "--class heks-agent -- ~a --workspace ~a" chat directory)
@@ -204,18 +198,16 @@ printf '%s\\n' \"$*\" > ~a
                           (format #f "#!/bin/sh
 printf '%s\\n' \"$*\" > ~a
 " log))
-        (parameterize ((ai-agents (list (ai-agent 'spec
+        (parameterize ((heks-agent-terminal "a-terminal-nothing-installs")
+                       (ai-agents (list (ai-agent 'spec
                                                   #:label "Spec chat"
                                                   #:command chat
                                                   #:config-file "~/.config/spec/config.json"
                                                   #:installer 'install-spec
                                                   #:workspace? #t))))
           (set! path (write-script directory))
-          ;; PATH is that bin alone, which is how a machine without a terminal
-          ;; is played here: the programs the script needs, and no kitty.
           (assert-equal #:expect 0
-            #:got (car (run-script path #:in directory
-                                   #:path-variable bin))
+            #:got (car (run-script path #:in directory))
             #:name "The agent is what a bare call starts"))
         (assert-equal #:expect
           (format #f "--workspace ~a" directory)
