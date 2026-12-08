@@ -27,7 +27,7 @@ same per-machine file every other surface reads:
 ;; ~/.config/heks-linux/sandbox-settings.scm
 (sandbox-profiles
  (list (sandbox-profile 'browser
-                        #:command "zen-browser"
+                        #:command "chromium"
                         #:read-only '("$HOME/Documents")
                         #:read-write '("$HOME/Downloads")
                         #:network? #t)))

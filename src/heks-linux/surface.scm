@@ -196,10 +196,6 @@ binding is a fact about the compositor's table rather than about the file."
                  #:installer 'install-kitty-config
                  #:readers '(("kitty" . "kitty"))
                  #:reach '("kitty"))
-        (surface 'zen
-                 #:module 'zen
-                 #:installer 'install-zen-config
-                 #:readers '(("zen" . "zen-browser")))
         (surface 'btop
                  #:module 'btop
                  #:installer 'install-btop-config
@@ -581,7 +577,7 @@ rows, which is what makes the docs, the doctor and the audit agree."
 The capture module's doctor asks the same question for the tools it drives; this
 asks it for every surface at once, and names the task that provides the missing
 piece.  A program that is not on @env{PATH} is reported, not fatal: this desktop
-can run without Zen."
+can run without a browser."
   (append-map (lambda (surface)
                 (append
                  (filter-map (lambda (reader)

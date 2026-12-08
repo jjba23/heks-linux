@@ -142,13 +142,12 @@
                         (apps-packages))
           #:name "Every Debian name is a name apt-get can be given")))
     (test "The Third-Party Applications Come From Flatpak"
-      ;; Signal and Bruno are in no distribution's repositories, Zen is the
-      ;; browser the README calls the daily driver, and 1Password is neither a
-      ;; package nor a catalog entry: its vendor publishes a ref.
+      ;; Signal and Bruno are in no distribution's repositories, and 1Password
+      ;; is neither a package nor a catalog entry: its vendor publishes a ref.
       (for-each (lambda (id)
                   (assert-true (in? (apps-flatpak) id)
                     #:name (string-append id " is a Flatpak application")))
-                '("app.zen_browser.zen" "org.signal.Signal" "com.usebruno.Bruno"))
+                '("org.signal.Signal" "com.usebruno.Bruno"))
       (assert-equal #:expect '()
         #:got (remove flatpak-app-id? (apps-flatpak))
         #:name "Every id is one Flatpak accepts")

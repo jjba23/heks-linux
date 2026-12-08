@@ -117,13 +117,12 @@ the setup runs them in, as its two owners."
 
 ;; The dock's label for a Flatpak application, by id.
 ;;
-;; The id's last segment is close to the name and not the name: `zen' for Zen,
-;; `OnePassword' for 1Password.  A table of labels rather than a heuristic, and
-;; the spec asserts every id this desktop installs has one - a new application is
-;; a label somebody chooses, not a guess the dock makes.
+;; The id's last segment is close to the name and not the name: `OnePassword'
+;; for 1Password.  A table of labels rather than a heuristic, and the spec
+;; asserts every id this desktop installs has one - a new application is a
+;; label somebody chooses, not a guess the dock makes.
 (define flatpak-dock-names
-  '(("app.zen_browser.zen" . "Zen")
-    ("org.signal.Signal" . "Signal")
+  '(("org.signal.Signal" . "Signal")
     ("com.usebruno.Bruno" . "Bruno")
     ("com.onepassword.OnePassword" . "1Password")))
 

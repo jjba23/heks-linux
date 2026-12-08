@@ -24,7 +24,7 @@ maak describe        # the whole desktop as one JSON document
 #+end_src
 
 ~maak doctor~ is the one to run first. It prints a line per problem in the shape
-~niri: niri is missing (niri)~ or ~zen: no keybinding reaches it~ — the surface,
+~niri: niri is missing (niri)~ or ~kitty: no keybinding reaches it~ — the surface,
 the program, and the package that provides it — so a missing bar is a named
 package rather than a mystery. ~maak audit~ is the one to run when a file looks
 wrong: it exits non-zero when the tree and the disk disagree, which is the same
@@ -571,21 +571,6 @@ program - the dock, the editor daemon, the container service, the password
 manager - is asked for on the PATH first, so a Debian machine without them logs
 no error about them.  When a program *is* installed and still does nothing, the
 reason is the one on this table rather than the list.
-
-** Zen did not take the preferences
-
-Zen reads ~user.js~ at start, from every profile directory — the native ~.zen~
-tree and the one inside the Flatpak sandbox alike. Two things go wrong: the
-render ran before the profile existed (a browser that has never been started has
-no profile to write into), or the browser was running when it ran.
-
-#+begin_src shell
-maak install-zen
-#+end_src
-
-Start Zen once, close it, run the task, start it again. Signed uBlock Origin is
-side-loaded once, in the same task. [[file:zen-browser.org][Zen Browser]] covers
-the profiles, the hardening and what each preference does.
 
 ** Going back
 

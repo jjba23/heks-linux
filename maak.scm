@@ -36,14 +36,15 @@
                    install-hittir install-home-config install-welcome
                    install-icon-files install-image-tools install-kitty
                    install-kotlin-lsp install-kveld install-labwc install-lambdock
-                   install-locale install-loka install-niri install-nix-packages
+                   install-locale install-loka install-niri
+                   install-nix-packages
                    install-polkit
                    install-rmpc install-shell-emacs install-skyla install-ssh
                    install-snapshots
                    install-tela-icons
                    install-theme install-unsloth install-vindauga install-vm-guest
                    install-wallpaper-files install-wallpapers install-xbps
-                   install-zen install-zypper lint
+                   install-zypper lint
                    nix-argv palette-reload-commands pins pins-check pins-update
                    profile pulled-guix reconfigure record-demo
                    reload-palette-surfaces render-configs repl rpm-build
@@ -186,7 +187,6 @@
     ;; being left.
     (palette-picker palette-picker)
     (kitty kitty)
-    (zen zen)
     (btop btop)
     (lambdock lambdock)
     ;; The floating session's decorations are palette colours too, so a
@@ -805,10 +805,6 @@ by =maak home-reconfigure= with the rest of the dotfiles."
          "'((@(heks-linux agents) install-agents))'")
    #:verbose? #t))
 
-(define (install-zen)
-  "Install the Zen Browser user.js and uBlock Origin in every profile."
-  (run-heks-install-config-script 'zen))
-
 (define (install-btop)
   "Install Btop config files."
   (mkdir-p (~ "~a/.config/btop" home))
@@ -1112,7 +1108,7 @@ a run asks once and the file is either written whole or not at all."
 
 The browser @kbd{Super+I} opens, the file manager @kbd{Super+B} opens, GIMP,
 OBS, and the applications that have no distribution package at all - Signal,
-Bruno, Zen and 1Password - as their vendors and Flathub ship them.  Which half
+Bruno and 1Password - as their vendors and Flathub ship them.  Which half
 is which is the target's: Void's names on runit, Debian's on systemd, and the
 Flatpak applications on both.
 

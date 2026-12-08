@@ -329,15 +329,11 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
 
 *** Browser
 
-- [[https://zen-browser.app/][Zen Browser]] from
-  [[https://flatpak.org/][Flathub]], configured from Scheme: vertical tabs,
-  [[https://github.com/gorhill/uBlock][uBlock Origin]], tracking protection that
-  leaves sites working, and the Browser Toolbox.
-- ~maak install-zen~ renders ~user.js~ into every Zen profile it finds — the
-  native ~.zen~ tree and the Flatpak sandbox alike — and side-loads the signed
-  uBlock Origin build once.
-- Zen's DevTools theme follows the active palette; the rest of the browser
-  chrome stays Zen's own.
+- The browser the keys open is [[https://www.chromium.org/][Chromium]] from the
+  distribution's own repository - the one both targets carry - and =Super+i=,
+  the dock and =x-scheme-handler/http= all reach the same binary.
+  [[https://www.mozilla.org/firefox/][Firefox]] is one line away for a machine
+  that wants the second one.
 
 *** The launcher, the notifications and the dock
 
@@ -554,7 +550,6 @@ reading order for the three kinds of reader.
 | [[file:docs/users.org][Other users]] | Declaring the machine's accounts and rendering each home |
 | [[file:docs/kitty.org][Kitty]] | The Emacs terminal, its keys and its modal command layer |
 | [[file:docs/eca.org][Chatting with the agents]] | The chat Emacs runs, the two terminal clients and the two desktop windows onto the same accounts |
-| [[file:docs/zen-browser.org][Zen Browser]] | Profiles, vertical tabs, hardening and uBlock Origin |
 | [[file:docs/desktop.org][The desktop, piece by piece]] | Switching palettes at runtime and the wallpaper engine |
 | [[file:docs/welcome.org][The welcome screen]] | The card a session opens with: its rows, its material and how to end it |
 | [[file:docs/bar.org][The bar]] | The menu bar's shape, its material and the shelf behind the chevron |

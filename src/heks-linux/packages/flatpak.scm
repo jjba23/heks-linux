@@ -196,8 +196,7 @@ convenience of a REPL, but the catalog uses strings.
                         (flatpak-app "io.github.htkhiem.Euphonica"))))
 
 (define heks-linux-net-flatpak
-  (make-parameter (list (flatpak-app "app.zen_browser.zen")
-                        (flatpak-app "com.brave.Browser")
+  (make-parameter (list (flatpak-app "com.brave.Browser")
                         (flatpak-app "com.discordapp.Discord")
                         (flatpak-app "com.github.hugolabe.Wike")
                         (flatpak-app "com.rtosta.zapzap")
@@ -247,15 +246,15 @@ convenience of a REPL, but the catalog uses strings.
 ;; and left off by the wizard.  These are the ones the desktop's own keys and
 ;; menus name and no distribution packages: Signal and Bruno (both in the
 ;; catalog above, named here so `maak install-apps' installs two applications
-;; and not forty), Zen - the browser the README calls the daily driver - and
-;; 1Password, which is neither a Void package nor a catalog entry: its vendor
-;; publishes a @file{.flatpakref} and `flatpak install' takes the URL.
+;; and not forty), and 1Password, which is neither a Void package nor a catalog
+;; entry: its vendor publishes a @file{.flatpakref} and `flatpak install' takes
+;; the URL.  A browser is not one of them: the one the keys open is the
+;; distribution's `chromium', on both targets.
 ;;
 ;; The remote is registered the way every other application's is, so a machine
 ;; that runs this and then `maak install-flatpak' installs each of them once.
 (define heks-linux-apps-flatpak
-  (make-parameter (list (flatpak-app "app.zen_browser.zen")
-                        (flatpak-app "org.signal.Signal")
+  (make-parameter (list (flatpak-app "org.signal.Signal")
                         (flatpak-app "com.usebruno.Bruno"))))
 
 ;; A vendor's own @file{.flatpakref}, which adds the vendor's remote and

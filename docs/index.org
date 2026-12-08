@@ -49,7 +49,6 @@ with ~maak deploy~.
 | [[file:keybindings.org][Keybindings]] | Every default chord, projected from the tables the compositors are rendered from |
 | [[file:kitty.org][Kitty]] | Why the terminal claims no bare Emacs chord, and the modal layer it uses instead |
 | [[file:palettes.org][Palettes]] | Every palette the collection ships, by family |
-| [[file:zen-browser.org][Zen Browser]] | Profiles, ~user.js~, vertical tabs, hardening and uBlock Origin |
 | [[file:eca.org][Chatting with the agents]] | The chat Emacs runs, the two terminal clients, and the same accounts in another window |
 | [[file:guides.org][Guides]] | Emacs, Flatpak, Nix, containers, browsers, 1Password, and the small things |
 
@@ -87,8 +86,8 @@ using it.
 table tells you which name controls what — then
 [[file:how-it-works.org][How Heks works]] for the override file and the write
 path, then the page that owns the surface you are changing
-([[file:desktop.org][the desktop]], [[file:kitty.org][Kitty]],
-[[file:zen-browser.org][Zen]]). A palette change has its own route:
+([[file:desktop.org][the desktop]], [[file:kitty.org][Kitty]]).
+A palette change has its own route:
 [[file:palettes.org][Palettes]], then [[file:desktop.org][the runtime
 switch]].
 

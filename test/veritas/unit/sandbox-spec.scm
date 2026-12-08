@@ -37,13 +37,13 @@
   (cond
     [(string=? name "browser")
      (sandbox-profile 'browser
-                      #:command "zen-browser"
+                      #:command "chromium"
                       #:read-only '("$HOME/Documents")
                       #:read-write '("$HOME/Downloads")
                       #:network? #t)]
     [(string=? name "offline")
      (sandbox-profile 'offline
-                      #:command "zen-browser"
+                      #:command "chromium"
                       #:read-only '("$HOME/Documents")
                       #:network? #f)]
     [else (sandbox-profile 'absent
@@ -68,7 +68,7 @@ runner is executed with have to be the same one, which is what
   (let ((run-built (machine-run machine (runner-on machine) arguments
                                 #:stubs (if stubs?
                                           '(("bwrap" "exit 0")
-                                            ("zen-browser" "exit 0"))
+                                            ("chromium" "exit 0"))
                                           '(("bwrap" "exit 0"))))))
     (car run-built)))
 
@@ -100,7 +100,7 @@ handed over together."
       (let* ((machine (test-machine "sandbox-list"))
              (run (machine-run machine (runner-on machine) '("--list")
                                #:stubs '(("bwrap" "exit 0")
-                                         ("zen-browser" "exit 0")))))
+                                         ("chromium" "exit 0")))))
         (assert-equal #:expect 0
           #:got (car run)
           #:name "Listing is not an error")
@@ -192,7 +192,7 @@ handed over together."
       ;; The name reaches the runner as a shell `case' pattern and as the word a
       ;; person types, so a settings file that spells one with a space or a glob
       ;; would be changing the runner instead of selecting from it.
-      (assert-true (and (sandbox-profile-name? 'zen-browser) #t)
+      (assert-true (and (sandbox-profile-name? 'chromium) #t)
         #:name "A word with a dash is a name")
       (assert-equal #:expect '(#f #f #f)
         #:got (map sandbox-profile-name?
@@ -210,7 +210,7 @@ handed over together."
     (test "The Runner Names The Program It Runs"
       (let ((machine (test-machine "sandbox-command")))
         (run-status machine '("browser"))
-        (assert-true (and (member "zen-browser" (backend-args machine)) #t)
+        (assert-true (and (member "chromium" (backend-args machine)) #t)
           #:name "The profile's command is the last word before the extra arguments")))))
 
 (define (spec)

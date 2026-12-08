@@ -113,7 +113,7 @@ Scheme prints one: these are the bytes niri parses."
                   (assert-true (dock-settings-occurs? (string-append "flatpak run " id))
                     #:name (string-append id " launches through flatpak")))
                 '("org.signal.Signal" "com.usebruno.Bruno"
-                  "app.zen_browser.zen" "com.onepassword.OnePassword"))
+                  "com.onepassword.OnePassword"))
       (assert-true (not (dock-settings-occurs? "spotify"))
         #:name "Nothing the dock shows is an application nothing installs")
       (assert-true (not (dock-settings-occurs? "gnome-calculator"))

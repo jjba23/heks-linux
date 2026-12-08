@@ -203,10 +203,10 @@ audio and screen.  Void has no package for Distrobox itself, so install it from
 installs, how to check that sound and the GPU arrived, and what to change on a
 machine that wants another image or the NVIDIA driver.
 
-* Browsers: Zen, Firefox and Chrome
+* Browsers: Firefox and Chrome
 
 The install offers the applications this desktop's keys already open - Firefox,
-Nautilus, GIMP, OBS, Google Chrome - as its own checklist item, on by default,
+Nautilus, GIMP, OBS, Chromium - as its own checklist item, on by default,
 which runs:
 
 #+begin_src shell
@@ -214,26 +214,16 @@ which runs:
 #+end_src
 
 That task also installs the applications that have no distribution package at
-all: Zen (the daily driver), Signal, Bruno and 1Password, as Flathub and the
-vendors ship them.  A machine that unticked the item, or installed before it
-existed, runs the same command later.
+all: Signal, Bruno and 1Password, as Flathub and the vendors ship them.  A
+machine that unticked the item, or installed before it existed, runs the same
+command later.
 
-Zen is declared in ~src/heks-linux/packages/flatpak.scm~, so the full Flatpak
-catalog installs it too:
+The browser the keys open is the distribution's own - `chromium', on Void and on
+Debian, because it is the one both repositories carry - and `x-scheme-handler/http'
+resolves to it as well: see [[file:mime-types.org][the file types]].
 
-#+begin_src shell
-  maak install-flatpak
-  flatpak run app.zen_browser.zen   # once, so that Zen creates a profile
-  maak install-zen
-#+end_src
-
-Quit Zen before ~maak install-zen~: the profile is read at startup, and the
-side-loaded uBlock Origin build is picked up on the next launch. See
-[[file:zen-browser.org][the Zen deep dive]] for what the generated file contains
-and how to change it.
-
-Firefox is Void's own package and Chrome comes from the non-free repository the
-image already enables - both are in ~maak install-apps~ - and either is one line
+Firefox is Void's own package and Chromium is the browser both distributions'
+repositories carry - both are in ~maak install-apps~ - and either is one line
 by itself if that is all a machine wants:
 
 #+begin_src shell

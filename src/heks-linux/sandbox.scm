@@ -88,7 +88,7 @@ a space, a quote or a glob in it would change the runner rather than select from
 it, and a settings file is data from the machine.
 
 @example
-(sandbox-profile-name? 'zen-browser)
+(sandbox-profile-name? 'browser)
 @result{} #t
 @end example"
   (and (symbol? name)
@@ -116,7 +116,7 @@ them is read-only, and @var{network?} is whether the program keeps the network:
 
 @example
 (sandbox-profile 'browser
-                 #:command \"zen-browser\"
+                 #:command \"chromium\"
                  #:read-only '(\"$HOME/Documents\")
                  #:read-write '(\"$HOME/Downloads\")
                  #:network? #t)
@@ -202,7 +202,7 @@ half-sandboxed, and the backend is the last thing to run, so nothing is left
 behind it.
 
 @example
-(sandbox-config (list (sandbox-profile 'browser #:command \"zen-browser\")))
+(sandbox-config (list (sandbox-profile 'browser #:command \"chromium\")))
 @end example"
   (format #f "#!/usr/bin/env bash
 # heks-sandbox - one program, in a sandbox, with the paths its profile grants.

@@ -40,7 +40,6 @@
   #:use-module (heks-linux rmpc)
   #:use-module (heks-linux palette-picker)
   #:use-module (heks-linux bridges)
-  #:use-module (heks-linux zen)
   #:use-module (heks-linux wallpaper)
   #:use-module (heks-linux dconf)
   #:use-module (srfi srfi-1)
@@ -101,7 +100,6 @@ the palette's.
           (cons 'rmpc (bound rmpc-theme))
           (cons 'palette-picker (lambda () (palette-swatch-colors palette)))
           (cons 'emacs (bound heks-linux-to-emacs-bridge))
-          (cons 'zen (bound zen-user-js))
           (cons 'wallpaper (lambda () (wallpapers)))
           (cons 'dconf (lambda () (heks-linux-dconf-settings))))))
 

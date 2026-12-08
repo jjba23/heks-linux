@@ -61,7 +61,7 @@
         #:got (flatpak-app-id (flatpak-app 'org.gnome.Boxes))
         #:name "A symbol is coerced to the id string")
       (assert-true (string? (flatpak-app-id (flatpak-app
-                                             "app.zen_browser.zen")))
+                                             "com.spotify.Client")))
         #:name "Ids are always strings in the catalog"))
     (test "Malformed Ids Are Rejected"
       (assert-equal #:expect #t
@@ -156,8 +156,8 @@
         (assert-true (contains-id? ids "io.github.flattool.Warehouse")
           #:name
           "Warehouse manages the Flatpak installation")
-        (assert-true (contains-id? ids "app.zen_browser.zen")
-          #:name "Zen Browser is still declared")))
+        (assert-true (contains-id? ids "com.brave.Browser")
+          #:name "Brave Browser is still declared")))
     (test "The Chat Clients Are Declared"
       ;; Two windows onto the same accounts the terminal chats with: both add
       ;; their providers from their own settings, so no key is rendered here.
@@ -185,22 +185,22 @@
           #:name "An extra application joins the union")))
     (test "A Duplicate Extra Entry Is Installed Once"
       (parameterize ((heks-linux-extra-flatpak (list (flatpak-app
-                                                      "app.zen_browser.zen"))))
+                                                      "com.spotify.Client"))))
         (assert-equal #:expect 1
-          #:got (count-id "app.zen_browser.zen"
+          #:got (count-id "com.spotify.Client"
                           (heks-linux-flatpak))
           #:name "The first declaration wins")))
     (test "An Extra Can Change An Existing Remote"
       (parameterize ((heks-linux-extra-flatpak (list (flatpak-app
-                                                      "app.zen_browser.zen"
+                                                      "com.spotify.Client"
                                                       #:remote
                                                       "flathub-beta"))))
-        (let ((zen (find (lambda (app)
-                           (string=? "app.zen_browser.zen"
-                                     (flatpak-app-id app)))
-                         (heks-linux-flatpak))))
+        (let ((spotify (find (lambda (app)
+                               (string=? "com.spotify.Client"
+                                         (flatpak-app-id app)))
+                             (heks-linux-flatpak))))
           (assert-equal #:expect "flathub-beta"
-            #:got (flatpak-app-remote zen)
+            #:got (flatpak-app-remote spotify)
             #:name "The extra declaration wins over the category"))))
     (test "Category Parameters Are Read At Call Time"
       (parameterize ((heks-linux-work-flatpak '()))
