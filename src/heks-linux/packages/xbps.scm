@@ -74,6 +74,10 @@
   (make-parameter '(dbus
                     elogind
                     polkit
+                    ;; polkit decides and this is the dialog that asks: without
+                    ;; an agent every elevation a desktop program requests is
+                    ;; refused with nothing on screen to answer.
+                    polkit-gnome
                     rtkit
                     NetworkManager
                     pipewire
