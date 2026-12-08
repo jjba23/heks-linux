@@ -111,6 +111,9 @@
     ("pkg-config" pkg-config pkg-config)
     ("the Ninja build backend" ninja ninja-build)
     ("the version control" git git)
+    ;; The GitHub CLI in both machines' spellings, because the tree installs it
+    ;; on both: `gh' is what a person types and what an editor's forge UI drives.
+    ("the GitHub CLI" github-cli gh)
     ("the downloaders" wget wget)
     ("the TLS and signing tools" gnupg gnupg)
     ("the HTTP client" curl curl)
