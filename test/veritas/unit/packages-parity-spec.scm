@@ -207,7 +207,9 @@
     ("the bar's symbol face" nerd-fonts-symbols-ttf
      "no package in Debian 13: install Symbols Nerd Font from the Nerd Fonts release, or let the bar fall back to Font Awesome")
     ("Source Serif 4" font-adobe-source-serif-pro
-     "no package in Debian 13's main or contrib: install the face from its own release, or let the fontconfig fallbacks answer")))
+     "no package in Debian 13's main or contrib: install the face from its own release, or let the fontconfig fallbacks answer")
+    ("the repository summary" onefetch
+     "no package in Debian 13: it entered the archive with forky")))
 
 (define debian-only
   '(("the linker and the LLVM debugger" lld

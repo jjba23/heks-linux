@@ -326,6 +326,12 @@
                     ;; tree ships are in (heks-linux image), and this is what
                     ;; reads them: Void's package carries /etc/sv/nftables.
                     nftables
+                    ;; The other fetch: fastfetch says what the machine is,
+                    ;; onefetch says what the repository in the working
+                    ;; directory is - languages, authors, the licence.  Void
+                    ;; carries it and Debian 13 does not, which is why the
+                    ;; parity table has a row for it and the apt list no name.
+                    onefetch
                     ripgrep
                     ;; Every install path in this tree runs `sudo xbps-install'
                     ;; - `maak install-collection', `maak install-xbps', the
