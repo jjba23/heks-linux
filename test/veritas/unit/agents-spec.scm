@@ -52,24 +52,48 @@
   "Return @code{#t} when @var{fragment} is in @var{text}."
   (and (string-contains text fragment) #t))
 
+(define (which program)
+  "Return the path of @var{program} on this machine's PATH, or @code{#f}.
+
+A case that plays a machine with fewer programs than this one has to point PATH
+at the few it keeps, and a symlink to the real one is how they are kept."
+  (let loop ((directories (string-split (or (getenv "PATH") "") #\:)))
+    (cond
+      [(null? directories) #f]
+      [else
+        (let ((path (format #f "~a/~a" (car directories) program)))
+          (if (file-exists? path) path (loop (cdr directories))))])))
+
 (define (write-script directory)
   "Write the menu the table declares into @var{directory} and return its path."
   (let ((path (format #f "~a/heks-agent" directory)))
     (write-executable path (heks-agent-script))
     path))
 
-(define* (run-script path #:key (arguments '()) (in #f))
+(define* (run-script path #:key (arguments '()) (in #f) (path-variable #f))
   "Run the menu at @var{path} and return (STATUS . OUTPUT).
 
 @var{in} is the directory the child starts in, and it is passed as
 @command{env -C} rather than by a @code{chdir} here: the suite runs its cases as
 concurrent fibers, and a working directory changed in one is a path another case
 is about to resolve.  The output is read from a pipe, because that is the only
-way a child's standard output is the port this reads."
+way a child's standard output is the port this reads.
+
+@var{path-variable}, when given, is the PATH the child searches: the script
+starts the chat in a terminal when one is installed, and which programs a
+machine has is not something a suite can assume - the pipeline's machine has a
+`kitty' and a developer's may not."
   (let* ((port (apply open-pipe*
                       OPEN_READ
                       (append (if in (list "env" "-C" in) '())
-                              (list "bash" path)
+                              (if path-variable
+                                (list "env"
+                                      (string-append "PATH=" path-variable))
+                                '())
+                              ;; An absolute bash, because a case that
+                              ;; narrows PATH for the child would otherwise
+                              ;; narrow it out of reach of `env'.
+                              (list (or (which "bash") "bash") path)
                               arguments)))
          (output (get-string-all port)))
     (cons (status:exit-val (close-pipe port)) output)))
@@ -125,15 +149,21 @@ way a child's standard output is the port this reads."
                             (string-split (cdr run) #\newline))
               #:name "The label and the file come from the record")))))
 
-    (test "One Declared Agent Is Started, Not The Menu"
-      ;; The key is one key: with a single agent installed it runs it, the way
-      ;; the theme picker refuses to draw a menu with one entry.  What the agent
-      ;; is told is the workspace, because that is the flag `ai' passed by hand.
-      (let* ((directory (scratch-directory "single"))
-             (log (format #f "~a/argv" directory))
+    (test "The Chat Opens In The Terminal The Script Finds"
+      ;; The key is not a terminal and the chat is a terminal program: started
+      ;; bare it reads EOF and exits without drawing anything.  The stub is what
+      ;; the script finds when it looks for kitty, and the assertion is the argv
+      ;; kitty is handed.
+      (let* ((directory (scratch-directory "terminal"))
+             (bin (format #f "~a/bin" directory))
+             (log (format #f "~a/kitty-argv" directory))
              (chat (format #f "~a/spec-chat" directory))
              (path #f))
-        (write-executable chat
+        (ensure-directory-tree! bin)
+        (write-executable chat "#!/bin/sh
+exit 0
+")
+        (write-executable (format #f "~a/kitty" bin)
                           (format #f "#!/bin/sh
 printf '%s\\n' \"$*\" > ~a
 " log))
@@ -145,7 +175,47 @@ printf '%s\\n' \"$*\" > ~a
                                                   #:workspace? #t))))
           (set! path (write-script directory))
           (assert-equal #:expect 0
-            #:got (car (run-script path #:in directory))
+            #:got (car (run-script path #:in directory
+                                   #:path-variable
+                                   (format #f "~a:/usr/bin:/bin" bin)))
+            #:name "The key starts the chat"))
+        (assert-equal #:expect
+          (format #f "--class heks-agent -- ~a --workspace ~a" chat directory)
+          #:got (string-trim-both (read-file log))
+          #:name "kitty is handed the chat and the work tree root")))
+
+    (test "One Declared Agent Is Started Where There Is No Terminal"
+      ;; A machine without kitty still runs the agent: what a headless session
+      ;; gets is the program, and the workspace flag `ai' passed by hand.
+      (let* ((directory (scratch-directory "single"))
+             (bin (format #f "~a/bin" directory))
+             (log (format #f "~a/argv" directory))
+             (chat (format #f "~a/spec-chat" directory))
+             (path #f))
+        ;; The script itself needs cut and wc; it must not find a kitty, or it
+        ;; would open one and this case would become the other one.
+        (ensure-directory-tree! bin)
+        (for-each (lambda (program)
+                    (let ((found (which program)))
+                      (when found
+                        (symlink found (format #f "~a/~a" bin program)))))
+                  '("cut" "wc" "git"))
+        (write-executable chat
+                          (format #f "#!/bin/sh
+printf '%s\\n' \"$*\" > ~a
+" log))
+        (parameterize ((ai-agents (list (ai-agent 'spec
+                                                  #:label "Spec chat"
+                                                  #:command chat
+                                                  #:config-file "~/.config/spec/config.json"
+                                                  #:installer 'install-spec
+                                                  #:workspace? #t))))
+          (set! path (write-script directory))
+          ;; PATH is that bin alone, which is how a machine without a terminal
+          ;; is played here: the programs the script needs, and no kitty.
+          (assert-equal #:expect 0
+            #:got (car (run-script path #:in directory
+                                   #:path-variable bin))
             #:name "The agent is what a bare call starts"))
         (assert-equal #:expect
           (format #f "--workspace ~a" directory)
