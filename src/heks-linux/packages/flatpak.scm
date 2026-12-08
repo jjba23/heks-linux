@@ -79,6 +79,7 @@
                         flatpakref-install-args
                         flatpak-grants
                         flatpak-override-plan
+                        flatpak-override-plan-for
                         flatpak-installed?
                         install-flatpak-overrides
                         install-flatpak-apps-of-workstation
@@ -503,6 +504,17 @@ Asked before a grant is applied, so an application this machine does not have is
 named and skipped instead of being reset to nothing and left that way."
   (and (member id (flatpak-installed-ids)) #t))
 
+(define (flatpak-override-plan-for grants installed)
+  "Return the plan for @var{grants} on a machine that has @var{installed}.
+
+Asked of the installer, so the reset and the checks are the ones the plan's own
+tests describe instead of a second copy of them.  An application the machine
+does not have contributes nothing: it has nothing to override.  Every grant is
+checked before a command is returned, so a settings file typo stops before
+@command{flatpak} is asked to reset anything."
+  (flatpak-override-plan
+   #:grants (filter (lambda (grant) (member (car grant) installed)) grants)))
+
 (define (install-flatpak-overrides)
   "Apply the per-application overrides @code{flatpak-grants} declares.
 
@@ -519,27 +531,29 @@ command goes through the runner the catalog uses, so one application that
 @end example"
   (load-local-overrides '(heks-linux packages flatpak)
                         'flatpak-settings)
-  (let ((grants (flatpak-grants)))
+  (let* ((grants (flatpak-grants))
+         (declared (filter (lambda (grant) (pair? (cdr grant))) grants))
+         (installed (flatpak-installed-ids))
+         ;; Built whole before the first command is run: an invalid row that
+         ;; reached flatpak would take the application's restrictions away with
+         ;; the reset and only then be refused.
+         (plan (flatpak-override-plan-for declared installed)))
     (cond
-      [(null? grants)
+      [(null? plan)
        (log-info s "No Flatpak overrides are declared")]
       [else
         (for-each (lambda (grant)
-                    (let ((id (car grant)))
-                      (cond
-                        [(null? (cdr grant)) #t]
-                        [(not (flatpak-installed? id))
-                         (log-info s
-                                   "~a is not installed: no overrides to apply"
-                                   id)]
-                        [else
-                          (log-info s
-                                    "Applying Flatpak overrides for ~a"
-                                    id)
-                          (for-each run-flatpak
-                                    (flatpak-override-commands
-                                     id (cdr grant)))])))
-                  grants)
+                    (unless (member (car grant) installed)
+                      (log-info s
+                                "~a is not installed: no overrides to apply"
+                                (car grant))))
+                  declared)
+        (for-each (lambda (grant)
+                    (log-info s "Applying Flatpak overrides for ~a"
+                              (car grant)))
+                  (filter (lambda (grant) (member (car grant) installed))
+                          declared))
+        (for-each run-flatpak plan)
         (log-success s "Applied Flatpak overrides")])))
 
 ;; The backend the protocol sees: every application in the catalog, installed
