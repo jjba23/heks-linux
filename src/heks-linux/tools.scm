@@ -67,6 +67,14 @@
            "# have this project's modules.  Nothing is written either way."
            "set -eu"
            (format #f "clone=\"${HEKS_LINUX_CLONE:-~a}\"" clone)
+           ;; A `~' in the default is not expanded by the shell once it is
+           ;; inside a variable: tilde expansion happens before the variable
+           ;; does, so `$clone/src' stayed a path with a tilde in it and every
+           ;; launcher answered "no source tree" on a machine whose checkout was
+           ;; where the default says.  Expand it here, where it is a word.
+           "case \"$clone\" in"
+           "  '~/'*) clone=\"$HOME/${clone#'~/'}\" ;;"
+           "esac"
            "src=\"$clone/src\""
            "if [ ! -d \"$src/heks-linux\" ]; then"
            (format #f "  echo \"heks-~a: no source tree at $src\" >&2" name)
@@ -78,10 +86,10 @@
            ;; the command, so a failing audit is not run twice.
            (format #f "if guile --no-auto-compile -L \"$src\" -c ~s >/dev/null 2>&1; then"
                    probe)
-           "  exec guile --no-auto-compile -L \"$src\" -c \"$expr\" -- \"$@\""
+           "  exec guile --no-auto-compile -L \"$src\" -c \"$expr\" \"$@\""
            "fi"
            "exec guix shell -m \"$clone/manifest.scm\" -- guile --no-auto-compile \\"
-           "    -L \"$src\" -c \"$expr\" -- \"$@\"")
+           "    -L \"$src\" -c \"$expr\" \"$@\"")
      "\n")))
 
 (define (install-heks-tools)
@@ -91,11 +99,18 @@ They are written through the same atomic writer as every dotfile here, so a
 launcher being replaced while a pipeline runs it is either the old script or the
 new one."
   (log-info s "Installing the heks commands")
+  ;; A row is `(NAME heks-linux MODULE)`, so the module is everything after the
+  ;; name: the launcher needs `(heks-linux audit)', and passing the second element
+  ;; alone wrote `(@ (heks-linux) main)' into every script - a module that does
+  ;; not exist, so every tool exited with a Guile error instead of running.
   (for-each (lambda (tool)
               (install-config-file! #:name (format #f "heks-~a" (first tool))
                                     #:dir (heks-tools-dir)
-                                    #:contents (tool-launcher (first tool)
-                                                              (second tool))
+                                    #:contents (tool-launcher
+                                                (first tool)
+                                                (string-join
+                                                 (map symbol->string (cdr tool))
+                                                 " "))
                                     #:perms 493))
             heks-tools)
   (log-success s "Installed the heks commands"))
