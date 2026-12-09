@@ -194,6 +194,44 @@ belong to the shell that runs it rather than to the one that starts it."
             #:name "And the agent that ran is the one on the machine's PATH"))
         (usleep 1500000)))
 
+    (test "The Sound Stack Starts Once, Even When The Compositor Reloads"
+      ;; Every start of the compositor began another PipeWire and another
+      ;; WirePlumber, and the two stacks then wanted the same sound card: the
+      ;; session manager that lost the card leaves the machine with `Dummy
+      ;; Output' and no sound at all.  Each of the three holds its own lock for
+      ;; as long as it runs, so a reload starts nothing - and one that died
+      ;; leaves its lock free and is started again without the other two.
+      (let* ((machine (test-machine "audio"))
+             ;; The lock is named per program by the line itself, so the
+             ;; prefix is what names it here; the calls below are what prove
+             ;; that each of the three is guarded by its own.
+             (line (command-containing "heks-audio-"))
+             ;; An empty line rather than the crash a `#f' would raise: the
+             ;; assertions below are what must say the line is missing.
+             (command (or line ""))
+             ;; The line waits for the server's socket before it starts the two
+             ;; that talk to it; the test binds one, so it does not wait.
+             (server (socket AF_UNIX SOCK_STREAM 0)))
+        (assert-true (not (eq? #f line))
+          #:name "The line the session starts is the one under test")
+        (bind server AF_UNIX (machine-path machine "run/pipewire-0"))
+        (stub! machine "pipewire" "sleep 2")
+        (stub! machine "wireplumber" "sleep 2")
+        (stub! machine "pipewire-pulse" "sleep 2")
+        (run-agent-command machine (string-append command " &"))
+        (let wait ((tries 0))
+          (unless (or (>= tries 60) (>= (length (machine-calls machine)) 3))
+            (usleep 50000)
+            (wait (+ tries 1))))
+        (run-agent-command machine command)
+        (let ((calls (machine-calls machine)))
+          (assert-equal #:expect 3 #:got (length calls)
+            #:name "A reload while the stack lives starts no second server")
+          (assert-equal #:expect '("pipewire" "pipewire-pulse" "wireplumber")
+            #:got (sort (map car calls) string<?)
+            #:name "And the three that ran are the server and the two that talk to it"))
+        (usleep 2000000)))
+
     (test "Every Startup Line Is A Command The Shell Can Parse"
       ;; A wrapped line is quotes inside quotes, and the one entry that carries
       ;; its own single-quoted words - the welcome message - is what makes the

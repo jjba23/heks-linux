@@ -126,14 +126,32 @@ hands it the machine's devices, and the PulseAudio door for the applications
 that still speak that protocol.  Nothing else starts them on Void - runit has no
 per-user supervisor, and this tree does not assume systemd - so the session is
 their manager: the server first, then the two that talk to it once its socket
-answers.  A machine without the server starts nothing and says nothing."
+answers.  A machine without the server starts nothing and says nothing.
+
+A compositor re-runs its startup list when its configuration is reloaded, so
+each of the three holds a lock for as long as it runs, the way the dock and the
+clipboard watcher do.  Without one, every reload began a second server and a
+second session manager, and the two stacks then ask the same card for its
+playback device: the stack that loses it has no sink at all, and @command{wpctl}
+calls what is left @samp{Dummy Output} while the program that holds the device
+has no sound to play.  One lock per program rather than one for the three,
+because a session manager that died is then started again by the next reload
+without restarting the server the other two talk to."
   "sh -c 'command -v pipewire >/dev/null 2>&1 || exit 0
-pipewire >/dev/null 2>&1 &
+dir=\"${XDG_RUNTIME_DIR:-/tmp/heks-linux-$USER}\"
+[ -d \"$dir\" ] || mkdir -p \"$dir\" 2>/dev/null
+start() {
+    if command -v flock >/dev/null 2>&1
+    then flock -n \"$dir/heks-audio-$1.lock\" \"$@\" >/dev/null 2>&1 &
+    else \"$@\" >/dev/null 2>&1 &
+    fi
+}
+start pipewire
 socket=\"${XDG_RUNTIME_DIR:-/tmp}/pipewire-0\"
 tries=0
 while [ ! -S \"$socket\" ] && [ \"$tries\" -lt 50 ]; do tries=$((tries + 1)); sleep 0.1; done
-command -v wireplumber >/dev/null 2>&1 && wireplumber >/dev/null 2>&1 &
-command -v pipewire-pulse >/dev/null 2>&1 && pipewire-pulse >/dev/null 2>&1 &
+command -v wireplumber >/dev/null 2>&1 && start wireplumber
+command -v pipewire-pulse >/dev/null 2>&1 && start pipewire-pulse
 exit 0'")
 
 (define (session-polkit-startup)

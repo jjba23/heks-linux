@@ -6,6 +6,28 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 10.7.4 — a reload no longer starts a second sound server
+  :PROPERTIES:
+  :CUSTOM_ID: v10-7-4
+  :END:
+
+A machine whose compositor had been reconfigured had no sound, and the reason was
+not the sound card.  Every start of the session began another ~pipewire~, another
+~wireplumber~ and another ~pipewire-pulse~: nothing in the tree's startup line
+asked whether they were already running.  The two stacks then wanted the same
+card's playback device, only one of them got it, and the stack that lost was left
+with no sink at all.  ~wpctl status~ printed ~Dummy Output~ as the default sink
+while a stale session manager still held the PCM, so the machine looked like one
+with no sound card rather than one with two sound servers.
+
+Each of the three now holds a lock in ~$XDG_RUNTIME_DIR~ for as long as it runs,
+the way the dock and the clipboard watcher do.  A reload starts nothing; a
+session manager that died leaves its own lock free and is started again by the
+next reload without restarting the server the other two talk to.  A machine that
+already has the duplicate stack gets the new line but the old processes stay:
+kill them once (~pkill wireplumber~ and then the servers) and the next reload
+starts exactly one.
+
 * 10.7.0 — the install a stranger can finish
   :PROPERTIES:
   :CUSTOM_ID: v10-7-0

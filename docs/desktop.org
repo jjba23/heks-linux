@@ -119,11 +119,17 @@ compositors read that one list.
   packaged path, and starts the one that is there and executable.
 
 Every line is guarded on its program, so a machine without sound or without the
-agent starts nothing and says nothing at login.  The agent's launch holds a lock
-in ~$XDG_RUNTIME_DIR~ for as long as it lives - a compositor re-runs its startup
-list on a reload, and a lock is what makes the second run start nothing, while an
-agent that died leaves it free.  ~pipewire~ and ~wireplumber~ were on the
-package lists already; what was missing was somebody to start them.
+agent starts nothing and says nothing at login.  A compositor re-runs its
+startup list when its configuration is reloaded, so each of these launches holds
+a lock in ~$XDG_RUNTIME_DIR~ for as long as the program it starts lives: the
+second run finds the lock held and starts nothing, and a program that died
+leaves its own lock free and is started again without the other two.  Without
+one, a reload began a second server and a second session manager, the two stacks
+then asked the same card for its playback device, and the stack that lost it was
+left with no sink at all - ~wpctl status~ calls the leftover ~Dummy Output~,
+~pactl info~ answers ~auto_null~, and the machine has no sound while three
+programs sit there ready to make some.  The sound programs were on the package
+lists already; what was missing was somebody to start them, once.
 
 To check a session: ~wpctl status~ prints the devices WirePlumber found, and
 ~pactl info~ the server the PulseAudio door is talking to.  A machine where both
