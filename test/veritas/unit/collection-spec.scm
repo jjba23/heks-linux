@@ -238,6 +238,40 @@ with no dependencies at all looks like."
       (assert-equal #:expect '()
         #:got (collection-built-files 'apt #:directory "/nonexistent/heks")
         #:name "An unbuilt tree is a task that says so, not an error here"))
+    (test "A Desktop Program With No Build Is Named"
+      ;; A build can leave a program out - loka needs a gtk4-layer-shell Debian 13
+      ;; does not carry yet - and an installer that installs the files that are
+      ;; there silently reports success on a machine whose bar never starts.
+      (let ((files '("dist/deb/maak_1.6.1-1_amd64.deb"
+                     "dist/deb/balkr_0.8.4-1_amd64.deb")))
+        (assert-true (if (member "loka" (collection-missing-for-desktop files))
+                       #t
+                       #f)
+          #:name "A desktop program with no .deb of its own is missing")
+        (assert-equal #:expect #f
+          #:got (if (member "balkr" (collection-missing-for-desktop files)) #t #f)
+          #:name "and the one that was built is not")
+        (assert-equal #:expect #f
+          #:got (if (member "maak" (collection-missing-for-desktop files)) #t #f)
+          #:name "and the runner is never one of them")
+        (assert-equal #:expect (length collection-desktop-names)
+          #:got (length (collection-missing-for-desktop '()))
+          #:name "An empty build is every desktop program missing")))
+    (test "A Program That Cannot Be Installed Says What To Run"
+      ;; One line per program, because the alternative is a bar that is not there
+      ;; and no sentence about why.
+      (let ((report (with-output-to-string
+                      (lambda ()
+                        (report-missing-for-desktop '("loka" "skyla")
+                                                    "dist/deb" "maak deb-build")))))
+        (assert-true (contains? report "loka")
+          #:name "The program that cannot be installed is named")
+        (assert-true (contains? report "skyla")
+          #:name "and so is every other one")
+        (assert-true (contains? report "dist/deb")
+          #:name "beside the directory it has no build in")
+        (assert-true (contains? report "maak deb-build")
+          #:name "and the task that fills it")))
     (test "The Libraries A Machine Lacks Are Its Own To Install"
       ;; A Guile library is installed into the one directory Guile reads modules
       ;; from, so our copy beside the distribution's would be a file conflict
@@ -414,8 +448,108 @@ with no dependencies at all looks like."
         (assert-true (if (member "-d" argv) #t #f)
           #:name "dpkg-buildpackage is told not to check the build dependencies")
         (assert-true (if (member "-b" argv) #t #f)
-          #:name "and still builds the binary package")))))
+          #:name "and still builds the binary package")))
+
+    (test "One Failure Does Not Stop The Batch"
+      ;; On Debian 13 loka's build stops on a gtk4-layer-shell the release does
+      ;; not carry yet, and the ten packages after it - maak, skyla and vindauga
+      ;; among them - are not the reason for it.  Every package is attempted, and
+      ;; the summary names each failure with the first line of its error.  None of
+      ;; the three here is a desktop program: one that is is the next test.
+      (let* ((attempted '())
+             (report
+              (with-output-to-string
+                (lambda ()
+                  (build-each
+                   (list (cons "maak"
+                               (lambda ()
+                                 (set! attempted (cons "maak" attempted))
+                                 (error "dpkg-buildpackage exited non-zero")))
+                         (cons "guile-json"
+                               (lambda ()
+                                 (set! attempted (cons "guile-json" attempted))))
+                         (cons "guile-lib"
+                               (lambda ()
+                                 (set! attempted (cons "guile-lib" attempted))
+                                 (error "curl exited non-zero")))))))))
+        (assert-equal #:expect '("maak" "guile-json" "guile-lib")
+          #:got (reverse attempted)
+          #:name "Every package is attempted, in the batch's order")
+        (assert-true (contains? report "built 1 of 3 packages")
+          #:name "The summary says how many were built")
+        (assert-true (contains? report "maak: dpkg-buildpackage exited non-zero")
+          #:name "and names a failure with the first line of its error")
+        (assert-true (contains? report "guile-lib: curl exited non-zero")
+          #:name "including the one after a failure")))
+
+    (test "A Desktop Program That Did Not Build Fails The Batch"
+      ;; A summary alone is not enough: the task either built the desktop or it
+      ;; did not, and a machine installed from a batch that lost its bar is the
+      ;; failure this one exists to make visible.
+      (let ((report (with-output-to-string
+                      (lambda ()
+                        (catch #t
+                               (lambda ()
+                                 (build-each
+                                  (list (cons "skyla"
+                                              (lambda ()
+                                                (error "gir1.2-gtk-4.0 is missing"))))))
+                               (lambda (key . args) (display "stopped")))))))
+        (assert-true
+          (contains? report "skyla: gir1.2-gtk-4.0 is missing")
+          #:name "The summary is printed before the batch stops")
+        (assert-true (contains? report "stopped")
+          #:name "and a desktop program's failure stops it"))
+      (assert-error (lambda ()
+                      (build-each
+                       (list (cons "loka" (lambda () (error "boom"))))))
+        #:name "Which is the error the task exits non-zero with")
+      (let ((report (with-output-to-string
+                      (lambda ()
+                        (catch #t
+                               (lambda ()
+                                 (build-each
+                                  (list (cons "maak"
+                                              (lambda () (error "curl exited non-zero")))))
+                                 (display "returned"))
+                               (lambda (key . args) (display "stopped")))))))
+        (assert-true (contains? report "returned")
+          #:name "A package the desktop does not name is only reported")))))
+
+(define (floor-cases)
+  (suite "The Version Floors The Recipes Ask For"
+    (test "A Versioned Build Dependency Is Read With Its Version"
+      ;; `debhelper-compat (= 13)' and `libgtk4-layer-shell-dev (>= 1.2)' are two
+      ;; versions in one list of names, and the difference is what the batch has
+      ;; to check before it builds rather than at the linker.
+      (let ((requirements (debian-build-requirements "loka")))
+        (assert-equal #:expect "1.2"
+          #:got (assoc-ref requirements "libgtk4-layer-shell-dev")
+          #:name "The floor loka states is read from its control file")
+        (assert-equal #:expect "13"
+          #:got (assoc-ref requirements "debhelper-compat")
+          #:name "An exact version is read as the version it states")
+        (assert-equal #:expect #f
+          #:got (assoc-ref requirements "cargo")
+          #:name "And an entry with no version is kept as one with none")))
+    (test "The Floors Are The Libraries, Not The Package Names"
+      ;; pkg-config knows gtk4-layer-shell-0; dpkg knows libgtk4-layer-shell-dev.
+      ;; A constraint is a constraint on the library the linker resolves.
+      (assert-equal #:expect '(("gtk4-layer-shell-0" "1.2" "maak install-layer-shell"))
+        #:got (debian-library-floors)
+        #:name "The batch's one versioned library is named the way pkg-config names it"))
+    (test "A Version Is Compared Part By Part"
+      (assert-true (version-at-least? "1.2" "1.2")
+        #:name "The same version is enough")
+      (assert-true (version-at-least? "1.10" "1.2")
+        #:name "Ten is more than two, which a string comparison gets wrong")
+      (assert-true (version-at-least? "1.0.4-2" "1.0.4")
+        #:name "And the Debian revision is not part of the upstream version")
+      (assert-true (not (version-at-least? "1.0.4" "1.2"))
+        #:name "What trixie carries is not what loka links against")
+      (assert-true (not (version-at-least? "0.9" "1"))
+        #:name "And a part that is missing is not a part that is equal"))))
 
 (define (spec)
   (veritas-run (package-cases) (compile-cases) (agreement-cases) (install-cases)
-    (rpm-cases) (debian-cases)))
+    (rpm-cases) (debian-cases) (floor-cases)))

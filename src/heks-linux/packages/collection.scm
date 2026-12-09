@@ -54,8 +54,11 @@
 
 (define-module (heks-linux packages collection)
   #:declarative? #t
+  #:use-module (ice-9 exceptions)
   #:use-module (ice-9 format)
   #:use-module (ice-9 ftw)
+  #:use-module (ice-9 popen)
+  #:use-module (ice-9 rdelim)
   #:use-module (ice-9 regex)
   #:use-module (ice-9 textual-ports)
   #:use-module (srfi srfi-1)
@@ -103,6 +106,14 @@
             collection-built-files
             collection-files-for-desktop
             install-collection
+            collection-missing-for-desktop
+            report-missing-for-desktop
+            debian-build-requirements
+            debian-library-floors
+            version-parts
+            version-at-least?
+            check-debian-library-floors
+            build-each
             build-debs
             build-rpms))
 
@@ -374,6 +385,114 @@ first alternative's name is the answer."
       (filter-map debian-dependency-name (string-split value #\,))
       '())))
 
+(define (debian-build-requirements name)
+  "Return each of @var{name}'s build dependencies as @code{(PACKAGE . VERSION)}.
+
+VERSION is the version the control file states, or @code{#f} when it states none.
+An entry is @code{debhelper-compat (= 13)} or @code{libgtk4-layer-shell-dev (>= 1.2)};
+the first alternative's package is the one this reads, as
+@code{debian-dependency-name} reads it."
+  (let ((value (assoc-ref (debian-control-fields
+                           (format #f "~a/control" (collection-debian-path name)))
+                          "Build-Depends")))
+    (if value
+      (filter-map (lambda (entry)
+                    (let* ((words (delete ""
+                                    (string-split
+                                     (string-trim (car (string-split entry #\|)))
+                                     #\space)))
+                           (package (and (pair? words) (car words))))
+                      (and package
+                        (cons package
+                              (and (>= (length words) 3)
+                                (string-prefix? "(" (cadr words))
+                                (string-trim-right (caddr words) #\)))))))
+                  (string-split value #\,))
+      '())))
+
+;; The libraries whose Debian development package and pkg-config module are two
+;; names for one thing, with the task that builds the library when the release
+;; carries it too old.  A control file's version constraint is a constraint on
+;; the library - what the linker resolves - and not on the package name, so this
+;; is the table that turns one into the other.
+(define debian-library-names
+  '(("libgtk4-layer-shell-dev" "gtk4-layer-shell-0" "maak install-layer-shell")))
+
+(define* (debian-library-floors #:key (builds (collection-debian-names)))
+  "Return @code{(PKG-CONFIG-MODULE VERSION TASK)} for every versioned library.
+
+A control file that asks for @code{libgtk4-layer-shell-dev (>= 1.2)} is asking for
+a library at least that new, and @command{dpkg-checkbuilddeps} cannot answer it on
+the machine that has one: dpkg knows the package it installed, not the library on
+the linker's path, and a library built into @file{/usr/local} is one dpkg has
+never heard of.  So the constraint is put to @command{pkg-config}, which is what
+the build will actually resolve, and @var{task} is what a person can run when the
+answer is no."
+  (delete-duplicates
+   (append-map (lambda (name)
+                 (filter-map (lambda (requirement)
+                               (let ((row (assoc (car requirement) debian-library-names)))
+                                 (and row (cdr requirement)
+                                   (list (cadr row) (cdr requirement) (caddr row)))))
+                             (debian-build-requirements name)))
+               builds)
+   equal?))
+
+(define (version-parts version)
+  "Return the numeric parts of @var{version}, as a list of numbers.
+
+A Debian version is @code{1.0.4-2} or @code{1.2}; the upstream part is what a
+pkg-config constraint speaks about, so the revision after the last hyphen is
+dropped and a part that is not a number counts as zero."
+  (map (lambda (part) (or (string->number part) 0))
+       (string-split (car (string-split version #\-)) #\.)))
+
+(define (version-at-least? installed minimum)
+  "Return @code{#t} when @var{installed} is @var{minimum} or newer.
+
+Part by part, from the first: @code{1.10} is newer than @code{1.2} because ten is
+more than two, which a string comparison would get wrong."
+  (let loop ((installed (version-parts installed))
+             (minimum (version-parts minimum)))
+    (cond [(null? minimum) #t]
+          [(null? installed) #f]
+          [(> (car installed) (car minimum)) #t]
+          [(< (car installed) (car minimum)) #f]
+          [else (loop (cdr installed) (cdr minimum))])))
+
+(define (pkg-config-version module)
+  "Return the version @command{pkg-config} reports for @var{module}, or @code{#f}."
+  (catch #t
+         (lambda ()
+           (let ((port (open-pipe* OPEN_READ "pkg-config" "--modversion" module)))
+             (let ((line (read-line port)))
+               (close-pipe port)
+               (and (string? line) (string-trim-right line)))))
+         (lambda _ #f)))
+
+(define (check-debian-library-floors)
+  "Stop when a library the recipes require is older than they require.
+
+The answer is @command{pkg-config}'s, not dpkg's: a library built into
+@file{/usr/local} is invisible to @command{dpkg-checkbuilddeps} and perfectly
+visible to the compiler, so a batch that only asked dpkg would find out at the
+linker - twenty packages in.  This asks before the first one, and names the task
+that puts the right library on the path rather than a version number alone."
+  (for-each
+   (lambda (floor)
+     (let ((module (car floor))
+           (minimum (cadr floor))
+           (task (caddr floor)))
+       (let ((installed (pkg-config-version module)))
+         (unless (and installed (version-at-least? installed minimum))
+           (error (format #f
+                          "~a is ~a but the packaging needs >= ~a: ~a builds it"
+                          module
+                          (or installed "not on pkg-config's path")
+                          minimum
+                          task))))))
+   (debian-library-floors)))
+
 (define (collection-debian-names)
   "Return the names of the packages a Debian batch builds."
   (filter collection-debian-package? (collection-package-names)))
@@ -594,6 +713,30 @@ is a file conflict and not a dependency."
   (let ((slash (string-rindex path #\/)))
     (if slash (substring path (+ slash 1)) path)))
 
+(define (collection-missing-for-desktop files)
+  "Return the desktop programs @var{files} has no build of, in declaration order.
+
+A build is one file per package, not a promise per package: a batch that stopped
+on one program leaves a directory that installs perfectly well and a desktop with
+no bar in it.  A build belongs to a program when its name begins with the
+program's, which is how @code{collection-files-for-desktop} reads the ones that
+are there."
+  (remove (lambda (name)
+            (any (lambda (file) (string-prefix? name (basename-of file))) files))
+          collection-desktop-names))
+
+(define (report-missing-for-desktop names directory task)
+  "Print one line per program in @var{names} that cannot be installed.
+
+@var{directory} is where each program's package would have been built and
+@var{task} is the task that builds there, because the sentence a person needs is
+not that something is missing but what to run about it."
+  (for-each (lambda (name)
+              (format #t
+                      "~a cannot be installed: it has no build in ~a; run ~a\n"
+                      name directory task))
+            names))
+
 (define (collection-install-argv manager files)
   "Return the argument vector that installs the local packages @var{files}.
 
@@ -625,8 +768,23 @@ install.  What it installs is every program in @code{collection-desktop-names} -
 the bar, the cards, the notification daemon, the launcher, the night light, the
 lock screen, the wallpaper engine, Lambdock and the command line tools - plus the
 libraries the machine has no package of its own for, from whichever of the three
-managers this machine has."
+managers this machine has.
+
+A program that was never built is named before the install and is an error after
+it, while everything that was built is installed: a build that stopped on one
+package leaves a directory that installs perfectly well, and success over a
+desktop missing its bar is the failure this task exists to report."
   (let* ((manager (collection-manager))
+         (directory (case manager
+                      [(apt) "dist/deb"]
+                      [(xbps) "dist/xbps"]
+                      [(zypper) "dist/rpm"]
+                      [else #f]))
+         (task (case manager
+                 [(apt) "maak deb-build"]
+                 [(xbps) "maak xbps-build"]
+                 [(zypper) "maak rpm-build"]
+                 [else #f]))
          (files (and manager
                   (collection-files-for-desktop
                    (collection-built-files manager)
@@ -637,23 +795,20 @@ managers this machine has."
                              " install xbps on Void, apt on Debian, or"
                              " zypper on openSUSE"))]
       [(null? files)
-       (error (format #f
-                      "nothing built in dist/~a: run ~a first"
-                      (case manager
-                        [(apt) "deb"]
-                        [(xbps) "xbps"]
-                        [(zypper) "rpm"])
-                      (case manager
-                        [(apt) "maak deb-build"]
-                        [(xbps) "maak xbps-build"]
-                        [(zypper) "maak rpm-build"])))]
+       (error (format #f "nothing built in ~a: run ~a first" directory task))]
       [else
-        (format #t "installing ~a with ~a\n"
-                (string-join (map basename-of files) " ")
-                manager)
-        (let ((argv (collection-install-argv manager files)))
-          (unless (zero? (apply system* argv))
-            (error "installing the collection's packages failed")))])))
+        (let ((missing (collection-missing-for-desktop files)))
+          (report-missing-for-desktop missing directory task)
+          (format #t "installing ~a with ~a\n"
+                  (string-join (map basename-of files) " ")
+                  manager)
+          (let ((argv (collection-install-argv manager files)))
+            (unless (zero? (apply system* argv))
+              (error "installing the collection's packages failed")))
+          (unless (null? missing)
+            (error (format #f "the desktop is missing ~a: run ~a"
+                           (string-join missing " ")
+                           task))))])))
 
 ;; ===========================================
 ;; Building the Debian packages
@@ -719,9 +874,9 @@ synopsis of every control file in the batch, minus the names the batch builds."
                         (system* "dpkg-checkbuilddeps" "-c" control)))
           (error (string-append "this machine is missing build dependencies:"
                                 " dpkg-checkbuilddeps names them above;"
-                                " `maak install-apt' provisions the desktop's"
-                                " own, and the collection's libraries are built"
-                                " by this task"))))
+                                " `maak install-apt' installs them, and the"
+                                " collection's libraries are built by this"
+                                " task"))))
       (lambda () (delete-file control)))))
 
 (define* (build-deb package #:key (directory debian-build-directory))
@@ -757,6 +912,56 @@ unpacked tree, which is @var{directory} itself."
                     (run-step "dpkg-buildpackage" (debian-build-argv))))
     (format #t "~a ~a is built\n" name version)))
 
+(define (exception-line exception)
+  "Return the first line of @var{exception}'s message, trimmed.
+
+@code{error} raises a condition whose message is a format string and whose
+irritants are the arguments it was handed, so the message is formatted before it
+is read; a message that does not fit its arguments is used as it was written."
+  (let ((message (or (exception-message exception) ""))
+        (irritants (exception-irritants exception)))
+    (string-trim-both
+     (car (string-split
+           (catch #t
+                  (lambda ()
+                    (if (null? irritants)
+                      message
+                      (apply format #f message irritants)))
+                  (lambda _ message))
+           #\newline)))))
+
+(define (build-each tasks)
+  "Build every @var{task}, and go on after one that fails.
+
+A @var{task} is a package's name beside the thunk that builds it.  Going on is
+the whole point: on Debian 13 loka needs a gtk4-layer-shell the release does not
+carry yet, and the ten packages after it - maak, skyla and vindauga among them -
+are not the reason for it.  Each failure is caught and kept, the summary names
+every one with the first line of its error, and a package
+@code{collection-desktop-names} names is an error once the summary is printed: a
+desktop installed from a batch that lost a piece of it is the failure this
+sequence exists to make visible.  A package the desktop does not name is only
+reported - the batch's job on a runner or a library is done when it is built."
+  (define (attempt task)
+    ;; `#f` is "built" and the pair is "failed": the thunk's own value is not the
+    ;; question, and `filter' below is the one place that tells the two apart.
+    (guard (exception (#t (cons (car task) (exception-line exception))))
+      ((cdr task))
+      #f))
+  (let* ((failures (filter identity (map attempt tasks)))
+         (desktop (filter (lambda (failure)
+                            (member (car failure) collection-desktop-names))
+                          failures)))
+    (format #t "\nbuilt ~a of ~a packages\n"
+            (- (length tasks) (length failures))
+            (length tasks))
+    (for-each (lambda (failure)
+                (format #t "  ~a: ~a\n" (car failure) (cdr failure)))
+              failures)
+    (unless (null? desktop)
+      (error (string-append "these desktop programs did not build: "
+                            (string-join (map car desktop) " "))))))
+
 (define (build-debs)
   "Build every package in `packaging/debian' into `dist/deb'.
 
@@ -766,7 +971,8 @@ collection's own libraries are not a dependency to install - this task builds th
 from the same batch, and the control file that names them is what
 @code{check-debian-build-dependencies} reads.  The result is one .deb per package,
 which `maak install-collection' installs and `maak image-debian' puts on the
-medium."
+medium.  A package that fails is one package's failure, not the batch's: see
+@code{build-each} for what is reported and what is an error."
   (unless (program-on-path? "dpkg-buildpackage")
     (error (string-append "dpkg-buildpackage is not on PATH: this task builds"
                           " Debian packages, so it runs on Debian")))
@@ -774,12 +980,13 @@ medium."
     (unless (null? disagreements)
       (error "the packagings disagree:" (string-join disagreements "; "))))
   (check-debian-build-dependencies)
+  (check-debian-library-floors)
   (run-step "mkdir" (list "-p" debian-build-directory))
-  (for-each (lambda (package)
-              (when (collection-debian-package?
-                     (collection-package-name package))
-                (build-deb package)))
-            (collection-packages))
+  (build-each (filter-map (lambda (package)
+                            (let ((name (collection-package-name package)))
+                              (and (collection-debian-package? name)
+                                (cons name (lambda () (build-deb package))))))
+                          (collection-packages)))
   (format #t "\nthe packages are in ~a\n" debian-build-directory))
 
 ;; ===========================================

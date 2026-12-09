@@ -1,0 +1,109 @@
+# heks-linux
+#
+# SPDX-License-Identifier: MIT
+# Copyright © Josep Bigorra <jjbigorra@gmail.com>
+#
+# The Debian 13 question, asked where a Debian machine can answer it.
+#
+# `ci.yml` asks Byggsteg to run `maak` tasks on the machine that serves the site:
+# one toolchain, one machine, the tree as it lands.  That machine runs Heks, and
+# Heks cannot build -- or install -- a .deb.  So every Debian finding a person
+# reported on their own laptop arrived here only as prose: a loka that would not
+# link against the library trixie carries, a build batch that stopped at the
+# twentieth package of thirty, a `maak install-apt` that installed less than the
+# packaging asked for.  Each of those is a question this workflow asks in
+# Debian's own container, which is the only place the answer is the reader's
+# answer.
+#
+# It is a workflow of its own rather than a third job in `ci.yml' for one
+# reason: Byggsteg runs a job's tasks in its clone on the daemon's machine, so a
+# job that names a Debian image would still run there.  This one runs on
+# GitHub's runners, where `container: debian:trixie` means what it says.
+#
+# Two questions, and the cheap one first: does every build dependency the
+# packaging names exist in trixie, and does the layer shell this desktop links
+# against build there.  Building the collection itself is an hour of cargo and
+# rustc, which is a release question and not a gate.
+
+name: Debian
+
+on:
+  push:
+    branches: [trunk]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-dependencies:
+    name: 🐧 The packaging's dependencies exist in trixie
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the names the control files ask for
+        shell: bash
+        # The reader lives in `ci/', not here, so the suite can run it: two
+        # readings of one control file drift apart quietly, and a drift shows up
+        # as a build that stops on a name CI never checked.  The spec
+        # `test/veritas/unit/packages-spec.scm' compares this script's answer
+        # with `debian-build-dependencies' in Guile.
+        run: |
+          set -euo pipefail
+          sh ci/debian-build-dependencies.sh | tee .debian-build-dependencies
+          echo "--- $(wc -l < .debian-build-dependencies) names ---"
+
+      - name: Ask apt whether trixie carries all of them
+        shell: bash
+        run: |
+          set -euo pipefail
+          apt-get update -qq
+          # `--simulate' resolves the list the way an install would: a name that
+          # is a package, or a virtual one another package provides
+          # (`debhelper-compat' is debhelper's), passes; a name trixie does not
+          # carry stops here, by name, instead of at package 20 of 30.
+          xargs apt-get install --simulate --no-install-recommends \
+            < .debian-build-dependencies > /dev/null
+
+  layer-shell:
+    name: 🪟 The layer shell this desktop links against builds in trixie
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build gtk4-layer-shell 1.2
+        shell: bash
+        run: |
+          set -euo pipefail
+          # shortcut: the same seven commands `(heks-linux layer-shell)' renders
+          # into `heks-layer-shell-build'; they are written out here because
+          # rendering that script needs Guile libraries trixie does not carry.
+          # When this job fails, that module is the file to fix, and a change to
+          # its recipe belongs here in the same commit.
+          tag=v1.2.0
+          apt-get update -qq
+          apt-get install -y --no-install-recommends \
+            build-essential meson ninja-build pkg-config git \
+            libgtk-4-dev libwayland-dev wayland-protocols ca-certificates
+          git clone --depth 1 --branch "$tag" \
+            https://github.com/wmww/gtk4-layer-shell.git /tmp/gtk4-layer-shell
+          meson setup /tmp/gtk4-layer-shell/build /tmp/gtk4-layer-shell \
+            --prefix=/usr/local --libdir=lib -Dvapi=false -Dintrospection=false
+          meson compile -C /tmp/gtk4-layer-shell/build
+          meson install -C /tmp/gtk4-layer-shell/build
+          ldconfig
+          version=$(PKG_CONFIG_PATH=/usr/local/lib/pkgconfig:/usr/local/lib/x86_64-linux-gnu/pkgconfig \
+            pkg-config --modversion gtk4-layer-shell-0)
+          echo "gtk4-layer-shell $version from $tag"
+          # The floor loka's control file asks for, checked against the library
+          # the build will actually link, rather than against the version of the
+          # package dpkg happens to have installed.
+          printf '%s\n%s\n' 1.2 "$version" | sort -V -C

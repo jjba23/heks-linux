@@ -21,13 +21,27 @@
 (define-module (veritas unit packages-spec)
   #:use-module (veritas veritas)
   #:use-module (heks-linux packages)
+  #:use-module (heks-linux packages collection)
   #:use-module (heks-linux packages apt)
   #:use-module (heks-linux packages zypper)
   #:use-module (heks-linux packages xbps)
   #:use-module (heks-linux packages flatpak)
   #:use-module (heks-linux packages nix)
+  #:use-module (ice-9 popen)
+  #:use-module (ice-9 rdelim)
   #:use-module (srfi srfi-1)
   #:export (spec))
+
+(define (pipeline-dependency-names)
+  "Return the names @file{ci/debian-build-dependencies.sh} prints, sorted.
+
+The script is the Debian workflow's reader of the same control files, run here so
+the two readings cannot drift without the suite saying so."
+  (let ((port (open-pipe* OPEN_READ "sh" "ci/debian-build-dependencies.sh")))
+    (let loop ((names '()) (line (read-line port)))
+      (if (eof-object? line)
+        (begin (close-pipe port) (sort names string<?))
+        (loop (cons line names) (read-line port))))))
 
 (define backends
   (list zypper-backend xbps-backend apt-backend flatpak-backend nix-backend))
@@ -444,7 +458,41 @@
         #:got (remove (lambda (package)
                         (package-backend-valid-package? apt-backend package))
                       (package-backend-packages apt-backend))
-        #:name "No Debian name is an option or two words"))))
+        #:name "No Debian name is an option or two words"))
+    (test "The tools the packaging needs are installed too"
+      ;; A build dependency of the collection's own packaging is not a desktop
+      ;; package - it is what `maak deb-build' needs before it can build one - so
+      ;; it stays out of `heks-linux-apt' and `maak install-apt' installs it all
+      ;; the same.  The list is read from the control files rather than kept
+      ;; here, which is what stops a new `Build-Depends' from being a build that
+      ;; stops on a machine that ran the documented steps.
+      (let ((tools (map apt-package-name (heks-linux-debian-build-apt))))
+        (for-each (lambda (dependency)
+                    (assert-true (contains? tools dependency)
+                      #:name (string-append dependency
+                                            " is installed by install-apt")))
+                  (debian-build-dependencies))
+        (for-each (lambda (name)
+                    (assert-true (contains? tools name)
+                      #:name (string-append name " is installed by install-apt")))
+                  ;; The two the batch itself invokes, which no control file can
+                  ;; name: `dpkg-buildpackage' is dpkg-dev's, and `-rfakeroot' is
+                  ;; fakeroot's.
+                  '("dpkg-dev" "fakeroot"))
+        (assert-equal #:expect '()
+          #:got (remove (lambda (package)
+                          (package-backend-valid-package? apt-backend package))
+                        (heks-linux-debian-build-apt))
+          #:name "And no build tool is an option or two words")))
+    (test "The pipeline reads the control files the way this module does"
+      ;; The Debian workflow is a shell script in a trixie container, where Guile
+      ;; and this module's libraries are not installed, so it asks the question
+      ;; its own way.  Two readers of one control file drift apart quietly and
+      ;; the drift shows up as a build that stops on a name CI never checked, so
+      ;; the suite runs the script and compares the answers.
+      (assert-equal #:expect (sort (debian-build-dependencies) string<?)
+        #:got (pipeline-dependency-names)
+        #:name "ci/debian-build-dependencies.sh names the same packages"))))
 
 ;;; The global menu is the application's documented shortcuts, and a row of it is
 ;;; a chord typed into the focused window: a machine with no typing tool has a

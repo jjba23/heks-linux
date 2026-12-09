@@ -43,7 +43,10 @@
 (define-module (heks-linux packages apt)
   #:declarative? #t
   #:use-module (heks-linux packages)
+  #:use-module (heks-linux packages collection)
   #:export (heks-linux-apt
+            heks-linux-debian-build-apt
+            apt-install-set
             heks-linux-session-apt
             heks-linux-desktop-apt
             heks-linux-apps-apt
@@ -339,6 +342,33 @@ symbol such as \"7zip\"; both are accepted here rather than at every call site."
            (heks-linux-font-apt))
    apt-package-name))
 
+(define (heks-linux-debian-build-apt)
+  "Return the build tools the collection's own Debian packaging names.
+
+The list is read, not kept: @code{debian-build-dependencies} reads every
+@code{Build-Depends} field under @file{packaging/debian}, so a recipe that grows
+a dependency grows this list with it.  Two names no control file can carry are
+added, because the batch itself invokes them: @command{dpkg-buildpackage} is
+@code{dpkg-dev}'s, and the @code{-rfakeroot} the batch passes is
+@code{fakeroot}'s.
+
+It is a list of its own rather than part of @code{heks-linux-apt}: a build tool
+is not something the session runs, and a desktop's package list that grew the
+toolchain needed to build it would be a list nobody could keep in step."
+  (package-sorted-set
+   (append (debian-build-dependencies) '("dpkg-dev" "fakeroot"))
+   apt-package-name))
+
+(define (apt-install-set)
+  "Return every package `install-apt' hands apt: the session's, and the tools.
+
+The two are declared apart for the reason `heks-linux-debian-build-apt' gives;
+this is the one place they are added together, so the task and the test that
+guards it read the same list."
+  (package-sorted-set
+   (append (heks-linux-apt) (heks-linux-debian-build-apt))
+   apt-package-name))
+
 (define (apt-install-args packages)
   "Return the argument vector that installs @var{packages} with apt.
 
@@ -367,8 +397,11 @@ task that does more than its name says."
                                                       (cdr argv))))))
 
 (define (install-apt)
-  "Install every package @code{heks-linux-apt} names with apt.
-The list is the deduplicated union of the category lists declared in this
-module, so a package needed by two categories is installed once.  This is the
-one task that needs administrator rights, and it prompts for them."
-  (package-backend-install apt-backend (heks-linux-apt)))
+  "Install every package @code{heks-linux-apt} names with apt, and the tools.
+
+The session's list is the deduplicated union of the category lists declared in
+this module, so a package needed by two categories is installed once; the build
+tools follow, because a machine that ran the documented steps and then
+@code{maak deb-build} should not stop for a missing @command{dpkg-buildpackage}.
+This is the one task that needs administrator rights, and it prompts for them."
+  (package-backend-install apt-backend (apt-install-set)))
