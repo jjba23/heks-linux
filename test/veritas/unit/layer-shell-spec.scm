@@ -234,7 +234,19 @@ a file becomes a command."
       (test "The Guards Refuse Before Anything Is Built" (guard-cases))
       (test "No Configured Value Reaches The Shell Unquoted" (quoting-cases))
       (test "The Action Runs The Verb It Is Given" (action-cases))
+      (test "The Script Is One The Shell Can Read" (parse-cases))
       (test "The Pipeline Builds What This Module Pins" (pipeline-cases)))))
+
+(define (parse-cases)
+  ;; `sh -n` reads the script and runs none of it: this is the one check that can
+  ;; be made of a recipe whose whole job is to build something into /usr/local,
+  ;; on a machine that must never do that as a side effect of a test.
+  (let ((path "/tmp/heks-layer-shell-parse-check"))
+    (call-with-output-file path
+                           (lambda (port) (display (layer-shell-build-script) port)))
+    (assert-equal #:expect 0
+      #:got (status:exit-val (system* "sh" "-n" path))
+      #:name "The rendered build script parses")))
 
 (define (file-text path)
   "Return everything @var{path} holds, as a string."

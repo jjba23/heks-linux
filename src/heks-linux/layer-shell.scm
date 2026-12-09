@@ -248,8 +248,36 @@ verify() {
     log \"so loka and balkr are unblocked\"
 }
 
-case \"$action\" in
+    # The version the machine already has, from the distribution when it can
+    # answer: a development package is not always installed, and the library is
+    # there either way.  xbps writes 1.3.0_2 and dpkg 1.0.4-2; the upstream
+    # version is what the packaging's constraint speaks about.
+    installed_version() {
+        if command -v xbps-query >/dev/null 2>&1; then
+            xbps-query -p pkgver gtk4-layer-shell 2>/dev/null \\
+                | sed 's/_[0-9][0-9]*$//' || true
+        elif command -v dpkg-query >/dev/null 2>&1; then
+            dpkg-query -W -f='${Version}' libgtk4-layer-shell0 2>/dev/null \\
+                | sed 's/-[^-]*$//' || true
+        fi
+    }
+    current=$(installed_version || true)
+    if [ -z \"$current\" ]; then
+        current=$(pkg-config --modversion gtk4-layer-shell-0 2>/dev/null || true)
+    fi
+    case \"$action\" in
     build)
+        # A machine whose distribution already carries a new enough library has
+        # nothing to build, and building anyway would shadow it with an older
+        # copy outside the package manager - Void packages 1.3.0, so this task is
+        # a no-op there and a real build on Debian 13.  The version asked is the
+        # one the packaging states, not this script's opinion.
+        if [ -n \"$current\" ] \\
+           && printf '%s\\n%s\\n' \"$min_version\" \"$current\" | sort -V -C; then
+            log \"gtk4-layer-shell\" \"$current\" \"is already\" \"$min_version\" \"or newer\"
+            log 'nothing to build on this machine'
+            exit 0
+        fi
         tools
         fetch
         compile
