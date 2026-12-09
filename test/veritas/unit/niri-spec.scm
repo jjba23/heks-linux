@@ -74,6 +74,22 @@
                                       fragment))))
       #f)))
 
+;; The pad's block alone.  A fragment is only telling when it belongs to the
+;; block it was meant for: `natural-scroll' is written for the mouse too, so
+;; where it lands is the question, not whether it is in the file.
+(define (touchpad-block)
+  "Return the rendered @code{touchpad} block of the input section."
+  (let* ((conf (render-niri-config))
+         (close "\n  }")
+         (start (string-contains conf "  touchpad {")))
+    (substring conf start
+               (+ (string-length close)
+                  (string-contains conf close start)))))
+
+(define (pad-occurs? fragment)
+  "Whether FRAGMENT appears inside the rendered touchpad block, as a boolean."
+  (not (eq? #f (string-contains (touchpad-block) fragment))))
+
 ;; --- running the focus watcher ------------------------------------------
 ;;
 ;; The notification half of the focus policy is a shell program, so it is
@@ -690,6 +706,61 @@ ${XDG_RUNTIME_DIR:-/tmp/heks-linux-$USER}/lambdock-session.lock lambdock")
                       "natural-scroll")))
         #:name
         "Enabling the setting should emit natural-scroll into the config"))
+
+    (test "The Pad Follows Its Settings"
+      ;; The `touchpad' block is the pad's whole feel, and what the file says
+      ;; with nothing set has to be what it always said.  Niri turns a flag on
+      ;; by writing it and has no `false' spelling for most of them, so a
+      ;; setting that is off writes nothing and leaves libinput's own answer -
+      ;; which is why the two flags this file never wrote default to off here,
+      ;; and tapping, which it always wrote, defaults to on.
+      (assert-equal #:expect "  touchpad {\n    tap\n    \n  }"
+        #:got (touchpad-block)
+        #:name "With nothing set, the pad's block is the one the file always had")
+      (assert-equal #:expect #f
+        #:got (parameterize ((niri-tap? #f))
+                (string-contains (touchpad-block) "tap"))
+        #:name "Tapping off writes no flag at all, which niri reads as no")
+      (assert-true (parameterize ((niri-tap-and-drag? #t))
+                     (pad-occurs? "drag true"))
+        #:name "Tap and drag is niri's `drag', which takes its answer as an argument")
+      (assert-true (parameterize ((niri-disable-while-typing? #t))
+                     (pad-occurs? "dwt"))
+        #:name "Disable-while-typing is niri's `dwt', and the file wrote none")
+      (assert-true (parameterize ((niri-click-method 'button-areas))
+                     (pad-occurs? "click-method \"button-areas\""))
+        #:name "The click method is written in niri's spelling")
+      (assert-true (parameterize ((niri-click-method 'clickfinger))
+                     (pad-occurs? "click-method \"clickfinger\""))
+        #:name "and clickfinger is the other method it has")
+      (assert-equal #:expect #f
+        #:got (parameterize ((niri-click-method 'default))
+                (string-contains (touchpad-block) "click-method"))
+        #:name
+        "`default' writes nothing: niri has no such value, and neither has `none'")
+      (assert-true (parameterize ((niri-scroll-method 'none))
+                     (pad-occurs? "scroll-method \"no-scroll\""))
+        #:name "No scrolling is niri's `no-scroll'")
+      (assert-true (parameterize ((niri-scroll-method 'on-button-down))
+                     (pad-occurs? "scroll-method \"on-button-down\""))
+        #:name "and scrolling on a button keeps the name this module gives it")
+      (assert-equal #:expect #f
+        #:got (parameterize ((niri-scroll-method 'default))
+                (string-contains (touchpad-block) "scroll-method"))
+        #:name "while the device's own method is written as nothing")
+      (assert-true (parameterize ((niri-accel-speed 0.35))
+                     (pad-occurs? "accel-speed 0.35"))
+        #:name "The acceleration is a number niri reads as one")
+      (assert-equal #:expect #f
+        #:got (string-contains (touchpad-block) "accel-speed")
+        #:name "and is written only when a machine sets it")
+      (assert-true (parameterize ((niri-accel-profile 'flat))
+                     (pad-occurs? "accel-profile \"flat\""))
+        #:name "A flat acceleration curve is one of the two niri has")
+      (assert-equal #:expect #f
+        #:got (parameterize ((niri-accel-profile 'default))
+                (string-contains (touchpad-block) "accel-profile"))
+        #:name "while `default' writes nothing at all"))
 
     (test "Extra Keyboard Options Are Composed With Caps To Ctrl"
       (let* ((two '("lv3:ralt_switch" "esperanto:qwerty"))

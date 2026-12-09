@@ -31,6 +31,17 @@
   "Return #t when @var{text} contains @var{fragment}."
   (if (string-contains text fragment) #t #f))
 
+(define (section-of text open close)
+  "Return the part of @var{text} from @var{open} through @var{close}, or #f.
+
+The file is one long line, so a section is the only way to say \"this block, and
+no other\": half of what the file writes twice - a shadow, a corner radius - is
+only telling when it is the block it was meant for."
+  (let ((start (string-contains text open)))
+    (and start
+      (let ((end (string-contains text close start)))
+        (and end (substring text start (+ end (string-length close))))))))
+
 (define (rc-suite)
   (suite "rc.xml"
     (test "The Document Is XML"
@@ -123,6 +134,82 @@
         #:name "Natural scrolling reaches libinput")
       (assert-true (holds? (labwc-rc-xml) "<tap>yes</tap>")
         #:name "Tapping is on"))
+    (test "The Pad Is The Machine's, Not The Tree's"
+      ;; A laptop's pad is the one device a person feels all day, and LabWC's
+      ;; libinput block is the only place its feel is decided.  What the file
+      ;; writes with nothing set has to be the block it always wrote - a machine
+      ;; that changes nothing must get the same file - and a machine that does
+      ;; change one gets it spelled the way LabWC parses it: `buttonAreas' and
+      ;; `onbutton' are the man page's words, and an enum without a spelling of
+      ;; its own (`default') writes no element at all, because LabWC logs an
+      ;; unknown value and keeps the device's own answer anyway.
+      (assert-equal #:expect
+        (string-append "<libinput>"
+                       "<device category=\"touchpad\">"
+                       "<naturalScroll>no</naturalScroll>"
+                       "<tap>yes</tap>"
+                       "<tapAndDrag>yes</tapAndDrag>"
+                       "<disableWhileTyping>yes</disableWhileTyping>"
+                       "</device>"
+                       "<device category=\"non-touch\">"
+                       "<naturalScroll>no</naturalScroll>"
+                       "</device>"
+                       "</libinput>")
+        #:got (section-of (labwc-rc-xml) "<libinput>" "</libinput>")
+        #:name "With nothing set, the devices are the ones the file always had")
+      (assert-equal #:expect "<tap>no</tap>"
+        #:got (parameterize ((labwc-tap? #f))
+                (section-of (labwc-rc-xml) "<tap>" "</tap>"))
+        #:name "Turning tapping off writes no, which is how LabWC spells off")
+      (assert-equal #:expect "<tapAndDrag>no</tapAndDrag>"
+        #:got (parameterize ((labwc-tap-and-drag? #f))
+                (section-of (labwc-rc-xml) "<tapAndDrag>" "</tapAndDrag>"))
+        #:name "So does tap-and-drag")
+      (assert-equal #:expect "<disableWhileTyping>no</disableWhileTyping>"
+        #:got (parameterize ((labwc-disable-while-typing? #f))
+                (section-of (labwc-rc-xml)
+                            "<disableWhileTyping>"
+                            "</disableWhileTyping>"))
+        #:name "And disable-while-typing")
+      (assert-equal #:expect "<clickMethod>buttonAreas</clickMethod>"
+        #:got (parameterize ((labwc-click-method 'button-areas))
+                (section-of (labwc-rc-xml) "<clickMethod>" "</clickMethod>"))
+        #:name "The click method is written in LabWC's own spelling")
+      (assert-equal #:expect "<clickMethod>none</clickMethod>"
+        #:got (parameterize ((labwc-click-method 'none))
+                (section-of (labwc-rc-xml) "<clickMethod>" "</clickMethod>"))
+        #:name "And no click is a method LabWC has")
+      (assert-equal #:expect #f
+        #:got (parameterize ((labwc-click-method 'default))
+                (string-contains (labwc-rc-xml) "<clickMethod>"))
+        #:name "while `default' writes nothing: it is not a value LabWC parses")
+      (assert-equal #:expect "<scrollMethod>onbutton</scrollMethod>"
+        #:got (parameterize ((labwc-scroll-method 'on-button-down))
+                (section-of (labwc-rc-xml) "<scrollMethod>" "</scrollMethod>"))
+        #:name "Scrolling on a button keeps LabWC's one-word spelling")
+      (assert-equal #:expect "<scrollMethod>twofinger</scrollMethod>"
+        #:got (parameterize ((labwc-scroll-method 'two-finger))
+                (section-of (labwc-rc-xml) "<scrollMethod>" "</scrollMethod>"))
+        #:name "So does two-finger scrolling")
+      (assert-equal #:expect #f
+        #:got (parameterize ((labwc-scroll-method 'default))
+                (string-contains (labwc-rc-xml) "<scrollMethod>"))
+        #:name "and the device's own method is written as nothing")
+      (assert-equal #:expect "<pointerSpeed>0.35</pointerSpeed>"
+        #:got (parameterize ((labwc-accel-speed 0.35))
+                (section-of (labwc-rc-xml) "<pointerSpeed>" "</pointerSpeed>"))
+        #:name "The acceleration is LabWC's pointerSpeed, as a number")
+      (assert-equal #:expect #f
+        #:got (string-contains (labwc-rc-xml) "<pointerSpeed>")
+        #:name "and is written only when a machine sets it")
+      (assert-equal #:expect "<accelProfile>flat</accelProfile>"
+        #:got (parameterize ((labwc-accel-profile 'flat))
+                (section-of (labwc-rc-xml) "<accelProfile>" "</accelProfile>"))
+        #:name "A flat acceleration curve is one of the two LabWC has")
+      (assert-equal #:expect #f
+        #:got (parameterize ((labwc-accel-profile 'default))
+                (string-contains (labwc-rc-xml) "<accelProfile>"))
+        #:name "while `default' writes nothing at all"))
     (test "The Decorations Follow The Desktop's Setting"
       (assert-true (holds? (parameterize ((labwc-client-side-decorations? #t))
                              (labwc-rc-xml))

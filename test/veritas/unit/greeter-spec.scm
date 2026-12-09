@@ -18,6 +18,7 @@
 (define-module (veritas unit greeter-spec)
   #:use-module (veritas veritas)
   #:use-module (heks-linux greeter)
+  #:use-module (heks-linux prelude)
   #:use-module (ice-9 format)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-13)
@@ -169,7 +170,7 @@
       ;; another one, and the list is what F3 shows: one source for both, or a
       ;; machine whose default is not in its own list.
       (assert-equal #:expect (cadr (car greeter-sessions))
-        #:got greeter-session
+        #:got (greeter-session)
         #:name "The command behind the prompt is a row of the list"))
     (test "Each Entry Names The Command That Works Here"
       ;; niri's own entry says `Exec=niri-session', and niri-session looks for a
@@ -230,5 +231,101 @@
       (assert-true (contains? (greeter-session-entry (car greeter-sessions)) "DO NOT EDIT")
         #:name "A hand edit is a change the next render overwrites"))))
 
+;; ==== A machine's settings file ====
+;;
+;; The login behaviour is the part of this module a machine is most likely to
+;; want its own answer to: whether a session starts without a password once the
+;; disk is open, which session that is, and which console the prompt takes.  The
+;; file is read when the module is loaded - that is what makes every render pick
+;; it up - so a case reloads the module with $XDG_CONFIG_HOME pointing at a
+;; scratch directory and reads what the prompt renders afterwards.  The previous
+;; environment and the tree's own settings are back in the unwind, so a case
+;; cannot leave its settings on the module for the next one.
+
+(define scratch-counter 0)
+
+(define (scratch-config-directory name)
+  "Return a fresh @env{XDG_CONFIG_HOME} no other case renders into."
+  (set! scratch-counter (+ scratch-counter 1))
+  (format #f "/tmp/heks-greeter-spec-~a/~a-~a" (getpid) name scratch-counter))
+
+(define (reload-greeter!)
+  "Load (heks-linux greeter) again, settings file and all."
+  (reload-module (resolve-module '(heks-linux greeter))))
+
+(define (with-greeter-settings name contents thunk)
+  "Call @var{thunk} with @code{greeter-settings.scm} holding @var{contents}.
+
+@var{contents} is written under a scratch @env{XDG_CONFIG_HOME} - nothing is
+written when it is @code{#f} - and the module is loaded again, so the file is
+read the way a render reads it."
+  (let* ((dir (scratch-config-directory name))
+         (previous (getenv "XDG_CONFIG_HOME")))
+    (dynamic-wind
+      (lambda ()
+        (when contents
+          (ensure-directory-tree! (format #f "~a/heks-linux" dir))
+          (call-with-output-file (format #f "~a/heks-linux/greeter-settings.scm"
+                                         dir)
+                                 (lambda (port) (display contents port))))
+        (setenv "XDG_CONFIG_HOME" dir)
+        (reload-greeter!))
+      thunk
+      (lambda ()
+        (if previous
+          (setenv "XDG_CONFIG_HOME" previous)
+          (unsetenv "XDG_CONFIG_HOME"))
+        (reload-greeter!)))))
+
+(define (settings-cases)
+  (suite "The Prompt A Machine's Settings File Renders"
+    (test "A Machine With No Settings File Gets The Tree's Prompt"
+      (with-greeter-settings
+       "no-file"
+       #f
+       (lambda ()
+         (let ((config (greetd-config)))
+           (assert-true (contains? config "[terminal]")
+             #:name "There is still a terminal table")
+           (assert-true (contains? config "vt = 1")
+             #:name "On the first console, which is the default")
+           (assert-true (contains? config
+                                   (format #f "command = \"tuigreet --cmd \\\"~a niri\\\"\""
+                                           greeter-session-wrapper))
+             #:name "The tiling session is still the one behind the prompt")
+           (assert-true (not (contains? config "[initial_session]"))
+             #:name "And no session starts before it")))))
+    (test "A Settings File Decides The Console And The Session"
+      ;; Both halves of what a machine overrides about the login: which console
+      ;; the prompt takes, and which session greetd starts behind it.
+      (with-greeter-settings
+       "session-and-vt"
+       "(greeter-vt 3)\n(greeter-session \"labwc\")\n"
+       (lambda ()
+         (let ((config (greetd-config)))
+           (assert-true (contains? config "vt = 3")
+             #:name "The console is the machine's")
+           (assert-true (contains? config "command = \"tuigreet --cmd \\\"labwc\\\"\"")
+             #:name "And so is the session greetd starts behind the prompt")))))
+    (test "The Session A Machine Starts Before The Prompt Is Its Own Setting"
+      ;; The one line that decides whether a machine asks for a password beyond
+      ;; the disk's: a settings file is where that choice belongs, because a
+      ;; hand-written /etc/greetd/config.toml is a file the next render replaces.
+      (with-greeter-settings
+       "autologin"
+       "(greeter-autologin-user \"heks\")\n"
+       (lambda ()
+         (let ((config (greetd-config)))
+           (assert-true (contains? config "[initial_session]")
+             #:name "A machine that names an account starts a session before the prompt")
+           (assert-true (contains? config "user = \"heks\"")
+             #:name "The account is the one the file names")))))))
+
 (define (spec)
-  (veritas-run (package-cases) (prompt-cases) (session-list-cases) (config-cases)))
+  ;; Sequential, and not for speed: the settings cases load the module again with
+  ;; $XDG_CONFIG_HOME pointing at a directory of their own, and the prompt every
+  ;; other case renders comes from that module's parameters - two cases at once
+  ;; would each read the other's machine.
+  (veritas-run #:concurrent? #f
+    (package-cases) (prompt-cases) (session-list-cases) (config-cases)
+    (settings-cases)))

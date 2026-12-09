@@ -64,6 +64,13 @@
             labwc-keyboard-options
             labwc-caps-to-ctrl?
             labwc-natural-scroll?
+            labwc-tap?
+            labwc-tap-and-drag?
+            labwc-disable-while-typing?
+            labwc-click-method
+            labwc-scroll-method
+            labwc-accel-speed
+            labwc-accel-profile
             labwc-client-side-decorations?
             labwc-maximized-apps
             labwc-fullscreen-apps
@@ -132,6 +139,68 @@
 ;; where Niri's `input' block puts the same answer.
 (define labwc-natural-scroll?
   (make-parameter (heks-linux-natural-scroll?)))
+
+;; What the pad does under the finger, in libinput's own vocabulary.  Each of
+;; these writes the byte the file has always written - tapping, tapping and
+;; dragging, and leaving the pad alone while a key is being typed - so a machine
+;; that sets nothing renders the file it rendered before the setting existed.
+;; `#f' writes `no' rather than no element at all: an omitted `<tap>' is a pad
+;; that taps, and off has to be said to be off.
+(define labwc-tap?
+  (make-parameter #t))
+
+(define labwc-tap-and-drag?
+  (make-parameter #t))
+
+(define labwc-disable-while-typing?
+  (make-parameter #t))
+
+;; The names this module gives the pad's click methods, scroll methods and
+;; acceleration profiles, and the word LabWC parses for each: the values are
+;; the ones `labwc-config(5)' lists, `buttonAreas' and `onbutton' being its one
+;; spelling and not two words.  LabWC logs `invalid clickMethod' for anything
+;; else and keeps the device's own answer, so `default' - which means exactly
+;; that - writes no element instead of a word the compositor would reject.
+(define labwc-click-methods
+  '((none . "none")
+    (button-areas . "buttonAreas")
+    (clickfinger . "clickfinger")))
+
+(define labwc-scroll-methods
+  '((none . "none")
+    (two-finger . "twofinger")
+    (edge . "edge")
+    (on-button-down . "onbutton")))
+
+(define labwc-accel-profiles
+  '((adaptive . "adaptive")
+    (flat . "flat")))
+
+;; The method a physical click on the pad is read with: `default' leaves it to
+;; the device, `none' makes the click do nothing, `button-areas' splits the
+;; bottom of the pad into buttons, and `clickfinger' counts the fingers down.
+(define labwc-click-method
+  (make-parameter 'default))
+
+;; How the pad turns a movement into a scroll: `default', `none', `two-finger',
+;; `edge', or `on-button-down'.
+(define labwc-scroll-method
+  (make-parameter 'default))
+
+;; How fast the pointer travels, from -1.0 to 1.0 with 0.0 the device's own and
+;; 1.0 the fastest - LabWC's `<pointerSpeed>', which is the number libinput
+;; already takes.  `#f' writes nothing, and nothing is the file's default: an
+;; element saying 0.0 is the same speed written down, which is one more line a
+;; machine would have to read and no answer it asked for.
+(define labwc-accel-speed
+  (make-parameter #f))
+
+;; How the pointer accelerates: `adaptive' speeds it up with the finger,
+;; `flat' keeps its velocity constant, and `default' writes nothing and leaves
+;; the device's own profile.  LabWC's third profile, `custom', only means
+;; anything with the acceleration curves beside it, so it is not offered here.
+(define labwc-accel-profile
+  (make-parameter 'default))
 
 ;; Whether the session asks for client-side decorations.  LabWC spells the same
 ;; choice as `<core><decoration>client|server</decoration>', the inverse of the
@@ -259,6 +328,28 @@ is kept out of the lists that picture is taken from."
       '()
       (list `(windowRules ,@rules)))))
 
+;;; What a libinput device says about one of the pad's settings, or nothing at
+;;; all.  Both halves are the point: a setting a machine did not touch writes no
+;;; element, so the file it renders is the file this module rendered before the
+;;; setting existed; and a setting with no LabWC spelling of its own - `default',
+;;; which means "the device's own answer" - writes none either, because LabWC
+;;; logs `invalid clickMethod' and keeps the device's answer anyway.
+(define* (libinput-element name value #:key (spellings '()))
+  "Return the @code{(@var{name} @var{value})} element, or nothing to write.
+
+@var{value} is @code{#f} when the machine left the setting alone, a string for
+an option that takes a word - @code{\"yes\"} and @code{\"no\"} are how LabWC
+spells off and on - a number for one that takes a number, the symbol
+@code{default} for \"whatever the device does\", and a symbol from
+@var{spellings} for an enum.  @var{spellings} is the alist of this module's
+names to LabWC's, which differ: @code{button-areas} is written
+@code{buttonAreas}."
+  (let ((written (cond [(not value) #f]
+                       [(eq? value 'default) #f]
+                       [(assq-ref spellings value) => identity]
+                       [else value])))
+    (if written (list (list name written)) '())))
+
 (define* (labwc-rc-xml #:key (palette (labwc-palette))
                        (sans-font (labwc-sans-font))
                        (mono-font (labwc-mono-font)))
@@ -334,9 +425,23 @@ fonts and every command are escaped by the serializer."
       (libinput
        (device (@ (category "touchpad"))
                (naturalScroll ,(if (labwc-natural-scroll?) "yes" "no"))
-               (tap "yes")
-               (tapAndDrag "yes")
-               (disableWhileTyping "yes"))
+               ,@(libinput-element 'tap (if (labwc-tap?) "yes" "no"))
+               ,@(libinput-element 'tapAndDrag
+                                   (if (labwc-tap-and-drag?) "yes" "no"))
+               ,@(libinput-element 'disableWhileTyping
+                                   (if (labwc-disable-while-typing?)
+                                     "yes"
+                                     "no"))
+               ,@(libinput-element 'clickMethod
+                                   (labwc-click-method)
+                                   #:spellings labwc-click-methods)
+               ,@(libinput-element 'scrollMethod
+                                   (labwc-scroll-method)
+                                   #:spellings labwc-scroll-methods)
+               ,@(libinput-element 'pointerSpeed (labwc-accel-speed))
+               ,@(libinput-element 'accelProfile
+                                   (labwc-accel-profile)
+                                   #:spellings labwc-accel-profiles))
        (device (@ (category "non-touch"))
                (naturalScroll ,(if (labwc-natural-scroll?) "yes" "no"))))
       ,(bindings-xml)

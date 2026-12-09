@@ -154,10 +154,142 @@
                                 (wallpaper-set 'catppuccin-mocha)))
         #:name "The mapping is per palette, not global"))))
 
+;; A machine's own pictures are files on that machine, so the cases here write
+;; them: a fresh directory per case, one file per picture, and the catalogue's
+;; own answer kept as the expectation for when the directory is not there.
+
+(define (fresh-picture-root)
+  "Return a new empty directory to keep a case's pictures in."
+  (mkdtemp "/tmp/heks-wallpaper-spec.XXXXXX"))
+
+(define (write-picture! directory name)
+  "Create the empty file @var{name} inside @var{directory}, parents and all."
+  (ensure-directory-tree! directory)
+  (call-with-output-file (format #f "~a/~a" directory name)
+                         (lambda (port) (display "" port))))
+
+(define (catalogue-paths . relatives)
+  "Return the absolute catalogue path of each of @var{relatives}."
+  (map (lambda (relative)
+         (format #f "~a/~a" (wallpaper-catalog-dir) relative))
+       relatives))
+
+(define (kanagawa-catalogue)
+  "Return the catalogue's set for kanagawa, written down by hand."
+  (catalogue-paths "wallpapers/kanagawa.jpg"
+                   "wallpapers/sss/inazuma.jpg"
+                   "wallpapers/sss/ei-chiyo.jpg"
+                   "wallpapers/sss/miyabi.jpeg"
+                   "wallpapers/sss/0mar2ygf59je1.jpeg"
+                   "wallpapers/sss/ofcoisp7abfe1.jpeg"))
+
+(define (ef-bio-catalogue)
+  "Return the catalogue's set for ef-bio, written down by hand."
+  (catalogue-paths "wallpapers/sss/some-forest.jpg"
+                   "wallpapers/sss/redwood-forest.jpg"
+                   "wallpapers/sss/a_forest_with_moss_and_trees.jpg"
+                   "wallpapers/sss/a_foggy_forest_with_trees_03.jpg"
+                   "wallpapers/sss/PXL_20250326_164100026.jpg"
+                   "wallpapers/sss/joshua.jpg"
+                   "mavericks/Foggy Forest.jpg"
+                   "mavericks/Forest in Mist.jpg"))
+
+(define (own-pictures-suite)
+  (suite "A machine's own pictures"
+    (test "The Directory Is A Setting A Person Can Write Down"
+      (assert-equal #:expect "~/Pictures/wallpapers"
+        #:got (wallpaper-user-dir)
+        #:name "The default keeps them where a person keeps their pictures"))
+    (test "The Catalogue Answers When The Machine Has None"
+      (parameterize ((wallpaper-user-dir "/nonexistent/heks-wallpaper-spec")
+                     (heks-linux-palette 'kanagawa))
+        (assert-equal #:expect (kanagawa-catalogue)
+          #:got (wallpapers)
+          #:name "kanagawa's catalogue set is unchanged")))
+    (test "A Second Palette Is Unchanged Too"
+      (parameterize ((wallpaper-user-dir "/nonexistent/heks-wallpaper-spec")
+                     (heks-linux-palette 'ef-bio))
+        (assert-equal #:expect (ef-bio-catalogue)
+          #:got (wallpapers)
+          #:name "ef-bio's catalogue set is unchanged")))
+    (test "The Palette's Own Folder Wins"
+      (let* ((root (fresh-picture-root))
+             (picture (format #f "~a/kanagawa/a.png" root)))
+        (write-picture! (format #f "~a/kanagawa" root) "a.png")
+        (parameterize ((wallpaper-user-dir root)
+                       (heks-linux-palette 'kanagawa))
+          (assert-equal #:expect (list picture)
+            #:got (wallpapers)
+            #:name "One picture in the palette's folder is the whole set"))))
+    (test "A Palette Folder Contributes Files Only"
+      (let* ((root (fresh-picture-root))
+             (palette-dir (format #f "~a/kanagawa" root)))
+        (write-picture! palette-dir "a.png")
+        (write-picture! palette-dir ".hidden.png")
+        (write-picture! palette-dir "notes.txt")
+        (write-picture! (format #f "~a/sub" palette-dir) "b.png")
+        (parameterize ((wallpaper-user-dir root)
+                       (heks-linux-palette 'kanagawa))
+          (assert-equal #:expect (list (format #f "~a/a.png" palette-dir))
+            #:got (wallpapers)
+            #:name "A folder, a dotfile and a text file are not pictures"))))
+    (test "The Plain Folder Answers When The Palette Has None"
+      (let* ((root (fresh-picture-root))
+             (picture (format #f "~a/mine.jpg" root)))
+        (write-picture! root "mine.jpg")
+        (parameterize ((wallpaper-user-dir root)
+                       (heks-linux-palette 'kanagawa))
+          (assert-equal #:expect (list picture)
+            #:got (wallpapers)
+            #:name "A folder with no palette subfolder is used as it is"))))
+    (test "The Palette Folder Is Preferred When Both Exist"
+      (let* ((root (fresh-picture-root))
+             (picture (format #f "~a/rose-pine/a.webp" root)))
+        (write-picture! root "mine.jpg")
+        (write-picture! (format #f "~a/rose-pine" root) "a.webp")
+        (parameterize ((wallpaper-user-dir root)
+                       (heks-linux-palette 'rose-pine))
+          (assert-equal #:expect (list picture)
+            #:got (wallpapers)
+            #:name "The palette's folder is the more specific answer"))))
+    (test "An Empty Palette Folder Falls Through To The Plain Folder"
+      (let* ((root (fresh-picture-root))
+             (picture (format #f "~a/mine.jpg" root)))
+        (ensure-directory-tree! (format #f "~a/kanagawa" root))
+        (write-picture! root "mine.jpg")
+        (parameterize ((wallpaper-user-dir root)
+                       (heks-linux-palette 'kanagawa))
+          (assert-equal #:expect (list picture)
+            #:got (wallpapers)
+            #:name "An empty palette folder is no answer"))))
+    (test "An Empty Palette Folder Falls Through To The Catalogue"
+      (let ((root (fresh-picture-root)))
+        (ensure-directory-tree! (format #f "~a/kanagawa" root))
+        (parameterize ((wallpaper-user-dir root)
+                       (heks-linux-palette 'kanagawa))
+          (assert-equal #:expect (kanagawa-catalogue)
+            #:got (wallpapers)
+            #:name "With nothing beside it, the catalogue answers"))))
+    (test "A Configured Path Expands Its Tilde"
+      (let* ((home (fresh-picture-root))
+             (picture (format #f "~a/pics/rose-pine/a.jpg" home))
+             (previous (getenv "HOME")))
+        (write-picture! (format #f "~a/pics/rose-pine" home) "a.jpg")
+        (dynamic-wind
+          (lambda () (setenv "HOME" home))
+          (lambda ()
+            (parameterize ((wallpaper-user-dir "~/pics")
+                           (heks-linux-palette 'rose-pine))
+              (assert-equal #:expect (list picture)
+                #:got (wallpapers)
+                #:name "The picture is found under the home directory")))
+          (lambda () (if previous (setenv "HOME" previous) (unsetenv "HOME"))))))))
+
 (define (spec)
   (veritas-run
     (interval-suite)
     (fit-suite)
     (skyla-form-suite)
     (front-end-suite)
-    (catalogue-suite)))
+    (catalogue-suite)
+    (own-pictures-suite)))

@@ -53,6 +53,15 @@
 ;; machine that was installed by hand wants the same two: the image writes them
 ;; into the chroot, and a running Void box writes them in place.
 ;;
+;; Which session runs once the disk is open is the machine's decision and not
+;; this tree's: a live image starts one without asking, an installed machine
+;; asks, and a machine that wants its session up before the prompt says so in
+;; @file{$XDG_CONFIG_HOME/heks-linux/greeter-settings.scm} - the console the
+;; prompt takes, the session greetd starts and whether a session starts before
+;; it.  It is a settings file rather than a hand-written
+;; @file{/etc/greetd/config.toml} because the render replaces that file: a line
+;; typed into it is a line the next render has never heard of.
+;;
 ;;; Code:
 
 (define-module (heks-linux greeter)
@@ -128,9 +137,11 @@
      "labwc" "The floating session")))
 
 ;; The session behind the prompt when nobody picks another one: the first row,
-;; so the default and the list cannot disagree.
+;; so the default and the list cannot disagree.  A parameter, because which
+;; session starts after the disk passphrase is the machine's answer rather than
+;; this tree's - see the settings file named at the end of this module.
 (define greeter-session
-  (cadr (car greeter-sessions)))
+  (make-parameter (cadr (car greeter-sessions))))
 
 ;; Where a prompt reads the sessions from.  tuigreet runs as the greeter's
 ;; account, with a home of its own under @file{/var/lib}, so an entry in a
@@ -205,7 +216,7 @@ name this returns."
 ;; medium whose default is not this tree's usual session - the Debian one, where
 ;; niri is not a package and cannot be - names its own, and a default session that
 ;; is not installed is a login that fails.
-(define* (greeter-command #:optional (session greeter-session))
+(define* (greeter-command #:optional (session (greeter-session)))
   "Return the command greetd runs the prompt with, for @var{session}."
   (format #f "tuigreet --cmd ~s" session))
 
@@ -293,7 +304,7 @@ accounts types the name it wants, and the field is editable."
                  (action . "yellow")
                  (button . "green"))))))
 
-(define* (greetd-config #:key (user (greeter-user)) (session greeter-session))
+(define* (greetd-config #:key (user (greeter-user)) (session (greeter-session)))
   "Return @file{/etc/greetd/config.toml}, as text.
 
 greetd reads three tables: the terminal it takes over, the session that is the
@@ -327,3 +338,14 @@ the same on a medium that can carry niri and one that cannot."
                     (list (cons 'command session)
                           (cons 'user (greeter-autologin-user)))))
              '()))))
+
+;; The machine's own answer about the login: the console the prompt takes, the
+;; session greetd starts and the session that starts before it.  Read at load,
+;; so every render of these files sees the machine's settings rather than the
+;; tree's defaults.
+;;
+;; A render piped straight out of Guile - the hand install in the manual, which
+;; tees this file into /etc - wants @env{SCRIBA_LOG_LEVEL=error}: the loader
+;; says on stdout what it read, and a log line at the top of a TOML file is a
+;; greetd that does not start.
+(load-local-overrides '(heks-linux greeter) 'greeter-settings)

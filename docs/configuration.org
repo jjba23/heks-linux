@@ -96,6 +96,32 @@ safely targets your custom script, shifts Guile's evaluation context into that
 specific module's namespace to avoid unbound-variable exceptions, and reads
 your machine rules.
 
+A machine that keeps its differences in a repository puts them in a directory
+named after the host:
+
+#+begin_example
+~/.config/heks-linux/
+  local-settings.scm              # every machine reads this one
+  machines/heks-laptop/
+    local-settings.scm            # only the laptop, and the later word
+    labwc-settings.scm
+#+end_example
+
+Both are read on every render - the shared file first and the machine's after it
+- so the specific file wins where the two name the same parameter.  The host is
+@env{HEKS_MACHINE} when it is set and ~(gethostname)~ otherwise, which is what
+makes a render for another machine possible from this one:
+~HEKS_MACHINE=heks-laptop maak install-labwc~ writes the laptop's files wherever
+it runs.  A machine with no directory of its own is the normal case and says
+nothing.
+
+An override file is code, and the render is what checks it.  A file that does
+not read, or that names a setter its module does not have, is reported with the
+path and the form that failed, and the render carries on with the tree's defaults
+for that module: one mistyped line costs that surface, not the twelve after it.
+A script that must not accept a wrong render sets @env{HEKS_STRICT_SETTINGS=1},
+which makes the same file fatal.
+
 ** Profiles: a machine as one file
 A profile is a *named bundle of parameters*: palette, faces, keyboard layout,
 module choices, the image recipe, the wallpaper interval.  A laptop and a desktop
@@ -166,9 +192,11 @@ This is automatically intercepted by the core of Heks Linux via:
 
 ** Example: the desktop's programs
 
-Each program has its own override file now, named after the module that renders
-its settings.  A machine that wants a taller bar isolates those parameters in
-~$XDG_CONFIG_HOME/heks-linux/balkr-settings.scm~:
+A program whose settings this tree renders from a module has its own override
+file, named after that module.  Two do not: the editor's build and the binding
+table are read from the checkout rather than from the machine, so a change to
+either is a change to the tree.  A machine that wants a taller bar isolates those
+parameters in ~$XDG_CONFIG_HOME/heks-linux/balkr-settings.scm~:
 
 #+begin_src scheme
 ;;; ~/.config/heks-linux/balkr-settings.scm
@@ -236,6 +264,14 @@ own files and their own modules:
 ;; key has a working default behind it.
 ;;; ~/.config/heks-linux/gagn-settings.scm
 ;; The cards are a list of forms; see the module for the whole set.
+
+;;; ~/.config/heks-linux/skyla-settings.scm
+;; Where this machine keeps its own pictures, and which the engine prefers to the
+;; catalogue it ships with.  A folder named after the palette wins, then the
+;; folder itself: ~/Pictures/wallpapers/catppuccin-mocha/ before
+;; ~/Pictures/wallpapers/.  Wallpapers the catalogue does not have are the reason
+;; this is a file and not a patch to the tree.
+(wallpaper-user-dir "~/Pictures/wallpapers")
 #+end_src
 
 ** Example: a laptop-specific Niri output

@@ -27,6 +27,7 @@
   #:declarative? #t
   #:use-module (ice-9 match)
   #:use-module (ice-9 exceptions)
+  #:use-module (ice-9 ftw)
   #:use-module (ice-9 regex)
   #:use-module (srfi srfi-1)
   #:use-module (heks-linux prelude)
@@ -35,6 +36,7 @@
   #:use-module (scriba scriba)
   #:use-module (scriba auto)
   #:export (wallpapers wallpaper-catalog-dir
+                       wallpaper-user-dir
                        wallpaper-scaling
                        wallpaper-rotation-interval
                        wallpaper-interval-seconds
@@ -54,6 +56,18 @@
 ;; it, and %wallpaper-catalog-dir is what the gallery browses.
 (define wallpaper-catalog-dir
   (make-parameter (string-append %home-dir "/.config/digital-art-dreams")))
+
+;; The pictures this machine keeps itself, one folder per palette.
+;;
+;; A machine's own pictures are files on that machine - a photograph taken
+;; yesterday, a drawing, a scan - and their names are not knowable here.  A tree
+;; that names each file in a catalogue cannot be the place a person keeps them,
+;; so this is the directory the palette's pictures are read from: the folder
+;; named after the palette, then the directory itself, and only when both are
+;; empty the catalogue.  It is a string like every setting here, so a machine
+;; writes its own in a settings file; @code{~} expands as a person expects.
+(define wallpaper-user-dir
+  (make-parameter "~/Pictures/wallpapers"))
 
 ;; Where the front end this tree used to install lived: ~/.local/bin is on the
 ;; session's PATH, so that is where the install looks for what an upgrade left.
@@ -79,8 +93,57 @@
 
 ;; --- Wallpaper Engine: palette selection ---
 
-(define (wallpapers)
-  "Return active wallpaper absolute file paths based on the running theme palette."
+;; The extensions a file has to wear to be a picture: what the engine decodes.
+(define %picture-extensions '(".png" ".jpg" ".jpeg" ".webp" ".gif"))
+
+(define (wallpaper-home-path path)
+  "Return @var{path} with a leading @file{~/} expanded to the home directory.
+
+A setting is written the way a person writes a path, and neither @code{scandir}
+nor the shell expands a tilde for them, so a literal @file{~/Pictures} would be
+a folder called @code{~} beside the directory the render ran in."
+  (if (and (string? path) (string-prefix? "~/" path))
+    (format #f "~a/~a" (or (getenv "HOME") "/tmp") (substring path 2))
+    path))
+
+(define (wallpaper-pictures-in dir)
+  "Return the pictures @var{dir} holds, as absolute paths sorted by name.
+
+Only regular files with a picture extension count: a folder beside them is
+somebody's own organisation and a dotfile is not offered, so the set is the
+files a person put there and nothing else.  A directory that is not there - the
+usual case - is no pictures rather than a warning."
+  (let ((names (or (scandir dir
+                            (lambda (name)
+                              (and (not (string-prefix? "." name))
+                                (any (lambda (extension)
+                                       (string-suffix? extension
+                                                       (string-downcase name)))
+                                     %picture-extensions)))
+                            string<?)
+                 '())))
+    (filter (lambda (path)
+              (catch #t
+                     (lambda () (eq? 'regular (stat:type (stat path))))
+                     (lambda _ #f)))
+            (map (lambda (name) (format #f "~a/~a" dir name)) names))))
+
+(define (wallpaper-user-pictures)
+  "Return this machine's own pictures for the running palette, or the empty list.
+
+The palette's folder is the specific answer and the directory itself the general
+one; the first that holds a picture wins, and no picture at all is not an error,
+because a machine that keeps none of its own is the usual machine."
+  (let* ((root (wallpaper-home-path (wallpaper-user-dir)))
+         (palette-pictures
+          (wallpaper-pictures-in
+           (format #f "~a/~a" root (heks-linux-palette)))))
+    (if (pair? palette-pictures)
+      palette-pictures
+      (wallpaper-pictures-in root))))
+
+(define (catalogue-wallpapers)
+  "Return the catalogue's pictures for the running palette."
   (let* ((base-path (wallpaper-catalog-dir))
          (build-paths (lambda (loc files)
                         (map (lambda (f)
@@ -249,6 +312,18 @@
           (make-exception-with-message
            (format #f "unknown palette selected: ~a, so there is no wallpaper set"
                    palette)))])))
+
+(define (wallpapers)
+  "Return active wallpaper absolute file paths based on the running theme palette.
+
+This machine's own pictures come first - @code{wallpaper-user-dir}, in the
+folder named after the palette, then the directory itself - and when it keeps
+none, the catalogue's curated set, which is the answer this tree gave before the
+setting existed."
+  (let ((own-pictures (wallpaper-user-pictures)))
+    (if (pair? own-pictures)
+      own-pictures
+      (catalogue-wallpapers))))
 
 ;; --- The engine Skýla owns ---
 ;;

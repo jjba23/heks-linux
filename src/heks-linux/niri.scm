@@ -45,6 +45,13 @@
                         niri-layer-noise
                         niri-spring
                         niri-natural-scroll?
+                        niri-tap?
+                        niri-tap-and-drag?
+                        niri-disable-while-typing?
+                        niri-click-method
+                        niri-scroll-method
+                        niri-accel-speed
+                        niri-accel-profile
                         niri-steal-focus?
                         niri-script-dir
                         niri-window-notify-filename
@@ -103,6 +110,63 @@
 
 (define niri-natural-scroll?
   (make-parameter (heks-linux-natural-scroll?)))
+
+;; What the pad does under the finger.  Niri turns one of these on by writing
+;; the flag and says nothing to turn it off - a bare `tap' is yes, and there is
+;; no `tap false' it would parse - so `#f' writes nothing and leaves libinput's
+;; own answer in place.  The defaults are what the file has always written:
+;; tapping, which it wrote, and nothing at all about the other two, which is why
+;; they default to off here even though the hand of a machine that sets neither
+;; gets the device's own (on, for a touchpad that supports it).
+(define niri-tap?
+  (make-parameter #t))
+
+(define niri-tap-and-drag?
+  (make-parameter #f))
+
+(define niri-disable-while-typing?
+  (make-parameter #f))
+
+;; The names this module gives the pad's methods, and the string niri parses for
+;; each - the values `niri validate' accepts, because one it does not know stops
+;; the whole file parsing.  Two of this module's names have no niri spelling:
+;; there is no `none' click method, and no `default' anything, so both write
+;; nothing and leave the device's own answer, which is what `default' means.
+(define niri-click-methods
+  '((button-areas . "button-areas")
+    (clickfinger . "clickfinger")))
+
+(define niri-scroll-methods
+  '((none . "no-scroll")
+    (two-finger . "two-finger")
+    (edge . "edge")
+    (on-button-down . "on-button-down")))
+
+(define niri-accel-profiles
+  '((adaptive . "adaptive")
+    (flat . "flat")))
+
+;; The method a physical click on the pad is read with: `button-areas' splits
+;; the bottom of the pad into buttons, `clickfinger' counts the fingers down,
+;; and `default' - or `none', which niri cannot say - writes nothing.
+(define niri-click-method
+  (make-parameter 'default))
+
+;; How the pad turns a movement into a scroll: `none' (niri's `no-scroll'),
+;; `two-finger', `edge', `on-button-down', or `default' for the device's own.
+(define niri-scroll-method
+  (make-parameter 'default))
+
+;; How fast the pointer travels, from -1.0 to 1.0 with 0.0 the device's own;
+;; `#f' writes nothing, which is the file's default and the device's own speed.
+(define niri-accel-speed
+  (make-parameter #f))
+
+;; How the pointer accelerates: `adaptive' speeds it up with the finger,
+;; `flat' keeps its velocity constant, and `default' writes nothing and leaves
+;; the device's own profile.
+(define niri-accel-profile
+  (make-parameter 'default))
 
 ;; --- Whether a new window takes the focus ---------------------------------
 ;;
@@ -247,6 +311,30 @@
 ;; Configuration Logic
 ;; =====================================================================
 
+;;; A declaration written only when its setting has an answer, and the string
+;;; niri parses for one of this module's method names.  Niri turns a flag on by
+;;; writing it, so a setting that is off has nothing to write - and a
+;;; declaration whose value is #f would still leave its separator behind, which
+;;; is a blank line in a block the default file has never had.
+(define (dec-if-set property value)
+  "Return a list holding @code{(dec @var{property} @var{value})}, or nothing
+when @var{value} is @code{#f}.
+
+A one-element list rather than a declaration, because @code{rul} splices a
+nested list into the node it is written in and an empty one disappears from it
+whole: that is how a setting nobody set leaves the file untouched, rather than
+leaving the separator its declaration would have taken."
+  (if value (list (dec property value)) '()))
+
+(define (niri-method value spellings)
+  "Return @var{value} as the string niri parses for it, or @code{#f} to write nothing.
+
+@var{spellings} is the alist of this module's names to niri's.  A name that is
+not in it - @code{default}, or niri's own `none' click method - answers
+@code{#f}, which writes no declaration and leaves the device's own answer."
+  (and (not (eq? value 'default))
+    (assq-ref spellings value)))
+
 (define* (niri-input-config #:key (caps-to-ctrl? (niri-caps-to-ctrl?))
                             (keyboard-layout (niri-keyboard-layout))
                             (keyboard-options (niri-keyboard-options))
@@ -263,9 +351,22 @@ input configurations."
                                                  (list "ctrl:nocaps")
                                                  '()) keyboard-options) ",")))
             (dec 'numlock #t))
-       ;; natural scrolling on touchpad and mouse.
+       ;; The pad's whole feel, each line written only when a machine asked for
+       ;; it, and `natural-scroll' last because its empty line has always been
+       ;; the one that closes the block.
        (rul 'touchpad
-            (dec 'tap #t)
+            (dec-if-set 'tap (niri-tap?))
+            ;; `drag' is the one of these that takes its answer as an argument:
+            ;; a bare `drag' is a file niri refuses.
+            (dec-if-set 'drag (if (niri-tap-and-drag?) 'true #f))
+            (dec-if-set 'dwt (niri-disable-while-typing?))
+            (dec-if-set 'click-method
+                        (niri-method (niri-click-method) niri-click-methods))
+            (dec-if-set 'scroll-method
+                        (niri-method (niri-scroll-method) niri-scroll-methods))
+            (dec-if-set 'accel-speed (niri-accel-speed))
+            (dec-if-set 'accel-profile
+                        (niri-method (niri-accel-profile) niri-accel-profiles))
             (dec 'natural-scroll natural-scroll?))
        (rul 'mouse
             (dec 'natural-scroll natural-scroll?))

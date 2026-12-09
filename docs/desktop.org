@@ -8,6 +8,9 @@
 | *Module*                    | *What it configures*                                      | *Install task*               |
 |-----------------------------+-----------------------------------------------------------+------------------------------|
 | ~niri.scm~                   | Niri compositor: inputs, layouts, binds, rules, its own window watcher. | ~maak install-niri~          |
+| ~.config/heks-linux/niri-settings.scm~ | The tiling session's pad: whether scrolling is natural, on the touchpad and on the mouse. Tap-to-click is a literal in ~niri.scm~, so it is not a setting. | ~maak install-niri~ |
+| ~.config/heks-linux/labwc-settings.scm~ | The floating session's pad: whether scrolling is natural, on the touchpad and on a plain mouse. Tap, tap-and-drag and disable-while-typing are literals in ~labwc.scm~. Not the bar's file of the same name. | ~maak install-labwc~ |
+| ~.config/heks-linux/greeter-settings.scm~ | The login: the console the prompt takes, the session greetd starts behind it, and whether a session starts before the prompt - which is a session with no password beyond the disk's. | ~maak image-render~ |
 | ~session.scm~                | Programs and variables every session starts, shared by the compositors. | - |
 | ~polkit.scm~                 | The administration rule: logind's power actions and NetworkManager's, granted to ~wheel~ and ~sudo~ with no dialog. | ~maak install-polkit~ |
 | ~balkr.scm~                  | The bar: readings, the overflow shelf and the session menu's clicks. | ~maak install-balkr~         |

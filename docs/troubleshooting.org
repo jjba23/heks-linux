@@ -431,6 +431,125 @@ maak install-capture
 [[file:keybindings.org][Keybindings]] is the table,
 [[file:desktop.org][the desktop page]] the behaviour behind it.
 
+** The touchpad does not tap, scroll or recognise a gesture
+
+A pad is the one device this desktop configures and cannot test, and the four
+failures below arrive in the order a person meets them. Each is a question of
+where the answer lives: the pad's settings are the session module's, so the first
+move is to read what the compositor was handed rather than to add a line to a
+file nothing reads.
+
+1. *A tap does nothing, or the pad does not scroll at all.* The settings are the
+   session's, not the account's. LabWC renders them into
+   ~/.config/labwc/rc.xml~ from the ~<libinput>~ block of
+   ~src/heks-linux/labwc.scm~, and Niri renders its own into
+   ~/.config/niri/config.kdl~ from the ~touchpad~ node of the ~input~ block. Read
+   what the running session actually got before changing anything:
+
+   #+begin_src shell
+   grep -o '<libinput>.*</libinput>' ~/.config/labwc/rc.xml
+   grep -A3 touchpad ~/.config/niri/config.kdl
+   #+end_src
+
+   LabWC writes ~tap yes~, ~tapAndDrag yes~ and ~disableWhileTyping yes~ for the
+   touchpad category, and ~naturalScroll~ for the touchpad and again for the
+   ~non-touch~ category, which is every plain mouse. Niri writes ~tap~ as a bare
+   property, which is KDL's way of saying true, and ~natural-scroll~ as one only
+   while it is on - the same property in its ~mouse~ block for the wheel. So a
+   file that already says ~tap yes~ and a pad that still does not tap is not a
+   configuration problem; the next question is what the device reports.
+   ~libinput list-devices~ names the pad as the kernel gives it and prints what
+   libinput made of it - its ~Capabilities:~ line is the hardware's own abilities
+   rather than anything the session chose - and ~libinput debug-events~ prints the
+   events themselves, so a tap that prints nothing between two key events was
+   never delivered:
+
+   #+begin_src shell
+   sudo libinput list-devices
+   sudo libinput debug-events
+   #+end_src
+
+   Both read the machine's devices directly, which is why both want root or a
+   membership of the ~input~ group - ~sudo usermod -aG input "$USER"~ and a fresh
+   login - and why a session can be configured perfectly and still have nothing
+   to say about the hardware underneath it. Neither command writes anything.
+
+   Test the desktop and not a window. A browser scrolls its own page and a text
+   field keeps the tap for itself, so both look broken in a window the compositor
+   is answering correctly. The wallpaper, an empty file manager pane and
+   ~libinput debug-events~ are the three places that show the session's answer
+   rather than a program's.
+
+2. *Natural scrolling is the wrong way round.* One parameter, one file, one
+   render, and both sessions follow it:
+
+   #+begin_src scheme
+   ;;; ~/.config/heks-linux/local-settings.scm
+   (heks-linux-natural-scroll? #t)
+   #+end_src
+
+   Then ~maak install-labwc~, or ~maak install-niri~ for the tiling session. Niri
+   reads its file again the moment it changes; LabWC does not, so press ~W-r~ or
+   pick *Re-read the configuration* in the desktop's right-click menu. A machine
+   whose two sessions should disagree sets ~labwc-natural-scroll?~ in
+   ~.config/heks-linux/labwc-settings.scm~ or ~niri-natural-scroll?~ in
+   ~niri-settings.scm~ beside it - not the ~.config/balkr/labwc-settings.scm~
+   the floating session's bar reads, which is another file with the same name.
+
+   It is also the only one of the pad's settings that is a parameter at all:
+   tap-to-click, tap-and-drag and disable-while-typing are literals in
+   ~src/heks-linux/labwc.scm~, so turning one off is an edit to the module and a
+   render, not a line in a file under ~/.config~.
+
+3. *A four-finger gesture does nothing.* Nothing in this tree binds a gesture:
+   the sessions' files hold a ~<libinput>~ block, an ~input~ block, the
+   keybindings and the mouse bindings, and no swipe in any of them. Whatever a
+   four-finger swipe does on this desktop, this repository did not write it, so
+   there is no line to fix - and a gesture bound to a virtual-keyboard chord is
+   the case below.
+
+   ~wtype~ is installed for Bálkr's global menu, whose rows are typed into the
+   focused window as a chord (~src/heks-linux/packages/xbps.scm~). It types
+   through a virtual keyboard, and LabWC 0.8.3 takes that chord and does nothing
+   with it while the command still reports success: the handler ran, exited zero
+   and switched nothing. ~ydotool~ injects at ~/dev/uinput~ instead, the kernel's
+   own input path, which a compositor cannot tell from a keyboard, so a gesture
+   that runs it does switch the desktop - at the price of a daemon that types as
+   the account it runs under, for any process of that account that can ask it,
+   which is a keyboard in every program's hands for the rest of the session.
+
+4. *The log says ~Touch jump detected~, or multi-finger gestures are unreliable.*
+   The line is the pad's driver and not the desktop:
+
+   #+begin_src
+   [  812.445] hid-multitouch 0018:06CB:CE44.0004: Touch jump detected and discarded.
+   #+end_src
+
+   The firmware reported a finger at a position no finger can have reached since
+   the previous report, and the kernel threw that report away. A Synaptics pad in
+   a laptop reports as ~SYNA2BA6~, and a pad that draws this line is one whose
+   driver is already correcting what it is told. How many contacts that driver
+   publishes, and what it does with them, is decided there and not by anything a
+   compositor asks for, so a three- or four-finger gesture on such a pad can be
+   out of reach whatever the session listened for. Ask which device it is, and
+   which node the session reads:
+
+   #+begin_src shell
+   sudo dmesg | grep -i -e 'touch jump' -e SYNA
+   libinput list-devices | grep -e 'Device' -e 'Kernel'
+   #+end_src
+
+   The first names the pad and its kernel id, the second the ~/dev/input/event~
+   it is read from. A pad that is quiet here and unreliable only in multi-finger
+   gestures has its limit in its own driver, and the desktop above it is the one
+   thing that is not at fault.
+
+~maak audit~ answers whether the file on disk is the one the tree would have
+written, which is the difference between a render that was never run and a
+session that ignored what it was given. [[file:desktop.org][The desktop page]] holds both
+sessions' settings files, and [[file:configuration.org][Configuration and customization]] the override
+file itself.
+
 ** Text is blurry, or the wrong face
 
 Heks sets *how* glyphs are drawn in one fontconfig file rather than in every

@@ -15,6 +15,8 @@
   #:use-module (veritas veritas)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux dconf)
+  #:use-module (ice-9 popen)
+  #:use-module (ice-9 rdelim)
   #:use-module (ice-9 textual-ports)
   #:use-module (ice-9 ftw)
   #:use-module (srfi srfi-1)
@@ -399,5 +401,285 @@ with a regular file?"
                                                   (y 8)))))
         #:name "A number in a property group stays bare"))))
 
+;; ==== Machine settings ====
+;;
+;; `load-local-overrides' is where a machine's own settings file is read, and it
+;; is the one file a person edits by hand - so it is the one file that will be
+;; wrong.  Two promises are held here: a file that will not read is reported and
+;; the render carries on with the tree's defaults, and a machine may keep its
+;; differences in `machines/<host>/' beside the file every machine shares, with
+;; the shared one winning where they disagree.
+;;
+;; The parameter watched is dconf's directory: one value, one setter, and no file
+;; written on the way.
+
+(define (contains? text fragment)
+  "Return #t when @var{text} has @var{fragment} in it."
+  (not (eq? #f (string-contains text fragment))))
+
+(define (with-variable name value thunk)
+  "Call @var{thunk} with environment variable @var{name} set to @var{value}.
+
+A @code{#f} value unsets it, and the previous value goes back afterwards: the
+suite runs its cases in one process, and a variable one case left set is a
+variable the next one reads."
+  (let ((previous (getenv name)))
+    (dynamic-wind
+      (lambda () (if value (setenv name value) (unsetenv name)))
+      thunk
+      (lambda () (if previous (setenv name previous) (unsetenv name))))))
+
+(define (settings-file path contents)
+  "Write a settings file holding @var{contents} at @var{path}."
+  (ensure-directory-tree! (dirname path))
+  (call-with-output-file path
+                         (lambda (port) (display contents port))))
+
+(define (case-config-dir name)
+  "Return the scratch config directory of one case, named @var{name}."
+  (format #f "~a/overrides/~a" scratch-dir name))
+
+(define (settings-value config-dir profile)
+  "Read @var{profile}'s settings for (heks-linux dconf) and report what became of it.
+
+The answer is a three-element list: the value @code{dconf-config-dir} held, the
+value @code{dconf-config-filename} held, and what was said on stderr.  A load
+that raised answers @code{(raised . KEY)} in the first two places instead of
+dying, so a case can assert on the failure.  The parameterization is what keeps
+a settings file out of the cases after it, and both values are read inside it,
+before the write the file makes is undone."
+  (let ((said (open-output-string)))
+    (list (parameterize ((dconf-config-dir (dconf-config-dir))
+                         (dconf-config-filename (dconf-config-filename))
+                         (current-error-port said))
+            (with-variable "XDG_CONFIG_HOME" config-dir
+                           (lambda ()
+                             (catch #t
+                                    (lambda ()
+                                      (load-local-overrides
+                                       '(heks-linux dconf)
+                                       profile)
+                                      (cons (dconf-config-dir)
+                                            (dconf-config-filename)))
+                                    (lambda (key . args)
+                                      (cons (cons 'raised key)
+                                            (cons 'raised key)))))))
+          (get-output-string said))))
+
+(define (settings-cases)
+  (suite "A Machine's Settings File"
+    ;; Sequential, and not for speed: every case here sets $XDG_CONFIG_HOME (and
+    ;; one sets $HEKS_MACHINE) for the duration of a load, and the runner spreads
+    ;; tests over fibers - two cases at once would each read the other's
+    ;; directory, and the failure would move between runs.
+    #:concurrent? #f
+    (test "A Stray Paren Does Not Stop The Render"
+      ;; A render is one Guile process for every surface, so a file that aborts
+      ;; it leaves every surface after it unwritten and the person who edited
+      ;; the file is shown a backtrace that does not name it.
+      (let* ((dir (case-config-dir "stray-paren"))
+             (profile 'stray-paren-settings)
+             (file (format #f "~a/heks-linux/~a.scm" dir profile))
+             (answer (begin
+                       (settings-file
+                        file
+                        "(dconf-config-dir \"/tmp/from-a-broken-file\"\n")
+                       (settings-value dir profile))))
+        (assert-equal #:expect (dconf-config-dir)
+          #:got (car (list-ref answer 0))
+          #:name "The parameter the file meant to set keeps its default")
+        (assert-true (contains? (list-ref answer 1) file)
+          #:name "The report names the file a person has to fix")
+        (assert-true (contains? (list-ref answer 1) "unexpected end of input")
+          #:name "And the form the reader could not read")))
+
+    (test "A Setter The Module Does Not Have Is A Report, Not A Stop"
+      (let* ((dir (case-config-dir "unbound-setter"))
+             (profile 'unbound-settings)
+             (answer (begin
+                       (settings-file
+                        (format #f "~a/heks-linux/~a.scm" dir profile)
+                        "(no-such-setting \"x\")\n")
+                       (settings-value dir profile))))
+        (assert-equal #:expect (dconf-config-dir)
+          #:got (car (list-ref answer 0))
+          #:name "A typo in a setter leaves the tree's default in place")
+        (assert-true (contains? (list-ref answer 1) "no-such-setting")
+          #:name "And the report names the form that was not there")))
+
+    (test "A Task Can Make The Same File Fatal"
+      ;; A desktop rendered with defaults nobody asked for is worse than a task
+      ;; that stops, for the task that would rather know.  The environment and
+      ;; the parameter are bound inside the thunk: `assert-error' runs it when
+      ;; the assertion runs, not where it is written.
+      (let ((dir (case-config-dir "strict")))
+        (settings-file (format #f "~a/heks-linux/strict-settings.scm" dir)
+                       "(no-such-setting \"x\")\n")
+        (assert-error (lambda ()
+                        (with-variable "XDG_CONFIG_HOME" dir
+                                       (lambda ()
+                                         (parameterize ((local-overrides-strict?
+                                                         #t))
+                                           (load-local-overrides
+                                            '(heks-linux dconf)
+                                            'strict-settings)))))
+          #:name "The parameter makes the same file raise")
+        (assert-error (lambda ()
+                        (with-variable "XDG_CONFIG_HOME" dir
+                                       (lambda ()
+                                         (with-variable "HEKS_STRICT_SETTINGS"
+                                                        "1"
+                                                        (lambda ()
+                                                          (load-local-overrides
+                                                           '(heks-linux dconf)
+                                                           'strict-settings))))))
+          #:name "And the variable does too, for a task with no Scheme to edit")))
+
+    ;; The machine's own directory: config travels by git, one directory per
+    ;; machine, so a machine's differences are files in a repository rather than
+    ;; edits made on the machine - and the file every machine shares has the
+    ;; last word where the two disagree.
+
+    (test "A File Under machines/<host>/ Is The Machine's, And It Is Read"
+      (let* ((dir (case-config-dir "machine-only"))
+             (profile 'machine-settings))
+        (settings-file (format #f "~a/heks-linux/machines/laptop/~a.scm"
+                               dir profile)
+                       "(dconf-config-dir \"/tmp/the-machine-s-value\")\n")
+        (assert-equal #:expect "/tmp/the-machine-s-value"
+          #:got (car (list-ref (with-variable "HEKS_MACHINE" "laptop"
+                                              (lambda ()
+                                                (settings-value dir profile)))
+                               0))
+          #:name "The machine's own file is read")))
+
+    (test "The Machine's File Wins Where Both Set The Same Parameter"
+      (let* ((dir (case-config-dir "machine-wins"))
+             (profile 'machine-wins-settings))
+        (settings-file (format #f "~a/heks-linux/machines/laptop/~a.scm"
+                               dir profile)
+                       "(dconf-config-dir \"/tmp/the-machine-s-value\")\n")
+        (settings-file (format #f "~a/heks-linux/~a.scm" dir profile)
+                       (string-append "(dconf-config-dir \"/tmp/the-plain-file-s-value\")\n"
+                                      "(dconf-config-filename \"the-plain-file-ran\")\n"))
+        (let ((answer (with-variable "HEKS_MACHINE" "laptop"
+                                     (lambda ()
+                                       (settings-value dir profile)))))
+          (assert-equal #:expect "/tmp/the-machine-s-value"
+            #:got (car (list-ref answer 0))
+            #:name "The machine's file is the later word")
+          (assert-equal #:expect "the-plain-file-ran"
+            #:got (cdr (list-ref answer 0))
+            #:name "And the file every machine shares was read before it, not instead"))))
+
+    (test "HEKS_MACHINE Selects The Directory"
+      (let* ((dir (case-config-dir "machine-selects"))
+             (profile 'selects-settings)
+             (host (heks-machine)))
+        (settings-file (format #f "~a/heks-linux/machines/laptop/~a.scm"
+                               dir profile)
+                       "(dconf-config-dir \"/tmp/the-laptop-s-value\")\n")
+        (settings-file (format #f "~a/heks-linux/machines/~a/~a.scm"
+                               dir host profile)
+                       "(dconf-config-dir \"/tmp/the-host-s-value\")\n")
+        (assert-equal #:expect "/tmp/the-laptop-s-value"
+          #:got (car (list-ref (with-variable "HEKS_MACHINE" "laptop"
+                                              (lambda ()
+                                                (settings-value dir profile)))
+                               0))
+          #:name "The directory is the one the variable names")
+        (assert-equal #:expect "/tmp/the-host-s-value"
+          #:got (car (list-ref (with-variable "HEKS_MACHINE" #f
+                                              (lambda ()
+                                                (settings-value dir profile)))
+                               0))
+          #:name "And the machine's own name when nothing names one")
+        (assert-equal #:expect "laptop"
+          #:got (with-variable "HEKS_MACHINE" "laptop" heks-machine)
+          #:name "heks-machine is the name the variable names")
+        (assert-equal #:expect (string-trim-right (gethostname) #\nul)
+          #:got (with-variable "HEKS_MACHINE" #f heks-machine)
+          #:name "And the hostname, as Guile returns it, when it names none")))
+
+    (test "No Machine Directory Is The Normal Case, And Silent"
+      (let ((answer (settings-value (case-config-dir "silent") 'silent-settings)))
+        (assert-equal #:expect (dconf-config-dir)
+          #:got (car (list-ref answer 0))
+          #:name "There is nothing to read, and that is not a failure")
+        (assert-true (not (contains? (list-ref answer 1) "machines"))
+          #:name "And a directory that is not there is not said")))
+
+    (test "A Render For Another Machine Reads Neither File"
+      (let* ((dir (case-config-dir "another-machine"))
+             (profile 'another-settings))
+        (settings-file (format #f "~a/heks-linux/machines/laptop/~a.scm"
+                               dir profile)
+                       "(dconf-config-dir \"/tmp/the-machine-s-value\")\n")
+        (settings-file (format #f "~a/heks-linux/~a.scm" dir profile)
+                       "(dconf-config-dir \"/tmp/the-plain-file-s-value\")\n")
+        (assert-equal #:expect (dconf-config-dir)
+          #:got (car (list-ref (with-variable "HEKS_MACHINE" "laptop"
+                                              (lambda ()
+                                                (parameterize ((local-overrides? #f))
+                                                  (settings-value dir profile))))
+                               0))
+          #:name "A render for another machine reads neither file")))))
+
+;;; A render prints exactly one file on standard output, and the install pages
+;;; pipe that straight into the file's path - `guile -c '(display
+;;; (greetd-config))' | sudo tee /etc/greetd/config.toml'.  The logger holds the
+;;; port it was built with, so no parameterization here can move it: the only
+;;; honest way to ask what a reader would get is to run the render in a child,
+;;; with the two streams apart.
+
+(define (slurp-port port)
+  "Return everything left to read on @var{port}, as a string."
+  (let loop ((lines '()) (line (read-line port)))
+    (if (eof-object? line)
+      (string-concatenate-reverse lines)
+      (loop (cons (string-append line "\n") lines) (read-line port)))))
+
+(define (render-in-a-child config-dir expression)
+  "Return @code{(STANDARD-OUTPUT . STANDARD-ERROR)} of @var{expression}.
+
+The child runs with @var{config-dir} as its @env{XDG_CONFIG_HOME}, so it reads
+the settings this case wrote and nothing of the machine's own."
+  (let ((error-file (format #f "~a/stderr" config-dir)))
+    (let ((output (with-variable
+                   "XDG_CONFIG_HOME" config-dir
+                   (lambda ()
+                     (with-error-to-file
+                      error-file
+                      (lambda ()
+                        (let ((port (open-pipe* OPEN_READ "guile"
+                                                "-L" "./src" "-c" expression)))
+                          (let ((text (slurp-port port)))
+                            (close-pipe port)
+                            text))))))))
+      (cons output (call-with-input-file error-file slurp-port)))))
+
+(define (render-stream-cases)
+  (suite "The Render's Own Stream"
+    (test "A Log Line Never Lands In The File A Page Pipes"
+      ;; The reader of the Debian and Void pages writes a settings file first and
+      ;; then renders, which is exactly when the loader has something to say.  A
+      ;; log line in that pipe is a greetd config that will not parse, and the
+      ;; page would be blamed for it.
+      (let* ((dir (case-config-dir "render-stream"))
+             (settings (format #f "~a/heks-linux/greeter-settings.scm" dir)))
+        (settings-file settings "(greeter-vt 3)\n")
+        (let ((answer (render-in-a-child
+                       dir
+                       "(display ((@ (heks-linux greeter) greetd-config)))")))
+          (assert-true (contains? (car answer) "vt = 3")
+            #:name "The rendered file reaches standard output")
+          (assert-true (not (contains? (car answer) "load-local-overrides"))
+            #:name "And no log line does")
+          (assert-true (contains? (cdr answer) "load-local-overrides")
+            #:name "The log went to the error port, where a reader can see it"))))))
+
 (define (spec)
-  (veritas-run prelude-suite serializer-suite))
+  (veritas-run prelude-suite
+    serializer-suite
+    (settings-cases)
+    (render-stream-cases)))

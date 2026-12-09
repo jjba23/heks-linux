@@ -104,6 +104,7 @@ purpose."
   `((schema . "heks-linux/desktop/1")
     (generated unquote (timestamp))
     (machine . ((hostname unquote (heks-linux-hostname))
+                (heks-machine unquote (heks-machine))
                 (user unquote (or (getenv "USER") ""))
                 (home unquote (or (getenv "HOME") ""))
                 (clone-dir unquote (heks-linux-clone-dir))

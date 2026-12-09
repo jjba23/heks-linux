@@ -59,6 +59,8 @@
                equal-conf-quote-value-pair
                load-local-overrides
                local-overrides?
+               local-overrides-strict?
+               heks-machine
                dry-run?
                render-dir
                symlink?
@@ -78,8 +80,13 @@
                template-leftovers
                mk-css-conf-lines))
 
+;; The log goes to the error port, not to standard output: a render's whole job
+;; is to print one file on standard output, and an install page pipes that
+;; straight into the file's path (`guile -c '(display (greetd-config))' | sudo
+;; tee /etc/greetd/config.toml`).  A log line on that stream is a broken config
+;; file, which is the one failure a reader would blame on the tree.
 (define s
-  (scriba-auto-logger))
+  (scriba-auto-logger #:out-port (current-error-port)))
 
 ;; The gettext domain the project's own prose is translated under.  It is the
 ;; project's name because that is what a translator sees, and what the
@@ -1030,19 +1037,130 @@ variable is absent."
 (define local-overrides?
   (make-parameter #t))
 
+;; Whether a settings file that will not load stops the render.  A render is one
+;; Guile process for every surface, so the default carries on and says which file
+;; to fix; a task that would rather stop than write a desktop nobody asked for
+;; sets this or @env{HEKS_STRICT_SETTINGS}.
+(define local-overrides-strict?
+  (make-parameter #f))
+
+(define (env-value name)
+  "Return what environment variable @var{name} holds, or @code{#f} if nothing.
+
+An empty variable is what a task leaves behind when it means to say nothing, so
+it is read as unset - and it is read at call time, so a session that sets it is
+observed rather than baked in when this module loaded."
+  (let ((value (getenv name)))
+    (and value (not (string=? value "")) value)))
+
+(define (heks-machine)
+  "Return the name of this machine, spelled the way its settings directory is.
+
+@env{HEKS_MACHINE} when it is set, which is how a task renders for a machine that
+is not the one it runs on; otherwise @code{(gethostname)}, as Guile returns it -
+a domain part, when the system has one, is part of the name.
+
+@example
+(heks-machine)
+@result{} \"heks-laptop\"
+@end example"
+  (or (env-value "HEKS_MACHINE")
+    (string-trim-right (gethostname) #\nul)))
+
+(define (settings-strict?)
+  "Return @code{#t} when a settings file that will not load must stop the render."
+  (or (local-overrides-strict?)
+    (and (env-value "HEKS_STRICT_SETTINGS") #t)))
+
+(define (condition-line key args)
+  "Return the one line a raised condition spells, naming the form that failed.
+
+A condition raised by the reader or the evaluator carries its own message and
+the values that go in it, which is what makes the line say
+@code{unbound variable: gaps} instead of dumping a record."
+  (catch #t
+         (lambda ()
+           (if (and (>= (length args) 3) (string? (cadr args)))
+             (apply format #f (cadr args) (caddr args))
+             (format #f "~a: ~s" key args)))
+         (lambda _ (format #f "~a: ~s" key args))))
+
+(define (report-settings-failure module-name file key args)
+  "Say on stderr that @var{file} would not load, and what the render did instead.
+
+Two lines: the file and the condition that stopped it, then the defaults the
+render carried on with.  A machine's settings file is the one file a person
+edits by hand, so it is the one file that will be wrong, and a warning that
+names it is worth more than a backtrace that does not - or than a render that
+stops writing every surface after it."
+  (let* ((message (condition-line key args))
+         ;; A reader error already opens with the file and the position it
+         ;; stopped at, and the line below puts the file in front of it; the
+         ;; position stays, the repeated path does not.
+         (prefix (format #f "~a:" file))
+         (said (if (string-prefix? prefix message)
+                 (string-trim (substring message (string-length prefix))
+                              #\space)
+                 message)))
+    (format (current-error-port)
+            (string-append "heks-linux: ~a: ~a~%"
+                           "heks-linux: using the tree's defaults for ~a;"
+                           " fix or remove the file~%")
+            file said module-name)))
+
+(define* (load-settings-file module-name file #:key (log-missing? #t))
+  "Load the settings @var{file} into @var{module-name}, and never take the render down.
+
+The file is evaluated with @var{module-name} as the current module, using
+@code{save-module-excursion}, so the module's parameters and internal
+definitions are bound where the file is written to reach them.
+
+A file that fails to read or evaluate is reported on stderr and the module keeps
+the tree's defaults, because one Guile process renders every surface and a
+settings file that stopped the run would leave every surface after it unwritten.
+@code{settings-strict?} makes the same failure raise instead.  A file that is not
+there is not a failure: @var{log-missing?} says whether it is worth a line."
+  (if (file-exists? file)
+    (begin
+      (log-info s
+                "load-local-overrides: Loading ~a into ~a scope..."
+                file module-name)
+      (save-module-excursion
+       (lambda ()
+         (set-current-module (resolve-module module-name))
+         (catch #t
+                (lambda ()
+                  (load file)
+                  (log-info s
+                            "load-local-overrides: Successfully loaded ~a"
+                            file))
+                (lambda (key . args)
+                  (if (settings-strict?)
+                    (apply throw key args)
+                    (report-settings-failure module-name file key args)))))))
+    (when log-missing?
+      (log-info s
+                "load-local-overrides: No override file found at ~a. Skipping."
+                file))))
+
 (define (load-local-overrides module-name profile-name)
-  "Dynamically load a machine-specific configuration file within a target module.
+  "Apply this machine's own settings to @var{module-name}.
 
-Look for an optional configuration file at the path
-@file{$XDG_CONFIG_HOME/heks-linux/@var{profile-name}.scm}, defaulting to
-@file{~/.config/heks-linux/@var{profile-name}.scm} if @env{XDG_CONFIG_HOME} is
-not set or empty.  If the file exists, temporarily switch the active module
-context to @var{module-name} using @code{save-module-excursion} before
-executing @code{load}.
+Two files may speak, in this order: the one every machine shares at
+@file{$XDG_CONFIG_HOME/heks-linux/@var{profile-name}.scm} - @file{~/.config}
+when @env{XDG_CONFIG_HOME} is unset or empty - and then the machine's own at
+@file{$XDG_CONFIG_HOME/heks-linux/machines/@var{host}/@var{profile-name}.scm}.
+The machine's file has the last word, because it is the more specific one.
+@var{host} is @code{(heks-machine)}: config travels by git, one directory per
+machine, so a machine's differences are files in a repository rather than edits
+made on the machine.
 
-This ensures that the localized configuration script evaluates within the
-namespace where the module's parameters and internal definitions are bound,
-preventing unbound variable errors.
+A settings file is the one file a person edits by hand, so it is the one file
+that will be wrong, and it is reported rather than raised: the render continues
+with the tree's defaults for @var{module-name} and says on stderr which file to
+fix.  @code{local-overrides-strict?} - or @env{HEKS_STRICT_SETTINGS} - makes
+that failure fatal instead.  A file that is not there is skipped, and a machine
+directory that is not there is the normal case and is not said.
 
 @example
 (load-local-overrides '(heks-linux balkr) 'balkr-settings)
@@ -1055,35 +1173,21 @@ preventing unbound variable errors.
                 module-name profile-name)
       (let* ((xdg-config (getenv "XDG_CONFIG_HOME"))
              (config-dir (get-config-dir xdg-config)))
-        ;; A profile is data and is applied first; the override file, when there is
-        ;; one, is code and is loaded after it, so the more specific machine wins.
+        ;; A profile is data and is applied first; the override files, when there
+        ;; are any, are code and are loaded after it, so the more specific wins.
         (when config-dir
           (apply-active-profile! #:config-dir config-dir))
         (if config-dir
-          (let ((local-file (format #f "~a/heks-linux/~a.scm" config-dir
-                                    profile-name)))
-            (log-info s
-                      "load-local-overrides: Checking for override file at: ~a"
-                      local-file)
-            (if (file-exists? local-file)
-              (begin
-                (log-info s
-                          (string-append "load-local-overrides: Override file found (~a). "
-                                         "Entering module excursion into ~a...")
-                          local-file module-name)
-                (save-module-excursion
-                 (lambda ()
-                   (set-current-module (resolve-module module-name))
-                   (log-info s
-                             "load-local-overrides: Loading ~a into ~a scope..."
-                             local-file module-name)
-                   (load local-file)
-                   (log-info s
-                             "load-local-overrides: Successfully loaded ~a"
-                             local-file))))
-              (log-info s
-                        "load-local-overrides: No override file found at ~a. Skipping."
-                        local-file)))
+          (begin
+            ;; The file every machine shares first, so the machine's own is the
+            ;; later word where both set the same parameter.
+            (load-settings-file module-name
+                                (format #f "~a/heks-linux/~a.scm" config-dir
+                                        profile-name))
+            (load-settings-file module-name
+                                (format #f "~a/heks-linux/machines/~a/~a.scm"
+                                        config-dir (heks-machine) profile-name)
+                                #:log-missing? #f))
           (log-info s
                     (string-append "load-local-overrides: Could not resolve a config "
                                    "directory. Skipping.")))))
