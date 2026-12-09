@@ -19,7 +19,7 @@ the Void one does not.  A machine installed from the medium this project builds
 ([[file:debian-image.org][docs/debian-image.org]]) arrives with Debian's own
 installer already run and the login prompt in place - and with the collection's
 packages on it when the medium was built where Debian's packaging tools are.  It
-still needs the four steps in "What Debian does not carry".
+still needs the four steps that build what Debian does not package.
 
 #+begin_quote
 This page is the *solid* Debian path.  The medium is experimental
@@ -29,7 +29,7 @@ collection's own packages, ~maak~ among them, first of all.  So a Debian machine
 is best installed from Debian's own installer and finished here.
 #+end_quote
 
-Every command runs from the root of the checkout, after step 3.
+Every command runs from the root of the checkout, after step 4.
 
 * What this page assumes
 
@@ -199,6 +199,9 @@ step 4 pulls, or ~nix profile install
 github:jjba23/nix-jointhefreeworld#maak~ - and nothing else on this page changes
 if you take one of them: the ~guile~ it renders with came from Debian in step 2.
 
+~maak install-apt~ also installs the build tools the collection's own packaging
+names, because the batch reads them from =packaging/debian/*/debian/control=.
+
 Check: ~maak --list | head~ prints tasks.
 
 * 6. The desktop's packages
@@ -231,8 +234,8 @@ compiled: Debian's kernel carries =vboxguest=, =vboxsf= and =vboxvideo= as
 modules of its own.  The task needs root, and it is the one command on this page
 that a first boot of the medium runs by itself.
 
-Two things the list names and Debian 13 has no package for, which are steps 7 and
-8: Niri and the editor.
+Two things the list names and Debian 13 has no package for, which are steps 8 and
+10: Niri and the editor.
 
 * 7. The collection's programs
 
@@ -241,8 +244,25 @@ repository builds, for Debian as well as for Void: ~maak deb-build~ fetches each
 release from the same pin its Void template names, verifies the checksum, drops
 the Debian packaging in and runs ~dpkg-buildpackage~.
 
+One library comes before any of that.  ~loka~ links against gtk4-layer-shell 1.2
+for the session-lock entry points, and Bálkr is killed by wlroots 0.18 when
+version 1.0.4 - what trixie carries - sends a layer surface a height of -1.  So
+the tree builds the library into =/usr/local= first, where it wins over the
+packaged one without either being removed:
+
 #+begin_src shell
-  maak deb-build               # ten .deb files, into dist/deb
+  maak install-layer-shell     # gtk4-layer-shell 1.2 into /usr/local
+#+end_src
+
+The recipe stays at =~/.local/bin/heks-layer-shell-build=, so asking again
+rebuilds it rather than starting from nothing; =heks-layer-shell-build check=
+reads the version without building.  It ends by asking ~pkg-config~, which is the
+only answer that means anything for a library built outside dpkg.
+
+Check: ~pkg-config --modversion gtk4-layer-shell-0~ answers =1.2= or higher.
+
+#+begin_src shell
+  maak deb-build               # one .deb per package in packaging/debian, into dist/deb
   sudo apt-get install -y ./dist/deb/*.deb
 #+end_src
 

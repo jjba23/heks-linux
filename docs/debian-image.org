@@ -51,7 +51,7 @@ machine that has just been installed, and both belong to the machine rather than
 to the medium.  The Void medium avoids the download by carrying the
 checkout; this one leaves the checkout to ~heks-setup~, which clones it when it
 is missing.  A machine installed from the medium runs one command, and a machine
-that already had Debian runs the eleven steps of
+that already had Debian runs the fifteen steps of
 [[file:install-debian.org][the Debian page]]; both end in the same render, and
 the page says which of its steps ~heks-setup~ would have done.
 

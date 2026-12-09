@@ -128,16 +128,60 @@ its author knows about."
 (define foreign-tasks
   '("emacs-update"))
 
-(define (task-names)
-  "Return every task @file{maak.scm} defines, as a list of names.
+(define (maak-forms)
+  "Return the top-level forms of @file{maak.scm}, as data.
 
-Helpers are in the list too: the question these cases ask is whether a name the
-manual hands a reader exists at all, not whether it is exported."
-  (let ((pattern (make-regexp "^\\(define\\*? \\(([^ )]+)")))
-    (filter-map (lambda (line)
-                  (let ((match (regexp-exec pattern line)))
-                    (and match (match:substring match 1))))
-                (string-split (slurp "maak.scm") #\newline))))
+The file is read rather than matched line by line: a docstring sits after an
+argument list that may wrap over five lines, and the export list is a clause of
+@code{define-module}, so the question is about the form and not the text."
+  (call-with-input-file "maak.scm"
+                        (lambda (port)
+                          (let loop ((form (read port)) (found '()))
+                            (if (eof-object? form)
+                              (reverse found)
+                              (loop (read port) (cons form found)))))))
+
+(define (maak-exported-names)
+  "Return every name @code{(maak)} exports, as a list of symbols.
+
+This, and not the file's @code{define} forms, is what a reader's
+@code{maak COMMAND} reaches: maak collects the exported procedures of the
+module, so a name that is defined and not exported answers \"Unknown task\"
+however many pages name it."
+  (let ((clause (and=> (find (lambda (form)
+                               (and (pair? form) (eq? (car form) 'define-module)))
+                             (maak-forms))
+                       (lambda (form) (member #:export (cdr form))))))
+    (if clause
+      (cadr clause)
+      (error "docs-spec: maak.scm exports nothing, so no page can name a task"))))
+
+(define (task-names)
+  "Return every task a page may name, as a list of names."
+  (map symbol->string (maak-exported-names)))
+
+(define (procedure-docstrings)
+  "Return @code{(NAME . DOCSTRING)} for every procedure @file{maak.scm} defines.
+
+A name whose value is not a procedure is not a task - @code{elevation-refresh-seconds}
+is a number the elevation tasks read - so it is not asked for a sentence."
+  (filter-map (lambda (form)
+                (and (memq (car form) '(define define*))
+                  (pair? (cadr form))
+                  (cons (car (cadr form))
+                        (and (string? (caddr form)) (caddr form)))))
+              (maak-forms)))
+
+(define (undocumented-tasks)
+  "Return the exported procedures that carry no docstring, as names.
+
+A task without one is a blank row in @code{maak --list}: the listing is the
+manual's index, and a row with no sentence is a command nobody can choose."
+  (let ((docstrings (procedure-docstrings)))
+    (filter-map (lambda (name)
+                  (let ((entry (assq name docstrings)))
+                    (and entry (not (cdr entry)) (symbol->string name))))
+                (maak-exported-names))))
 
 (define (named-tasks text)
   "Return the @code{maak COMMAND} names in @var{text}, in its own markup.
@@ -235,15 +279,19 @@ one is about a reader following an instruction rather than about a word:
 
 A page that says @code{maak something} and a task that no longer exists is the
 worst kind of instruction: it reads as an answer and ends in \"Unknown task\".
-The names are compared against the definitions in @file{maak.scm}, and the two
-that belong to another checkout are named above rather than guessed at."
+The names are compared against the exported tasks of @file{maak.scm} - the ones
+maak collects - and the ones that belong to another checkout are named above
+rather than guessed at."
   (let ((known (append (task-names) foreign-tasks)))
     (list (assert-equal #:expect '()
             #:got (remove (lambda (name) (member name known))
                           (delete-duplicates
                            (append-map (lambda (page) (named-tasks (slurp page)))
                                        (append manual-pages (pages)))))
-            #:name "Every maak command a page names is a task this tree defines"))))
+            #:name "Every maak command a page names is a task this tree exports")
+          (assert-equal #:expect '()
+            #:got (undocumented-tasks)
+            #:name "And every task it exports says in one line what it does"))))
 
 (define docs-suite
   (suite "Documentation Suite"

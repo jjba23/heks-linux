@@ -27,7 +27,12 @@
                    install-apt install-apps install-balkr install-bash-bridge
                    install-agents
                    install-btop
-                   install-dconf install-distrobox install-eca install-emacs-bridge
+                   install-capture
+                   install-collection
+                   install-containers-config
+                   install-dconf install-distrobox install-eca install-emacs
+                   rebuild-emacs reinstall-emacs uninstall-emacs emacs-status
+                   install-emacs-bridge
                    install-fastfetch install-flatpak
                    install-flatpak-overrides install-fontconfig
                    install-font-files install-gagn
@@ -36,6 +41,7 @@
                    install-hittir install-home-config install-welcome
                    install-icon-files install-image-tools install-kitty
                    install-kotlin-lsp install-kveld install-labwc install-lambdock
+                   install-layer-shell
                    install-locale install-loka install-mime install-niri
                    install-nix-packages
                    install-polkit
@@ -82,6 +88,7 @@
 ;; the same vector for the tasks that run through the pinned shell; maak is
 ;; loaded by the task runner, which has no (heks-linux ...) on its load path.
 (define (nix-argv . args)
+  "Return the argv that runs nix with flakes enabled, followed by ARGS."
   (append (list "nix" "--extra-experimental-features" "nix-command flakes")
           args))
 
@@ -146,6 +153,11 @@
 (define* (run-heks-install-config-script func
                                          #:key (mod #f)
                                          (config-suffix? #t) verbose?)
+  "Render one surface in the pinned shell, by naming its install function.
+
+FUNC is the module, or the function inside MOD when one is given; a surface
+whose installer is not called `install-FUNC-config' passes
+@code{#:config-suffix? #f}."
   (let* ((mod (~ "'((@(heks-linux ~a) install-~a~a))'"
                  (if mod mod func) func
                  (if config-suffix? "-config" ""))))
@@ -545,6 +557,10 @@ not the test suite and the editor."
                                                 (channels "channels.scm")
                                                 (manifest "manifest.scm")
                                                 (container? #t))
+  "Run CMD-PARTS in the pinned manifest shell, or in its container.
+
+@code{#:container? #f} is for a task a pipeline already runs inside a
+namespace: the same toolchain, without a second user namespace to fail in."
   ;; The manifest-shell helpers have no `--container' option, so the pinned
   ;; `guix time-machine' line is built here: `time-machine' prepends the pin
   ;; and takes the rest of the command as argv.
@@ -2299,6 +2315,19 @@ Each one is a second program that would decide what the background is."
   (mkdir-p (~ "~a/.emacs.d" home))
   (run-heks-install-config-script 'heks-linux-to-emacs-bridge
                                   #:mod 'bridges))
+
+(define (install-layer-shell)
+  "Build gtk4-layer-shell 1.2 into /usr/local, where Debian 13 stops short.
+
+  Debian trixie carries 1.0.4, and this desktop links against more: @command{loka}
+  needs the session-lock entry points 1.2 added, and @command{balkr} is killed by
+  wlroots 0.18 when 1.0.4 sends a layer surface a height of -1.  The recipe is
+  `~/.local/bin/heks-layer-shell-build', which stays on the machine so
+  `maak install-layer-shell' again is a rebuild rather than a reinstall.  It ends
+  by reading `pkg-config --modversion', because a library built into /usr/local is
+  the one thing dpkg cannot confirm."
+  (run-heks-expression
+   "'((@ (heks-linux layer-shell) layer-shell-action) \"build\")'"))
 
 (define (ask-emacs action)
   "Run @var{action} against the Emacs built from master.
