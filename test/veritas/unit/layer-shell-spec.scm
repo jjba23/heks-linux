@@ -235,6 +235,17 @@ a file becomes a command."
       (test "No Configured Value Reaches The Shell Unquoted" (quoting-cases))
       (test "The Action Runs The Verb It Is Given" (action-cases))
       (test "The Script Is One The Shell Can Read" (parse-cases))
+      (test "The Linker's Answer Is Asked First"
+        ;; A machine that already built the library has 1.2 on its linker's path and
+        ;; 1.0.4 in its package database: asking dpkg first rebuilds a library that
+        ;; is already there, which is the state every machine reaches after running
+        ;; this task once.  pkg-config is the build's own question, so it is asked
+        ;; first and the package manager only answers when there is no `.pc'.
+        (let ((script (layer-shell-build-script)))
+          (assert-true
+            (< (string-contains script "pkg-config --modversion gtk4-layer-shell-0")
+               (string-contains script "current=$(installed_version"))
+            #:name "pkg-config is asked before the package manager")))
       (test "The Pipeline Builds What This Module Pins" (pipeline-cases)))))
 
 (define (parse-cases)

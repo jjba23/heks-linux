@@ -248,7 +248,7 @@ verify() {
     log \"so loka and balkr are unblocked\"
 }
 
-    # The version the machine already has, from the distribution when it can
+    # The version the distribution has, when nothing on the linker's path can
     # answer: a development package is not always installed, and the library is
     # there either way.  xbps writes 1.3.0_2 and dpkg 1.0.4-2; the upstream
     # version is what the packaging's constraint speaks about.
@@ -261,9 +261,13 @@ verify() {
                 | sed 's/-[^-]*$//' || true
         fi
     }
-    current=$(installed_version || true)
+    # The linker's answer first: a library built into the prefix is the one the
+    # build will link, whatever the package manager still believes it installed -
+    # which is exactly the state of a machine that already ran this task. The
+    # package manager answers when no `.pc' file is installed at all.
+    current=$(pkg-config --modversion gtk4-layer-shell-0 2>/dev/null || true)
     if [ -z \"$current\" ]; then
-        current=$(pkg-config --modversion gtk4-layer-shell-0 2>/dev/null || true)
+        current=$(installed_version || true)
     fi
     case \"$action\" in
     build)
