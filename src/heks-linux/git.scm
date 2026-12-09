@@ -88,32 +88,40 @@
    `((user (name . "Your Name")
            (email . "you@work.example.com")))))
 
+;; A parameter rather than a value: a machine's git configuration is the one the
+;; tools on that machine write to themselves - `gh auth setup-git' appends its
+;; credential helper, and an editor that installs a merge driver does the same -
+;; and a global file the renderer owns but cannot describe is a file `heks-audit'
+;; reports as drift for ever.  A machine declares those rows in
+;; @file{$XDG_CONFIG_HOME/heks-linux/git-settings.scm} instead, and the tree
+;; stays the only writer.
 (define gitconfig
-  `((core (editor . "emacsclient")
-          (excludesfile . "~/.gitignore-global")
-          ;; Every diff - `git diff', `git log -p', `git show' - is paged
-          ;; through delta, which `packages/zypper.scm' installs.
-          (pager . "delta"))
-    (interactive
-     ;; `git add -p' hands delta a patch, not a pager's input: without this it
-     ;; pages a stream that is already formatted and the hunks come out plain.
-     (diffFilter . "delta --color-only"))
-    ;; n and N move between the sections of a diff instead of scrolling a
-    ;; screen at a time.
-    (delta (navigate . "true"))
-    ;; zdiff3 keeps the common ancestor in view, which is what makes a
-    ;; conflict readable rather than a wall of two versions.
-    (merge (conflictStyle . "zdiff3"))
-    (commit (gpgsign . "true"))
-    (format (thread . "shallow"))
-    (sendemail (thread . "no"))
-    (pull (rebase . "false"))
-    ("includeIf \"gitdir:~/Work/\"" ("  path" . "~/.gitconfig-work.ini"))
-    ("includeIf \"gitdir:~/Hacking/\""
-     ("  path" . "~/.gitconfig-personal.ini"))
-    ("includeIf \"gitdir:~/Fork/\"" ("  path" . "~/.gitconfig-personal.ini"))
-    ("includeIf \"gitdir:~/Scratch/\""
-     ("  path" . "~/.gitconfig-personal.ini"))))
+  (make-parameter
+   `((core (editor . "emacsclient")
+           (excludesfile . "~/.gitignore-global")
+           ;; Every diff - `git diff', `git log -p', `git show' - is paged
+           ;; through delta, which `packages/zypper.scm' installs.
+           (pager . "delta"))
+     (interactive
+      ;; `git add -p' hands delta a patch, not a pager's input: without this it
+      ;; pages a stream that is already formatted and the hunks come out plain.
+      (diffFilter . "delta --color-only"))
+     ;; n and N move between the sections of a diff instead of scrolling a
+     ;; screen at a time.
+     (delta (navigate . "true"))
+     ;; zdiff3 keeps the common ancestor in view, which is what makes a
+     ;; conflict readable rather than a wall of two versions.
+     (merge (conflictStyle . "zdiff3"))
+     (commit (gpgsign . "true"))
+     (format (thread . "shallow"))
+     (sendemail (thread . "no"))
+     (pull (rebase . "false"))
+     ("includeIf \"gitdir:~/Work/\"" ("  path" . "~/.gitconfig-work.ini"))
+     ("includeIf \"gitdir:~/Hacking/\""
+      ("  path" . "~/.gitconfig-personal.ini"))
+     ("includeIf \"gitdir:~/Fork/\"" ("  path" . "~/.gitconfig-personal.ini"))
+     ("includeIf \"gitdir:~/Scratch/\""
+      ("  path" . "~/.gitconfig-personal.ini")))))
 
 ;; Git looks for these files in @file{$HOME}, so this defaults to your home
 ;; directory rather than to @file{~/.config}.
@@ -173,7 +181,7 @@ Four files are written from one call.  Local overrides are read from
   (load-local-overrides '(heks-linux git) 'git-settings)
   (install-config-file! #:name (gitconfig-filename)
                         #:dir (git-config-dir)
-                        #:contents (mk-rec-kv-conf-lines gitconfig
+                        #:contents (mk-rec-kv-conf-lines (gitconfig)
                                                          #:template spaced-equal-conf-pair))
 
   (install-config-file! #:name (gitconfig-personal-filename)

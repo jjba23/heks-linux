@@ -117,6 +117,66 @@ trixie, and does the layer shell this desktop links against build there.  The
 reading of the control files lives in `ci/debian-build-dependencies.sh`, and the
 suite compares its answer with the Guile module's so the two cannot drift.
 
+* 10.7.2 — found by fixing a machine
+  :PROPERTIES:
+  :CUSTOM_ID: v10-7-2
+  :END:
+
+These three came out of running the tree's own tools against a machine that had
+been installed before the last two releases.  Each one is a thing a user would
+have hit and blamed on something else.
+
+** The `heks-*` commands work again
+
+Every installed command - `heks-audit`, `heks-pins`, `heks-update`,
+`heks-describe`, `heks-profile`, `heks-users` - was dead in two ways, and either
+one was enough:
+
+- the launcher wrote the module as `(heks-linux)` where the module is
+  `(heks-linux audit)`, so Guile answered with a type error about a module that
+  was not there;
+- it passed a literal `--` to the tool, so a command that did run answered
+  "unknown option --".
+
+And the default checkout path, `~/Hacking/heks-linux`, was written into a shell
+variable, where a tilde is not a word and does not expand: `src="$clone/src"`
+tested a directory literally called `~`, so the answer was "no source tree" on a
+machine whose checkout was exactly where the default says.  All three are fixed,
+`maak install-heks-tools` installs working commands, and a test now asks the
+installer what it writes rather than the renderer what it could write.
+
+** `heks-audit` no longer reports live programs as retired
+
+The drift report asks which generated files in a directory the render touched
+that nothing writes any more.  @file{~/.local/bin} is such a directory and is
+shared: the launchers `install-heks-tools` writes live there, the bar's menus and
+the agent live there, and so does whatever the machine put there itself.  On a
+machine whose bar is Bálkr, the Waybar surface is not rendered, so its nine
+scripts looked retired - and anyone acting on that report would have deleted
+programs their keybindings call.
+
+A shared directory is one where "nothing writes this now" cannot be concluded, so
+the walk leaves it alone.  The report on that machine went from "9 retired" to
+"the tree matches what would be written".
+
+** `~/.gitconfig` is a setting, not a file two writers own
+
+`gh auth setup-git` appends its credential helper to @file{~/.gitconfig} after
+every reconfigure, which made the file drift from what the tree renders for ever -
+and re-rendering it silently dropped the helper.  The global configuration is a
+parameter now, so a machine declares those rows in
+@file{$XDG_CONFIG_HOME/heks-linux/git-settings.scm} and the tree stays the only
+writer:
+
+#+begin_src scheme
+(gitconfig
+ (append (gitconfig)
+         '(("credential \"https://github.com\""
+            (helper . "!/usr/bin/gh auth git-credential")))))
+#+end_src
+
+Suite: 65 files, 201 suites, 990 tests, 4354 assertions.
+
 * 10.7.1 — the same lessons, on the other two targets
   :PROPERTIES:
   :CUSTOM_ID: v10-7-1

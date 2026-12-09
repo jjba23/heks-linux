@@ -26,7 +26,7 @@
 The renderer is called here rather than the file read, so the tests need no
 home directory: the template and the table are the same two arguments the
 installer passes."
-  (mk-rec-kv-conf-lines gitconfig
+  (mk-rec-kv-conf-lines (gitconfig)
                         #:template spaced-equal-conf-pair))
 
 (define (section name)
