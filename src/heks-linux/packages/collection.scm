@@ -1153,13 +1153,13 @@ the pinned shell's load path.  The result is one .rpm per package, which
     (unless (null? missing)
       (error (string-append "this machine is missing the build dependencies: "
                             (string-join missing " ")
-                            "; `maak install-zypper' provisions the desktop's"
-                            " own, and the collection's libraries are built by"
-                            " this task"))))
+                            "; install them with zypper - the desktop's own"
+                            " tools are in `maak install-zypper', and the"
+                            " collection's libraries are built by this task"))))
   (run-step "mkdir" (list "-p" rpm-build-directory))
-  (for-each (lambda (package)
-              (when (collection-opensuse-package?
-                     (collection-package-name package))
-                (build-rpm package)))
-            (collection-packages))
+  (build-each (filter-map (lambda (package)
+                            (let ((name (collection-package-name package)))
+                              (and (collection-opensuse-package? name)
+                                (cons name (lambda () (build-rpm package))))))
+                          (collection-packages)))
   (format #t "\nthe packages are in ~a\n" rpm-build-directory))

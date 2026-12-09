@@ -1910,9 +1910,32 @@ fi
 # profile, so `xbps-src pkg a b c d' builds `a' and silently leaves the rest -
 # which is what the copy loop below then reports as a package that did not build.
 # The masterdir is the expensive part and it is made once, above.
+#
+# A package that fails is one package's failure, not the batch's: the loop goes
+# on and the summary names every one, so a build takes one pass rather than one
+# pass per broken package.  It is the rule `maak deb-build' follows, for the
+# reason that made it worth having - on Debian 13 it was loka, twentieth of
+# thirty, that used to hide the ten after it.
+failed=
 for package in ~a; do
-    ( cd \"$source\" && ./xbps-src pkg \"$package\" )
+    if ( cd \"$source\" && ./xbps-src pkg \"$package\" ); then
+        :
+    else
+        echo \"==> $package did not build\"
+        failed=\"$failed $package\"
+    fi
 done
+
+# `dist/xbps' is what an image installs, so a failure leaves it exactly as it was
+# rather than half-replaced: a directory of archives is a set, and a set with one
+# program missing is a medium that installs a desktop without it.  The build
+# above already said which package failed, and its log says why.
+if [ -n \"$failed\" ]; then
+    echo \"\" >&2
+    echo \"these packages did not build:$failed\" >&2
+    echo 'dist/xbps is left as it was: a set missing a program is a medium missing it' >&2
+    exit 1
+fi
 
 # `dist/xbps' is what an image installs, so it is replaced rather than added to.
 # Every build above has succeeded by the time this line runs, so a failed build

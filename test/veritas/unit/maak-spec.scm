@@ -332,6 +332,45 @@ fails `sha256sum' at install time, and the cheapest place to catch it is here."
     (test "The Settings Are What Gets Installed, And Every Pin Is A Pin"
       (font-face-cases))))
 
+(define (mentions? text needle)
+  "Return @code{#t} when @var{text} holds @var{needle}, as a boolean."
+  (and (string-contains text needle) #t))
+
+(define (void-build)
+  (suite "The Void Build Goes On"
+    (test "A Failed Package Does Not Stop The Batch"
+      ;; `xbps-src pkg' takes one package, so the batch is a shell loop, and it
+      ;; used to run under `set -e': one failure and the rest were never
+      ;; attempted.  The same rule `maak deb-build' follows applies - build them
+      ;; all, say which failed - because a build that stops at the first broken
+      ;; package costs one pass per broken package.
+      (let ((script ((@@ (maak) xbps-build-script))))
+        (assert-true (mentions? script "failed=")
+          #:name "The loop keeps a list of what failed")
+        (assert-true (mentions? script "these packages did not build:")
+          #:name "And the summary names them all at the end")
+        (assert-true (mentions? script "did not build")
+          #:name "Each failure is reported as it happens")))
+    (test "A Failure Leaves The Artefact As It Was"
+      ;; `dist/xbps' is the set an image installs, so it is replaced whole or not
+      ;; at all: half of it is a medium that installs a desktop missing a program,
+      ;; which is worse than a build that did not happen.
+      (let ((script ((@@ (maak) xbps-build-script))))
+        (assert-true
+          (< (string-contains script "these packages did not build:")
+             (string-contains script "rm -f \"$out\"/*.xbps"))
+          #:name "The failure is reported before dist/xbps is emptied")))
+    (test "The Script Is One The Shell Can Read"
+      ;; The Void path is a rendered shell script and nothing else parses it: the
+      ;; Debian medium runs `sh -n' over its config, and this is the same courtesy
+      ;; for the build that makes the Void packages.
+      (let* ((path (format #f "~a/heks-xbps-build" (scratch-directory)))
+             (script ((@@ (maak) xbps-build-script))))
+        (call-with-output-file path (lambda (port) (display script port)))
+        (assert-equal #:expect 0
+          #:got (status:exit-val (system* "sh" "-n" path))
+          #:name "The build script parses")))))
+
 (define (spec)
   (veritas-run (nothing-to-ask) (answers) (asked-once) (render-shell)
-    (the-applications) (the-faces)))
+    (the-applications) (the-faces) (void-build)))
