@@ -1,0 +1,123 @@
+#+title: Release notes
+#+options: toc:nil
+
+[[file:README.org][← Back to the README]]
+
+What changed in each release, newest first.  A change a user can notice has a
+line here; the commit that made it has the reason.
+
+* 10.7.0 — the install a stranger can finish
+  :PROPERTIES:
+  :CUSTOM_ID: v10-7-0
+  :END:
+
+A week of one person installing this desktop on a laptop they did not build it
+on, and the fourteen things that stopped them.  Two of the reports found a
+command the manual named and the tree never exported; three found a Debian 13
+machine that could not finish a build.
+
+** The manual and the tasks agree again
+
+Eight commands the pages named were defined and never exported, so `maak` answered
+"Unknown task": `install-collection`, `install-emacs`, `rebuild-emacs`,
+`reinstall-emacs`, `uninstall-emacs`, `emacs-status`, `install-capture` and
+`install-containers-config`.  `install-collection` is the one that installs the
+desktop's programs on Debian, which the Debian page names six times.
+
+The suite is what let it happen: it collected every `(define` in `maak.scm` and
+said out loud that it never asked whether the name was exported, so it proved a
+command was written and never that it ran.  It now reads the export list, and a
+page that names a task the tree no longer exports fails the tests.  A second case
+asks that every exported task carries the one-line docstring `maak --list` shows.
+
+The Debian page also named the wrong steps and the wrong counts - "ten .deb
+files" for thirty packages, "steps 7 and 8" for steps 8 and 10, a section that
+does not exist.  All five are fixed, and the `.deb` count is now said as "one
+.deb per package in `packaging/debian`", which cannot drift.
+
+** Debian 13 can finish the build
+
+- `maak deb-build` no longer stops at the first package that fails.  On Debian 13
+  that was `loka`, twentieth of thirty, and the ten after it - `maak`, `skyla`,
+  `vindauga` among them - were never built.  Every package is now attempted, the
+  summary names each failure with the first line of its error, and the task exits
+  non-zero only when a program the desktop needs did not build.
+- `maak install-collection` names the desktop programs it cannot install, and
+  says which task builds them, instead of installing what it has and reporting
+  success over a desktop with no bar in it.
+- `maak install-apt` installs the build dependencies the collection's own
+  packaging names.  The list is read from the `Build-Depends` fields of
+  `packaging/debian/*/debian/control`, so a recipe that grows a dependency grows
+  the install with it, and the `dpkg-checkbuilddeps` message is true at last.
+- `maak install-layer-shell` builds gtk4-layer-shell 1.2 into =/usr/local=.  Debian
+  trixie carries 1.0.4, which `loka` cannot link against and which kills `bálkr`
+  under wlroots 0.18.  The recipe stays on the machine at
+  =~/.local/bin/heks-layer-shell-build=, and it ends by asking `pkg-config`,
+  because a library built into =/usr/local= is the one thing dpkg cannot confirm.
+- The batch checks the version floors its recipes state, using `pkg-config`
+  rather than dpkg: a library in =/usr/local= is invisible to
+  `dpkg-checkbuilddeps` and perfectly visible to the compiler, which is how a
+  missing 1.2 was discovered at the linker, twenty packages in.
+
+** A machine's settings are its own
+
+- =~/.config/heks-linux/machines/<host>/<module>-settings.scm= is read after the
+  shared file of the same name, so one home can carry several machines and the
+  machine's own word is the later one.  @env{HEKS_MACHINE} selects the directory,
+  which is what lets a task render for a machine it is not running on.
+- A settings file that does not read - a stray parenthesis, a setter its module
+  does not have - is reported with the path and the form, and the render carries
+  on with the tree's defaults for that module.  One mistyped line used to leave
+  every surface after it unwritten.  @env{HEKS_STRICT_SETTINGS=1} makes the same
+  failure fatal, which is what a script wants.
+- =~/.config/heks-linux/greeter-settings.scm= can set the session greetd starts,
+  the console it uses and whether a session starts before the prompt.  `greeter-session`
+  is a parameter now rather than a value, so it can be set at all.
+- The wallpaper engine reads a machine's own pictures: a folder named after the
+  palette under `wallpaper-user-dir` (=~/Pictures/wallpapers= by default) wins
+  over the catalogue, then the folder itself.
+- The pad is the machine's too.  Tap, tap-and-drag, disable-while-typing, click
+  method, scroll method, acceleration speed and profile are parameters for both
+  LabWC and Niri, in `labwc-settings.scm` and `niri-settings.scm`.  Every default
+  renders the file this tree wrote before.
+
+** One provider is not hardcoded any more
+
+`eca-providers` is a parameter, and `eca-default-model` names the model a chat
+starts on.  A machine that wants a provider the tree does not ship - Anthropic,
+say - declares it in `~/.config/heks-linux/eca-settings.scm` instead of patching
+the rendered `~/.config/eca/config.json` after every reconfigure.  The DeepSeek
+default renders the byte-identical file it always did.
+
+** A render's standard output is the file
+
+The settings loader wrote what it was doing to standard output, and the install
+pages pipe a render into the file's path (`guile -c '(display (greetd-config))' |
+sudo tee /etc/greetd/config.toml`).  A machine with a settings file therefore wrote
+two log lines into a TOML file greetd cannot parse.  The log goes to the error
+port now, and a test renders in a child process with the two streams apart so it
+stays that way.
+
+** Documentation
+
+- A section on the touchpad and gestures: what the tree decides, what it does not,
+  why a `wtype` chord does nothing under LabWC 0.8.3, and what the kernel's
+  "touch jump detected" means.  All of it had to be rediscovered by hand.
+- `docs/eca.org` shows a two-provider settings file.
+- `docs/configuration.org` covers `machines/<host>/`, @env{HEKS_MACHINE},
+  @env{HEKS_STRICT_SETTINGS} and `wallpaper-user-dir`, and no longer claims every
+  program has an override file when two of them do not.
+
+** The pipeline
+
+`.github/workflows/debian.yml` asks Debian's own question in Debian's own
+container, because the existing pipeline runs `maak` tasks on a machine that runs
+Heks and cannot build a .deb: do the packaging's build dependencies exist in
+trixie, and does the layer shell this desktop links against build there.  The
+reading of the control files lives in `ci/debian-build-dependencies.sh`, and the
+suite compares its answer with the Guile module's so the two cannot drift.
+
+* Before 10.7.0
+
+This file starts here.  Earlier releases are the annotated tags and their commit
+messages.
