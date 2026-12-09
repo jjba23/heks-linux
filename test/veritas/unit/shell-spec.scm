@@ -123,4 +123,8 @@ stub @command{emacs} in front of the real path, or one with nothing in it."
                         #:name "Three commands: ble.sh, the shell, then the editor")))))))
 
 (define (spec)
-  (veritas-run (package-cases) (plan-cases)))
+  ;; One at a time: both suites set the process's @env{PATH} to say which Emacs
+  ;; the plan is asked about, and in parallel fibers they saw each other's - and
+  ;; both made the one scratch directory `with-emacs' names after the pid, which
+  ;; aborts a case with `File exists' instead of failing an assertion.
+  (veritas-run #:concurrent? #f (package-cases) (plan-cases)))
