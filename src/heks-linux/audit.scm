@@ -41,6 +41,7 @@
   #:use-module (json)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux surface)
+  #:use-module (heks-linux tools)
   #:export (audit
             audit-surface
             audit-report
@@ -109,12 +110,30 @@ would be a second render that could disagree with the first."
             (memq (first report) '(same changed missing)))
           reports))
 
+(define (shared-directories)
+  "Return the directories this tree writes to that it does not own alone.
+
+@file{~/.local/bin} is the one that matters.  The launchers `install-heks-tools'
+writes land there, and so do the scripts an `install-*' surface puts beside them
+- the bar's menus, the agent, the editor's build recipe - which means a machine
+whose bar is not the one that writes those scripts has them in a directory the
+render touched and no audited surface producing them.  Reported as retired, they
+would be deleted by anyone who believed the report, and a keybinding that calls
+one would stop working.
+
+A directory a person's own scripts share is a directory where \"nothing writes
+this now\" cannot be concluded, so the walk does not go there."
+  (list (heks-tools-dir)))
+
 (define (retired-files reports)
   "Return generated files in the touched directories that nothing writes now.
 
 Only a file this project generated counts, and only inside a directory a surface
 still writes to: widening the walk to the whole home would report every
-`~/.config/*' this configuration never owned."
+`~/.config/*' this configuration never owned.  A directory the tree shares with
+the machine - @code{shared-directories} - is left alone for the same reason from
+the other side: what nothing writes there is not something the tree stopped
+writing."
   (let* ((files (audit-files reports))
          (targets (map second files))
          (home (or (getenv "HOME") ""))
@@ -125,7 +144,9 @@ still writes to: widening the walk to the whole home would report every
          ;; The home directory itself is shared with the distribution's
          ;; skeleton: `.bashrc' and its backups live there and are none of this
          ;; walk's business.  A dedicated directory below it is.
-         (ours (remove (lambda (directory) (string=? directory home))
+         (ours (remove (lambda (directory)
+                         (or (string=? directory home)
+                           (member directory (shared-directories))))
                        directories)))
     (filter (lambda (path)
               (and (not (member path targets))
