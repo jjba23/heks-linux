@@ -117,6 +117,53 @@ trixie, and does the layer shell this desktop links against build there.  The
 reading of the control files lives in `ci/debian-build-dependencies.sh`, and the
 suite compares its answer with the Guile module's so the two cannot drift.
 
+* 10.7.1 — the same lessons, on the other two targets
+  :PROPERTIES:
+  :CUSTOM_ID: v10-7-1
+  :END:
+
+10.7.0 fixed the Debian path, because that is where the reports came from.
+Some of those fixes were answers to questions Void and openSUSE also ask, and
+this release asks them there too.
+
+** One package's failure is one package's failure, everywhere
+
+- `maak xbps-build` ran its `xbps-src pkg` loop under `set -e`, so the first
+  package that would not build took the rest with it and the whole run ended
+  without a `dist/xbps`. Every template is attempted now, each failure is
+  announced as it happens, the summary names all of them, and the task exits
+  non-zero after. A build takes one pass rather than one pass per broken package,
+  which is what `maak deb-build` learned in 10.7.0.
+- `dist/xbps` is replaced only when the set is whole. It is what a medium
+  installs, and a half-replaced directory is a medium that installs a desktop
+  missing a program - worse than a build that did not happen.
+- `maak rpm-build` builds every package the same way instead of stopping at the
+  first failure.
+
+** The layer shell task is a no-op where the library is already new enough
+
+`maak install-layer-shell` asks the machine what it has before it builds
+anything: the version from `xbps-query` or `dpkg-query`, or from `pkg-config`
+when no development package is installed. Void carries 1.3.0, so the task says so
+and does nothing there; Debian 13 carries 1.0.4, so it builds. Building anyway
+would have shadowed a newer library with an older one.
+
+** Both install pages say what the other one does not
+
+`docs/install-void.org` said `maak xbps-build` leaves "ten packages" where it
+builds thirty; it now says "one .xbps per package in `packaging/void`", which
+cannot drift. It also says why the Void path needs no library step - a template's
+dependencies are installed inside the masterdir - and the Debian page says why it
+does.
+
+** Tested
+
+The Void build script is now parsed by `sh -n` in the suite, as the layer shell
+script is: a rendered shell script is the one artefact nothing else checks, and
+both of them build software nobody wants a test to install.
+
+Suite: 63 files, 199 suites, 984 tests, 4344 assertions.
+
 * Before 10.7.0
 
 This file starts here.  Earlier releases are the annotated tags and their commit

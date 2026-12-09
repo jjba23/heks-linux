@@ -259,6 +259,10 @@ rebuilds it rather than starting from nothing; =heks-layer-shell-build check=
 reads the version without building.  It ends by asking ~pkg-config~, which is the
 only answer that means anything for a library built outside dpkg.
 
+This is a Debian 13 step and only that: Void packages 1.3.0, so on Void the same
+task looks at the version it already has, says so, and builds nothing - which is
+why [[file:install-void.org][the Void page]] has no step here.
+
 Check: ~pkg-config --modversion gtk4-layer-shell-0~ answers =1.2= or higher.
 
 #+begin_src shell

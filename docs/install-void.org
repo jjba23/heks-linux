@@ -264,13 +264,22 @@ upgrades and removes them with the rest of the system:
 
 #+begin_src shell
   git clone --depth 1 https://github.com/void-linux/void-packages dist/void-packages
-  maak xbps-build            # ten packages into dist/xbps
+  maak xbps-build            # one .xbps per package in packaging/void, into dist/xbps
   maak install-collection    # and onto this machine, with xbps
 #+end_src
 
 ~maak xbps-build~ refuses to run as root - the namespace it builds in is what
 makes that safe - and the first run bootstraps a masterdir, a few hundred
 megabytes of base Void that later builds reuse.
+
+One package that will not build does not take the rest of them with it: every
+template is attempted, the failures are named with the log that says why, and
+~dist/xbps~ is replaced only when the set is whole - a directory of archives is
+what a medium installs, and half of it is a desktop missing a program.
+
+The libraries a template names are installed inside the masterdir by ~xbps-src~,
+so the host needs the build tools and not the libraries: this is why the Debian
+page has a step that installs a library and this one has not.
 
 Check: ~xbps-query -l | grep -E 'balkr|gagn|gna|hittir|kveld|loka|skyla|vindauga|lambdock|maak'~
 lists ten packages, and ~command -v balkr hittir vindauga lambdock maak~ prints
