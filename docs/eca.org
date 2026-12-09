@@ -100,6 +100,39 @@ To point a machine somewhere else, drop a
 (~eca-deepseek-key-command~, ~eca-deepseek-api-url~, ~eca-deepseek-models~) and
 re-run ~maak install-eca~.
 
+** A second provider, without patching the file
+
+The provider table is a parameter as well: ~eca-providers~, a list of rows of
+~(id api url key-command models)~. Its default is the DeepSeek row above, and a
+machine that pays for another account names every row it wants - DeepSeek
+included, which is what ~eca-deepseek-provider~ returns:
+
+#+begin_src scheme
+;;; ~/.config/heks-linux/eca-settings.scm
+
+(eca-providers
+ (list (eca-deepseek-provider)                ; the account rendered above
+       (list "anthropic" "openai-chat"
+             "https://api.anthropic.com"
+             "${cmd:gpg --batch -q -d /home/you/.config/heks/anthropic.key.gpg}"
+             '("claude-sonnet-4-5"))))
+#+end_src
+
+A ~#f~ where the key command goes is a provider that keeps its own login,
+Copilot among them: no ~key~ is written for that row, because ECA has nothing to
+run for it.
+
+This is why a machine no longer needs a ~config.json~ of its own.  The file is
+generated, so the second account used to live in the generated file and survive
+only until the next ~maak home-reconfigure~ overwrote it; declared here, it is
+part of what the render produces, and a fresh machine's whole ECA setup is one
+settings file plus the key it points at.
+
+~eca-default-model~ names the model a client starts on, spelled
+~provider/model~ the way ~eca-cli --model~ takes it.  ECA's =config.json= has no
+such key, so it never reaches the file: it is for the modules that hand a client
+a model, and ~#f~ leaves the choice to ECA.
+
 ** The server, which the editor starts
 
 ~eca~ is pinned (~eca-server-version~) and installed from the project's own

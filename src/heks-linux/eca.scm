@@ -53,6 +53,9 @@
             eca-deepseek-api-url
             eca-deepseek-key-command
             eca-deepseek-models
+            eca-deepseek-provider
+            eca-providers
+            eca-default-model
             eca-cli-version
             eca-cli-dir
             eca-cli-filename
@@ -136,26 +139,67 @@
 (define eca-deepseek-models
   (make-parameter '("deepseek-flash" "deepseek-v4-pro")))
 
+(define (eca-deepseek-provider)
+  "Return the DeepSeek account as one provider row.
+
+The row is built when asked for, so the url, the key command and the models are
+the parameters above rather than their values at the moment this module loaded: a
+settings file that moves the key file still moves it in the rendered file."
+  (list "deepseek" "openai-chat" (eca-deepseek-api-url) (eca-key-command)
+        (eca-deepseek-models)))
+
+;; The whole of what the file declares, as @code{(id api url key-command
+;; models)} rows, and @code{#f} is the DeepSeek row above - the account this tree
+;; is written around.  A machine that pays for another account names every row it
+;; wants, which is why this is a parameter rather than a provider list somebody
+;; patches into the rendered file after each render.
+(define eca-providers
+  (make-parameter #f))
+
+;; The model a client starts on, spelled @code{"provider/model"} the way
+;; @command{eca-cli --model} spells it.  ECA has no such key in @file{config.json},
+;; so nothing of this reaches the file: it is here for the modules that hand a
+;; client a model to start with, and @code{#f} leaves the choice to ECA.
+(define eca-default-model
+  (make-parameter #f))
+
+(define (eca-provider provider)
+  "Return @var{provider}, a @code{(id api url key-command models)} row, as the
+association list ECA reads under @code{providers}.
+
+A @code{#f} key command drops the @code{key} entry altogether: that is a provider
+which keeps its own login, such as Copilot, and there is no command to run."
+  (let ((id (car provider))
+        (api (cadr provider))
+        (url (caddr provider))
+        (key (cadddr provider))
+        (models (car (cddddr provider))))
+    (cons id
+          (append (list (cons "api" api)
+                        (cons "url" url))
+                  (if key (list (cons "key" key)) '())
+                  (list (cons "models"
+                              (map (lambda (model) (cons model '()))
+                                   models)))))))
+
 (define (eca-config)
   "Return the ECA configuration as a Scheme association list.
 
-The file is the global one: the terminal client and the Emacs client read it,
-so a provider added or a model renamed reaches both.  An empty model option,
-@code{'()}, is what guile-json renders as @code{\"{}\"}, which is what ECA
-expects for a model that takes its defaults.
+The file is the one both clients read: the terminal client and the Emacs client
+render it from here, so a provider added or a model renamed reaches both.
+@code{eca-providers} is the whole of the provider table, and a machine that pays
+for a second account declares it in its settings file rather than editing the
+generated file by hand.  An empty model option, @code{'()}, is what guile-json
+renders as @code{\"{}\"}, which is what ECA expects for a model that takes its
+defaults.
 
 @example
 (scm->json-string (eca-config) #:pretty #t)
 @end example"
   (list (cons "providers"
-              (list (cons "deepseek"
-                          (list (cons "api" "openai-chat")
-                                (cons "url" (eca-deepseek-api-url))
-                                (cons "key" (eca-key-command))
-                                (cons "models"
-                                      (map (lambda (model)
-                                             (cons model '()))
-                                           (eca-deepseek-models)))))))))
+              (map eca-provider
+                   (or (eca-providers)
+                     (list (eca-deepseek-provider)))))))
 
 (define (eca-serialize-config)
   "Return the ECA configuration as the JSON text of @file{config.json}."

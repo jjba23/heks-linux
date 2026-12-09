@@ -51,6 +51,66 @@
       (assert-true (not (config-occurs? "sk-"))
         #:name "No API key is written into the file"))
 
+    (test "A Machine Names Its Providers"
+      ;; The provider table is a parameter, so a machine that pays for a second
+      ;; account declares it beside the key it already sets, instead of patching
+      ;; the rendered config.json after every render.
+      (parameterize ((eca-providers
+                      (list (eca-deepseek-provider)
+                            (list "anthropic" "openai-chat"
+                                  "https://api.anthropic.com"
+                                  "${cmd:gpg --batch -q -d ~/.config/heks/anth.key.gpg}"
+                                  '("claude-sonnet-4-5")))))
+        (let ((providers (cdr (assoc "providers" (eca-config)))))
+          (assert-equal #:expect '("deepseek" "anthropic")
+            #:got (map car providers)
+            #:name "Both providers are in the table")
+          (assert-equal #:expect "https://api.anthropic.com"
+            #:got (assoc-ref (cdr (assoc "anthropic" providers)) "url")
+            #:name "The second row keeps its own url")
+          (assert-equal #:expect
+            "${cmd:gpg --batch -q -d ~/.config/heks/anth.key.gpg}"
+            #:got (assoc-ref (cdr (assoc "anthropic" providers)) "key")
+            #:name "And its own key command"))))
+
+    (test "A Provider That Keeps Its Own Login Writes No Key"
+      ;; Copilot authenticates inside the chat and ECA has no command to run for
+      ;; it, so a row with no key command must not render a "key" at all: a null
+      ;; there is an entry ECA would try to run.
+      (parameterize ((eca-providers
+                      (list (eca-deepseek-provider)
+                            (list "copilot" "openai-chat"
+                                  "https://api.githubcopilot.com" #f '()))))
+        (let ((row (cdr (assoc "copilot"
+                               (cdr (assoc "providers" (eca-config)))))))
+          (assert-equal #:expect #f
+            #:got (assoc "key" row)
+            #:name "A #f key command writes no key entry"))))
+
+    (test "The Default Render Is Still The File A Machine Already Had"
+      ;; The provider list is a parameter now, so the machine that sets nothing
+      ;; must get the file it got before: one DeepSeek row, and the same four
+      ;; keys in the same order, which is that JSON byte for byte.
+      (let ((providers (cdr (assoc "providers" (eca-config)))))
+        (assert-equal #:expect '("deepseek")
+          #:got (map car providers)
+          #:name "The table is the one DeepSeek row")
+        (assert-equal #:expect '("api" "url" "key" "models")
+          #:got (map car (cdr (assoc "deepseek" providers)))
+          #:name "With the same keys, in the order the file has them")))
+
+    (test "The Default Model Is Named And Never Written"
+      ;; config.json has no key for a default model, so naming one must not grow
+      ;; the file: the parameter is here for the modules that hand a client a
+      ;; model to start on, and the file is what the two clients already read.
+      (assert-equal #:expect #f
+        #:got (eca-default-model)
+        #:name "A machine that names no model leaves the choice to ECA")
+      (parameterize ((eca-default-model "deepseek/deepseek-v4-pro"))
+        (assert-equal #:expect '("providers")
+          #:got (map car (eca-config))
+          #:name "Naming one adds no key to the file")))
+
     (test "The Asset Follows The Machine"
       (assert-equal #:expect "eca-cli-linux-amd64.tar.gz"
         #:got (eca-cli-asset "x86_64")
