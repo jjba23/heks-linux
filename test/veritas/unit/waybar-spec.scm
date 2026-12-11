@@ -23,6 +23,7 @@
   #:use-module (veritas support)
   #:use-module (heks-linux waybar)
   #:use-module (heks-linux palette)
+  #:use-module (heks-linux palette-picker)
   #:use-module (heks-linux user-settings)
   #:use-module (ice-9 match)
   #:use-module (srfi srfi-1)
@@ -158,30 +159,48 @@ test about one ink rather than about which palette happens to be in use."
         "The machine's own item should be styled by a rule of its own"))
 
     (test "System Menu Rows"
-      ;; The system menu's shape: what this machine is, the ways into
-      ;; it, then the ways out of the session.  The session rows are
-      ;; the power menu's own, so the two menus cannot drift apart.
+      ;; The system menu's shape: what this machine is, the ways into it, then
+      ;; the ways out of the session.  The session rows are the power menu's own
+      ;; table, so the two menus cannot drift apart; a row carries an argument
+      ;; vector now, so the command it runs is the vector a case can read.
+      ;; Encoding a row for Rofi, and what a chosen row hands setsid, are
+      ;; `system-menu-spec`'s questions - this file asks what the menu offers.
       (assert-true (not (eq? #f (row-labelled "About This Heks")))
         #:name
         "The menu should answer what this machine is")
-      (assert-equal #:expect "heks-about"
+      (assert-equal #:expect (list (format #f "~a/~a"
+                                           (waybar-system-menu-dir)
+                                           (waybar-about-filename)))
         #:got
         (caddr (row-labelled "About This Heks"))
         #:name
-        "About should open the generated About window")
+        "About should open the About window the bar installs beside it")
       (assert-true (not (eq? #f (row-labelled "Search")))
         #:name
         "Search should be reachable from the menu too")
+      (assert-equal #:expect "sh"
+        #:got (first (caddr (row-labelled "Search")))
+        #:name
+        "Search waits for the menu to close, which is a shell line")
       (assert-true (not (eq? #f (string-contains
-                                 (caddr (row-labelled "Search"))
+                                 (third (caddr (row-labelled "Search")))
                                  "rofi -replace -show drun")))
         #:name "Search should open the Rofi launcher")
       (assert-true (not (eq? #f (string-contains
-                                 (caddr (row-labelled "Search"))
+                                 (third (caddr (row-labelled "Search")))
                                  "sleep")))
         #:name
         "The second Rofi should wait for the menu to close")
-      (assert-equal #:expect "heks-power poweroff"
+      (assert-equal #:expect (palette-picker-argv)
+        #:got
+        (caddr (row-labelled "Desktop Appearance"))
+        #:name
+        "Appearance should be the picker's own command, as the vector it runs")
+      (assert-equal #:expect '("skyla" "pick")
+        #:got
+        (caddr (row-labelled "Wallpaper"))
+        #:name "Wallpaper should be the engine's own verb")
+      (assert-equal #:expect '("heks-power" "poweroff")
         #:got
         (caddr (row-labelled "Shut Down"))
         #:name
@@ -193,40 +212,7 @@ test about one ink rather than about which palette happens to be in use."
       (assert-true (not (eq? #f (any string?
                                      (waybar-system-menu-entries))))
         #:name
-        "The groups should be separated by rules nobody can pick")
-      (assert-true (not (eq? #f (string-contains (waybar-system-menu)
-                                                 "nonselectable")))
-        #:name
-        "A rule should be printed as a row Rofi cannot select")
-      ;; `nonselectable' stops the Return but not the highlight: Rofi's listview
-      ;; moves onto any row and asks nobody.  So the pointer is kept from moving
-      ;; the selection at all - a click still accepts the row it lands on, which
-      ;; is all one click ever did.
-      (assert-true (not (eq? #f (string-contains (waybar-system-menu)
-                                                 "-no-hover-select")))
-        #:name
-        "The pointer should not be able to select a rule")
-      (assert-true (not (eq? #f (string-contains (waybar-system-menu)
-                                                 "ROFI_RETV")))
-        #:name "The menu should be a Rofi script-mode menu")
-      (assert-true (not (eq? #f (string-contains (waybar-system-menu)
-                                                 "-modi")))
-        #:name
-        "The script should hand itself to Rofi as the mode it opens")
-      (assert-true (not (eq? #f (string-contains (waybar-system-menu)
-                                                 "location: north west")))
-        #:name
-        "The menu should drop from the top left, under the logo")
-      (assert-true (not (eq? #f (string-contains
-                                 (waybar-system-menu)
-                                 (format #f "lines: ~a"
-                                         (length (waybar-system-menu-entries))))))
-        #:name
-        "The window should be exactly as tall as its rows")
-      (assert-true (not (eq? #f (string-contains (waybar-system-menu)
-                                                 "setsid")))
-        #:name
-        "Every action should be detached from the menu's stdout"))
+        "The groups should be separated by rules nobody can pick"))
 
     (test "About This Heks"
       ;; The first row of the system menu answers what the reference answers
@@ -936,9 +922,9 @@ test about one ink rather than about which palette happens to be in use."
       ;; in each of the three menus.
       (assert-true (not (eq? #f (string-contains
                                  (waybar-system-menu)
-                                 (format #f "yoffset: ~apx"
+                                 (format #f "#:offset ~a"
                                          (waybar-popover-offset)))))
-        #:name "The system menu should be pinned under the bar")
+        #:name "The system menu should be pinned under the bar, by the offset it is told")
       (assert-true (not (eq? #f (string-contains
                                  (waybar-media-menu)
                                  (format #f "yoffset: ~apx"
@@ -951,9 +937,9 @@ test about one ink rather than about which palette happens to be in use."
         #:name "And so should the layout menu, by the offset its launcher carries")
       (assert-equal #:expect #f
         #:got (string-contains (waybar-system-menu)
-                               "yoffset: 46px")
+                               "yoffset:")
         #:name
-        "No menu should carry an offset that outlives the bar's height"))
+        "A menu whose window is drawn by a module should not carry the offset itself"))
 
     (test "The Window Module Names What Is In Front"
       ;; The title goes on the bar as plain text and the application's id in the
@@ -1008,103 +994,6 @@ test about one ink rather than about which palette happens to be in use."
                                     (waybar-battery-warning-color))))))
         #:name
         "A light palette should paint the warning in its own shade"))))
-
-(define (pickable-rows)
-  "Return the system menu's rows a person can click, as label and command pairs."
-  (map (lambda (row) (list (car row) (caddr row))) (menu-rows)))
-
-(define (menu-line machine label)
-  "Return the line @var{machine}'s system menu printed for @var{label}, if any."
-  (find (lambda (line) (string-prefix? (string-append label (string (integer->char 0)))
-                                       line))
-        (string-split (cdr (machine-run machine
-                                        (render-script! machine "heks-system-menu"
-                                                        (waybar-system-menu))
-                                        '()
-                                        #:env '("ROFI_RETV=0")))
-                      #\newline)))
-
-(define (system-menu-execution)
-  (suite "The System Menu, Executed"
-    (test "The Bar's Click Opens Rofi On This Very Program"
-      ;; The break: a `-modi' that names another file, and a window declared one
-      ;; row shorter than the menu it draws - which is a last row nobody can
-      ;; reach, and the reason the count is generated rather than written.
-      (let* ((machine (test-machine "system-menu-open"))
-             (script (render-script! machine "heks-system-menu"
-                                     (waybar-system-menu)))
-             (run (machine-run machine script '()
-                               #:stubs '(("rofi" "exit 0")))))
-        (assert-equal #:expect 0
-          #:got (car run)
-          #:name "The click starts Rofi")
-        (let ((call (car (machine-calls machine))))
-          (assert-true (not (eq? #f (member "-replace" call)))
-            #:name "The menu replaces an open one instead of racing it")
-          (assert-true (not (eq? #f (member "-no-hover-select" call)))
-            #:name "A pointer cannot land on a rule")
-          (assert-true (not (eq? #f (member (format #f "Heks:~a" script) call)))
-            #:name "Rofi is handed this file as its own script-mode module")
-          (assert-true (not (eq? #f
-                                 (find (lambda (word)
-                                         (and (string? word)
-                                           (string-contains word
-                                                            "lines: ")))
-                                       call)))
-            #:name "The window is sized from the row count"))))
-
-    (test "Every Row The Menu Shows Is One It Can Run"
-      ;; The break: a label printed with the icon of the row below it, or a rule
-      ;; that Rofi can select and run.  A rule is `nonselectable'; every other
-      ;; row carries the icon its entry names.
-      (let* ((machine (test-machine "system-menu-rows"))
-             (rows (pickable-rows)))
-        (assert-equal #:expect (length rows)
-          #:got (length (filter (lambda (label)
-                                  (not (eq? #f (menu-line machine label))))
-                                (map car rows)))
-          #:name "Each row the menu lists is printed, by its own label")
-        (let ((about (menu-line machine "About This Heks"))
-              (wallpaper (menu-line machine "Wallpaper")))
-          (assert-true (and about (string-contains about "icon") #t)
-            #:name "A row carries the icon its entry names")
-          (assert-true (and wallpaper
-                         (string-contains wallpaper
-                                          "preferences-desktop-wallpaper")
-                         #t)
-            #:name "And the icon of the row, not of its neighbour"))))
-
-    (test "The Row A Person Chooses Is The Command It Runs"
-      ;; The action table is a `case` of shell strings, so the only honest
-      ;; question is what a row hands the shell: `run' detaches every action, so
-      ;; it is `setsid' that records what a row decided to start.
-      (let* ((machine (test-machine "system-menu-action"))
-             (script (render-script! machine "heks-system-menu"
-                                     (waybar-system-menu)))
-             (run (machine-run machine script '("Wallpaper")
-                               #:env '("ROFI_RETV=1")
-                               #:stubs '(("setsid" "exit 0")))))
-        (assert-equal #:expect 0
-          #:got (car run)
-          #:name "The row runs")
-        (assert-equal #:expect '(("setsid" "bash" "-c" "skyla pick"))
-          #:got (machine-calls-until machine
-                                     (lambda (calls) (pair? calls)))
-          #:name "And the command it hands the shell is the row's own")))
-
-    (test "A Row No Menu Has Runs Nothing"
-      (let* ((machine (test-machine "system-menu-unknown"))
-             (script (render-script! machine "heks-system-menu"
-                                     (waybar-system-menu)))
-             (run (machine-run machine script '("Frobnicate")
-                               #:env '("ROFI_RETV=1")
-                               #:stubs '(("setsid" "exit 0")))))
-        (assert-equal #:expect 0
-          #:got (car run)
-          #:name "An unknown answer is not an error Rofi has to report")
-        (assert-equal #:expect '()
-          #:got (machine-calls machine)
-          #:name "And nothing is started")))))
 
 (define (call-to machine program)
   "Return the call @var{machine} recorded to @var{program}, waiting for a detached one."
@@ -1378,5 +1267,5 @@ exit 0"
           #:name "The bar is poked, so the label is not a poll")))))
 
 (define (spec)
-  (veritas-run waybar-suite (system-menu-execution) (about-execution)
+  (veritas-run waybar-suite (about-execution)
     (media-execution) (language-execution)))

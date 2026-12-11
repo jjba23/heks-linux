@@ -10,6 +10,7 @@
   #:use-module (heks-linux launcher)
   #:use-module (heks-linux palette)
   #:use-module (heks-linux palette-picker)
+  #:use-module (heks-linux system-menu)
   #:use-module (heks-linux user-settings)
   #:use-module (heks-linux prelude)
   #:use-module (json)
@@ -505,13 +506,6 @@ left to the stylesheet.
 @var{glyph} is a private-use codepoint from Font Awesome 6 Free Solid."
   (format #f "<span font_family=\"~a\">~a</span>" waybar-icon-face glyph))
 
-;; The rule Rofi draws between two groups of rows in the system menu.  It is a
-;; row of its own, which is why it is a string and not a (label icon command)
-;; list: a rule that could be picked and launched is not a rule.  It is kept
-;; short on purpose - Rofi ellipsizes a row wider than its window, and a rule
-;; that ends in three dots is a row that looks like it was cut off.
-(define waybar-system-menu-rule "────────────────")
-
 (define (waybar-system-menu-relaunch command)
   "Return @var{command} as a menu action that opens a Rofi menu of its own.
 
@@ -521,151 +515,66 @@ without focus.  The wait is short enough not to be felt, and it happens in the
 detached session the row runs in, so the menu closes at once either way."
   (format #f "sleep 0.15; ~a" command))
 
+(define (waybar-system-menu-desktop)
+  "Return the four rows into the desktop, each @code{(label icon argv)}.
+
+These are the rows the menu knows about a machine rather than about a session:
+what this machine is, and the three programs that change it.  A row carries an
+argument vector and not a line of shell, because the menu hands it to
+@command{setsid} as arguments - a launcher somebody spelled with a space or a
+quote in it stays one argument.
+
+About, Search and Desktop Appearance are programs this tree installs beside the
+bar, so the About row names the file the bar's own click names.  Wallpaper is the
+engine's verb, and Search waits for the menu to close before it opens - which is
+a condition and a wait, so that one row is a shell line the way the power menu's
+lock row is."
+  (list (list "About This Heks" "help-about"
+              (list (format #f "~a/~a"
+                            (waybar-system-menu-dir)
+                            (waybar-about-filename))))
+        (list "Search" "system-search"
+              (list "sh" "-c"
+                    (waybar-system-menu-relaunch
+                     (rofi-relaunch-command (waybar-search-command)))))
+        (list "Desktop Appearance" "preferences-desktop-theme"
+              (palette-picker-argv))
+        (list "Wallpaper" "preferences-desktop-wallpaper"
+              '("skyla" "pick"))))
+
 (define (waybar-system-menu-entries)
   "Return the rows of the bar's system menu, top to bottom.
 
-Each row is @code{(label icon command)}, and @code{waybar-system-menu-rule} is a
-rule between two groups.  The shape is the one a system menu has: what this
-machine is, the ways into it, and then the ways out of the session.  The last
-group is @code{rofi-power-menu-entries} - the very rows Rofi's own power mode
-offers - instead of a second copy of the six commands, so the menu under the
-logo and the power menu on a right click cannot drift apart."
-  (append (list (list "About This Heks" "help-about"
-                      (waybar-about-filename))
-                waybar-system-menu-rule
-                (list "Search" "system-search"
-                      (waybar-system-menu-relaunch
-                       (rofi-relaunch-command (waybar-search-command))))
-                (list "Desktop Appearance" "preferences-desktop-theme"
-                      (palette-picker-command))
-                (list "Wallpaper" "preferences-desktop-wallpaper"
-                      "skyla pick")
-                waybar-system-menu-rule)
-          (rofi-power-menu-entries)))
-
-(define (waybar-system-menu-column row index)
-  "Return field @var{index} of @var{row}, or the empty string for a rule.
-
-A rule is a plain string, and nothing that reads a row should have to test for
-that first: the two places that render a row - the list and the action table -
-only differ in what they put in the fields, never in their shape."
-  (if (string? row) "" (list-ref row index)))
-
-(define (waybar-system-menu-quote command)
-  "Return @var{command} inside the single quotes the generated @code{case} uses.
-
-A single quote in the command is closed, escaped and reopened, because an action
-is a shell string and not a symbol: the launcher is a parameter, and a launcher
-somebody spelled with a quote in it should not break the menu it is listed in."
-  (format #f "'~a'"
-          (string-join (string-split command #\') "'\\''")))
-
-(define (waybar-system-menu-rows)
-  "Render the generated shell that prints the system menu's rows.
-
-A rule is printed with @code{nonselectable} set, so the keyboard cannot land on
-it and a stray Return cannot launch it."
-  (string-join (map (lambda (row)
-                      (if (string? row)
-                        (format #f
-                                "    printf '~a\\0nonselectable\\x1ftrue\\n'\n"
-                                row)
-                        (format #f "    printf '~a\\0icon\\x1f~a\\n'\n"
-                                (waybar-system-menu-column row 0)
-                                (waybar-system-menu-column row 1))))
-                    (waybar-system-menu-entries))
-               ""))
-
-(define (waybar-system-menu-actions)
-  "Render the generated shell @code{case} that runs the chosen row."
-  (string-join (map (lambda (row)
-                      (if (string? row)
-                        ""
-                        (format #f "      \"~a\") run ~a ;;\n"
-                                (waybar-system-menu-column row 0)
-                                (waybar-system-menu-quote
-                                 (waybar-system-menu-column row 2)))))
-                    (waybar-system-menu-entries))
-               ""))
+Each row is @code{(label icon argv)} and a rule between two groups is a plain
+string.  The shape is @code{(heks-linux system-menu)}'s - it puts the rules where
+a system menu has them and appends the ways out of the session, which are
+@code{(power-menu-rows)}: the very rows Rofi's own power mode offers, so the menu
+under the logo and the power menu on a right click cannot drift apart."
+  (system-menu-rows (waybar-system-menu-desktop)))
 
 (define (waybar-system-menu)
-  "Render the bar's system menu as a Bash script.
+  "Return @file{heks-system-menu}: the menu under the logo at the far left.
 
-It is a Rofi script-mode menu, like the power menu and the palette picker: it
-wears the same glass as the launcher, it can be driven from the keyboard, and it
-needs nothing of GTK's menu widgets.  Rofi calls it with @code{ROFI_RETV} unset
-to list the rows, and with @code{ROFI_RETV} set to 1 and the chosen row in the
-first argument to run that row's action.
+The program is @code{(heks-linux system-menu)}'s - a table, Rofi's encoding of it,
+and a dispatch that detaches the row it runs - and this is the launcher that finds
+the tree it lives in.  Rofi calls the file twice: once with @env{ROFI_RETV} unset
+to open the menu with this program as its script-mode module, and once with the
+chosen row's label to run it.
 
-Called with no @code{ROFI_RETV} at all it is the bar that is calling, so the
-script opens Rofi with itself as a script-mode module - @code{-modi} hands Rofi
-the file.  One generated file is therefore both the rows and the way to reach
-them, and @file{config.rasi} needs no entry per menu the bar owns.  The window
-is pinned under the logo at the top left and is exactly as tall as its list,
-which is what a menu dropping from a menu bar does.
-
-Every action is detached, and that is not tidiness: Rofi reads this script's
-standard output as its list of rows, so a program still writing into that pipe
-when the menu closes dies of SIGPIPE instead of opening."
-  (format #f (string-append "#!/usr/bin/env bash
-# ====== Heks-Linux system menu ======
-#
-# auto-generated file, DO NOT EDIT!
-#
-# The row behind the logo at the far left of the bar: what the reference keeps
-# under its mark, this desktop keeps under the lambda.
-
-# Every action below is a string the inner shell reads, so a dollar sign in one
-# is meant for it and not for this file.
-# shellcheck disable=SC2016
-
-set -u
-
-run() {
-    setsid bash -c \"$1\" >/dev/null 2>&1 &
-}
-
-if [ -z \"${ROFI_RETV:-}\" ]; then
-    # Not Rofi calling: open the menu, handing Rofi this very file as a
-    # script-mode module.  A relative invocation - the bar names the script
-    # rather than its path - is resolved first, because Rofi would look for it
-    # on a path of its own rather than the one this shell is holding.
-    self=$0
-    [ \"${self#/}\" != \"$self\" ] || self=$(command -v -- \"$self\" || printf '%s' \"$self\")
-    # The window is pinned under the mark, exactly as tall as its rows; the
-    # rows themselves are a menu's rows, not the launcher's - the launcher's
-    # 40px logos would make a fourteen-row menu taller than most screens, and a
-    # menu that drops from a menu bar is read, not browsed.  Its top edge is the
-    # bar's bottom edge plus the four pixels a menu's shadow needs, which is
-    # `waybar-popover-offset' and not a number written out here.
-    #
-    # The pointer does not move the selection here.  Rofi's own navigation never
-    # skips a `nonselectable' row - it only refuses to run it - so a rule would
-    # still be highlighted under the cursor and swallow the click.  A click
-    # still accepts the row it lands on, so one click is still one choice.
-    exec rofi -replace -show Heks -modi \"Heks:$self\" -no-hover-select \\
-        -theme-str 'window { location: north west; anchor: north west; "
-                            "xoffset: 12px; yoffset: ~apx; width: 26%; } "
-                            "entry { enabled: false; } mode-switcher { enabled: false; } "
-                            "inputbar { enabled: false; }' \\
-        -theme-str 'listview { lines: ~a; dynamic: false; }' \\
-        -theme-str 'element { padding: 4px 10px; }' \\
-        -theme-str 'element-icon { size: 22px; }'
-fi
-
-case \"${ROFI_RETV:-0}\" in
-  0)
-~a    ;;
-  1)
-    case \"$1\" in
-~a    esac
-    ;;
-esac
-")
-          (waybar-popover-offset)
-          (length (waybar-system-menu-entries))
-          (waybar-system-menu-rows)
-          (waybar-system-menu-actions)))
+Three things are rendered into the launcher, because the program that runs on the
+machine cannot read them for itself: its own path, which Rofi is handed as the
+mode; the bar's height, which is where the window is pinned; and the four rows
+into the desktop, which name this module's settings and the palette picker's."
+  (let ((self (format #f "~a/~a"
+                      (waybar-system-menu-dir)
+                      (waybar-system-menu-filename))))
+    (machine-launcher "heks-system-menu" "heks-linux system-menu"
+                      #:form (format #f
+                                     "(system-menu-main (command-line) #:self ~s ~
+#:offset ~a #:desktop '~s)"
+                                     self
+                                     (waybar-popover-offset)
+                                     (waybar-system-menu-desktop)))))
 
 (define (waybar-about)
   "Render the About This Heks window as a Bash script.

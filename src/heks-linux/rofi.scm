@@ -8,7 +8,6 @@
   #:use-module (heks-linux bridges)
   #:use-module (heks-linux palette)
   #:use-module (heks-linux launcher)
-  #:use-module (heks-linux power-menu)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux user-settings)
   #:use-module (ice-9 string-fun)
@@ -23,7 +22,6 @@
                                 rofi-config-dir
                                 rofi-power-menu-filename
                                 rofi-power-menu-dir
-                                rofi-power-menu-entries
                                 make-rofi-power-menu-script
                                 rofi-theme-menu-filename
                                 rofi-theme-menu-dir
@@ -396,21 +394,6 @@ theme.  The result is rendered with @code{mk-css-conf-lines}."
 ;; ===========================================
 ;; Rofi Power Menu (script mode)
 ;; ===========================================
-
-(define (rofi-power-menu-entries)
-  "Return the power menu's rows as @code{(label icon command)}.
-
-The table is @code{(heks-linux power-menu)}'s, where a row carries its argv; this
-is the shape the bar's system menu lists - a label, the icon beside it, and the
-command as the line a person would have typed - so the menu under the logo and
-this one cannot drift apart.
-
-Every row that ends the session runs @command{heks-power}, the one place the
-per-init-system answer lives, and the lock row runs the same command the session's
-lock key does."
-  (map (lambda (row)
-         (list (first row) (second row) (power-menu-command row)))
-       (power-menu-rows)))
 
 (define (make-rofi-power-menu-script)
   "Return @file{heks-rofi-power-menu}: Rofi's script-mode power menu.

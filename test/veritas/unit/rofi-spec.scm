@@ -500,7 +500,7 @@
         (assert-equal #:expect 0
           #:got (car run)
           #:name "Listing the menu succeeds")
-        (assert-equal #:expect (map car (rofi-power-menu-entries))
+        (assert-equal #:expect (map car (power-menu-rows))
           #:got (remove string-null?
                         (map (lambda (line)
                                (car (string-split line (integer->char 0))))

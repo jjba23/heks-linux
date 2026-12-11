@@ -30,6 +30,7 @@
 (define-module (heks-linux palette-picker)
   #:declarative? #t
   #:use-module (heks-linux bridges)
+  #:use-module (heks-linux command)
   #:use-module (heks-linux palette)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux user-settings)
@@ -38,6 +39,7 @@
   #:use-module (scriba auto)
   #:export (install-palette-picker-config
             make-theme-picker-script
+            palette-picker-argv
             palette-picker-command
             theme-picker-filename
             theme-picker-dir
@@ -431,11 +433,33 @@ esac
   (make-parameter (format #f "~a/.local/bin"
                           (or (getenv "HOME") "/tmp"))))
 
+(define (palette-picker-argv)
+  "Return the command that opens the palette picker, as an argument vector.
+
+The picker is @command{hittir}'s @option{--menu} mode reading the generated
+@file{heks-theme-menu}, so the command is the menu file's own path - and it is an
+argv because the bar's system menu hands it to @command{setsid} as arguments
+rather than to a shell.
+
+@example
+(palette-picker-argv)
+@result{} (\"hittir\" \"--menu\" \"/home/me/.local/bin/heks-theme-menu\")
+@end example"
+  (list "hittir" "--menu"
+        (format #f "~a/~a" (theme-picker-dir) (theme-picker-filename))))
+
 (define (palette-picker-command)
-  "Return the command that opens the palette picker from a keybinding or a bar."
-  (format #f "hittir --menu ~a/~a"
-          (theme-picker-dir)
-          (theme-picker-filename)))
+  "Return the command that opens the palette picker from a keybinding or a bar.
+
+It is @code{palette-picker-argv}, written as the line a person would have typed:
+the bar's click and the session's keybinding are strings, and the menu's row is
+the vector beside them.
+
+@example
+(palette-picker-command)
+@result{} \"hittir --menu /home/me/.local/bin/heks-theme-menu\"
+@end example"
+  (command-line-text (palette-picker-argv)))
 
 (define* (install-palette-picker-config)
   "Write the palette picker script to @code{theme-picker-dir}.
