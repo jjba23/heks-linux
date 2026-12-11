@@ -22,6 +22,7 @@
   #:use-module (heks-linux hittir)
   #:use-module (heks-linux launcher)
   #:use-module (heks-linux power)
+  #:use-module (heks-linux session-menu)
   #:use-module (heks-linux services)
   #:use-module (ice-9 format)
   #:use-module (ice-9 rdelim)
@@ -196,25 +197,21 @@ lines in a script."
   "Return the cases for the session menu the bar and the keys open.
 
 hittir's built-in menu is compiled into the launcher: its Restart row runs a
-chain this tree cannot see or change.  The menu this tree renders is a file
-hittir's @code{--menu} mode reads, so every row names a command that exists
-here - and the verbs that leave the machine run @code{heks-power}, which is the
-one place the per-init-system answer lives."
-  (let ((menu (hittir-session-menu-script)))
-    (list
-     (assert-equal #:expect '()
-       #:got (remove (lambda (row) (string-contains menu row))
-                     '("Lock Screen" "Log Out" "Suspend" "Hibernate"
-                       "Restart" "Shut Down"))
-       #:name "Every row a session menu needs is there")
-     (assert-equal #:expect '()
-       #:got (remove (lambda (verb) (string-contains menu verb))
-                     '("heks-power logout" "heks-power suspend"
-                       "heks-power hibernate" "heks-power reboot"
-                       "heks-power poweroff"))
-       #:name "And each of them runs heks-power rather than a chain of its own")
-     (assert-true (mentions? menu "hittir --lock")
-       #:name "The lock row is the launcher's own verb"))))
+chain this tree cannot see or change.  The menu this tree renders is a program
+hittir's @code{--menu} mode runs, so every row names a command that exists here -
+and the verbs that leave the machine run @code{heks-power}, which is the one place
+the per-init-system answer lives.  The rows are a list now, so a case reads the
+table rather than a printed script."
+  (list
+   (assert-equal #:expect '("Lock Screen" "Log Out" "Suspend" "Hibernate"
+                            "Restart" "Shut Down")
+     #:got (map first (session-menu-rows))
+     #:name "Every row a session menu needs is there, in the order a person reads it")
+   (assert-equal #:expect '("hittir --lock" "heks-power logout" "heks-power suspend"
+                            "heks-power hibernate" "heks-power reboot"
+                            "heks-power poweroff")
+     #:got (map second (session-menu-rows))
+     #:name "And each of them runs heks-power rather than a chain of its own")))
 
 (define (the-power-script)
   (suite "The Program Every Menu Runs"
@@ -289,18 +286,23 @@ one place the per-init-system answer lives."
           #:got (machine-calls machine)
           #:name "It is the session the program was started in, by id")))))
 
-(define (session-menu-rows machine)
+(define (printed-session-menu machine)
   "Return the rows the session menu prints on @var{machine}, as word lists.
 
 hittir reads one row per line - a label, a tab, the command - and runs the
-command when the row is chosen, so this is the answer a person clicking gets."
+command when the row is chosen, so this is the answer a person clicking gets.
+The program is a launcher now, so it is given the tree to read its module from;
+that is also what says the launcher and the module agree about the table."
   (let ((script (render-script! machine "heks-session-menu"
-                                (hittir-session-menu-script))))
+                                (hittir-session-menu-program))))
     (map (lambda (line)
            (map string-trim-both (string-split line #\tab)))
          (remove string-null?
-                 (string-split (cdr (machine-run machine script '()))
-                               #\newline)))))
+                 (string-split
+                  (cdr (machine-run machine script '()
+                                    #:env (list (format #f "HEKS_LINUX_CLONE=~a"
+                                                        (dirname (source-tree))))))
+                  #\newline)))))
 
 (define (session-menu)
   (suite "The Session Menu This Tree Renders"
@@ -312,7 +314,7 @@ command when the row is chosen, so this is the answer a person clicking gets."
       ;; says, so the second column is what is run here - one row at a time,
       ;; with stubs that record the argument they were handed.
       (let* ((machine (test-machine "session-menu"))
-             (rows (session-menu-rows machine))
+             (rows (printed-session-menu machine))
              (index 0))
         (assert-equal #:expect
           '("Lock Screen" "Log Out" "Suspend" "Hibernate" "Restart"
