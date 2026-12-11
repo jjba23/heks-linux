@@ -35,8 +35,21 @@
   #:use-module (heks-linux user-settings)
   #:export (module-launcher
             machine-launcher
+            module-load-expression
             payload-launcher
             module-main-expression))
+
+(define (module-load-expression module)
+  "Return the Scheme that loads @var{module} and nothing else.
+
+A launcher's expression is evaluated by @command{guile -c}, which starts in
+@code{(guile-user)}: nothing is loaded, so the first thing every expression does is
+load the module it is about.
+
+@example
+(module-load-expression (symbol->string 'heks-linux/power))
+@end example"
+  (format #f "(use-modules (~a))" module))
 
 (define (module-main-expression module)
   "Return the Scheme that loads @var{module} and calls its @code{main}.
@@ -55,7 +68,8 @@ launcher and a launcher that launches.
 (module-main-expression \"heks-power\")
 @result{} \"(use-modules (heks-linux power)) ((@ (heks-linux power) main) (command-line))\"
 @end example"
-  (format #f "(use-modules (~a)) ((@ (~a) main) (command-line))" module module))
+  (format #f "~a ((@ (~a) main) (command-line))"
+          (module-load-expression module) module))
 
 (define (module-launcher name module)
   "Return the shell that runs @var{module}'s @code{main} from the checkout.
@@ -94,7 +108,8 @@ exec guix shell -m \"$clone/manifest.scm\" -- guile --no-auto-compile \\
            (module-probe module))))
 
 (define* (machine-launcher name module
-                           #:key (payload "/usr/local/lib/heks-linux/src"))
+                           #:key (payload "/usr/local/lib/heks-linux/src")
+                           (form #f))
   "Return the shell that runs @var{module}'s @code{main}, wherever its tree is.
 
 Two places a machine can have the modules, and it tries both before it gives up:
@@ -107,12 +122,21 @@ Two places a machine can have the modules, and it tries both before it gives up:
   @command{maak install-...} and there is no payload to read.
 
 Then the manifest shell, and then a sentence that says which tree was looked for.
+
+@var{form} is what to call, and it defaults to the module's @code{main} with the
+launcher's arguments.  A program that takes a setting of its own - the bar's
+keyboard label is told which XKB codes are configured, because the module that runs
+on the machine cannot read the renderer's settings - passes the call it wants, with
+the value rendered from the module that owns it.
   "
   (string-append
    (launcher-head name)
    (format #f "expr=~s
 probe=~s
-" (module-main-expression module) (module-probe module))
+" (if form
+    (format #f "~a ~a" (module-load-expression module) form)
+    (module-main-expression module))
+           (module-probe module))
    (format #f "for src in ~a \"$clone/src\"; do
     if [ -d \"$src/heks-linux\" ] \\
        && guile --no-auto-compile -L \"$src\" -c \"$probe\" >/dev/null 2>&1; then
