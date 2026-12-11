@@ -28,13 +28,6 @@
   #:use-module (srfi srfi-13)
   #:export (spec))
 
-(define (source-tree)
-  "Return the directory the modules under test are loaded from."
-  (or (find (lambda (directory)
-              (file-exists? (format #f "~a/heks-linux/session-menu.scm" directory)))
-            %load-path)
-    "src"))
-
 (define (menu-driver machine)
   "Return a program that runs the menu on @var{machine}.
 
@@ -44,7 +37,8 @@ already.
   "
   (render-script! machine "heks-session-menu"
                   (format #f "exec guile --no-auto-compile -L ~a -c '~a'"
-                          (source-tree) (module-main-expression "heks-linux session-menu"))))
+                          (source-tree "heks-linux/session-menu")
+                          (module-main-expression "heks-linux session-menu"))))
 
 (define session-menu-test-suite
   (suite "session menu test suite"

@@ -140,16 +140,6 @@
 assertion that reads it as one is an assertion that fails on every hit."
   (and (string-contains text fragment) #t))
 
-(define (source-tree)
-  "Return the directory the modules under test are loaded from."
-  ;; A driver hands this path to Guile, so a case runs the module under test
-  ;; rather than a copy of it.  A relative path works from the repository root;
-  ;; this works from anywhere, which is what a suite run by an editor needs.
-  (or (find (lambda (directory)
-              (file-exists? (format #f "~a/heks-linux/power.scm" directory)))
-            %load-path)
-    "src"))
-
 (define (power-driver machine)
   "Return a program that runs @command{heks-power} on @var{machine}.
 
@@ -159,7 +149,8 @@ suites run inside the pinned manifest shell, where @command{guile} is on the
   "
   (render-script! machine "heks-power"
                   (format #f "exec guile --no-auto-compile -L ~a -c '~a' \"$@\""
-                          (source-tree) (module-main-expression "heks-linux power"))))
+                          (source-tree "heks-linux/power")
+                          (module-main-expression "heks-linux power"))))
 
 (define (power-script-cases)
   "Return the cases for @file{heks-power}, the program every menu runs.
@@ -301,7 +292,7 @@ that is also what says the launcher and the module agree about the table."
                  (string-split
                   (cdr (machine-run machine script '()
                                     #:env (list (format #f "HEKS_LINUX_CLONE=~a"
-                                                        (dirname (source-tree))))))
+                                                        (dirname (source-tree "heks-linux/power"))))))
                   #\newline)))))
 
 (define (session-menu)

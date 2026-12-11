@@ -463,7 +463,7 @@
       (let* ((machine (test-machine "rofi-power"))
              (script (render-script! machine "heks-rofi-power-menu"
                                      (make-rofi-power-menu-script)))
-             (tree (format #f "HEKS_LINUX_CLONE=~a" (dirname (source-tree))))
+             (tree (format #f "HEKS_LINUX_CLONE=~a" (dirname (source-tree "heks-linux/power-menu"))))
              (expected '(("Lock" . ("loka" "--lock"))
                          ("Log Out" . ("heks-power" "logout"))
                          ("Suspend" . ("heks-power" "suspend"))
@@ -496,7 +496,7 @@
              (run (machine-run machine script '()
                                #:env (list "ROFI_RETV=0"
                                            (format #f "HEKS_LINUX_CLONE=~a"
-                                                   (dirname (source-tree)))))))
+                                                   (dirname (source-tree "heks-linux/power-menu")))))))
         (assert-equal #:expect 0
           #:got (car run)
           #:name "Listing the menu succeeds")
@@ -506,23 +506,6 @@
                                (car (string-split line (integer->char 0))))
                              (string-split (cdr run) #\newline)))
           #:name "One line per entry, labelled the way the row is chosen")))))
-
-(define (source-tree)
-  "Return the `src` directory the modules under test are loaded from.
-
-The launcher takes the checkout's root, which is this directory's parent: a
-launcher told about `src` looks for `src/src`, and that is what the first version
-of this case said to it.
-
-
-The rendered power menu is a launcher now, and a launcher that is run in a case
-has to be told which tree to read its module from - the same answer the machine's
-own `heks-rofi-power-menu' finds by looking.
-  "
-  (or (find (lambda (directory)
-              (file-exists? (format #f "~a/heks-linux/power-menu.scm" directory)))
-            %load-path)
-    "src"))
 
 (define (spec)
   (veritas-run rofi-suite (power-menu-execution)))
