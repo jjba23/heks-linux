@@ -601,8 +601,10 @@ is run with =-n=: nobody can answer a password prompt from a menu row.
 
 The session menu itself is a file this tree renders -
 =~/.local/bin/heks-session-menu=, which hittir's =--menu= mode runs - so its rows
-are the tree's verbs rather than a chain compiled into the launcher.  A menu that
-opens and does nothing is usually that file missing:
+are the tree's verbs rather than a chain compiled into the launcher.  Its rows are
+=((heks-linux session-menu))='s, and the file is the launcher that finds the tree
+they live in, so a menu that opens and does nothing is usually that file missing,
+or the tree it reads the rows from:
 
 #+begin_src shell
 maak install-hittir        # writes the menu and the settings it opens with

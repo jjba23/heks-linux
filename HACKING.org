@@ -1085,7 +1085,7 @@ rather than by eye:
 #+begin_src shell
 niri validate -c /tmp/heks-scratch/config.kdl      # compositor config
 guile --no-auto-compile -c '(read (open-input-string (call-with-input-file "/tmp/heks-scratch/balkr/settings.scm" read)))'
-bash -n /tmp/heks-scratch/heks-session-menu        # every generated shell script
+bash -n /tmp/heks-scratch/heks-capture             # the shell this tree still renders
 skyla --print-config --config /tmp/heks-scratch/skyla/settings.scm   # the engine reads the rendered settings
 git config --file /tmp/heks-scratch/.gitconfig -l   # git config syntax
 kitty +runpy 'from kitty.options.parse import parse_conf_item, create_result_dict

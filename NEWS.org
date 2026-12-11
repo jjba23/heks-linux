@@ -44,13 +44,20 @@ Both media carry the project's modules now, in the payload at
 rendered payload, so a dependency that is missing from a medium fails the check
 instead of the program.
 
-** `heks-power`, and the launchers behind it
+** `heks-power`, `heks-session-menu`, and the launchers behind them
 
 The session's way out is a program of this project now rather than a rendered
 shell `case`: `(heks-linux power)` asks `loginctl`, then `systemctl`, then `sudo
 -n`, then `doas -n`, in that order, as a list - and the case that says so runs it
 against stubs that record what they were handed, so "nothing else is asked after
 the first answer" is a fact about a run.
+
+The session menu is a table too: `(heks-linux session-menu)` is six rows of a
+label and the command beside it, printed one per line for `hittir --menu` to read.
+It was a shell `printf` of ten continued lines, and the only test that could read
+it printed the script and parsed the output back.  The rows are data now, and the
+case that mattered - the tab between the label and the command - is an assertion
+about a line.
 
 Two launchers came out of it, and they are shared:
 
