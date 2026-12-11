@@ -139,18 +139,31 @@ script in: a fixed line, and the argument list after it.
     (let ((output (get-string-all port)))
       (cons (or (status:exit-val (close-pipe port)) 1) output))))
 
+;; A counter rather than a random number: the suites run their cases in fibers
+;; within one process, and two cases that drew the same random number would write
+;; into one file.
+(define temporary-input-counter 0)
+
+(define (temporary-input-path)
+  "Return a path in the temporary directory that no other call is using.
+
+The name carries the process id and a counter, so two programs of this tree - and
+two cases of one program - cannot write into one file.
+  "
+  (set! temporary-input-counter (+ temporary-input-counter 1))
+  (format #f "~a/heks-input-~a-~a"
+          (or (getenv "TMPDIR") "/tmp")
+          (getpid)
+          temporary-input-counter))
+
 (define (call-with-input-file-contents contents thunk)
   "Call @var{thunk} with a temporary file holding @var{contents}, then remove it.
 
 The file is removed on the way out even if @var{thunk} threw: a wizard that fails
 in the middle of a question must not leave the last thing a person typed lying in
-@file{/tmp}.  The name carries the pid, so two programs of this tree running beside
-each other cannot write into one file.
+@file{/tmp}.
   "
-  (let* ((path (format #f "~a/heks-input-~a-~a"
-                       (or (getenv "TMPDIR") "/tmp")
-                       (getpid)
-                       (random 1000000))))
+  (let ((path (temporary-input-path)))
     (dynamic-wind
       (lambda ()
         (call-with-output-file path
