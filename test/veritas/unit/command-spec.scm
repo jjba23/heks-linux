@@ -99,6 +99,26 @@
         #:got (command-output '("printf" "not here"))
         #:name "a probe that answered answers"))
 
+    (test "A Program That Reads Its List From Stdin Is Handed One"
+      ;; Rofi's `-dmenu' reads its rows on standard input, and a menu written in
+      ;; Scheme has to hand them over.  The break a text assertion cannot see: a
+      ;; capture that inherits stdin looks identical and waits for a keyboard
+      ;; nobody is at.
+      (assert-equal #:expect '(0 . "hello\n")
+        #:got (command-capture '("sh" "-c" "read x; echo \"$x\"")
+                               #:input "hello\n")
+        #:name "The program reads what it was handed")
+      (assert-equal #:expect '(0 . "a\nb\n")
+        #:got (command-capture '("cat") #:input "a\nb\n")
+        #:name "Every line of it, in order")
+      (assert-equal #:expect '(0 . "")
+        #:got (command-capture '("cat") #:input "")
+        #:name "Empty input is a closed stdin, not an inherited one")
+      (assert-equal #:expect '(0 . "out\n")
+        #:got (command-capture '("sh" "-c" "echo out; echo err >&2")
+                               #:input "")
+        #:name "And the noise the program printed is still silenced"))
+
     (test "A List Of Lines Has No Blank Rows"
       (assert-equal #:expect '("a" "b")
         #:got (command-lines '("printf" "a\n\nb\n"))

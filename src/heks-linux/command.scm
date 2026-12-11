@@ -139,7 +139,31 @@ script in: a fixed line, and the argument list after it.
     (let ((output (get-string-all port)))
       (cons (or (status:exit-val (close-pipe port)) 1) output))))
 
-(define* (command-capture argv #:key (stderr "/dev/null"))
+(define (call-with-input-file-contents contents thunk)
+  "Call @var{thunk} with a temporary file holding @var{contents}, then remove it.
+
+The file is removed on the way out even if @var{thunk} threw: a wizard that fails
+in the middle of a question must not leave the last thing a person typed lying in
+@file{/tmp}.  The name carries the pid, so two programs of this tree running beside
+each other cannot write into one file.
+  "
+  (let* ((path (format #f "~a/heks-input-~a-~a"
+                       (or (getenv "TMPDIR") "/tmp")
+                       (getpid)
+                       (random 1000000))))
+    (dynamic-wind
+      (lambda ()
+        (call-with-output-file path
+                               (lambda (port)
+                                 (set-port-encoding! port "UTF-8")
+                                 (display contents port))))
+      (lambda () (thunk path))
+      (lambda ()
+        (catch #t
+               (lambda () (delete-file path))
+               (lambda (key . args) #f))))))
+
+(define* (command-capture argv #:key (stderr "/dev/null") input)
   "Run @var{argv} with its standard output captured.
 
 Returns @code{(@var{status} . @var{output})}, where @var{output} is everything the
@@ -149,14 +173,32 @@ that fails - @command{lsblk} on a disk somebody unplugged, @command{findmnt} on 
 filesystem that is not there - must not print into the middle of a screen the
 wizard is drawing.
 
+@var{input} is a string the program reads on its standard input, and it is exactly
+that much: the program sees the end of it and does not wait for a keyboard.  That
+is what a program that takes its list from stdin needs - Rofi's @option{-dmenu}
+among them - and it is why the input cannot simply be inherited: a menu reading a
+terminal would wait for a person nobody asked.
+
 @example
 (command-capture '(\"printf\" \"hi\"))
 @result{} (0 . \"hi\")
+
+(command-capture '(\"sh\" \"-c\" \"read x; echo \\\"$x\\\"\") #:input \"hello\\n\")
+@result{} (0 . \"hello\\n\")
 @end example"
   ;; The redirection is a constant `sh -c' line with the command after it as
   ;; arguments, which is how a captured stream can be redirected at all -
   ;; `open-pipe*' reads one stream - without ever putting data in a shell word.
-  (capture-through (if stderr "exec \"$@\" 2>/dev/null" "exec \"$@\"") argv))
+  ;; The input takes the same road: it is a file whose path is one more argument,
+  ;; so the shell reads a `<', a variable and never the input itself.
+  (if input
+    (call-with-input-file-contents
+     input
+     (lambda (path)
+       (capture-through (format #f "f=$1; shift; exec \"$@\" < \"$f\"~a"
+                                (if stderr " 2>/dev/null" ""))
+                        (cons path argv))))
+    (capture-through (if stderr "exec \"$@\" 2>/dev/null" "exec \"$@\"") argv)))
 
 (define (command-output argv)
   "Return what @var{argv} wrote to its standard output, or @code{#f} if it failed.
