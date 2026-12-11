@@ -11,6 +11,24 @@ line here; the commit that made it has the reason.
   :CUSTOM_ID: unreleased
   :END:
 
+** The bar's system menu is a table, and its ways out are the power menu's
+
+The menu under the logo - the fallback bar's, the one Waybar draws - was a Rofi
+script-mode program of about 150 lines: the rows as `printf` lines, a rule marked
+unselectable, and a `case` that detached every action with `setsid` so nothing kept
+writing into the pipe Rofi reads.  It is `(heks-linux system-menu)` now: a row is
+`(label icon argv)`, a rule is a string, and `heks-system-menu` is a launcher, so
+what Rofi calls is the module the suite runs.
+
+The ways out are `(power-menu-rows)`, read rather than copied - the menu under the
+logo and the power menu on a right click list one table - so
+`rofi-power-menu-entries`, the adapter that existed only to turn argv back into
+shell words for the old script to quote, is gone.  A chosen row reaches `setsid`
+as separate arguments instead of as a `bash -c` string, the four rows into the
+desktop arrive in the launcher because a program running from the payload cannot
+read the renderer's settings, and the window's geometry is an argv a case asserts
+rather than a string it greps.
+
 ** The medium's window and its renderer are Scheme
 
 The live medium's second console drew a menu from a rendered shell script: a row
