@@ -22,6 +22,8 @@
 (define-module (heks-linux session)
   #:declarative? #t
   #:use-module (ice-9 format)
+  #:use-module (heks-linux command)
+  #:use-module (heks-linux power-menu)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux services)
   #:use-module (heks-linux ssh)
@@ -371,9 +373,12 @@ list's: a second copy started here would be the one that did not export
 (define (session-lock-command)
   "Return the command the session's lock key runs.
 
-loka locks every output and verifies the password through PAM; a machine
-without it has @command{swaylock}."
-  "sh -c 'if command -v loka >/dev/null 2>&1; then exec loka --lock; fi; exec swaylock -f'")
+loka locks every output and verifies the password through PAM; a machine without
+it has @command{swaylock}.  The command itself is
+@code{(heks-linux power-menu)}'s, beside the menu's Lock row, so a machine cannot
+lock with one program from the key and another from the menu.
+"
+  (command-line-text (power-menu-lock-argv)))
 
 (define (session-portals-filename)
   "Return the name of the file the portal reads its back ends from."

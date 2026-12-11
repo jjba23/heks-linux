@@ -17,6 +17,7 @@
 (define-module (veritas unit rofi-spec)
   #:use-module (veritas veritas)
   #:use-module (veritas support)
+  #:use-module (heks-linux power-menu)
   #:use-module (heks-linux rofi)
   #:use-module (heks-linux user-settings)
   #:use-module (heks-linux palette)
@@ -321,26 +322,15 @@
         #:name "The close dot should still be a real button"))
 
     (test "Power Menu Script"
+      ;; The rows are `(heks-linux power-menu)'s, and its own cases read them; what
+      ;; is worth asserting here is the wiring: the file Rofi runs is the launcher
+      ;; for that table, so the rows Rofi lists and the rows a case reads are the
+      ;; same rows.
       (assert-true (string-occurs? (make-rofi-power-menu-script)
-                                   "#!/usr/bin/env bash")
-        #:name "The power menu must be a Bash script")
-      (assert-true (string-occurs?
-                    (make-rofi-power-menu-script)
-                    (format #f "printf '~a\\0icon\\x1f~a\\n'"
-                            (car (car (rofi-power-menu-entries)))
-                            (cadr (car (rofi-power-menu-entries)))))
-        #:name
-        "The first entry must use the rofi \\0icon\\x1f separator")
-      ;; The row that leaves the session is the program the session menus use,
-      ;; not a chain of its own: `systemctl' does not exist on Void, and a power
-      ;; menu whose Shut Down row fails silently is the bug heks-power exists
-      ;; for.  The execution case below runs every row.
-      (assert-true (string-occurs? (make-rofi-power-menu-script)
-                                   "heks-power poweroff")
-        #:name "The power menu exposes a shutdown action through heks-power")
-      (assert-true (eq? #f (string-contains (make-rofi-power-menu-script)
-                                            "systemctl"))
-        #:name "And names no init system's client of its own"))
+                                   "heks-linux power-menu")
+        #:name "The file Rofi runs is the launcher for the table")
+      (assert-true (string-occurs? (make-rofi-power-menu-script) "#!/usr/bin/env bash")
+        #:name "And it is a program a script mode can start"))
 
     (test "Theme Picker Script"
       (assert-true (string-occurs? (make-rofi-theme-menu-script)
@@ -473,6 +463,7 @@
       (let* ((machine (test-machine "rofi-power"))
              (script (render-script! machine "heks-rofi-power-menu"
                                      (make-rofi-power-menu-script)))
+             (tree (format #f "HEKS_LINUX_CLONE=~a" (dirname (source-tree))))
              (expected '(("Lock" . ("loka" "--lock"))
                          ("Log Out" . ("heks-power" "logout"))
                          ("Suspend" . ("heks-power" "suspend"))
@@ -481,7 +472,7 @@
                          ("Shut Down" . ("heks-power" "poweroff")))))
         (append (map (lambda (entry)
                        (machine-run machine script (list (car entry))
-                                    #:env '("ROFI_RETV=1")
+                                    #:env (list "ROFI_RETV=1" tree)
                                     #:stubs '(("heks-power" "exit 0")
                                               ("loka" "exit 0")))
                        (assert-equal #:expect (list (cdr entry))
@@ -492,7 +483,7 @@
                      expected)
                 (list (begin
                         (machine-run machine script '("Frobnicate")
-                                     #:env '("ROFI_RETV=1")
+                                     #:env (list "ROFI_RETV=1" tree)
                                      #:stubs '(("heks-power" "exit 0")))
                         (assert-equal #:expect '()
                           #:got (machine-calls machine)
@@ -503,7 +494,9 @@
              (script (render-script! machine "heks-rofi-power-menu"
                                      (make-rofi-power-menu-script)))
              (run (machine-run machine script '()
-                               #:env '("ROFI_RETV=0"))))
+                               #:env (list "ROFI_RETV=0"
+                                           (format #f "HEKS_LINUX_CLONE=~a"
+                                                   (dirname (source-tree)))))))
         (assert-equal #:expect 0
           #:got (car run)
           #:name "Listing the menu succeeds")
@@ -513,6 +506,23 @@
                                (car (string-split line (integer->char 0))))
                              (string-split (cdr run) #\newline)))
           #:name "One line per entry, labelled the way the row is chosen")))))
+
+(define (source-tree)
+  "Return the `src` directory the modules under test are loaded from.
+
+The launcher takes the checkout's root, which is this directory's parent: a
+launcher told about `src` looks for `src/src`, and that is what the first version
+of this case said to it.
+
+
+The rendered power menu is a launcher now, and a launcher that is run in a case
+has to be told which tree to read its module from - the same answer the machine's
+own `heks-rofi-power-menu' finds by looking.
+  "
+  (or (find (lambda (directory)
+              (file-exists? (format #f "~a/heks-linux/power-menu.scm" directory)))
+            %load-path)
+    "src"))
 
 (define (spec)
   (veritas-run rofi-suite (power-menu-execution)))

@@ -7,10 +7,12 @@
   #:declarative? #t
   #:use-module (heks-linux bridges)
   #:use-module (heks-linux palette)
+  #:use-module (heks-linux launcher)
+  #:use-module (heks-linux power-menu)
   #:use-module (heks-linux prelude)
-  #:use-module (heks-linux session)
   #:use-module (heks-linux user-settings)
   #:use-module (ice-9 string-fun)
+  #:use-module (srfi srfi-1)
   #:use-module (scriba scriba)
   #:use-module (scriba auto)
   #:export (install-rofi-config rofi-theme
@@ -396,65 +398,28 @@ theme.  The result is rendered with @code{mk-css-conf-lines}."
 ;; ===========================================
 
 (define (rofi-power-menu-entries)
-  "Ordered list of Rofi power-menu entries, each as @code{(label icon command)}.
+  "Return the power menu's rows as @code{(label icon command)}.
 
-Every row that ends the session runs @command{heks-power}, which is the one place
-the per-init-system answer lives: on Void there is no @command{systemctl}, so a
-menu that named it directly was a Suspend row that failed silently on the
-distribution this tree is validated against.  The lock row runs the session's
-own lock command for the same reason - the desktop's lock screen is
-@command{loka}, and @command{swaylock} is only the fallback for a machine
-without it.
+The table is @code{(heks-linux power-menu)}'s, where a row carries its argv; this
+is the shape the bar's system menu lists - a label, the icon beside it, and the
+command as the line a person would have typed - so the menu under the logo and
+this one cannot drift apart.
 
-The entries are also what the bar's system menu lists under its ways out, so
-this is the only copy of them."
-  (list (list "Lock" "system-lock-screen"
-              (session-lock-command))
-        (list "Log Out" "system-log-out"
-              "heks-power logout")
-        (list "Suspend" "system-suspend"
-              "heks-power suspend")
-        (list "Hibernate" "system-hibernate"
-              "heks-power hibernate")
-        (list "Reboot" "system-reboot"
-              "heks-power reboot")
-        (list "Shut Down" "system-shutdown"
-              "heks-power poweroff")))
+Every row that ends the session runs @command{heks-power}, the one place the
+per-init-system answer lives, and the lock row runs the same command the session's
+lock key does."
+  (map (lambda (row)
+         (list (first row) (second row) (power-menu-command row)))
+       (power-menu-rows)))
 
-(define* (make-rofi-power-menu-script)
-  "Generate the Bash script implementing the Rofi @code{power} script mode.
+(define (make-rofi-power-menu-script)
+  "Return @file{heks-rofi-power-menu}: Rofi's script-mode power menu.
 
-Rofi calls it with @code{ROFI_RETV=0} to list the entries and with
-@code{ROFI_RETV=1} (the chosen entry as @code{$1}) to execute its action."
-  (format #f
-          "#!/usr/bin/env bash
-
-# ====== Heks-Linux Rofi power menu ======
-#
-# auto-generated file, DO NOT EDIT!
-#
-# Rofi script mode: no argument lists the entries, the selected
-# entry is passed as $1 to run its action.
-
-case \"${ROFI_RETV:-0}\" in
-  0)
-~a    ;;
-  1)
-    case \"$1\" in
-~a    esac
-    ;;
-esac
-"
-          (string-join (map (lambda (e)
-                              (format #f "    printf '~a\\0icon\\x1f~a\\n'\n"
-                                      (list-ref e 0)
-                                      (list-ref e 1)))
-                            (rofi-power-menu-entries)) "")
-          (string-join (map (lambda (e)
-                              (format #f "      \"~a\") ~a ;;\n"
-                                      (list-ref e 0)
-                                      (list-ref e 2)))
-                            (rofi-power-menu-entries)) "")))
+Rofi calls it with @code{ROFI_RETV} unset to list the rows and with
+@code{ROFI_RETV=1} and the chosen label as its argument to run that row.  The
+program is @code{(heks-linux power-menu)} - a table and a dispatch, with a case of
+its own in the spec - and this is the launcher that finds the tree it lives in."
+  (machine-launcher "heks-rofi-power-menu" "heks-linux power-menu"))
 
 (define rofi-power-menu-filename
   (make-parameter "heks-rofi-power-menu"))
