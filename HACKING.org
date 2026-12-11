@@ -921,10 +921,10 @@ The payload carries the modules for that reason: ~install-image-modules!~ copies
 no checkout to read them from - the desktop's own tree is cloned into the
 account's home after the disk is written, and the network is not up before it.
 The Debian medium's description is a list of files rather than a tree, so it takes
-the same walk as ~(path . contents)~ pairs from ~image-module-files~.  ~maak image-check~
-loads the module out of the rendered payload, which is what the launcher does at
-startup, so a missing dependency is a red check instead of a compositor opening a
-window onto an error.
+the same walk as ~(path . contents)~ pairs from ~image-module-files~.  ~maak
+image-check~ loads the module out of the rendered payload, which is what the
+launcher does at startup, so a missing dependency is a red check instead of a
+compositor opening a window onto an error.
 
 Two modules are what such a program reaches for, and both are deliberately free of
 this tree's own libraries: a medium that has ~guile~ but not the collection's
@@ -945,6 +945,48 @@ libraries can still run them.
 The spec is a spec like any other, which is the point: ~live-menu-spec~ hands the
 menu a ~dialog~ that writes its own argv down, so a case asserts the rows that
 were offered and the program each one ran - not a substring of a script.
+
+** ~heks-power~ is a program too
+:PROPERTIES:
+:CUSTOM_ID: heks-power-is-a-program
+:END:
+
+The session's way out was a shell ~case~ of six ~|| exit 0~ lines: ask the session
+manager, then the init system's own client, then the two elevation commands
+without a prompt, and log out through the compositor when there is no session
+manager to ask.  The order was the order of the text, and the only test that could
+read it was a substring of the script - which cannot tell a program that stops at
+the first answer from one that asks all four and takes the first that works.
+
+It is ~(heks-linux power)~ now: ~(power-attempts "suspend")~ is a list,
+~power-succeeds?~ stops at the first one the machine accepts, and ~main~ exits
+with the status the menu cares about.  The spec runs it against stubs that record
+their argv, so "the session manager is asked first and nothing else is asked" is
+a fact about a run rather than about a string.
+
+Which launcher it wears is the interesting part, and there are two:
+
+- ~module-launcher~ finds the checkout named by ~heks-linux-clone-dir~, asks the
+  plain ~guile~ whether it can load the module, and falls back to the pinned
+  manifest shell.  It is what the ~heks-*~ commands wear: their whole purpose is
+  to work from a checkout.
+- ~machine-launcher~ looks in the payload first -
+  ~/usr/local/lib/heks-linux/src~, which the medium and every system installed
+  from it carry - and then in the checkout.  That is what ~heks-power~ wears:
+  ~heks-setup~ clones the tree after the disk is written, so a machine installed
+  offline has the payload and no checkout, and a power button that waited for the
+  clone is a power button that does not work when it matters.
+
+Both are shell, and for one reason: the launcher is the program that runs when
+nothing else works.  A machine whose ~guile~ is missing has to be able to say so,
+so the launcher may not itself be Scheme; its only job is to find an interpreter,
+and it hands over with ~exec~.
+
+A launcher's expression is ~(use-modules (MODULE)) ((@ (MODULE) main)
+(command-line))~, and the first half is not decoration: ~(@ ...)~ is an interface
+lookup, a module nobody loaded has no ~main~ to look up, and without it every
+~heks-*~ command answered ~Unbound variable: main~ instead of running.  The
+run-based case in ~tools-spec~ is what says so now.
 
 ** Module skeleton
 

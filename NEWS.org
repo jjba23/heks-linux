@@ -44,6 +44,32 @@ Both media carry the project's modules now, in the payload at
 rendered payload, so a dependency that is missing from a medium fails the check
 instead of the program.
 
+** `heks-power`, and the launchers behind it
+
+The session's way out is a program of this project now rather than a rendered
+shell `case`: `(heks-linux power)` asks `loginctl`, then `systemctl`, then `sudo
+-n`, then `doas -n`, in that order, as a list - and the case that says so runs it
+against stubs that record what they were handed, so "nothing else is asked after
+the first answer" is a fact about a run.
+
+Two launchers came out of it, and they are shared:
+
+- the `heks-*` commands' launcher moved to `(heks-linux launcher)`, with
+  `heks-power` beside it, so there is one copy of the probe that decides between
+  the machine's own `guile` and the pinned manifest shell.
+- `heks-power` wears the other one, `machine-launcher`, which looks in the
+  payload (`/usr/local/lib/heks-linux/src`) before the checkout.  `heks-setup`
+  clones the tree after the disk is written, so a machine installed offline has
+  the payload and no checkout: the power button works on the first boot.
+
+** A launcher bug this found
+
+Every `heks-*` launcher resolved its module's `main` with `(@ (module) main)`
+without loading the module first, and `guile -c` starts in `(guile-user)`: the
+lookup failed and the command answered `Unbound variable: main`.  The expression
+loads the module first now, and `tools-spec` runs a launcher against a scratch
+checkout to prove it - the case a text assertion could not have written.
+
 * 10.8.1 — the suite tests the lock it says it does
   :PROPERTIES:
   :CUSTOM_ID: v10-8-1
