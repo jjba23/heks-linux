@@ -238,7 +238,8 @@ before anything is downloaded:
 | =root/…/heks-snapshot=  | the snapshots of the root subvolume: list, create, delete, cleanup and restore - [[file:snapshots.org][the page]] has the verbs |
 | =root/etc/sv/heks-snapshot/run= | the service that takes one a day and cleans up after it |
 | =root/…/heks-install=   | the wizard that puts this system on a disk                     |
-| =live/…/heks-live-gui=  | the menu the medium's window on tty2 draws                     |
+| =root/…/src/=           | the project's modules, which the medium's Scheme programs load  |
+| =live/…/heks-live-gui=  | the launcher of the menu the medium's window on tty2 draws      |
 | =live/etc/issue=        | the banner the medium's other consoles print                   |
 
 The rootfs tarball itself is not a rendered file - it is the artefact
@@ -736,7 +737,10 @@ tty2 is the medium's window - Alt+F2, from the console - and it is not the
 desktop either: that one is rendered on the machine that keeps it, after the disk
 is written.  So the window is the absence made useful.  =cage= is the
 compositor, =kitty= is its one window, and the window runs =heks-live-gui=, a
-menu of what a person comes to a live medium for.
+menu of what a person comes to a live medium for.  That menu is
+=((heks-linux live-menu))= - the same kind of module as every other surface here,
+a table of rows the spec runs one by one - and the file the compositor starts is
+the launcher that puts the payload's modules on Guile's load path.
 
 | Choice     | What it is                                                    |
 |------------+---------------------------------------------------------------|

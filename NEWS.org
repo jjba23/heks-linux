@@ -6,6 +6,35 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* Unreleased
+  :PROPERTIES:
+  :CUSTOM_ID: unreleased
+  :END:
+
+** The medium's window is Scheme, and the tree has a screen layer
+
+The live medium's second console drew a menu from a rendered shell script: a row
+was a tag, a sentence and the program it ran, in three places in one `case'.  It
+is a module now - `(heks-linux live-menu)` - and `heks-live-gui` is a four-line
+launcher that puts the payload on Guile's load path.  A row is a list, a case in
+`live-menu-spec` runs every one of them against a `dialog` stub, and the window
+itself looks and reads exactly as it did.
+
+Two modules came with it, and they are the reason the rest of the shell this tree
+renders has somewhere to go:
+
+- `(heks-linux command)` runs a program as an argument list, so no shell reads a
+  name that came from a person or a file, and captures a probe's output without
+  the failure it printed landing in the middle of a screen.
+- `(heks-linux dialog)` draws a screen - menu, checklist, input box, password
+  box, the window that follows the log - with the console fallback for a medium
+  that has no `dialog`, in one place instead of once per surface.
+
+The medium's payload now carries the project's modules
+(`/usr/local/lib/heks-linux/src`), and `maak image-check` loads them out of the
+rendered payload, so a dependency that is missing from the medium fails the check
+instead of the program.
+
 * 10.8.1 — the suite tests the lock it says it does
   :PROPERTIES:
   :CUSTOM_ID: v10-8-1

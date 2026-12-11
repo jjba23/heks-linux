@@ -180,6 +180,8 @@ package list.
   force quit and the ways out of the session.  The desktop's own views are bar
   rows and compositor keys rather than menu rows, so a second copy of their
   commands does not have to be kept in step.
+- *A program on the live medium* → a module under ~src/heks-linux/~ plus the
+  launcher rendered beside it, see [[#a-program-that-is-scheme][A program that is Scheme, not shell]].
 - *A new colour palette* → ~src/heks-linux/palette.scm~, see [[*Adding a palette][Adding a palette]].
 - *A surface whose config embeds palette colours* → its own module, plus an
   entry in ~theme-surfaces~ in ~maak.scm~. That list is what
@@ -892,6 +894,54 @@ Three rules go with it:
 3. *No spec needs a compositor, D-Bus, a network or root.*  The suite runs in a
    container that has none of them: a stub is the only tool a case can count on,
    and the machine's own ~PATH~ is inherited behind the stubs.
+
+** A program that is Scheme, not shell
+:PROPERTIES:
+:CUSTOM_ID: a-program-that-is-scheme
+:END:
+
+The newer half of the answer is not to render shell at all.  A program this tree
+wants on the live medium is a module in ~src/heks-linux/~ - the same place, and
+the same rules, as everything else - and the file the medium runs is a launcher
+that puts the payload on Guile's load path and calls it:
+
+#+begin_src scheme
+#!/usr/bin/env -S guile --no-auto-compile -L /usr/local/lib/heks-linux/src -s
+!#
+;; ====== Heks-Linux live menu ======
+(use-modules (heks-linux live-menu))
+
+(live-menu-main #:version "10.8.1"
+                #:theme "/usr/local/share/heks-linux/dialogrc")
+#+end_src
+
+The payload carries the modules for that reason: ~install-image-modules!~ copies
+~src/heks-linux/~ into ~root/usr/local/lib/heks-linux/src/~, because a medium has
+no checkout to read them from - the desktop's own tree is cloned into the
+account's home after the disk is written, and the network is not up before it.
+~maak image-check~ loads the module out of the rendered payload, which is what the
+launcher does at startup, so a missing dependency is a red check instead of a
+compositor opening a window onto an error.
+
+Two modules are what such a program reaches for, and both are deliberately free of
+this tree's own libraries: a medium that has ~guile~ but not the collection's
+libraries can still run them.
+
+- ~(heks-linux command)~ runs a program: ~(command-run '("parted" "-s" "/dev/vda"
+  "mklabel" "gpt"))~.  The list goes to ~system*~, so no shell reads it and a name
+  with a space in it stays one argument.  ~command-capture~ answers a probe's
+  output and silences its standard error, which is what a screen that is being
+  drawn needs.
+- ~(heks-linux dialog)~ draws a screen: ~(dialog-menu dialog title prompt rows)~
+  answers the tag that was taken, or ~#f~ when the person left.  A row is data -
+  ~("install" . "Erase a disk and install Heks GNU/Linux")~ - and whether the
+  screen is a box or a console question is a property of the handle, so a medium
+  without ~dialog~ runs the same code with a different answer to that one
+  question.
+
+The spec is a spec like any other, which is the point: ~live-menu-spec~ hands the
+menu a ~dialog~ that writes its own argv down, so a case asserts the rows that
+were offered and the program each one ran - not a substring of a script.
 
 ** Module skeleton
 
