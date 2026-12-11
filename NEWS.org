@@ -11,6 +11,31 @@ line here; the commit that made it has the reason.
   :CUSTOM_ID: unreleased
   :END:
 
+** `heks-snapshot` is a module, and its two dangerous questions are functions
+
+The program that can lose a home was the last large script in a module: about 310
+lines of shell in `snapshots.scm`, where `create` was a `date` and a `tr` pipeline,
+the keep-N policy was `head -n -KEEP`, and the refusal to replace the root a machine
+is running from was two `[ ... ]` tests.  It is `(heks-linux snapshot)` now, and
+`heks-snapshot` is a launcher.
+
+The three things worth a test rather than a machine are functions:
+
+- `snapshot-name` - the time, then the description reduced to one word, so the names
+  sort and a description with a space or a slash in it is still one name;
+- `snapshot-cleanup-plan` - which snapshots a cleanup keeps and which it takes away,
+  given a count, with the count itself refused when it is not one and when it is
+  below one;
+- `snapshot-restore-refusal` - whether the root a restore was pointed at is the one
+  this machine booted from, which is the case the kernel would answer with a
+  refusal halfway through a rename.
+
+Every verb either answers an argument vector or runs against `btrfs`, `mountpoint`,
+`findmnt` and `date` stubs that record what they were handed, so the harness that
+shadows the shell commands is a `PATH` again, and a snapshot's whole run - the
+read-only snapshot of `/`, the delete, the keep, and the five steps of a restore -
+is a list of calls a case reads.
+
 ** The bar's system menu is a table, and its ways out are the power menu's
 
 The menu under the logo - the fallback bar's, the one Waybar draws - was a Rofi

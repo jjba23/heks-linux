@@ -905,8 +905,8 @@ wants on the live medium, in the payload, or on the account's own `PATH` is a
 module in ~src/heks-linux/~ - the same place, and the same rules, as everything
 else - and the file that is run is a launcher that finds the tree and calls it.
 ~heks-live-gui~, ~heks-render~, ~heks-power~, ~heks-session-menu~,
-~heks-rofi-power-menu~, ~heks-language-label~, ~heks-language-menu~ and
-~heks-system-menu~ are eight of them:
+~heks-rofi-power-menu~, ~heks-language-label~, ~heks-language-menu~,
+~heks-system-menu~ and ~heks-snapshot~ are nine of them:
 
 #+begin_src scheme
 #!/usr/bin/env -S guile --no-auto-compile -L /usr/local/lib/heks-linux/src -s
