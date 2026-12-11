@@ -111,6 +111,79 @@ just been installed and has no network yet.
                                       port)))
     (format #f "~a/src" payload)))
 
+(define (broken-clone machine)
+  "Return a checkout whose module the machine's own guile cannot load.
+
+The fallback a launcher takes is for exactly this machine: a tree whose modules
+need something the interpreter on the @env{PATH} does not have.  A checkout is a
+directory and a file, so one that says so is three lines.
+  "
+  (let* ((clone (machine-path machine "broken-clone"))
+         (src (format #f "~a/src/heks-linux" clone)))
+    (system* "mkdir" "-p" src)
+    (call-with-output-file (format #f "~a/probe.scm" src)
+                           (lambda (port)
+                             (display "(define-module (heks-linux probe)
+  #:use-module (heks-linux a-module-this-machine-does-not-have)
+  #:export (main))
+
+(define (main args) (exit 0))
+"
+                                      port)))
+    clone))
+
+(define (launcher-fallback-cases)
+  (suite "The Launcher Falls Back To The Manifest Shell"
+    (test "A Tree The Plain Guile Cannot Load Is Run In The Pinned Shell"
+      ;; The path nobody develops on: a machine whose own `guile' is older than
+      ;; this tree, or has none of its libraries.  It is one `if' away from being
+      ;; checked, and it was the only branch of the launcher without a case.
+      (let* ((machine (test-machine "launcher-fallback"))
+             (clone (broken-clone machine))
+             (script (render-script! machine "heks-probe"
+                                     (module-launcher "heks-probe"
+                                                      "heks-linux probe")))
+             (run (machine-run machine script '("an" "argument")
+                               #:env (list (format #f "HEKS_LINUX_CLONE=~a" clone))
+                               #:stubs '(("guix" "exit 0"))))
+             (call (car (machine-calls machine))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The fallback ran")
+        (assert-equal #:expect (list "guix" "shell" "-m"
+                                     (format #f "~a/manifest.scm" clone)
+                                     "--" "guile" "--no-auto-compile"
+                                     "-L" (format #f "~a/src" clone) "-c")
+          #:got (take call 10)
+          #:name "In the manifest of the tree it could not load, with that tree on the path")
+        (assert-true (not (eq? #f (string-contains (list-ref call 10)
+                                                   "(heks-linux probe)")))
+          #:name "Running the module the launcher was rendered for")
+        (assert-equal #:expect '("an" "argument")
+          #:got (take-right call 2)
+          #:name "And the program's own arguments reached it, and no others")))
+
+    (test "An Installed Program Falls Back The Same Way"
+      ;; `machine-launcher` has one more branch than the checkout launcher - the
+      ;; payload - and the fallback is what it takes when neither tree's modules
+      ;; load.  A machine with a payload from an older release is exactly that.
+      (let* ((machine (test-machine "machine-fallback"))
+             (clone (broken-clone machine))
+             (payload (format #f "~a/payload/src" (machine-path machine "empty")))
+             (script (render-script! machine "heks-probe"
+                                     (machine-launcher "heks-probe"
+                                                       "heks-linux probe"
+                                                       #:payload payload)))
+             (run (machine-run machine script '()
+                               #:env (list (format #f "HEKS_LINUX_CLONE=~a" clone))
+                               #:stubs '(("guix" "exit 0")))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The fallback ran")
+        (assert-equal #:expect "guix"
+          #:got (caar (machine-calls machine))
+          #:name "Through the pinned manifest shell")))))
+
 (define (machine-launcher-cases)
   (suite "The Program A Machine Installs Finds Its Tree"
     (test "The Payload Is Found Before Any Checkout"
@@ -202,4 +275,4 @@ just been installed and has no network yet.
 
 (define (spec)
   (veritas-run (launcher-cases) (launcher-run-cases)
-    (machine-launcher-cases)))
+    (machine-launcher-cases) (launcher-fallback-cases)))
