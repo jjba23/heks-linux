@@ -28,6 +28,7 @@
 (define-module (veritas unit image-spec)
   #:use-module (veritas veritas)
   #:use-module (heks-linux image)
+  #:use-module (heks-linux render)
   #:use-module (heks-linux polkit)
   #:use-module (heks-linux emacs)
   #:use-module (heks-linux greeter)
@@ -1000,38 +1001,20 @@ it.  These cases follow the work to its new home rather than dropping it."
             #:name "And the account's own is what installs into its profile")
           (assert-true (contains? setup "/usr/local/bin/heks-render \"$user\"")
             #:name "The setup hands the rendering to the one renderer")
-          (assert-true (contains? render "maak home-reconfigure")
-            #:name "Which runs the same task a person runs")
-          (assert-true (contains? render "maak install-nix-packages")
-            #:name "And fills the shell's store")
-          ;; Not fatal: the store is where the development tooling comes from and
-          ;; the desktop is rendered by then, so a store that says no is a line in
-          ;; the log and not a render that stops.
-          (assert-true
-            (contains?
-             render
-             "|| echo 'the nix packages did not install: run maak install-nix-packages'")
-            #:name "A store that says no does not stop the render")
-          (assert-true (contains? render "maak install-wallpaper-files")
-            #:name "The wallpapers are part of the render, not a second script")
-          ;; The faces the desktop configures and the distributions do not
-          ;; carry: they go into the account's own font directory, so the
-          ;; medium's render is what puts them on an installed machine before
-          ;; its first network.
-          (assert-true (contains? render "maak install-font-files")
-            #:name "The faces the desktop is drawn in come with the medium")
-          (assert-true
-            (contains? render "the fonts did not install: run maak install-font-files")
-            #:name "And a machine with no network still renders in its default")
-          (assert-true (contains? render "maak install-emacs-config")
-            #:name "So is the editor's configuration")
-          ;; ble.sh before the configuration that sources it: what heks-bash
-          ;; renders is a .bashrc with a line that loads ~/.local/share/blesh,
-          ;; and the other order leaves every session opening on a missing file.
-          (assert-true (let ((sh (string-contains render "maak install-ble-sh"))
-                             (bash (string-contains render "maak install-bash")))
-                         (and sh bash (< sh bash)))
-            #:name "The line editor is installed before the shell that reads it"))))
+          ;; The renderer is a program of its own now - `(heks-linux render)`,
+          ;; with its own cases for the order, the flags and the argv - so what
+          ;; this suite asks of it is that it is wired in: a launcher the setup can
+          ;; run with an account, and the modules it loads in the payload it reads
+          ;; them from.
+          (assert-true (contains? render "(use-modules (heks-linux render))")
+            #:name "The renderer is a launcher for the module that renders")
+          (assert-true (contains? render (format #f "-L ~a/src" (image-payload-path)))
+            #:name "And it finds the modules in the payload")
+          ;; The account is an argument, and the image's own is the default: a
+          ;; medium that runs it by hand renders for the account it built.
+          (assert-equal #:expect (image-user)
+            #:got (render-default-user)
+            #:name "The renderer's default account is the image's own"))))
 
 (define (home-copy-cases)
   "Return the cases for handing the medium's home to the account.
@@ -1527,10 +1510,12 @@ is checked before the ISO is built around it."
           (assert-true (contains? config "check_path \"/etc/pam.d/chpasswd\"")
             #:name "And the build checks that it is in the image it packs")
           ;; The installer renames the account the desktop was rendered for, so
-          ;; the re-render has to be told which account to render for: a script
+          ;; the re-render has to be told which account to render for: a program
           ;; with one account compiled into it renders a home nobody owns.
-          (assert-true (contains? (image-payload-script) "${1:-heks}")
-            #:name "The re-render takes the account as its argument")
+          (assert-true (contains? (image-payload-script) "(render-main)")
+            #:name "The re-render reads the account it is given")
+          (assert-true (contains? (image-setup-script) "heks-render \"$user\"")
+            #:name "And the setup passes it the account's name")
           ;; The stores are not in the image, so the thing that starts them is
           ;; the setup, and it starts them before it renders anything.
           (assert-true (let ((started (string-contains (image-setup-script)

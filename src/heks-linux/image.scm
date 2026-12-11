@@ -78,6 +78,7 @@
   #:use-module (heks-linux welcome)
   #:use-module (ice-9 format)
   #:use-module (ice-9 ftw)
+  #:use-module (ice-9 textual-ports)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-13)
   #:export (image-name
@@ -99,6 +100,8 @@
             image-rootfs-script-filename
             image-iso-script-filename
             image-payload-dir
+            image-module-files
+            install-image-modules!
             image-payload-path
             image-payload-script-filename
             image-installer-filename
@@ -2151,55 +2154,22 @@ echo \"Heks GNU/Linux: $out\"
 
 The live medium has no rendered desktop until this runs; an installed system
 whose channel pin moved, whose home was lost or whose palette switch went wrong
-uses the same command."
-  (let ((user (image-user)))
-    (format #f "#!/bin/bash
-# ====== Heks-Linux re-render ======
-#
-# auto-generated file, DO NOT EDIT!
+uses the same command.  What it does is @code{(heks-linux render)} - eight tasks
+in the order they have to happen, as data, with a case of their own in the spec -
+and this file is the launcher that puts the payload on Guile's load path.  The
+account is the first argument, because @command{heks-install} renames the image's
+own account to the name its person chose."
+  (format #f "#!/usr/bin/env -S guile --no-auto-compile -L ~a/src -s
+!#
+;; ====== Heks-Linux re-render ======
+;;
+;; auto-generated file, DO NOT EDIT!
 
-set -euo pipefail
+(use-modules (heks-linux render))
 
-if [ \"$(id -un)\" != root ]; then
-    echo \"heks-render renders another user's home: run it as root\" >&2
-    exit 1
-fi
-
-# The account is an argument because it is not always the one the image was
-# built for: heks-install renames that account to the name its person chose, and
-# the files in the home name the account that rendered them.  The image's own
-# account is the default, so the live medium needs no argument.
-user=\"${1:-~a}\"
-
-if ! id -u \"$user\" >/dev/null 2>&1; then
-    echo \"no such account: $user\" >&2
-    exit 1
-fi
-
-runuser -u \"$user\" -- bash -lc 'cd $HOME/Hacking/heks-linux && maak home-reconfigure'
-# ble.sh before the configuration that reads it: heks-bash renders a .bashrc with
-# a line that loads ~/.local/share/blesh, and the other order leaves every
-# session opening on a missing file.
-runuser -u \"$user\" -- bash -lc 'cd $HOME/Hacking/heks-bash && maak install-ble-sh'
-runuser -u \"$user\" -- bash -lc 'cd $HOME/Hacking/heks-bash && maak install-bash'
-runuser -u \"$user\" -- bash -lc 'cd $HOME/Hacking/heks-linux && maak install-icon-files'
-# The three faces the desktop is drawn in.  Void packages one of them and Debian
-# none, so the rest arrive from upstream into the account's own font directory -
-# which is why this runs in the render rather than in the package sets: the home
-# it writes to is the one the medium carries into the machine, so an installed
-# desktop has them before its first network.  Not fatal: a machine without a
-# connection is rendered in the distribution's default rather than not rendered.
-runuser -u \"$user\" -- bash -lc 'cd $HOME/Hacking/heks-linux && maak install-font-files' \\
-    || echo 'the fonts did not install: run maak install-font-files' >&2
-runuser -u \"$user\" -- bash -lc 'cd $HOME/Hacking/heks-linux && maak install-wallpaper-files'
-runuser -u \"$user\" -- bash -lc 'cd $HOME/Hacking/heks-emacs && maak install-emacs-config'
-# Not fatal: the store is where the development tooling comes from, and a
-# machine whose desktop is already rendered is not a machine to stop for it.
-runuser -u \"$user\" -- bash -lc 'cd $HOME/Hacking/heks-linux && maak install-nix-packages' \\
-    || echo 'the nix packages did not install: run maak install-nix-packages' >&2
-
-echo \"Heks GNU/Linux is rendered: log out and back in to see it.\"
-" user)))
+(render-main)
+"
+          (image-payload-path)))
 
 ;; ===========================================
 ;; Writing it
@@ -2366,33 +2336,56 @@ Every choice that ends returns to the menu, because Cancel is how a person says
 (define image-module-source-dir
   (make-parameter "src"))
 
-(define (copy-module-tree! source target)
-  "Copy every @file{.scm} file under @var{source} into @var{target}, tree and all.
+(define (module-file-names source)
+  "Return every @file{.scm} file under @var{source}, as a path relative to it.
 
 The shape is the point: Guile resolves @code{(heks-linux image)} against
 @file{src/heks-linux/image.scm} and @code{(heks-linux packages xbps)} against
 @file{src/heks-linux/packages/xbps.scm}, so a copy that flattened them would load
 nothing.
   "
-  (ensure-directory-tree! target)
-  (for-each (lambda (entry)
-              (let ((from (format #f "~a/~a" source entry))
-                    (to (format #f "~a/~a" target entry)))
-                (cond
-                  [(file-is-directory? from) (copy-module-tree! from to)]
-                  [(string-suffix? ".scm" entry) (copy-file from to)]
-                  [else #t])))
-            (scandir source
-                     (lambda (name) (not (string-prefix? "." name))))))
+  (if (file-exists? source)
+    (append-map (lambda (entry)
+                  (let ((path (format #f "~a/~a" source entry)))
+                    (cond
+                      [(file-is-directory? path)
+                       (map (lambda (name) (format #f "~a/~a" entry name))
+                            (module-file-names path))]
+                      [(string-suffix? ".scm" entry) (list entry)]
+                      [else '()])))
+                (scandir source
+                         (lambda (name) (not (string-prefix? "." name)))))
+    '()))
+
+(define (image-module-source)
+  "Return the directory this tree's modules are rendered from."
+  (format #f "~a/heks-linux" (image-module-source-dir)))
+
+(define* (image-module-files #:key (prefix "/usr/local/lib/heks-linux/src/heks-linux"))
+  "Return the project's modules as @code{(@var{path} . @var{contents})} pairs.
+
+@var{prefix} is where they land, as a caller sees it: the Void payload is written
+by copying a tree, and the Debian description is a list of files, so the pair
+form is what a caller that writes files one by one can take.
+
+@example
+(image-module-files #:prefix \"config/includes.chroot/usr/local/lib/heks-linux/src/heks-linux\")
+@end example"
+  (map (lambda (name)
+         (cons (format #f "~a/~a" prefix name)
+               (call-with-input-file (format #f "~a/~a" (image-module-source) name)
+                                     get-string-all)))
+       (module-file-names (image-module-source))))
 
 (define* (install-image-modules! dir)
   "Copy the modules the medium's Guile programs load into @var{dir}'s payload.
 
-A program on the medium that is written in Scheme - @file{heks-live-gui} today,
-@file{heks-install} next - is a launcher that puts the payload on its load path,
-so the modules have to travel with the payload.  The medium has no checkout to
-read them from: the desktop's own tree is cloned into the account's home after
-the disk is written, and the network is not up before it.
+A program on the medium that is written in Scheme - @file{heks-live-gui} and
+@file{heks-render} today, @file{heks-install} next - is a launcher that puts the
+payload on its load path, so the modules have to travel with the payload.  The
+medium has no checkout to read them from: the desktop's own tree is cloned into
+the account's home after the disk is written, and the network is not up before
+it.
 
 The whole tree is copied rather than a list of the modules one program happens to
 import, because that list is a second copy of the import graph and it would be
@@ -2401,10 +2394,13 @@ wrong the first time a module gained a dependency.
 @example
 (install-image-modules! \"/tmp/heks-image\")
 @end example"
-  (let ((source (format #f "~a/heks-linux" (image-module-source-dir)))
-        (target (format #f "~a/~a/src/heks-linux" dir (image-payload-dir))))
-    (when (file-exists? source)
-      (copy-module-tree! source target))
+  (let* ((source (image-module-source))
+         (target (format #f "~a/~a/src/heks-linux" dir (image-payload-dir))))
+    (for-each (lambda (name)
+                (let ((to (format #f "~a/~a" target name)))
+                  (ensure-directory-tree! (dirname to))
+                  (copy-file (format #f "~a/~a" source name) to)))
+              (module-file-names source))
     target))
 
 (define (image-quickstart)
