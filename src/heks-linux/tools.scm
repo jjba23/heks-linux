@@ -29,7 +29,6 @@
   #:use-module (srfi srfi-1)
   #:use-module (heks-linux launcher)
   #:use-module (heks-linux prelude)
-  #:use-module (heks-linux user-settings)
   #:use-module (scriba scriba)
   #:use-module (scriba auto)
   #:export (heks-tools
