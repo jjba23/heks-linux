@@ -901,9 +901,10 @@ Three rules go with it:
 :END:
 
 The newer half of the answer is not to render shell at all.  A program this tree
-wants on the live medium is a module in ~src/heks-linux/~ - the same place, and
-the same rules, as everything else - and the file the medium runs is a launcher
-that puts the payload on Guile's load path and calls it:
+wants on the live medium or in the payload is a module in ~src/heks-linux/~ - the
+same place, and the same rules, as everything else - and the file that is run is a
+launcher that puts the payload on Guile's load path and calls it.  ~heks-live-gui~
+is one; ~heks-render~ is the other:
 
 #+begin_src scheme
 #!/usr/bin/env -S guile --no-auto-compile -L /usr/local/lib/heks-linux/src -s
@@ -919,9 +920,11 @@ The payload carries the modules for that reason: ~install-image-modules!~ copies
 ~src/heks-linux/~ into ~root/usr/local/lib/heks-linux/src/~, because a medium has
 no checkout to read them from - the desktop's own tree is cloned into the
 account's home after the disk is written, and the network is not up before it.
-~maak image-check~ loads the module out of the rendered payload, which is what the
-launcher does at startup, so a missing dependency is a red check instead of a
-compositor opening a window onto an error.
+The Debian medium's description is a list of files rather than a tree, so it takes
+the same walk as ~(path . contents)~ pairs from ~image-module-files~.  ~maak image-check~
+loads the module out of the rendered payload, which is what the launcher does at
+startup, so a missing dependency is a red check instead of a compositor opening a
+window onto an error.
 
 Two modules are what such a program reaches for, and both are deliberately free of
 this tree's own libraries: a medium that has ~guile~ but not the collection's

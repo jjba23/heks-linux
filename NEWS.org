@@ -11,7 +11,7 @@ line here; the commit that made it has the reason.
   :CUSTOM_ID: unreleased
   :END:
 
-** The medium's window is Scheme, and the tree has a screen layer
+** The medium's window and its renderer are Scheme
 
 The live medium's second console drew a menu from a rendered shell script: a row
 was a tag, a sentence and the program it ran, in three places in one `case'.  It
@@ -20,8 +20,17 @@ launcher that puts the payload on Guile's load path.  A row is a list, a case in
 `live-menu-spec` runs every one of them against a `dialog` stub, and the window
 itself looks and reads exactly as it did.
 
-Two modules came with it, and they are the reason the rest of the shell this tree
-renders has somewhere to go:
+`heks-render` - the command that writes a person's desktop files again, on the
+medium and on the installed machine - is a module too.  Its eight tasks were eight
+`runuser ... bash -lc 'cd ... && maak ...'` lines, with the order implicit in the
+text and the two that are allowed to fail spelled `|| echo`; they are a list now,
+each row a checkout, a task and whether a failure stops the rest, and
+`render-spec` runs the whole render against a `runuser` that records what it was
+handed.  The login shell stays, because the account's own `guix` lives on its
+`PATH`, and it is given the command as arguments rather than as a string.
+
+Two modules came with them, and they are the reason the rest of the shell this
+tree renders has somewhere to go:
 
 - `(heks-linux command)` runs a program as an argument list, so no shell reads a
   name that came from a person or a file, and captures a probe's output without
@@ -30,9 +39,9 @@ renders has somewhere to go:
   box, the window that follows the log - with the console fallback for a medium
   that has no `dialog`, in one place instead of once per surface.
 
-The medium's payload now carries the project's modules
-(`/usr/local/lib/heks-linux/src`), and `maak image-check` loads them out of the
-rendered payload, so a dependency that is missing from the medium fails the check
+Both media carry the project's modules now, in the payload at
+`/usr/local/lib/heks-linux/src`, and `maak image-check` loads them out of the
+rendered payload, so a dependency that is missing from a medium fails the check
 instead of the program.
 
 * 10.8.1 — the suite tests the lock it says it does
