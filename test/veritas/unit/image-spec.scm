@@ -1700,11 +1700,18 @@ touch the script the other consoles share."
           (assert-true (and (contains? gui "/dev/dri/card")
                          (contains? gui "exec agetty"))
             #:name "And a machine with no device to draw on gets the console back")
-          (assert-true (and (contains? menu "heks-install")
-                         (contains? menu "runuser -u anon"))
-            #:name "The window offers the install and a shell of the medium's account")
-          (assert-true (contains? menu "heks-help")
-            #:name "And the quickstart, from the command that opens it")
+          ;; The window is a launcher now: the menu it draws is real Scheme in
+          ;; the payload, and its own cases in live-menu-spec run it.  What is
+          ;; worth asserting here is that the launcher finds the module and the
+          ;; palette, since a launcher with a path one directory short is a
+          ;; window onto a Guile error.
+          (assert-true (contains? menu "(use-modules (heks-linux live-menu))")
+            #:name "The window is a launcher for the module that draws it")
+          (assert-true (contains? menu (format #f "-L ~a/src" (image-payload-path)))
+            #:name "And it finds the payload the medium carries the modules in")
+          (assert-true (contains? menu (format #f "~a/~a" (image-share-dir)
+                                               (image-dialog-theme-filename)))
+            #:name "And the palette the wizard is drawn with")
           ;; Live only: what an installed machine keeps is not a menu of the
           ;; medium's choices, and a file that reaches a disk is one nobody can
           ;; remove.
@@ -1712,7 +1719,11 @@ touch the script the other consoles share."
                              (format #f "~a/~a/usr/local/lib/heks-linux/~a"
                                      directory (image-payload-dir)
                                      (image-live-gui-filename))))
-            #:name "The window is the medium's alone: a disk never gets it"))))
+            #:name "The window is the medium's alone: a disk never gets it")
+          (assert-true (file-exists?
+                        (format #f "~a/root/usr/local/lib/heks-linux/src/heks-linux/live-menu.scm"
+                                directory))
+            #:name "The modules the window loads travel in the payload"))))
 
 (define (foreign-host-cases)
   "Return the cases for building from a distribution other than Void.

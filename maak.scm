@@ -1534,10 +1534,14 @@ cannot render last release's `build-iso.sh'."
 (define (image-check)
   "Check the rendered build without building it.
 
-Every rendered script is parsed by the shell that will run it, which catches the
-mistake that costs a build: a template quoted one level wrong.  What it cannot
-say is whether Void has a package - only an install can - so the list is checked
-for its shape, not its contents.  No root."
+Every rendered shell script is parsed by the shell that will run it, which
+catches the mistake that costs a build: a template quoted one level wrong.  The
+one program that is not shell - the medium's window - is checked the way it
+fails instead: its module is loaded from the payload the medium carries, which is
+what its launcher does at startup, so a missing dependency is a red check rather
+than a compositor that opens a window onto an error.  What neither can say is
+whether Void has a package - only an install can - so the list is checked for its
+shape, not its contents.  No root."
   (image-render)
   (for-each (lambda (script)
               (run (list "bash" "-n" (string-append image-description-dir "/" script))
@@ -1550,9 +1554,12 @@ for its shape, not its contents.  No root."
                   "root/etc/grub.d/40_custom"
                   "root/etc/sv/heks-snapshot/run"
                   "root/etc/sv/heks-snapshot/log/run"
-                  "live/usr/local/lib/heks-linux/heks-live-gui"
                   "live/etc/sv/heks-installer/run"
                   "live/etc/sv/heks-live-gui/run"))
+  (run (list "guile" "--no-auto-compile"
+             "-L" (format #f "~a/root/usr/local/lib/heks-linux/src" image-description-dir)
+             "-c" "(use-modules (heks-linux live-menu))")
+       #:verbose? #t)
   (unless (file-exists? (string-append image-description-dir "/packages.txt"))
     (error "the rendered build has no package list")))
 
