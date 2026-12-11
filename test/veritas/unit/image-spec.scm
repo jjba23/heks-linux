@@ -254,6 +254,16 @@ phase, with nobody watching."
         ;; a fresh install had no `gh' until a task was run by hand.
         (assert-true (packaged? "github-cli")
           #:name "The GitHub CLI is on the medium, not only in the dev set")
+        ;; The tree's own `.envrc' is read by direnv, and a person who boots the
+        ;; medium and clones the repository with nothing to read it has a file
+        ;; that does nothing.
+        (assert-true (packaged? "direnv")
+          #:name "The medium carries the loader the tree's .envrc needs")
+        ;; The bar's About tile, the palette picker's progress and the agent menu
+        ;; all send their notifications through fyi: a medium without it has
+        ;; menus whose clicks report nothing.
+        (assert-true (packaged? "fyi")
+          #:name "The medium carries the notification sender its menus call")
         ;; The sandbox's backend is a program the medium has to carry: the runner
         ;; refuses to start without it, so a medium without it advertises a
         ;; sandbox and has none.

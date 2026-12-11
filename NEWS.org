@@ -6,6 +6,54 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 10.8.0 — the commands this tree calls are installed
+  :PROPERTIES:
+  :CUSTOM_ID: v10-8-0
+  :END:
+
+Three programs the tree already names on a command line, and no package list that
+installed two of them.  `direnv` comes first because it was asked for by name;
+the other two are the desktop's own notifications and its graphical sudo prompt.
+
+** direnv
+
+The repository's `.envrc` runs the pinned Guile environment, and nothing on a
+machine installed from these pages could read it: `direnv` was in the openSUSE
+list and in neither of the others.  Both lists name it now, in the command line
+set rather than the dev one, because the medium carries that set and not the
+other.
+
+** fyi
+
+The bar's About tile, the palette picker's progress line, the agent menu's rows,
+the now-playing line in the music menu and the About notification all send
+through `fyi`, and the openSUSE list carried it while the Void and Debian lists
+did not.  A machine installed from either page therefore had menus whose clicks
+reported nothing - not an error, since a notification that cannot be sent is a
+command that answers "not found" and gets ignored.
+
+It is in the command line set on both targets, so the medium carries it too: the
+same set is what `maak image` and `maak image-debian` copy into the payload.
+
+** pkexec
+
+The graphical sudo prompt is two programs, not one: polkit decides, and
+`pkexec` is the command that asks it.  Void's `polkit` package ships both, which
+is why nothing was ever missing there.  Debian 13 splits `pkexec` into a package
+of its own, so a Debian machine had `mate-polkit` - the dialog - and nothing that
+opens it, and every program that reached for a graphical elevation stopped at
+"command not found".
+
+`pkexec` is named in the Debian list, beside the agent it asks through.  The
+parity table records why Void needs no such row.
+
+** Tests
+
+Each addition is a case in `packages-spec` asking both backends for the name, a
+row in `packages-parity-spec` (or, for `pkexec`, a row in the Debian-only half
+with the reason), and an assertion in the two image specs that the medium
+carries what the list installs.
+
 * 10.7.4 — a reload no longer starts a second sound server
   :PROPERTIES:
   :CUSTOM_ID: v10-7-4

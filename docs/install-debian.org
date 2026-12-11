@@ -214,9 +214,10 @@ no index, so the update is its own line:
   maak install-apt
 #+end_src
 
-What arrives: the session (=labwc=, =xwayland=, the portals, PipeWire and
-WirePlumber, the Mesa drivers, =kitty=, the XDG tools), the login prompt
-(=greetd= and =tuigreet=), the fallback bar (=waybar=, =rofi=, =mako-notifier=,
+What arrives: the session (=labwc=, =xwayland=, the portals, =pkexec= with the
+=mate-polkit= agent it asks through, PipeWire and WirePlumber, the Mesa drivers,
+=kitty=, the XDG tools), the login prompt (=greetd= and =tuigreet=), the fallback
+bar (=waybar=, =rofi=, =mako-notifier=,
 =swaylock=), the clipboard and its history (=wl-clipboard=, =cliphist= and
 =clipman=), =wtype= and =xdotool= for the bar's menus, the capture stack, the
 command line, the toolchain and the fonts Debian carries - including

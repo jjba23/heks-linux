@@ -90,6 +90,11 @@
                     ;; removed - so the agent is mate-polkit's, and session
                     ;; startup resolves it at the path its package installs.
                     mate-polkit
+                    ;; The other half of that pair: the agent is the dialog, and
+                    ;; this is the command that asks it.  Void's polkit package
+                    ;; ships /usr/bin/pkexec; Debian 13 splits it out, and a
+                    ;; machine with only the agent has a prompt nothing opens.
+                    pkexec
                     ;; The bar's power-profile reading is `powerprofilesctl',
                     ;; and the module goes quiet when nothing provides it - so a
                     ;; machine without this renders a tile that can never appear,
@@ -240,9 +245,19 @@
                     ;; The sandbox's backend, in the set the medium carries.
                     bubblewrap
                     cmatrix
+                    ;; The repository's own `.envrc' is what puts the pinned
+                    ;; toolchain on PATH, and direnv is what reads it; Debian
+                    ;; spells it the same way.  It is in the command line set
+                    ;; rather than the dev one because the medium carries this
+                    ;; set and not that one.
+                    direnv
                     ed
                     fastfetch
                     fd-find
+                    ;; The sender the bar's About tile, the palette picker's
+                    ;; progress line and the agent menu's rows notify through;
+                    ;; Debian spells it the same way.
+                    fyi
                     fzf
                     gifsicle
                     ;; The GitHub CLI, the spelling Debian uses where Void says

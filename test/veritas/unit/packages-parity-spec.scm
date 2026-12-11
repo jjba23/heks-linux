@@ -122,6 +122,14 @@
     ("pkg-config" pkg-config pkg-config)
     ("the Ninja build backend" ninja ninja-build)
     ("the version control" git git)
+    ;; The tree's own `.envrc' runs the pinned Guile environment, and direnv is
+    ;; the program that reads it: both distributions carry the same name, and a
+    ;; machine without it has a checkout whose environment never loads.
+    ("the directory environment loader" direnv direnv)
+    ;; The notification sender this tree's own menus and the palette picker call
+    ;; by name: both distributions carry it under the same name, and without it a
+    ;; notification is a command that answers "not found".
+    ("the notification sender" fyi fyi)
     ;; The GitHub CLI in both machines' spellings, because the tree installs it
     ;; on both: `gh' is what a person types and what an editor's forge UI drives.
     ("the GitHub CLI" github-cli gh)
@@ -231,6 +239,8 @@
      "Void's nix package ships the runit service and the store's directories")
     ("the PulseAudio-compatible server" pipewire-pulse
      "Void's pipewire package ships pipewire-pulse in the same package")
+    ("the graphical elevation command" pkexec
+     "Void's polkit package installs /usr/bin/pkexec with the daemon; Debian 13 splits it into its own package")
     ("the uid mapping tools Guix's installer builds through" uidmap
      ,(string-append "Void's shadow package is built with subordinate ids, so newuidmap and "
                      "newgidmap are already there"))))

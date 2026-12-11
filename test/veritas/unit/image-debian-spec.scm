@@ -94,7 +94,13 @@
                       #:name (string-append name " is on the medium")))
                   '("labwc" "greetd" "tuigreet" "kitty" "sudo"
                     "wl-clipboard" "cliphist" "clipman" "wtype" "xdotool"
-                    "mate-polkit" "pipewire" "wireplumber"))
+                    "mate-polkit" "pipewire" "wireplumber"
+                    ;; The loader the tree's own `.envrc' needs, and the sender
+                    ;; its menus, the palette picker and the agent menu call.
+                    "direnv" "fyi"
+                    ;; Debian splits the elevation command out of polkit, and
+                    ;; mate-polkit above is only the dialog it asks through.
+                    "pkexec"))
         ;; Debian 13 carries no Niri, so live-build cannot put one on the
         ;; medium: the tiling session is built from source on the machine, and
         ;; the Debian page is where that step lives.

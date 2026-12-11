@@ -293,11 +293,23 @@
                     ;; carry and not in the dev one.
                     bubblewrap
                     cmatrix
+                    ;; The repository's own `.envrc' is what puts the pinned
+                    ;; toolchain on PATH, and direnv is what reads it: a machine
+                    ;; without it has a file that does nothing.  It is in the
+                    ;; command line set rather than the dev one because the
+                    ;; medium carries this set and not that one, so the person
+                    ;; who boots the image and clones the tree gets the same
+                    ;; environment as one installed from it.
+                    direnv
                     ed
                     fastfetch
                     ;; fd is what dired and the project search reach for before
                     ;; find(1), and heks-emacs' doctor names it.
                     fd
+                    ;; The sender the bar's About tile, the palette picker's
+                    ;; progress line and the agent menu's rows notify through:
+                    ;; a menu without it is a click that reports nothing.
+                    fyi
                     fzf
                     gifsicle
                     ;; `gh' on the PATH, the CLI a person drives GitHub with; its

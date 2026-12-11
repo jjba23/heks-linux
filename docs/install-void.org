@@ -204,7 +204,7 @@ fallback bar, the capture stack, the command line, the fonts and the toolchain:
 | the clipboard      | =wl-clipboard=, =cliphist= and =clipman=: the clipboard, the history hittir reads and the one the fallback bar reads |
 | the bar's menus    | =wtype= and =xdotool=, the typing tools a menu row's chord goes through (Wayland and X11) |
 | the capture stack  | grim, slurp, satty, wf-recorder, ffmpeg                                 |
-| the command line   | a pager, jq, ripgrep, fd, bat, htop, onefetch, the archive tools         |
+| the command line   | a pager, jq, ripgrep, fd, bat, htop, onefetch, direnv, fyi, the archive tools |
 | the toolchain      | gcc, make, rust, cargo, git, curl, gnupg, podman, nix                  |
 | the fonts Void has | DejaVu, Liberation, Noto, Source Serif 4, Font Awesome 6, Nerd Font Symbols |
 | =void-repo-nonfree= | the repository, not a package: it makes the firmware a wireless card needs installable at all |

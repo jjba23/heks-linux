@@ -529,6 +529,43 @@ the two readings cannot drift without the suite saying so."
                                   (cons zypper-backend "zypper"))))
                 '("wl-clipboard" "cliphist" "clipman" "wtype" "xdotool")))))
 
+;;; The repository carries a `.envrc' that puts the pinned toolchain on PATH, and
+;;; a file nothing reads is not an environment: the program that reads it has to
+;;; be on the machine, on both targets and on the medium, which is why it lives in
+;;; the command line set and not in the dev one.
+(define (direnv-cases)
+  (suite "The Directory Environment Loader"
+    (test "Every target installs direnv"
+      (for-each (lambda (pair)
+                  (assert-true (contains? (backend-names (car pair)) "direnv")
+                    #:name (string-append "direnv is in the "
+                                          (cdr pair)
+                                          " list")))
+                (list (cons xbps-backend "xbps")
+                      (cons apt-backend "apt"))))))
+
+;;; The two programs this tree's own code names on a command line: the
+;;; notification sender the bar's About tile, the palette picker's progress and
+;;; the agent menu call, and the graphical elevation command behind every polkit
+;;; prompt.  A machine without the first draws no notification and says nothing
+;;; about why; a machine without the second has an agent to ask through and
+;;; nothing to ask with.
+(define (desktop-command-cases)
+  (suite "The Session's Own Commands"
+    (test "The notification sender is installed by both targets"
+      (for-each (lambda (pair)
+                  (assert-true (contains? (backend-names (car pair)) "fyi")
+                    #:name (string-append "fyi is in the "
+                                          (cdr pair)
+                                          " list")))
+                (list (cons xbps-backend "xbps")
+                      (cons apt-backend "apt"))))
+    (test "The graphical elevation command has a package on Debian"
+      ;; Void's polkit package ships /usr/bin/pkexec; Debian 13 splits it out,
+      ;; and the agent the session already installs is only the dialog.
+      (assert-true (contains? (backend-names apt-backend) "pkexec")
+        #:name "pkexec is in the apt list"))))
+
 (define (spec)
   (veritas-run (protocol-cases)
     (declaration-cases)
@@ -538,4 +575,6 @@ the two readings cannot drift without the suite saying so."
     (debian-list-cases)
     (nix-list-cases)
     (bar-menu-cases)
-    (clipboard-cases)))
+    (clipboard-cases)
+    (direnv-cases)
+    (desktop-command-cases)))
