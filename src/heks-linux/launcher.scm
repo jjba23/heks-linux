@@ -1,0 +1,193 @@
+;; heks-linux
+;;
+;; SPDX-License-Identifier: MIT
+;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
+
+;;; Commentary:
+;;
+;; How a program of this project is started.
+;;
+;; Two situations, and the difference is where the modules are.
+;;
+;; On a machine this tree has set up, the modules are in a checkout - the account's
+;; @file{~/Hacking/heks-linux}, or whatever @code{heks-linux-clone-dir} says - and
+;; the machine's own @command{guile} may not have them compiled or may not be there
+;; at all.  @code{module-launcher} is the shell that finds the tree, asks the plain
+;; @command{guile} whether it can load the module, and falls back to the pinned
+;; manifest shell when it cannot.  It is the launcher the @code{heks-*} commands
+;; and @code{heks-power} are started through.
+;;
+;; On the medium and in the payload the modules are installed at a path that does
+;; not move - @file{/usr/local/lib/heks-linux/src} - so @code{payload-launcher} is
+;; the shorter answer: a @command{guile} whose load path is that path, and the
+;; module's @code{main} with the launcher's own arguments.
+;;
+;; Both are glue, and they are shell for one reason: the launcher is the program
+;; that runs when nothing else works - a machine whose @command{guile} is missing
+;; has to be able to say so - so it may not itself be Scheme.  Its only job is to
+;; find an interpreter, and it hands over with @code{exec}.
+
+;;; Code:
+
+(define-module (heks-linux launcher)
+  #:declarative? #t
+  #:use-module (ice-9 format)
+  #:use-module (heks-linux user-settings)
+  #:export (module-launcher
+            machine-launcher
+            payload-launcher
+            module-main-expression))
+
+(define (module-main-expression module)
+  "Return the Scheme that loads @var{module} and calls its @code{main}.
+
+@var{module} is a module's name as the imports spell it, without brackets:
+@code{\"heks-linux audit\"} or @code{\"heks-linux power\"}.
+
+The @code{use-modules} is not decoration.  @code{(@ (heks-linux power) main)} is
+an interface lookup on a module, and a module nobody has loaded has no
+@code{main} to look up: @command{guile -c} starts in @code{(guile-user)}, so the
+lookup failed with @code{Unbound variable: main} and every @code{heks-*} command
+answered that instead of running.  Loading it first is the difference between a
+launcher and a launcher that launches.
+
+@example
+(module-main-expression \"heks-power\")
+@result{} \"(use-modules (heks-linux power)) ((@ (heks-linux power) main) (command-line))\"
+@end example"
+  (format #f "(use-modules (~a)) ((@ (~a) main) (command-line))" module module))
+
+(define (module-launcher name module)
+  "Return the shell that runs @var{module}'s @code{main} from the checkout.
+
+The launcher probes the plain @command{guile} once and falls back to the pinned
+manifest shell: a machine that has the collection installed should start in a
+fifth of a second, and a machine that does not should still start.  The probe is a
+module load and nothing else - running the command twice to find out whether it
+works is how an update becomes two updates.  Neither path writes anything:
+@command{guix shell} on a realized manifest is a lookup, and
+@option{--no-auto-compile} keeps Guile from writing a cache.
+
+This is the launcher of the @code{heks-*} commands, whose whole purpose is to work
+from a checkout.  A program the project installs into a machine - rather than one
+a contributor runs against the tree - wants @code{machine-launcher}.
+
+A @code{~} at the front of the clone path is expanded here, because it reaches the
+script as a literal: @code{src=\"$clone/src\"} does not expand a tilde inside a
+variable, and every command then looked for a directory called @code{~}.
+
+@example
+(module-launcher \"heks-audit\" \"heks-linux audit\")
+@end example"
+  (string-append
+   (launcher-head name)
+   (format #f "expr=~s
+" (module-main-expression module))
+   ;; The probe loads the module the command lives in; it does not run the
+   ;; command, so a failing audit is not run twice.
+   (format #f "if guile --no-auto-compile -L \"$src\" -c ~s >/dev/null 2>&1; then
+    exec guile --no-auto-compile -L \"$src\" -c \"$expr\" \"$@\"
+fi
+exec guix shell -m \"$clone/manifest.scm\" -- guile --no-auto-compile \\
+    -L \"$src\" -c \"$expr\" \"$@\"
+"
+           (module-probe module))))
+
+(define* (machine-launcher name module
+                           #:key (payload "/usr/local/lib/heks-linux/src"))
+  "Return the shell that runs @var{module}'s @code{main}, wherever its tree is.
+
+Two places a machine can have the modules, and it tries both before it gives up:
+
+- @var{payload}, which the medium and the system installed from it carry.  This is
+  what makes the program work on a machine that has just been installed and has no
+  network yet - the checkout is cloned by @command{heks-setup}, and a menu whose
+  power button waited for that is a menu that does not work when it matters.
+- the checkout, for a machine where this tree rendered the program with
+  @command{maak install-...} and there is no payload to read.
+
+Then the manifest shell, and then a sentence that says which tree was looked for.
+  "
+  (string-append
+   (launcher-head name)
+   (format #f "expr=~s
+probe=~s
+" (module-main-expression module) (module-probe module))
+   (format #f "for src in ~a \"$clone/src\"; do
+    if [ -d \"$src/heks-linux\" ] \\
+       && guile --no-auto-compile -L \"$src\" -c \"$probe\" >/dev/null 2>&1; then
+        exec guile --no-auto-compile -L \"$src\" -c \"$expr\" \"$@\"
+    fi
+done
+if [ -d \"$clone/src/heks-linux\" ]; then
+    exec guix shell -m \"$clone/manifest.scm\" -- guile --no-auto-compile \\
+        -L \"$clone/src\" -c \"$expr\" \"$@\"
+fi
+echo \"~a: no source tree at $clone/src and no payload at ~a\" >&2
+echo 'Set HEKS_LINUX_CLONE to the checkout.' >&2
+exit 2
+"
+           payload name payload)))
+
+(define (module-probe module)
+  "Return the Scheme that loads @var{module} and nothing else.
+
+It is the probe a launcher runs to find out whether a tree has this project's
+modules, and it is a module load rather than a command run: running the command to
+see whether it works is how an update becomes two updates.
+  "
+  (format #f "(use-modules (~a))" module))
+
+(define (launcher-head name)
+  "Return the first half of a launcher: the shebang, the clone and the tree check."
+  (let ((clone (heks-linux-clone-dir)))
+    (string-append
+     "#!/usr/bin/env bash"
+     (format #f "
+# ====== ~a ======
+# auto-generated by heks-linux, DO NOT EDIT!
+#
+# The command is a module of this project; this file is what finds an interpreter
+# for it.  Nothing is written on either path.
+set -eu
+" name)
+     (format #f "clone=\"${HEKS_LINUX_CLONE:-~a}\"
+" clone)
+     ;; A `~' in the default is not expanded once it is inside a variable: tilde
+     ;; expansion happens before the variable does, so `$clone/src' would stay a
+     ;; path with a tilde in it and every command would answer "no source tree".
+     "case \"$clone\" in
+  '~/'*) clone=\"$HOME/${clone#'~/'}\" ;;
+esac
+src=\"$clone/src\"
+")))
+
+(define* (payload-launcher module #:key (load-path "/usr/local/lib/heks-linux/src")
+                           (form #f))
+  "Return the launcher for @var{module} on a machine that carries it in its payload.
+
+@var{load-path} is where the modules are installed, and it is in the
+@code{#!} line as a @command{guile} option: nothing has to be found at startup,
+because the payload is at a path the image build put there.  @var{form} is what to
+call, and it defaults to the module's @code{main} with the launcher's arguments;
+a program whose entry point is not @code{main} - or which takes a setting of its
+own, like the medium's window and its version - passes the call it wants.
+
+The @code{!#} line after the shebang is what ends the shebang block for Guile's
+reader, and @code{env -S} is what lets a shebang carry more than one word.
+
+@example
+(payload-launcher \"heks-linux live-menu\")
+@end example"
+  (format #f "#!/usr/bin/env -S guile --no-auto-compile -L ~a -s
+!#
+;; auto-generated by heks-linux, DO NOT EDIT!
+
+(use-modules (~a))
+
+~a
+"
+          load-path module
+          (or form (format #f "((@ (~a) main) (command-line))" module))))
+
+;;; launcher.scm ends here

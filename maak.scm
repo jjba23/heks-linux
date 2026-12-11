@@ -1547,7 +1547,6 @@ shape, not its contents.  No root."
               (run (list "bash" "-n" (string-append image-description-dir "/" script))
                    #:verbose? #t))
             (list "config.sh" "build-rootfs.sh" "build-iso.sh"
-                  "root/usr/local/lib/heks-linux/heks-render"
                   "root/usr/local/lib/heks-linux/heks-install"
                   "root/usr/local/lib/heks-linux/heks-setup"
                   "root/usr/local/lib/heks-linux/heks-snapshot"
@@ -1556,9 +1555,14 @@ shape, not its contents.  No root."
                   "root/etc/sv/heks-snapshot/log/run"
                   "live/etc/sv/heks-installer/run"
                   "live/etc/sv/heks-live-gui/run"))
+  ;; The programs that are Scheme are checked the way they fail instead: their
+  ;; modules are loaded from the payload the medium carries, which is what their
+  ;; launchers do at startup, so a missing dependency is a red check rather than a
+  ;; compositor that opens a window onto an error.  A launcher in a `bash -n' list
+  ;; is a check that fails on a file that is not shell at all.
   (run (list "guile" "--no-auto-compile"
              "-L" (format #f "~a/root/usr/local/lib/heks-linux/src" image-description-dir)
-             "-c" "(use-modules (heks-linux live-menu))")
+             "-c" "(use-modules (heks-linux live-menu) (heks-linux render))")
        #:verbose? #t)
   (unless (file-exists? (string-append image-description-dir "/packages.txt"))
     (error "the rendered build has no package list")))

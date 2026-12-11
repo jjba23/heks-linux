@@ -48,6 +48,7 @@
   #:use-module (heks-linux identity)
   #:use-module (heks-linux kitty)
   #:use-module (heks-linux labwc)
+  #:use-module (heks-linux launcher)
   #:use-module (heks-linux lambdock)
   #:use-module (heks-linux logging)
   #:use-module (heks-linux mako)
@@ -2159,17 +2160,7 @@ in the order they have to happen, as data, with a case of their own in the spec 
 and this file is the launcher that puts the payload on Guile's load path.  The
 account is the first argument, because @command{heks-install} renames the image's
 own account to the name its person chose."
-  (format #f "#!/usr/bin/env -S guile --no-auto-compile -L ~a/src -s
-!#
-;; ====== Heks-Linux re-render ======
-;;
-;; auto-generated file, DO NOT EDIT!
-
-(use-modules (heks-linux render))
-
-(render-main)
-"
-          (image-payload-path)))
+  (payload-launcher "heks-linux render" #:form "(render-main)"))
 
 ;; ===========================================
 ;; Writing it
@@ -2309,23 +2300,11 @@ and this file is the launcher that puts it on the medium's load path, so the
 program the compositor starts and the program the tests run are the same one.
 Every choice that ends returns to the menu, because Cancel is how a person says
 \"not that one\" and a closed window would take the rest of the menu with it."
-  (format #f "#!/usr/bin/env -S guile --no-auto-compile -L ~a/src -s
-!#
-;; ====== Heks-Linux live menu ======
-;;
-;; auto-generated file, DO NOT EDIT!
-;;
-;; The palette is the wizard's: green ink on a dark screen, warm title.  A medium
-;; that somehow lacks the file draws dialog's own colours and opens all the same.
-
-(use-modules (heks-linux live-menu))
-
-(live-menu-main #:version \"~a\"
-                #:theme \"~a/~a\")
-"
-          (image-payload-path)
-          (image-version)
-          (image-share-dir) (image-dialog-theme-filename)))
+  (payload-launcher "heks-linux live-menu"
+                    #:form (format #f "(live-menu-main #:version \"~a\" #:theme \"~a/~a\")"
+                                   (image-version)
+                                   (image-share-dir)
+                                   (image-dialog-theme-filename))))
 
 ;; ===========================================
 ;; The modules a program on the medium loads

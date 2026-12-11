@@ -22,6 +22,8 @@
   #:use-module (veritas veritas)
   #:use-module (heks-linux tools)
   #:use-module (heks-linux user-settings)
+  #:use-module (heks-linux launcher)
+  #:use-module (veritas support)
   #:use-module (ice-9 format)
   #:use-module (ice-9 rdelim)
   #:use-module (ice-9 textual-ports)
@@ -44,6 +46,106 @@
       (if (eof-object? line)
         (begin (close-port port) (string-concatenate-reverse lines))
         (loop (cons (string-append line "\n") lines) (read-line port))))))
+
+(define (probe-clone machine)
+  "Return a checkout holding one module, for the launcher to find.
+
+The launcher is a program that finds a tree and hands it to Guile; a case that
+wants to see it do that needs a tree whose module says what happened.  This is
+one, small enough to read, and it exercises the launcher rather than a copy of it.
+  "
+  (let* ((clone (machine-path machine "clone"))
+         (src (format #f "~a/src/heks-linux" clone)))
+    (system* "mkdir" "-p" src)
+    (call-with-output-file (format #f "~a/probe.scm" src)
+                           (lambda (port)
+                             (display "(define-module (heks-linux probe)
+  #:export (main))
+
+(define (main args)
+  (format #t \"ran with ~a~%\" (cdr args))
+  (exit 3))
+"
+                                      port)))
+    clone))
+
+(define (launcher-run-cases)
+  (suite "The Launcher Runs What It Names"
+    (test "A Command In The Tree Is Run, And Its Status Is The Launcher's"
+      ;; The break this pins: the expression looked its module up without loading
+      ;; it.  `((@ (heks-linux audit) main) (command-line))' is an interface
+      ;; lookup, a module nobody loaded has no `main` to look up, and every
+      ;; heks-* command answered "Unbound variable: main" instead of running.
+      (let* ((machine (test-machine "tool-run"))
+             (clone (probe-clone machine))
+             (script (render-script! machine "heks-probe"
+                                     (module-launcher "heks-probe"
+                                                      "heks-linux probe")))
+             (run (machine-run machine script '("a" "b")
+                               #:env (list (format #f "HEKS_LINUX_CLONE=~a" clone)))))
+        (assert-equal #:expect 3
+          #:got (car run)
+          #:name "The program's own exit status is the launcher's")
+        (assert-true (mentions? (cdr run) "ran with (a b)")
+          #:name "And its arguments reached it, and no others")))))
+
+(define (probe-payload machine)
+  "Return a directory holding the probe module, as a payload would.
+
+The machine launcher looks for the modules where a medium installs them before it
+looks for a checkout, which is what makes a program work on a machine that has
+just been installed and has no network yet.
+  "
+  (let* ((payload (machine-path machine "payload"))
+         (src (format #f "~a/src/heks-linux" payload)))
+    (system* "mkdir" "-p" src)
+    (call-with-output-file (format #f "~a/probe.scm" src)
+                           (lambda (port)
+                             (display "(define-module (heks-linux probe)
+  #:export (main))
+
+(define (main args)
+  (format #t \"ran with ~a~%\" (cdr args))
+  (exit 3))
+"
+                                      port)))
+    (format #f "~a/src" payload)))
+
+(define (machine-launcher-cases)
+  (suite "The Program A Machine Installs Finds Its Tree"
+    (test "The Payload Is Found Before Any Checkout"
+      ;; The break: a power button that waited for `heks-setup' to clone the tree.
+      ;; A machine installed offline has the payload and no checkout, and a menu
+      ;; that does not work when it matters is the failure this case is about.
+      (let* ((machine (test-machine "machine-run"))
+             (payload (probe-payload machine))
+             (script (render-script! machine "heks-probe"
+                                     (machine-launcher "heks-probe"
+                                                       "heks-linux probe"
+                                                       #:payload payload)))
+             (run (machine-run machine script '("now")
+                               #:env '("HEKS_LINUX_CLONE=/nonexistent/clone"))))
+        (assert-equal #:expect 3
+          #:got (car run)
+          #:name "The program in the payload ran")
+        (assert-true (mentions? (cdr run) "ran with (now)")
+          #:name "And its arguments reached it")))
+
+    (test "Neither Tree Is A Sentence, Not A Crash"
+      (let* ((machine (test-machine "machine-missing"))
+             (script (render-script! machine "heks-probe"
+                                     (machine-launcher "heks-probe"
+                                                       "heks-linux probe"
+                                                       #:payload "/nonexistent/payload/src")))
+             (run (machine-run machine script '()
+                               #:env '("HEKS_LINUX_CLONE=/nonexistent/clone"))))
+        (assert-equal #:expect 2
+          #:got (car run)
+          #:name "A machine with neither tree is a refusal")
+        (assert-true (mentions? (cdr run) "no source tree")
+          #:name "Which names the tree it looked for")
+        (assert-true (mentions? (cdr run) "Set HEKS_LINUX_CLONE")
+          #:name "And says what a person can do about it")))))
 
 (define (launcher-cases)
   (suite "The Launcher Finds Its Tree"
@@ -99,4 +201,5 @@
           #:name "The launcher parses")))))
 
 (define (spec)
-  (veritas-run (launcher-cases)))
+  (veritas-run (launcher-cases) (launcher-run-cases)
+    (machine-launcher-cases)))
