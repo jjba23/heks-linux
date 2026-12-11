@@ -20,9 +20,12 @@
   #:use-module (veritas veritas)
   #:use-module (veritas support)
   #:use-module (heks-linux hittir)
+  #:use-module (heks-linux launcher)
+  #:use-module (heks-linux power)
   #:use-module (heks-linux services)
   #:use-module (ice-9 format)
   #:use-module (ice-9 rdelim)
+  #:use-module (ice-9 textual-ports)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-13)
   #:export (spec))
@@ -136,35 +139,58 @@
 assertion that reads it as one is an assertion that fails on every hit."
   (and (string-contains text fragment) #t))
 
+(define (source-tree)
+  "Return the directory the modules under test are loaded from."
+  ;; A driver hands this path to Guile, so a case runs the module under test
+  ;; rather than a copy of it.  A relative path works from the repository root;
+  ;; this works from anywhere, which is what a suite run by an editor needs.
+  (or (find (lambda (directory)
+              (file-exists? (format #f "~a/heks-linux/power.scm" directory)))
+            %load-path)
+    "src"))
+
+(define (power-driver machine)
+  "Return a program that runs @command{heks-power} on @var{machine}.
+
+It is what the launcher renders, without the search for an interpreter: the
+suites run inside the pinned manifest shell, where @command{guile} is on the
+@env{PATH} already, and the stubs this program is run against go in front of it.
+  "
+  (render-script! machine "heks-power"
+                  (format #f "exec guile --no-auto-compile -L ~a -c '~a' \"$@\""
+                          (source-tree) (module-main-expression "heks-linux power"))))
+
 (define (power-script-cases)
   "Return the cases for @file{heks-power}, the program every menu runs.
 
 The menu row that rebooted nothing is what this program exists for: `loginctl'
 is the first answer and it is elogind's on Void, but elogind hands the verb to
-the distribution's `reboot', and a session that cannot ask elogind has nothing
+the distribution's `reboot`, and a session that cannot ask elogind has nothing
 left - the plain binary needs root and the row fails without a word.  So the
-order is the machine's, and a verb that did not happen says which answers
-refused rather than exiting quietly."
-  (let ((script (power-script)))
-    (list
-     (assert-equal #:expect '()
-       #:got (remove (lambda (verb) (string-contains script verb))
-                     '("poweroff" "reboot" "suspend" "hibernate" "logout"))
-       #:name "Every way out of a session is a verb")
-     (assert-true (let ((session (string-contains script "loginctl \"$verb\""))
-                        (init (string-contains script "systemctl \"$verb\""))
-                        (elevation (string-contains script "sudo -n \"$verb\"")))
-                    (and session init elevation
-                      (< session init) (< init elevation)))
-       #:name "The session manager is asked before the init system, and root last")
-     (assert-true (mentions? script "doas -n \"$verb\"")
-       #:name "A machine that elevates with doas is not left without a way out")
-     (assert-true (mentions? script "niri msg action quit")
-       #:name "A session without logind still leaves through niri")
-     (assert-true (mentions? script "labwc --exit")
-       #:name "And the floating session leaves through labwc")
-     (assert-true (mentions? script "exit 1")
-       #:name "A verb that did not happen fails, rather than saying nothing"))))
+order is the machine's, and the order is a list here rather than the order of the
+lines in a script."
+  (list
+   (assert-equal #:expect '()
+     #:got (remove (lambda (verb) (member verb (power-verbs)))
+                   '("poweroff" "reboot" "suspend" "hibernate"))
+     #:name "Every way out of a session is a verb")
+   (assert-equal #:expect '(("loginctl" "suspend")
+                            ("systemctl" "suspend")
+                            ("sudo" "-n" "suspend")
+                            ("doas" "-n" "suspend"))
+     #:got (power-attempts "suspend")
+     #:name "The session manager is asked before the init system, and root last")
+   (assert-true (not (power-verb? "logout"))
+     #:name "Logging out is not a machine verb: what ends a session is its own list")
+   (assert-equal #:expect '(("loginctl" "terminate-session" "7")
+                            ("loginctl" "terminate-user" "joe")
+                            ("niri" "msg" "action" "quit")
+                            ("labwc" "--exit"))
+     #:got (power-logout-attempts "7" "joe")
+     #:name "A session without logind still leaves through its compositor")
+   (assert-equal #:expect '(("loginctl" "terminate-session" ""))
+     #:got (take (power-logout-attempts #f #f) 1)
+     #:name "And a session with no id asks for the empty one, not for #f")))
 
 (define (session-menu-cases)
   "Return the cases for the session menu the bar and the keys open.
@@ -195,12 +221,11 @@ one place the per-init-system answer lives."
     (test "It Asks The Session Manager First, Then The Init System, Then Root"
       (power-script-cases))
     (test "A Verb The Session Manager Accepts Is The Only One Asked"
-      ;; A string assertion cannot tell this from a script that asks all four
-      ;; and takes the first that works: the break is a reboot on a machine
-      ;; whose `systemctl' half-succeeds after `loginctl' refused.
+      ;; A data assertion cannot tell this from a program that asks all four and
+      ;; takes the first that works: the break is a reboot on a machine whose
+      ;; `systemctl' half-succeeds after `loginctl' refused.
       (let* ((machine (test-machine "power-reboot"))
-             (script (render-script! machine "heks-power" (power-script)))
-             (run (machine-run machine script '("reboot")
+             (run (machine-run machine (power-driver machine) '("reboot")
                                #:stubs '(("loginctl" "exit 0")
                                          ("systemctl" "exit 0")
                                          ("sudo" "exit 2")
@@ -214,8 +239,7 @@ one place the per-init-system answer lives."
 
     (test "A Refused Verb Falls Through In Order, And Elevates Last"
       (let* ((machine (test-machine "power-fallthrough"))
-             (script (render-script! machine "heks-power" (power-script)))
-             (run (machine-run machine script '("suspend")
+             (run (machine-run machine (power-driver machine) '("suspend")
                                #:stubs '(("loginctl" "exit 1")
                                          ("systemctl" "exit 1")
                                          ("sudo" "exit 0")))))
@@ -230,8 +254,7 @@ one place the per-init-system answer lives."
 
     (test "A Verb Nothing Accepted Fails And Says So"
       (let* ((machine (test-machine "power-refused"))
-             (script (render-script! machine "heks-power" (power-script)))
-             (run (machine-run machine script '("poweroff")
+             (run (machine-run machine (power-driver machine) '("poweroff")
                                #:stubs '(("loginctl" "exit 1")
                                          ("systemctl" "exit 1")
                                          ("sudo" "exit 1")
@@ -244,8 +267,7 @@ one place the per-init-system answer lives."
 
     (test "A Verb Nobody Taught It Does Nothing At All"
       (let* ((machine (test-machine "power-unknown"))
-             (script (render-script! machine "heks-power" (power-script)))
-             (run (machine-run machine script '("sleep")
+             (run (machine-run machine (power-driver machine) '("sleep")
                                #:stubs '(("loginctl" "exit 0")
                                          ("systemctl" "exit 0")))))
         (assert-equal #:expect 2
@@ -257,8 +279,7 @@ one place the per-init-system answer lives."
 
     (test "Logging Out Ends The Session It Was Started In"
       (let* ((machine (test-machine "power-logout"))
-             (script (render-script! machine "heks-power" (power-script)))
-             (run (machine-run machine script '("logout")
+             (run (machine-run machine (power-driver machine) '("logout")
                                #:env '("XDG_SESSION_ID=7")
                                #:stubs '(("loginctl" "exit 0")))))
         (assert-equal #:expect 0
@@ -266,7 +287,7 @@ one place the per-init-system answer lives."
           #:name "The session manager ends the session")
         (assert-equal #:expect '(("loginctl" "terminate-session" "7"))
           #:got (machine-calls machine)
-          #:name "It is the session the script was started in, by id")))))
+          #:name "It is the session the program was started in, by id")))))
 
 (define (session-menu-rows machine)
   "Return the rows the session menu prints on @var{machine}, as word lists.
@@ -348,11 +369,19 @@ went to the build account's home and `heks-power` was never written at all."
              (assert-equal #:expect '()
                #:got (remove (lambda (program)
                                (string-prefix?
-                                "#!/bin/sh"
+                                "#!"
                                 (call-with-input-file program
                                                       (lambda (port) (read-line port)))))
                              (list power menu))
-               #:name "Both begin with the shell that runs them")))))
+               #:name "Both begin with a shebang, so a session can run them")
+             ;; `heks-power' is a launcher now: the order the four answers are
+             ;; asked in is a list in `(heks-linux power)`, and this file is what
+             ;; finds it.  The break a file-exists? cannot see is a launcher for a
+             ;; module nobody named.
+             (assert-true (not (eq? #f (string-contains
+                                        (call-with-input-file power get-string-all)
+                                        "heks-linux power")))
+               #:name "And heks-power is the launcher of the module that decides")))))
       (lambda ()
         (when (file-exists? dir)
           (system* "rm" "-rf" dir))))))
