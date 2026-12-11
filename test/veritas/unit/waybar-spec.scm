@@ -843,30 +843,38 @@ test about one ink rather than about which palette happens to be in use."
         #:got (assoc-ref (waybar-language) 'interval)
         #:name
         "The label is not a poll: the menu pokes it")
+      ;; The pair are programs of this tree's now, so what is worth asserting
+      ;; here is the wiring: the files the bar runs are launchers for
+      ;; `(heks-linux layout-menu)', and each carries the setting it cannot read
+      ;; on the machine - the codes the label prints, and the offset the menu is
+      ;; pinned by.  The reading and the arithmetic have their own cases in
+      ;; `layout-menu-spec'.
+      (assert-true (not (eq? #f (string-contains (waybar-language-label)
+                                                 "heks-linux layout-menu")))
+        #:name "The label is the launcher for the module that reads the layouts")
+      (assert-true (not (eq? #f (string-contains (waybar-language-label)
+                                                 "layout-label-main")))
+        #:name "And it calls the label's own entry point")
+      ;; The codes travel in the launcher's own expression, and that they survive
+      ;; the double-quoted shell assignment is what the execution case below
+      ;; proves: it asks a four-layout machine for "NL" and gets it.
+      (assert-true (not (eq? #f (string-contains (waybar-language-label)
+                                                 "#:codes")))
+        #:name "The label is told the codes it prints")
       (assert-true (not (eq? #f (string-contains
                                  (waybar-language-label)
-                                 "niri msg keyboard-layouts")))
-        #:name "The label reads the layouts from the compositor")
-      (assert-true (not (eq? #f (string-contains
-                                 (waybar-language-label)
-                                 "CODES=(\"us\")")))
+                                 (car (string-split (heks-linux-keyboard-layout)
+                                                    #\,)))))
         #:name
-        "The label bakes in the configured layouts, in the compositor's order")
-      (assert-true (not (eq? #f (string-contains
-                                 (waybar-language-menu)
-                                 "switch-layout")))
-        #:name
-        "The menu switches the layout through the compositor")
+        "And the codes are the ones the desktop declares, in the compositor's order")
+      (assert-true (not (eq? #f (string-contains (waybar-language-menu)
+                                                 "heks-linux layout-menu")))
+        #:name "The menu is the launcher for the module that switches")
       (assert-true (not (eq? #f (string-contains
                                  (waybar-language-menu)
-                                 "RTMIN+8")))
-        #:name
-        "The menu pokes the bar so the label repaints at once")
-      (assert-true (not (eq? #f (string-contains
-                                 (waybar-language-menu)
-                                 "lines: $lines")))
-        #:name
-        "The menu is only as tall as the layouts it lists"))
+                                 (format #f "#:offset ~a"
+                                         (waybar-popover-offset)))))
+        #:name "And it is pinned by the bar's own offset, not a number of its own"))
 
     (test "Rounded Bar Styling"
       (assert-equal #:expect "0px"
@@ -938,9 +946,9 @@ test about one ink rather than about which palette happens to be in use."
         #:name "So should the media popover")
       (assert-true (not (eq? #f (string-contains
                                  (waybar-language-menu)
-                                 (format #f "yoffset: ~apx"
+                                 (format #f "#:offset ~a"
                                          (waybar-popover-offset)))))
-        #:name "And so should the layout menu")
+        #:name "And so should the layout menu, by the offset its launcher carries")
       (assert-equal #:expect #f
         #:got (string-contains (waybar-system-menu)
                                "yoffset: 46px")
@@ -1281,7 +1289,10 @@ exit 0"
              (script (parameterize ((heks-linux-keyboard-layout "us,nl,de"))
                        (render-script! machine "heks-language-label"
                                        (waybar-language-label))))
+             (tree (format #f "HEKS_LINUX_CLONE=~a"
+                           (dirname (source-tree "heks-linux/layout-menu"))))
              (run (machine-run machine script '()
+                               #:env (list tree)
                                #:stubs (list (list "niri"
                                                    (niri-layouts "Keyboard layouts
   0 English (US)
@@ -1301,7 +1312,10 @@ exit 0"
              (script (parameterize ((heks-linux-keyboard-layout "us,nl"))
                        (render-script! machine "heks-language-label"
                                        (waybar-language-label))))
+             (tree (format #f "HEKS_LINUX_CLONE=~a"
+                           (dirname (source-tree "heks-linux/layout-menu"))))
              (run (machine-run machine script '()
+                               #:env (list tree)
                                #:stubs (list (list "niri"
                                                    (niri-layouts "Keyboard layouts
   0 English (US)
@@ -1321,7 +1335,10 @@ exit 0"
              (script (parameterize ((heks-linux-keyboard-layout "us,nl,de"))
                        (render-script! machine "heks-language-menu"
                                        (waybar-language-menu))))
+             (tree (format #f "HEKS_LINUX_CLONE=~a"
+                           (dirname (source-tree "heks-linux/layout-menu"))))
              (run (machine-run machine script '()
+                               #:env (list tree)
                                #:stubs (list (list "niri"
                                                    (niri-layouts "Keyboard layouts
  * 0 English (US)
@@ -1343,7 +1360,10 @@ exit 0"
              (script (parameterize ((heks-linux-keyboard-layout "us,nl"))
                        (render-script! machine "heks-language-menu"
                                        (waybar-language-menu))))
+             (tree (format #f "HEKS_LINUX_CLONE=~a"
+                           (dirname (source-tree "heks-linux/layout-menu"))))
              (run (machine-run machine script '()
+                               #:env (list tree)
                                #:stubs (list (list "niri"
                                                    (niri-layouts "Keyboard layouts
  * 0 English (US)

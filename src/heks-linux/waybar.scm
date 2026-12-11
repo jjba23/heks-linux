@@ -7,6 +7,7 @@
   #:declarative? #t
   #:use-module (heks-linux rofi)
   #:use-module (heks-linux wallpaper)
+  #:use-module (heks-linux launcher)
   #:use-module (heks-linux palette)
   #:use-module (heks-linux palette-picker)
   #:use-module (heks-linux user-settings)
@@ -1064,128 +1065,32 @@ esac
           (waybar-popover-offset)))
 
 (define (waybar-language-label)
-  "Render the script that prints the bar's keyboard-layout label.
+  "Return @file{heks-language-label}: the two letters of the layout in use.
 
-It prints the XKB code of the layout in use, in capitals - \"US\", \"NL\" - which
-is what a menu bar does with a locale: two letters, not a sentence.  The codes
-are baked in from @code{heks-linux-keyboard-layout}, in the same order niri
-numbers its layouts, because the display name niri reports (\"English (US)\") is
-not something the bar has room for."
-  (format #f "#!/usr/bin/env bash
-# ====== Heks-Linux keyboard-layout label ======
-#
-# auto-generated file, DO NOT EDIT!
-#
-# The bar's language item: the XKB code of the layout in use.
+The program is @code{(heks-linux layout-menu)}'s - it reads
+@command{niri msg keyboard-layouts} and prints the code the desktop was configured
+with for the layout in use, which is what a menu bar does with a locale: two
+letters, not a sentence.
 
-set -u
-
-# The layouts this desktop is configured with, in niri's order.
-CODES=(~a)
-
-idx=$(niri msg keyboard-layouts 2>/dev/null | awk '/^ \\*/ {print $2+0}')
-[ -n \"${idx:-}\" ] || exit 0
-
-code=\"${CODES[$idx]:-}\"
-if [ -n \"$code\" ]; then
-    printf '%s' \"${code^^}\"
-    exit 0
-fi
-
-# A layout this list does not know about - somebody edited niri by hand:
-# show its name rather than nothing at all.
-niri msg keyboard-layouts 2>/dev/null | sed -n 's/^ *\\* *[0-9][0-9]* //p'
-"
-          (string-join (map (lambda (code)
-                              (format #f "\"~a\"" code))
-                            (string-split (heks-linux-keyboard-layout) #\,))
-                       " ")))
+The codes travel in the launcher because the module that runs on the machine cannot
+read this one's settings: they are @code{heks-linux-keyboard-layout}'s, split and in
+the compositor's order, rendered where the setting is."
+  (machine-launcher "heks-language-label" "heks-linux layout-menu"
+                    #:form (format #f "(layout-label-main (command-line) #:codes '~s)"
+                                   (string-split (heks-linux-keyboard-layout) #\,))))
 
 (define (waybar-language-menu)
-  "Render the keyboard-layout menu behind the bar's language item.
+  "Return @file{heks-language-menu}: the menu behind the bar's language item.
 
-A Rofi list of the layouts niri knows, the one in use marked, and a choice that
-cycles to it: niri can only step a layout at a time, so a menu entry is \"press
-next until it is the one I picked\".  The clever half is choosing the shorter
-direction, so picking the last layout does not walk through the whole list.  The
-window is only as tall as the list, because a desktop usually has two layouts
-and a four row dialog around one of them is three empty rows.
+The program is @code{(heks-linux layout-menu)}'s: a Rofi list of the layouts the
+compositor knows, the one in use marked, and a choice that walks to it - because
+niri can only step a layout at a time, and the module picks the shorter way round.
 
-After switching it pokes waybar with @code{SIGRTMIN+8}, which is the signal the
-bar's language item watches, so the label changes at once instead of waiting for
-the next refresh."
-  (format #f (string-append "#!/usr/bin/env bash
-# ====== Heks-Linux keyboard-layout menu ======
-#
-# auto-generated file, DO NOT EDIT!
-#
-# The menu behind the bar's language item: pick a layout, and the desktop
-# switches to it.
-
-set -u
-
-listing=$(niri msg keyboard-layouts 2>/dev/null) || exit 0
-[ -n \"$listing\" ] || exit 0
-
-current=$(printf '%s\\n' \"$listing\" | awk '/^ \\*/ {print $2+0}')
-[ -n \"${current:-}\" ] || current=0
-
-# \" * 0 English (US)\" and \"   1 Dutch\" both become \"0<TAB>English (US)\".
-rows=$(printf '%s\\n' \"$listing\" | sed -e '1d' -e 's/^ *\\** *\\([0-9][0-9]*\\) */\\1\\t/')
-
-count=$(printf '%s\\n' \"$rows\" | grep -c .)
-[ \"$count\" -gt 0 ] || exit 0
-
-# A window exactly as tall as its list.  Four rows of theme around one layout is
-# a dialog with three empty rows in it, and most desktops have two layouts, not
-# four.
-lines=$(( count < 4 ? count : 4 ))
-
-menu=$(printf '%s\\n' \"$rows\" | while IFS=$(printf '\\t') read -r index name; do
-           if [ \"$index\" = \"$current\" ]; then
-               printf '✓ %s\\n' \"$name\"
-           else
-               printf '  %s\\n' \"$name\"
-           fi
-       done)
-
-choice=$(printf '%s\\n' \"$menu\" | rofi -dmenu -i -no-custom "
-                            "-theme-str 'entry { enabled: false; } "
-                            "mode-switcher { enabled: false; } "
-                            "inputbar { enabled: false; }' -p 'Keyboard layout' \\
-    -mesg \"Right-clicking the bar's language item steps back one layout.\" \\
-    -theme-str 'window { width: 22%; location: north; yoffset: ~apx; }' \\
-    -theme-str \"listview { lines: $lines; dynamic: false; }\" \\
-    -theme-str 'inputbar { children: [ button-light-close, prompt, entry ]; }')
-
-[ -n \"${choice:-}\" ] || exit 0
-
-# Put the mark back: what is left is the layout's name, which is how the row is
-# found again.
-name=${choice#✓ }
-name=${name#  }
-
-target=$(printf '%s\\n' \"$rows\" | awk -F\"$(printf '\\t')\" -v want=\"$name\" \\
-    '$2 == want { print $1 + 0; exit }')
-[ -n \"${target:-}\" ] || exit 0
-
-delta=$(( (target - current + count) % count ))
-step=next
-if [ \"$delta\" -gt $(( count / 2 )) ]; then
-    delta=$(( count - delta ))
-    step=prev
-fi
-
-i=0
-while [ \"$i\" -lt \"$delta\" ]; do
-    niri msg action switch-layout \"$step\" >/dev/null 2>&1
-    i=$((i + 1))
-done
-
-# The label is not a poll: it re-runs when waybar is poked.
-pkill -RTMIN+8 waybar 2>/dev/null || true
-")
-          (waybar-popover-offset)))
+The window is pinned under the bar by the offset the launcher carries, which is this
+module's own arithmetic: the bar's height plus the gap a menu's shadow needs."
+  (machine-launcher "heks-language-menu" "heks-linux layout-menu"
+                    #:form (format #f "(layout-menu-main (command-line) #:offset ~a)"
+                                   (waybar-popover-offset))))
 
 (define (waybar-language)
   "Return the keyboard-layout item: the layout in capitals, a menu behind it.
