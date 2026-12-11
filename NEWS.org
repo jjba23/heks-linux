@@ -59,6 +59,18 @@ it printed the script and parsed the output back.  The rows are data now, and th
 case that mattered - the tab between the label and the command - is an assertion
 about a line.
 
+So is the power menu: `(heks-linux power-menu)` is six `(label icon argv)` rows,
+and `main` answers the two questions Rofi's script mode asks - list the rows, or
+run the one that was taken.  A row carries an argument vector instead of a shell
+line, so `rofi-spec` runs every row against stubs and asserts the argv the program
+was handed, and the Lock row's command is the same definition the session's lock
+key uses, so a machine cannot lock with one program from the key and another from
+the menu.
+
+Those three programs had the same shape: a table that existed only inside a
+rendered string, a dispatch that was a `case`, and a test that could only read the
+text.
+
 Two launchers came out of it, and they are shared:
 
 - the `heks-*` commands' launcher moved to `(heks-linux launcher)`, with
