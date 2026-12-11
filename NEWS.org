@@ -6,6 +6,47 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 10.8.1 — the suite tests the lock it says it does
+  :PROPERTIES:
+  :CUSTOM_ID: v10-8-1
+  :END:
+
+`maak test` reported `expect: 1, got: 2` on a tree where `maak test-spec
+session-spec` passed, and both of the session's lock cases - the agent and the
+sound stack - could fail or pass on the same commit.
+
+The cause was the test shell, not the session.  The rendered lines hold their
+lock with `flock(1)`, and each of them has a deliberate fallback: when `flock` is
+not on the `PATH` the program is started unconditionally, because a session that
+starts a second server is better than one that starts none.  The pinned manifest
+carried no `util-linux`, so inside `maak test` - which runs in a container whose
+`PATH` is the profile and nothing else - every line took that fallback, and the
+second invocation started a second copy.  Outside the container the host's
+`/usr/bin/flock` answered, which is why the same file passed alone.  Whether the
+duplicate had recorded its call before the case read the log was a race, so the
+failure even moved between runs and between the two cases.
+
+Three things are fixed, and the second is what makes the others checkable:
+
+- `util-linux` is in the dev shell, so the shell that runs the suite has the
+  `flock` the session's lines look for.
+- The stubs no longer sleep for a fixed second.  Each one records its call and
+  then waits for a file the case writes when it has finished asking, so the
+  reload is run while the first program is provably still alive and holding its
+  lock.  A sleep made the assertion a question about how fast the machine was: a
+  loaded machine that spent longer than the sleep in `fork` and `flock` failed a
+  correct session.
+- A case names the requirement: `flock` is on the `PATH` of the shell that runs
+  these lines.  A shell that loses it now fails as itself instead of as a lock
+  count that looks like a bug in the session.
+- `maak validate` is green again.  10.8.0's parity row for `pkexec` was written as
+  one 112-column line, which put the tree one finding over the linter's
+  line-length budget - a ratchet that only moves down, so the sentence is two
+  literals now.
+
+`maak test` is green on this release, and was not on the last one for a reason no
+package list had.
+
 * 10.8.0 — the commands this tree calls are installed
   :PROPERTIES:
   :CUSTOM_ID: v10-8-0

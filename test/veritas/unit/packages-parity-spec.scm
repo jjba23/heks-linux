@@ -240,7 +240,8 @@
     ("the PulseAudio-compatible server" pipewire-pulse
      "Void's pipewire package ships pipewire-pulse in the same package")
     ("the graphical elevation command" pkexec
-     "Void's polkit package installs /usr/bin/pkexec with the daemon; Debian 13 splits it into its own package")
+     ,(string-append "Void's polkit package installs /usr/bin/pkexec with the daemon; "
+                     "Debian 13 splits it into a package of its own"))
     ("the uid mapping tools Guix's installer builds through" uidmap
      ,(string-append "Void's shadow package is built with subordinate ids, so newuidmap and "
                      "newgidmap are already there"))))

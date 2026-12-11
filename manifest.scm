@@ -29,6 +29,7 @@
              (gnu packages gettext)
              (gnu packages gnupg)
              (gnu packages guile)
+             (gnu packages linux)
              (gnu packages nss)
              (gnu packages guile-xyz)
              (gnu packages texinfo)
@@ -50,6 +51,16 @@
                           ;; terminal frames, so `emacsclient -c' drew nothing.
                           emacs-pgtk
                           coreutils
+                          ;; The session starts the dock, the clipboard
+                          ;; watcher, the agent and the sound stack each under
+                          ;; `flock(1)', and the specs run those rendered lines
+                          ;; rather than reading them.  A shell without flock
+                          ;; makes every line take its fallback and start the
+                          ;; program unconditionally, so a case about a reload
+                          ;; counts two copies and reports a lock that works as a
+                          ;; lock that does not - a fact about the test shell, in
+                          ;; the shape of a bug in the session.
+                          util-linux
                           ;; `maak install-eca' fetches the eca-cli release with
                           ;; these two and unpacks it with tar.
                           curl

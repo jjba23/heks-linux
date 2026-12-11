@@ -72,6 +72,29 @@ belong to the shell that runs it rather than to the one that starts it."
   (count (lambda (command) (not (eq? #f (string-contains command fragment))))
          (session-startup-programs)))
 
+(define (holding-stub machine name release)
+  "Write @var{name} into @var{machine}: a stub that records its call, then waits.
+
+The session starts its agent and its sound stack each under a lock held for as
+long as the program runs, so a case about a reload has to run the second command
+while the first is still alive.  A stub that sleeps a fixed span leaves that to
+the clock: a machine that spends longer than the sleep in `fork' and `flock'
+finds the lock free and fails a session that is correct.  This stub waits for
+@var{release}, a file the case writes once it has finished asking, so the lock is
+held for exactly as long as the case needs it; the wait gives up after a minute,
+so a case that fails before writing the file leaves no process behind."
+  (stub! machine name
+         (format #f "tries=0
+while [ ! -e ~a ] && [ \"$tries\" -lt 3000 ]; do
+    tries=$((tries + 1))
+    sleep 0.02
+done"
+                 release)))
+
+(define (release! path)
+  "Let the stub waiting for @var{path} run to its end, and release its lock."
+  (call-with-output-file path (lambda (port) (force-output port))))
+
 (define session-suite
   (suite "Session Startup"
     (test "The Desktop Starts Once In Every Session"
@@ -170,21 +193,35 @@ belong to the shell that runs it rather than to the one that starts it."
         (assert-true (eq? #f (string-contains command "pgrep"))
           #:name "And nothing searches a command line for the agent's own name")))
 
+    (test "The Machine That Runs These Cases Has The Lock They Assert"
+      ;; Every one of the locks below is `flock(1)', and the rendered line starts
+      ;; its program anyway when flock is not there - a machine without the lock
+      ;; is a machine that starts two servers, which is worse than one that
+      ;; starts none.  So a suite without flock can neither fail nor pass this:
+      ;; it counts what the fallback did.  The pinned shell carries util-linux
+      ;; for exactly this, and this case is what says so when it stops.
+      (assert-equal #:expect 0
+        #:got (status:exit-val (system "command -v flock >/dev/null 2>&1"))
+        #:name "flock is on the PATH of the shell that runs the session's lines"))
+
     (test "The Agent Starts Once, Even When The Compositor Reloads"
       ;; The lock is the dock's and the clipboard's answer: a second launch finds
       ;; it held and starts nothing, while an agent that died leaves it free and
       ;; is started again.  `pgrep -f polkit-gnome-authentication-agent-1' is not
       ;; an answer at all - the launcher's own `sh -c' carries that name.
       (let* ((machine (test-machine "polkit-agent"))
-             (command (command-containing "heks-polkit-agent.lock")))
-        (stub! machine "polkit-gnome-authentication-agent-1" "sleep 1")
+             (command (command-containing "heks-polkit-agent.lock"))
+             (release (machine-path machine "tmp/release")))
+        (holding-stub machine "polkit-gnome-authentication-agent-1" release)
         (assert-true (not (eq? #f command))
           #:name "The line the session starts is the one under test")
         (run-agent-command machine (string-append command " &"))
-        (let wait ((tries 0))
-          (unless (or (>= tries 60) (file-exists? (machine-log machine)))
-            (usleep 50000)
-            (wait (+ tries 1))))
+        (let ((first (machine-calls-until machine
+                                          (lambda (calls)
+                                            (>= (length calls) 1))
+                                          #:tries 500)))
+          (assert-equal #:expect 1 #:got (length first)
+            #:name "The first start runs the agent, which keeps its lock"))
         (run-agent-command machine command)
         (let ((calls (machine-calls machine)))
           (assert-equal #:expect 1 #:got (length calls)
@@ -192,7 +229,7 @@ belong to the shell that runs it rather than to the one that starts it."
           (assert-equal #:expect "polkit-gnome-authentication-agent-1"
             #:got (and (pair? calls) (car (car calls)))
             #:name "And the agent that ran is the one on the machine's PATH"))
-        (usleep 1500000)))
+        (release! release)))
 
     (test "The Sound Stack Starts Once, Even When The Compositor Reloads"
       ;; Every start of the compositor began another PipeWire and another
@@ -211,18 +248,20 @@ belong to the shell that runs it rather than to the one that starts it."
              (command (or line ""))
              ;; The line waits for the server's socket before it starts the two
              ;; that talk to it; the test binds one, so it does not wait.
-             (server (socket AF_UNIX SOCK_STREAM 0)))
+             (server (socket AF_UNIX SOCK_STREAM 0))
+             (release (machine-path machine "tmp/release")))
         (assert-true (not (eq? #f line))
           #:name "The line the session starts is the one under test")
         (bind server AF_UNIX (machine-path machine "run/pipewire-0"))
-        (stub! machine "pipewire" "sleep 2")
-        (stub! machine "wireplumber" "sleep 2")
-        (stub! machine "pipewire-pulse" "sleep 2")
+        (for-each (lambda (name) (holding-stub machine name release))
+                  '("pipewire" "wireplumber" "pipewire-pulse"))
         (run-agent-command machine (string-append command " &"))
-        (let wait ((tries 0))
-          (unless (or (>= tries 60) (>= (length (machine-calls machine)) 3))
-            (usleep 50000)
-            (wait (+ tries 1))))
+        (let ((first (machine-calls-until machine
+                                          (lambda (calls)
+                                            (>= (length calls) 3))
+                                          #:tries 500)))
+          (assert-equal #:expect 3 #:got (length first)
+            #:name "The first start runs the server and the two that talk to it"))
         (run-agent-command machine command)
         (let ((calls (machine-calls machine)))
           (assert-equal #:expect 3 #:got (length calls)
@@ -230,7 +269,7 @@ belong to the shell that runs it rather than to the one that starts it."
           (assert-equal #:expect '("pipewire" "pipewire-pulse" "wireplumber")
             #:got (sort (map car calls) string<?)
             #:name "And the three that ran are the server and the two that talk to it"))
-        (usleep 2000000)))
+        (release! release)))
 
     (test "Every Startup Line Is A Command The Shell Can Parse"
       ;; A wrapped line is quotes inside quotes, and the one entry that carries
