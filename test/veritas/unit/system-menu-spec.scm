@@ -198,6 +198,36 @@ program to - which is the one thing about the mode a case can check.
                                         call)))
           #:name "The window is as tall as the table, not as a number in a file")))
 
+    (test "Rofi Asks For The Rows And Is Printed Them"
+      ;; The other half of the same question, and the break the old script's
+      ;; `if' had: no `ROFI_RETV' at all is the bar clicking, `ROFI_RETV=0' is
+      ;; Rofi asking that mode for its rows.  Answering `0' by opening another
+      ;; Rofi is a window onto a window and a menu with nothing in it.
+      (let* ((machine (test-machine "system-menu-list"))
+             (script (menu-driver machine))
+             (rows (waybar-system-menu-entries))
+             (run (machine-run machine script '()
+                               #:env (list "ROFI_RETV=0" (source-env))
+                               #:stubs '(("rofi" "exit 0"))))
+             (lines (remove string-null? (string-split (cdr run) #\newline)))
+             (pickable (remove (lambda (line)
+                                 (string-contains line "nonselectable"))
+                               lines)))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "Listing the rows succeeds")
+        (assert-equal #:expect '()
+          #:got (machine-calls machine)
+          #:name "And no Rofi is opened: this is Rofi asking, not the bar")
+        (assert-equal #:expect (length rows)
+          #:got (length lines)
+          #:name "One line per row and per rule")
+        (assert-equal #:expect (map first (remove string? rows))
+          #:got (map (lambda (line)
+                       (car (string-split line (integer->char 0))))
+                     pickable)
+          #:name "Each row's label is the first field, in the table's order")))
+
     (test "The Row A Person Chooses Is Started, Detached"
       ;; Pass two: Rofi hands the chosen row back.  The break: a row run in the
       ;; foreground keeps writing into the pipe Rofi reads, and a row handed to

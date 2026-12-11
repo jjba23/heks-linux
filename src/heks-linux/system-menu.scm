@@ -41,6 +41,7 @@
             system-menu-row
             system-menu-rule-line
             system-menu-lines
+            system-menu-list
             system-menu-rofi-argv
             system-menu-detach-argv
             system-menu-run
@@ -212,12 +213,40 @@ somebody whose menu already closed.
       (command-run (system-menu-detach-argv (third row)))
       0)))
 
+(define system-menu-port
+  (make-parameter (current-output-port)))
+
+(define (system-menu-list rows)
+  "Print @var{rows} as the lines Rofi reads, one per row and one per rule, and
+return the number printed.
+
+This is Rofi's first question.  It is not the same question as the bar's click:
+the bar runs this program with no @env{ROFI_RETV} at all and expects a window,
+while Rofi runs it as a mode with @env{ROFI_RETV} set to @code{0} and reads its
+standard output as the list it shows.  Answering the second question by opening a
+second Rofi is a window that opens onto another window and a menu with no rows in
+it.
+
+@example
+(system-menu-list (system-menu-rows desktop))
+@end example"
+  (let ((port (system-menu-port)))
+    (for-each (lambda (line) (format port "~a~%" line))
+              (system-menu-lines rows))
+    (length rows)))
+
 (define* (system-menu-main args #:key (self "heks-system-menu") (offset 0) desktop)
-  "Answer Rofi's script-mode question: open the menu, or run the row chosen.
+  "Answer Rofi's three questions: open the menu, list the rows, or run a row.
 
 @var{args} is @code{(command-line)}: Rofi passes the chosen row's label as the
-first argument.  @env{ROFI_RETV} is unset (or @code{0}) when it wants the menu and
-@code{1} when a row was taken.
+first argument.
+
+@env{ROFI_RETV} says which question it is:
+
+- unset, or the empty string: the bar's click, so open Rofi with this program as
+  the mode it shows;
+- @code{0}: Rofi asking that mode for its rows, which are printed;
+- @code{1}: a row was taken, and its label is the first argument.
 
 @var{self} is this program's path, @var{offset} is where under the bar the window
 is pinned and @var{desktop} is the four rows into the desktop - all three rendered
@@ -227,10 +256,10 @@ a program running from the payload can read for itself.
 @example
 (system-menu-main '(\"heks-system-menu\") #:desktop desktop)
 @end example"
-  (let ((retv (or (getenv "ROFI_RETV") "0"))
+  (let ((retv (getenv "ROFI_RETV"))
         (label (and (pair? (cdr args)) (cadr args))))
     (cond
-      [(string=? retv "0")
+      [(or (not retv) (string-null? retv))
        ;; Rofi's own diagnostics are inherited rather than silenced: a menu that
        ;; cannot open its theme should say why on the bar's log, which is where
        ;; the old script's `exec' left them.
@@ -239,6 +268,9 @@ a program running from the payload can read for itself.
                          (system-menu-rows desktop)
                          #:offset offset)
                         #:stderr #f)
+       (exit 0)]
+      [(string=? retv "0")
+       (system-menu-list (system-menu-rows desktop))
        (exit 0)]
       [(string=? retv "1")
        (system-menu-run (system-menu-rows desktop) label)
