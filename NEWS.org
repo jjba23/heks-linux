@@ -71,6 +71,27 @@ Those three programs had the same shape: a table that existed only inside a
 rendered string, a dispatch that was a `case`, and a test that could only read the
 text.
 
+** The bar's keyboard layouts are a function now
+
+The two letters in the corner and the menu behind them were the last scripts in
+this tree with arithmetic in them. Niri steps one layout at a time, so picking the
+last of four layouts means walking *backwards* - three steps forward and one step
+back read the same in a file and feel nothing alike on a keyboard. That was
+`delta=$(( ... ))` and `if [ "$delta" -gt $(( count / 2 )) ]`, and no test could
+reach either line.
+
+It is `(heks-linux layout-menu)` now: `(layout-steps current target count)` answers
+`(steps . direction)`, and its cases are the ones a machine is awkward to ask - a
+tie going forwards, the layout before the first one wrapping, a machine with one
+layout, a code list shorter than the compositor's. The parsing of
+`niri msg keyboard-layouts` is a function too, so a listing with no star in it is a
+case rather than a surprise.
+
+The label and the menu are launchers for it, and the codes the label prints travel
+in the launcher's own expression: the module that runs on the machine cannot read
+the renderer's settings, and `machine-launcher` can now carry a call of its own for
+programs like these.
+
 Two launchers came out of it, and they are shared:
 
 - the `heks-*` commands' launcher moved to `(heks-linux launcher)`, with
