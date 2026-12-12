@@ -108,8 +108,9 @@ The installer asks the language first, because the answer is the machine's own
 language from its first boot, and it writes `LANG` to `/etc/locale.conf`.  It
 binds the medium's catalogue itself (it cannot carry this tree's libraries) and
 re-binds it after the answer, so every screen after that one is drawn in the
-language.  A prompt built from an answer is a `format` string and falls back to
-English until its own catalogue entry is written.
+language.  A prompt built from an answer is the catalogue's sentence with the
+placeholders a translator keeps (`$disk`, `$answer`, `%s`), which
+`installer-G-format` translates first and fills afterwards.
 The catalogues are compiled where the medium is rendered
 (`install-image-locales!`, with `msgfmt` from the development manifest) into
 `/usr/share/locale/<language>/LC_MESSAGES/heks-linux.mo`, in the payload both

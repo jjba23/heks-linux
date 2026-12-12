@@ -200,8 +200,10 @@ installer's own screens - with the same catalogue, because it is one domain: you
 pick a language once, and those surfaces speak it.  The wizard is
 =(heks-linux installer)=; it binds the medium's catalogue itself, and every
 screen after the language answer is drawn in that language.  A prompt built from
-an answer - "`/dev/vda` is 32 GiB", "this is not a user name" - is a =format=
-string, and it falls back to English until its own catalogue entry is written.
+an answer - "`/dev/vda` is 32 GiB", "this is not a user name" - is the
+catalogue's sentence with the placeholders a translator keeps (=`$disk`=,
+=`$answer`=), translated first and filled afterwards, so the answer lands where
+the sentence's language puts it.
 
 The record the install writes as it runs - =log=, =step=, =phase= and =die= - is
 English on purpose: it is what a bug report quotes, and it names the commands

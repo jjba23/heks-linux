@@ -66,6 +66,7 @@
             installer-locale-dir
             installer-setup-i18n!
             installer-G_
+            installer-G-format
             installer-boot-modes
             installer-boot-mode
             installer-efi?
@@ -1417,16 +1418,20 @@ where it is."))
 
 (define (installer-ask-locale)
   "Ask which language the machine speaks, first, so every screen after it is drawn in it."
-  (let ((candidates (installer-locale-candidates)))
+  (let* ((default (installer-fact 'language))
+         (prompt
+          (installer-G-format
+           "The language the system speaks, as a locale name: a lowercase language, an underscore and a capitalised country.  $locale is what this desktop is built for.
+
+It is written to /etc/locale.conf with .UTF-8 after it, which is what every program reads."
+           (list (cons "$locale" default))))
+         (candidates (installer-locale-candidates)))
     (let ((answer (if (pair? candidates)
                     (installer-pick-from-list
                      "The language" "Which language does this machine speak?"
-                     "" (installer-fact 'language) candidates)
-                    (installer-input
-                     "The language"
-                     (format #f "The language the system speaks, as a locale name: a lowercase language, an underscore and a capitalised country.  ~a is what this desktop is built for."
-                             (installer-fact 'language))
-                     #:default (installer-fact 'language)))))
+                     "" default candidates)
+                    (installer-input "The language" prompt
+                                     #:default default))))
       (let loop ((answer answer))
         (if (and answer (string-match "^[a-z][a-z]_[A-Z][A-Z]$" answer))
           (begin
@@ -1442,13 +1447,14 @@ where it is."))
           (begin
             (installer-message
              "The language"
-             (format #f "'~a' is not a locale.
+             (installer-G-format
+              "'$answer' is not a locale.
 
 Two lowercase letters, an underscore and two capitals: nl_NL, en_US, de_DE,
-pt_PT." answer))
-            (loop (installer-input "The language"
-                                   "The language the system speaks, as a locale name."
-                                   #:default (installer-fact 'language)))))))))
+pt_PT."
+              (list (cons "$answer" answer))))
+            (loop (installer-input "The language" prompt
+                                   #:default default))))))))
 
 (define (installer-locale-candidates)
   "Return every language the machine can speak, as @code{ll_CC}, sorted.
@@ -1536,23 +1542,36 @@ keymap is named it."
            (rows (length matches)))
       (cond
         [(zero? rows)
-         (installer-message label (format #f "Nothing here matches ~a." filter))
+         (installer-message
+          label
+          (installer-G-format "Nothing here matches %s."
+                              (list (cons "%s" filter))))
          (loop (installer-input label "Type part of a name to narrow the list."
                                 #:default default))]
         [(= rows 1) (car matches)]
         [else
-          (let ((choice (installer-menu
-                         label
-                         (format #f "~a (~a matches)" prompt rows)
-                         (append (list (cons "search" "Narrow the list"))
-                                 (map (lambda (candidate)
-                                        (cons candidate candidate)) matches)))))
-            (if (string=? choice "search")
-              (loop (installer-input
-                     label
-                     "Type part of a name to narrow the list; an empty one keeps it whole."
-                     #:default filter))
-              choice))]))))
+          (let* ((line (installer-G_ "%s (%s matches)"))
+                 ;; The catalogue keeps two placeholders; the first is the
+                 ;; question and the second the count, in that order.
+                 (at (string-contains line "%s"))
+                 (heading
+                  (if at
+                    (string-append
+                     (substring line 0 at) prompt
+                     (string-replace-substring
+                      (substring line (+ at 2)) "%s" (number->string rows)))
+                    (format #f "~a (~a matches)" prompt rows))))
+            (let ((choice (installer-menu
+                           label heading
+                           (append (list (cons "search" "Narrow the list"))
+                                   (map (lambda (candidate)
+                                          (cons candidate candidate)) matches)))))
+              (if (string=? choice "search")
+                (loop (installer-input
+                       label
+                       "Type part of a name to narrow the list; an empty one keeps it whole."
+                       #:default filter))
+                choice)))]))))
 
 (define (installer-ask-mode)
   "Ask which firmware this machine booted from."
@@ -1686,20 +1705,25 @@ Size, bus, model, table and contents are what the machine reports about each dis
           [(< size 8)
            (installer-message
             "Where should it live?"
-            (format #f "~a is ~a GiB.
+            (installer-G-format
+             "$disk is ${size_gib:-0} GiB.
 
 The encrypted BTRFS layout needs at least 8 GiB before there is room for the
-system, so this disk cannot hold it.  Choose another one." disk size))
+system, so this disk cannot hold it.  Choose another one."
+             (list (cons "$disk" disk)
+                   (cons "${size_gib:-0}" (number->string size)))))
            (loop)]
           [else
             (when (< size 20)
               (installer-message
                "Where should it live?"
-               (format #f "~a is ~a GiB.
+               (installer-G-format
+                "$disk is ${size_gib} GiB.
 
 The system fits and little else will: the desktop's own packages are a few
 gigabytes.  The install is not stopped, it is just going to be a small machine."
-                       disk size)))
+                (list (cons "$disk" disk)
+                      (cons "${size_gib}" (number->string size))))))
             (state-set! 'disk disk)
             (installer-log-line (format #f "the target is ~a (~a GiB)" disk size))])))))
 
@@ -1710,14 +1734,18 @@ A wrong answer is asked again rather than taken as a refusal: a wizard that
 exits on a mistyped confirmation leaves the console to a shell prompt with
 nothing written and nothing said."
   (let* ((wanted (basename disk))
-         (details (installer-disk-details disk)))
+         (details (installer-disk-details disk))
+         (label (installer-G-format "Erase $wanted"
+                                    (list (cons "$wanted" wanted)))))
     (let loop ()
       (let ((answer (installer-input
-                     (format #f "Erase ~a" wanted)
-                     (format #f "~a
+                     label
+                     (installer-G-format
+                      "$details
 
-This ERASES ~a and everything on it: the partition table, every filesystem and the data in them.  Type ERASE to continue."
-                             details wanted))))
+This ERASES $wanted and everything on it: the partition table, every filesystem and the data in them.  Type ERASE to continue."
+                      (list (cons "$details" details)
+                            (cons "$wanted" wanted))))))
         (if (string=? answer "ERASE")
           #t
           (begin
@@ -1725,14 +1753,16 @@ This ERASES ~a and everything on it: the partition table, every filesystem and t
              (format #f "the confirmation was answered '~a': nothing is written, asking again"
                      answer))
             (installer-message
-             (format #f "Erase ~a" wanted)
-             (format #f "This screen needs ERASE, in capitals.  It was given:
+             label
+             (installer-G-format
+              "This screen needs ERASE, in capitals.  It was given:
 
-    '~a'
+    '$answer'
 
-Nothing has been written: ~a still holds everything it held.  Answer this
+Nothing has been written: $wanted still holds everything it held.  Answer this
 screen with the word, or leave it with Escape - leaving writes nothing."
-                     answer wanted))
+              (list (cons "$answer" answer)
+                    (cons "$wanted" wanted))))
             (loop)))))))
 
 (define (installer-online?)
@@ -1808,7 +1838,9 @@ machine that could have fetched them."
                 (list "nmcli" "device" "wifi" "connect" ssid "ifname" device)))
       #t
       (let ((password (installer-secret
-                       "Wireless" (format #f "Password for ~a." ssid))))
+                       "Wireless"
+                       (installer-G-format "Password for $ssid."
+                                           (list (cons "$ssid" ssid))))))
         ;; shortcut: nmcli takes the pre-shared key as an argument, so it is in
         ;; `ps' for the second the join takes.  This medium has one account, and
         ;; the profile NetworkManager writes is 0600 in both systems; a booted
@@ -1820,10 +1852,12 @@ machine that could have fetched them."
           (begin
             (installer-message
              "Wireless"
-             (format #f "Could not join ~a.
+             (installer-G-format
+              "Could not join $ssid.
 
 Check the password and that the network is in range: the wizard tries again when
-you pick a network." ssid))
+you pick a network."
+              (list (cons "$ssid" ssid))))
             #f))))))
 
 (define (installer-ask-network)
@@ -1898,11 +1932,13 @@ travels to the new system as well, so the machine is online when it boots.")
                     (begin
                       (installer-message
                        "The internet"
-                       (format #f "~a has no address yet.
+                       (installer-G-format
+                        "$choice has no address yet.
 
 Check the cable, or pick the interface again - a wireless network is asked for
 its name and its password.  Carrying on without a network is also an answer:
-everything except the desktop stores installs offline." choice))
+everything except the desktop stores installs offline."
+                        (list (cons "$choice" choice))))
                       (loop)))]))))))))
 
 (define (installer-ask-passphrase)
@@ -1947,9 +1983,11 @@ It is /swap on the root filesystem and it starts at boot from fstab.  It is not 
         (begin
           (installer-message
            "The swap file"
-           (format #f "'~a' is not a size.
+           (installer-G-format
+            "'$answer' is not a size.
 
-Whole gibibytes, as digits: 4 is four, 0 is no swap at all." answer))
+Whole gibibytes, as digits: 4 is four, 0 is no swap at all."
+            (list (cons "$answer" answer))))
           (loop))))))
 
 (define (installer-keymap-exists? name)
@@ -1970,8 +2008,7 @@ carries."
                  "The clock" "Which zone is this machine in?" ""
                  (installer-fact 'timezone) (installer-timezone-candidates))
                 (installer-input
-                 "The clock"
-                 "The timezone this machine is in, as the zone database names it: Europe/Amsterdam, America/Sao_Paulo, Asia/Tokyo.  UTC is a clock that never moves."
+                 "The clock" "Which zone is this machine in?"
                  #:default (installer-fact 'timezone)))))
     (if (and (string-match "^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$" answer)
           (file-exists? (format #f "~a/~a" (installer-zoneinfo-dir) answer)))
@@ -1981,13 +2018,14 @@ carries."
       (begin
         (installer-message
          "The clock"
-         (format #f "'~a' is not a timezone.
+         (installer-G-format
+          "'$answer' is not a timezone.
 
 The list is /usr/share/zoneinfo, and a name there is a continent and a city:
 Europe/Amsterdam, America/Sao_Paulo, Asia/Tokyo - or UTC for a clock that never
-moves." answer))
-        (loop (installer-input "The clock"
-                               "The timezone this machine is in, as the zone database names it."
+moves."
+          (list (cons "$answer" answer))))
+        (loop (installer-input "The clock" "Which zone is this machine in?"
                                #:default (installer-fact 'timezone)))))))
 
 (define (installer-ask-keymap)
@@ -2010,13 +2048,16 @@ moves." answer))
       (begin
         (installer-message
          "The keyboard"
-         (format #f "'~a' is not a keymap.
+         (installer-G-format
+          "'$answer' is not a keymap.
 
 The list is /usr/share/kbd/keymaps, and a name there is the layout's own:
-us, fr, de, es, pt-latin1." answer))
-        (loop (installer-input "The keyboard"
-                               "The layout of this keyboard, as kbd names it."
-                               #:default (installer-fact 'keymap)))))))
+us, fr, de, es, pt-latin1."
+          (list (cons "$answer" answer))))
+        (loop (installer-input
+               "The keyboard"
+               "The layout of this keyboard, as kbd names it: us, fr, de, es, pt-latin1."
+               #:default (installer-fact 'keymap)))))))
 
 (define (installer-ask-identity)
   "Ask for the machine's name, the account's name and its password."
@@ -2030,13 +2071,16 @@ us, fr, de, es, pt-latin1." answer))
       (begin
         (installer-message
          "Hostname"
-         (format #f "'~a' is not a hostname.
+         (installer-G-format
+          "'$answer' is not a hostname.
 
 Letters, digits, dots and dashes, starting with a letter or a digit:
-heks-linux, box, workstation.local." answer))
-        (loop (installer-input "Hostname"
-                               "The name this machine answers to."
-                               #:default (state-ref 'hostname))))))
+heks-linux, box, workstation.local."
+          (list (cons "$answer" answer))))
+        (loop (installer-input
+               "Hostname"
+               "The name this machine answers to: letters, digits, dots and dashes."
+               #:default (state-ref 'hostname))))))
   (let loop ((answer (installer-input
                       "User"
                       "The account the desktop was rendered for: lowercase letters, digits, underscore and dash."
@@ -2049,17 +2093,22 @@ heks-linux, box, workstation.local." answer))
       (begin
         (installer-message
          "User"
-         (format #f "'~a' is not a user name.
+         (installer-G-format
+          "'$answer' is not a user name.
 
 Lowercase letters, digits, underscore and dash, starting with a letter or an
-underscore, at most 32 characters: joe, joe_b, heks-1." answer))
-        (loop (installer-input "User"
-                               "The account the desktop was rendered for."
-                               #:default (installer-fact 'placeholder))))))
+underscore, at most 32 characters: joe, joe_b, heks-1."
+          (list (cons "$answer" answer))))
+        (loop (installer-input
+               "User"
+               "The account the desktop was rendered for: lowercase letters, digits, underscore and dash."
+               #:default (installer-fact 'placeholder))))))
   (let loop ()
     (let ((first (installer-secret
                   "User password"
-                  (format #f "Password for ~a." (state-ref 'user)))))
+                  (installer-G-format
+                   "Password for $user_name."
+                   (list (cons "$user_name" (state-ref 'user)))))))
       (if (string-null? first)
         (begin
           (installer-message "User password" "An empty password is not a password.")
@@ -2166,24 +2215,29 @@ account's password is asked again by sudo while they run."
         [(not packages)
          (installer-message
           "The virtual machine"
-          (format #f "This machine is a ~a guest, and this tree knows no package
+          (installer-G-format
+           "This machine is a $name guest, and this tree knows no package
 that makes it a better one.
 
 The guest tools for this hypervisor are the vendor's own archive rather than a
 package, so there is nothing here to install.  Everything else about the install
-is the same." name))
+is the same."
+           (list (cons "$name" name))))
          (state-set! 'guest #f)]
         [else
           (let ((choice (installer-menu
                          "The virtual machine"
-                         (format #f "This machine is a ~a guest.
+                         (installer-G-format
+                          "This machine is a $name guest.
 
 The guest tools are what makes a guest comfortable: the clipboard and the
 display size the host is told about, the clock kept in step with it, and a
-shutdown the host can ask for.  The packages are ~a, installed after the disk is
-written; without a network they are skipped, and:
+shutdown the host can ask for.  The packages are $packages, installed after the
+disk is written; without a network they are skipped, and:
     maak install-vm-guest
-installs them later." name (string-join packages " "))
+installs them later."
+                          (list (cons "$name" name)
+                                (cons "$packages" (string-join packages " "))))
                          (list (cons "yes" "Yes: install them")
                                (cons "no" "No: leave this machine bare"))
                          #:default "no")))
@@ -3342,9 +3396,10 @@ machine it was meant to be, so this install does not call itself finished."
    '("run" "dev" "sys" "proc"))
   (let ((text (string-append
                (installer-G-format
-                "Heks GNU/Linux is installed on $target_label.\n\n"
+                "Heks GNU/Linux is installed on $target_label."
                 (list (cons "$target_label"
                             (or (state-ref 'target-label) "the disk"))))
+               "\n\n"
                (installer-plan-block)
                (format #f "~a ~a\n\n" (installer-G_ "Also:")
                        (if (pair? (state-ref 'extras))
@@ -3358,8 +3413,9 @@ machine it was meant to be, so this install does not call itself finished."
                 (list (cons "$user_name" (state-ref 'user))))
                "\n"
                (installer-G-format
-                "The whole install is recorded in $LOG.\n\n"
+                "The whole install is recorded in $LOG."
                 (list (cons "$LOG" (installer-log))))
+               "\n\n"
                (installer-G_ "Power the machine off now?"))))
     (when (installer-yes? "Heks GNU/Linux" text)
       (installer-forgive (list "poweroff")))))

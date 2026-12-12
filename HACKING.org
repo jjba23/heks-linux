@@ -745,9 +745,11 @@ xgettext --language=Scheme --keyword=G_ --from-code=UTF-8 \
 
 The installer binds the medium's catalogue itself - @file{/usr/share/locale},
 because a medium has no home directory - and re-binds it after the language
-answer.  A prompt built from an answer is a ~format~ string and falls back to
-English until its own catalogue entry is written; the screens' sentences are
-msgids and are translated.
+answer.  A prompt built from an answer keeps the catalogue's sentence and the
+placeholders a translator keeps (~$disk~, ~$answer~, ~%s~): ~installer-G-format~
+translates it first and fills the values afterwards, so a language that moves a
+word still gets the answer in the right one.  A new prompt is a new msgid, and
+it belongs in ~po/heks-linux.pot~ like any other sentence.
 
 * Coding conventions
 

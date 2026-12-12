@@ -399,6 +399,9 @@ msgstr ""
 msgid "choice: "
 msgstr ""
 
+msgid "> "
+msgstr ""
+
 msgid "keep which? (tags separated by spaces, empty for the defaults) "
 msgstr ""
 
@@ -459,6 +462,9 @@ msgid "Plain text: one line per question, no boxes"
 msgstr ""
 
 msgid "High contrast: white ink on black"
+msgstr ""
+
+msgid "Welcome"
 msgstr ""
 
 msgid ""
@@ -655,6 +661,9 @@ msgid ""
 "Everything except the desktop stores installs without a network."
 msgstr ""
 
+msgid "Carry on without a network"
+msgstr ""
+
 msgid ""
 "Everything except the desktop stores installs without a network.  Bring one up first?\n"
 "\n"
@@ -817,6 +826,12 @@ msgid ""
 "device groups its hardware needs, and either way nothing here is passwordless."
 msgstr ""
 
+msgid "Yes: sudo, with the account password"
+msgstr ""
+
+msgid "No: only root changes the system"
+msgstr ""
+
 msgid "Root account"
 msgstr ""
 
@@ -883,6 +898,12 @@ msgid ""
 "installs them later."
 msgstr ""
 
+msgid "Yes: install them"
+msgstr ""
+
+msgid "No: leave this machine bare"
+msgstr ""
+
 msgid "Layout:"
 msgstr ""
 
@@ -927,6 +948,9 @@ msgid "Admin:"
 msgstr ""
 
 msgid "Also:"
+msgstr ""
+
+msgid "nothing else"
 msgstr ""
 
 msgid "Nothing is formatted and nothing is erased: the partitions are yours."

@@ -26,8 +26,9 @@ with `$disk` and `$target` in them.  It is `(heks-linux installer)` now, and
 - The screens are translated as the desktop's are: `installer-G_` binds the
   medium's catalogue itself (the module cannot carry this tree's libraries), and
   the language answer re-binds it, so every screen after it is drawn in that
-  language.  A prompt built from an answer falls back to English until its own
-  catalogue entry is written.
+  language.  A prompt built from an answer is the catalogue's sentence with the
+  placeholders a translator keeps, filled after the translation; the screens'
+  titles, rows and prompts are in the template, so a translator reaches them.
 - The thirteen phases are procedures, and the files the new system boots with -
   fstab, grub, dracut, hostname, locale, rc.conf and the sudoers drop-in - are
   written by Scheme.

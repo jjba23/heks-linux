@@ -940,6 +940,25 @@ set -uo pipefail
           #:got (installer-G_ "no catalogue has this message")
           #:name "A missing catalogue falls back to the English msgid")))
 
+    (test "An Answer Fills The Placeholders The Catalogue Keeps"
+      ;; A prompt built from an answer is the catalogue's sentence with the
+      ;; placeholders a translator keeps, filled after the translation.
+      (parameterize ((installer-locale-dir "/tmp/no-such-heks-locale"))
+        (installer-setup-i18n!)
+        (assert-equal #:expect "vda is 32 GiB."
+          #:got (installer-G-format "$disk is ${size_gib} GiB."
+                                    (list (cons "$disk" "vda")
+                                          (cons "${size_gib}" "32")))
+          #:name "The values fill the placeholders the sentence carries")))
+
+    (test "An Answer Is Quoted Inside The Sentence"
+      (parameterize ((installer-locale-dir "/tmp/no-such-heks-locale"))
+        (installer-setup-i18n!)
+        (assert-equal #:expect "'dave' is not a user name."
+          #:got (installer-G-format "'$answer' is not a user name."
+                                    (list (cons "$answer" "dave")))
+          #:name "The quotes are the catalogue's, the answer is the screen's")))
+
     (test "The Wizard's Sentences Are In The Template"
       ;; The screens pass English msgids to `installer-G_'; a sentence the
       ;; template does not name is a screen a translator cannot reach.
@@ -955,7 +974,33 @@ set -uo pipefail
            "This medium puts the desktop on a disk of your choosing"
            "A fully manual install."
            "Install with this plan?"
-           "Power the machine off now?"))))))
+           "Power the machine off now?"
+           ;; The titles and rows the screens gained, which a translator
+           ;; cannot reach until the template names them.
+           "msgid \"Welcome\""
+           "Yes: sudo, with the account password"
+           "No: only root changes the system"
+           "Yes: install them"
+           "No: leave this machine bare"
+           "Carry on without a network"
+           "nothing else"
+           ;; The prompts built from an answer: the catalogue carries the
+           ;; placeholders and the screen fills them.
+           "'$answer' is not a user name."
+           "'$answer' is not a hostname."
+           "'$answer' is not a keymap."
+           "'$answer' is not a timezone."
+           "'$answer' is not a size."
+           "'$answer' is not a locale."
+           "$disk is ${size_gib:-0} GiB."
+           "$disk is ${size_gib} GiB."
+           "This machine is a $name guest."
+           "Password for $user_name."
+           "Password for $ssid."
+           "Could not join $ssid."
+           "$choice has no address yet."
+           "Nothing here matches %s."
+           "%s (%s matches)"))))))
 
 (define (launcher-suite)
   (suite "heks-install is a launcher, and the facts are the build's"
