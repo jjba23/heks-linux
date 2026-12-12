@@ -12,9 +12,14 @@ copy of the geometry parsing, its own notification strings and its own idea of
 where files go, and the three drifted apart. One program, one place where a
 screenshot is saved, one place where a notification says a recording started.
 
-It is rendered by ~capture.scm~ into ~/.local/bin/heks-capture~ by
-~maak install-capture~, which ends by telling you which of the programs it
-drives are missing rather than by failing the first time a key is pressed.
+It is a program of this tree - ~(heks-linux capture)~ in ~capture.scm~ - and
+~maak install-capture~ writes the launcher for it to
+=~/.local/bin/heks-capture=, which ends by telling you which of the programs it
+drives are missing rather than by failing the first time a key is pressed. The
+verbs are procedures and the geometry, the recorder flags, the encoder presets and
+the "is this a recording or a header?" question are functions, which is what the
+suite asks directly; the generated-shell version of this program could only be
+asked a substring.
 
 ** The verbs
 
@@ -86,12 +91,23 @@ the gifs directory with a name that says what was done.
 
 ** Where the files go
 
-Screenshots, videos and GIFs have three directories, and the program is rendered
-with all three written into it rather than reading an environment variable at
-run time. ~capture-screenshots-dir~, ~capture-videos-dir~ and
+Screenshots, videos and GIFs have three directories, and they travel in the
+launcher the program is started from rather than being read from an environment
+variable at run time. ~capture-screenshots-dir~, ~capture-videos-dir~ and
 ~capture-gifs-dir~ are the names - change one in a profile or in your
 ~$XDG_CONFIG_HOME/heks-linux/~ override and re-render with
-~maak install-capture~, and the program is the new path.
+~maak install-capture~, and the program writes where you said. A directory
+written as =~/...= is expanded against the home of the account the program runs
+as, which is what a medium needs: the account does not exist when the medium is
+built.
+
+** Two flags that were once decoration
+
+~video --hevc~ encodes to HEVC, and ~capture-video-fps~ is the frame rate the
+recorder is told. Both were exported and read by nothing in the generated-shell
+version - the shell had a ~case~ that set a variable no command consumed - so a
+machine that asked for either got H.264 at the recorder's own default, with no
+error to say so.
 
 ** When a tool is missing
 

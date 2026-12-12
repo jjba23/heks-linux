@@ -190,23 +190,11 @@ Local overrides are read from
                         'gtk-settings)
   (install-config-file! #:name (gtk-dconf-script-filename)
                         #:dir (gtk-dconf-script-dir)
-                        #:contents (string-join (append `("#!/usr/bin/env bash"
-                                                          ""
-                                                          (unquote
-                                                            (string-append
-                                                             "# ====== HEKS-LINUX dconf "
-                                                             "GTK writer ======"))
-                                                          "#"
-                                                          "# auto-generated file, DO NOT EDIT!"
-                                                          "")
-                                                        (mk-nested-dconf-writer-commands
-                                                         (gtk-dconf-settings
-                                                          #:palette
-                                                          (heks-linux-palette)
-                                                          #:sans-font
-                                                          (heks-linux-sans-font)
-                                                          #:mono-font
-                                                          (heks-linux-mono-font))))
-                                                "\n")
+                        #:contents (dconf-writer-launcher
+                                    (gtk-dconf-script-filename)
+                                    (gtk-dconf-settings
+                                     #:palette (heks-linux-palette)
+                                     #:sans-font (heks-linux-sans-font)
+                                     #:mono-font (heks-linux-mono-font)))
                         #:perms 493)
   (log-success s "Installed GTK Dconf settings script"))

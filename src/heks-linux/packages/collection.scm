@@ -14,41 +14,37 @@
 ;; store to draw its bar is a desktop that stops when the store does, and a tool
 ;; that needs a store to format a file is the same promise with a different
 ;; failure.  Each one is therefore a package the machine's own manager installs -
-;; an xbps package on Void, a .deb on Debian, an .rpm on openSUSE - and this
-;; repository is where those packagings live, under `packaging/':
+;; an xbps package on Void, a .deb on Debian - and this repository is where those
+;; packagings live, under `packaging/':
 ;;
 ;; - `packaging/void/<name>/template' is the xbps-src recipe, copied from the
 ;;   program's own tree, which every one of them ships.  `maak xbps-build'
 ;;   builds them in a void-packages checkout;
 ;; - `packaging/debian/<name>/debian/' is the Debian packaging, in the same
 ;;   spirit.  `maak deb-build' fetches the release it names, drops this
-;;   directory into it and runs `dpkg-buildpackage';
-;; - `packaging/opensuse/<name>/<name>.spec' is the RPM spec, copied from the
-;;   program's own tree where it has one.  `maak rpm-build' fetches the same
-;;   release and runs `rpmbuild' on it.
+;;   directory into it and runs `dpkg-buildpackage'.
 ;;
 ;; The Guile libraries the tools need are packaged here too, because Void
-;; carries none of them and openSUSE carries only some: a tool whose runtime
-;; library is missing is a package that installs and then cannot start.
+;; carries none of them: a tool whose runtime library is missing is a package
+;; that installs and then cannot start.
 ;; `collection-library-managers' says which managers already have a library of
 ;; their own, so `install-collection' asks only the ones that do not - a second
 ;; copy of a library beside the distribution's is a file conflict, not a
 ;; dependency.
 ;;
 ;; The packagings must not disagree about which release a machine gets, and the
-;; way they are kept in step is that they are not three declarations: the Void
+;; way they are kept in step is that they are not two declarations: the Void
 ;; template is the source of truth - `version', `homepage', `distfiles' and
-;; `checksum' - and both `deb-build' and `rpm-build' read those same four fields
-;; to fetch the same archive and check its digest before they build anything.
-;; The Debian changelog and the spec's `Version:' name the version as well, and
-;; `collection-disagreements' is what tells you when they have drifted apart.
+;; `checksum' - and `deb-build' reads those same four fields to fetch the same
+;; archive and check its digest before it builds anything.  The Debian changelog
+;; names the version as well, and `collection-disagreements' is what tells you
+;; when the two have drifted apart.
 ;;
 ;; What is *not* here: the machines' own packages.  The session, the terminal,
 ;; the capture stack and the fonts come from the distribution's repositories -
-;; see `(heks-linux packages xbps)', `(heks-linux packages apt)' and
-;; `(heks-linux packages zypper)' - and the Nix list keeps the development
-;; tooling, which is what Nix is good at and what nothing on the desktop
-;; depends on.
+;; see `(heks-linux packages xbps)' and `(heks-linux packages apt)' - and the
+;; Nix list keeps the development tooling, which is what Nix is good at and what
+;; nothing on the desktop depends on.
 ;;
 ;;; Code:
 
@@ -68,7 +64,6 @@
   #:use-module (heks-linux validation)
   #:export (collection-void-directory
             collection-debian-directory
-            collection-opensuse-directory
             collection-package?
             collection-package-name
             collection-package-version
@@ -83,8 +78,6 @@
             collection-template-path
             collection-debian-path
             collection-debian-package?
-            collection-opensuse-path
-            collection-opensuse-package?
             debian-changelog-version
             debian-upstream-version
             debian-build-depends
@@ -92,14 +85,6 @@
             debian-build-argv
             check-debian-build-dependencies
             collection-debian-names
-            opensuse-spec-version
-            opensuse-build-requires
-            collection-opensuse-names
-            missing-build-requires
-            rpmbuild-argv
-            native-build?
-            machine-path
-            native-environment-argv
             collection-disagreements
             collection-manager
             collection-install-argv
@@ -114,8 +99,7 @@
             version-at-least?
             check-debian-library-floors
             build-each
-            build-debs
-            build-rpms))
+            build-debs))
 
 ;; ===========================================
 ;; Where the packagings live
@@ -126,9 +110,6 @@
 
 (define collection-debian-directory
   "packaging/debian")
-
-(define collection-opensuse-directory
-  "packaging/opensuse")
 
 ;; The programs a desktop needs, which is what `install-collection' installs.  It
 ;; is not every package this repository builds: Maak is the task runner, and a
@@ -155,13 +136,13 @@
 ;; that need it - read it as "this machine has no package for it", not as a
 ;; preference.
 (define collection-library-managers
-  '(("guile-config" xbps apt zypper)
+  '(("guile-config" xbps apt)
     ("guile-dbi" xbps apt)
     ("guile-fibers" xbps)
     ("guile-gcrypt" xbps)
-    ("guile-lib" xbps zypper)
-    ("kracht" xbps apt zypper)
-    ("scriba" xbps apt zypper)))
+    ("guile-lib" xbps)
+    ("kracht" xbps apt)
+    ("scriba" xbps apt)))
 
 ;; The libraries packaged here for a build rather than for a machine.  No program
 ;; in the collection reads them at run time, so `install-collection' does not
@@ -500,108 +481,23 @@ that puts the right library on the path rather than a version number alone."
 (define* (debian-build-dependencies #:key (builds (collection-debian-names)))
   "Return the build dependencies the batch cannot answer for.
 
-The same question the RPM batch asks, in Debian's spelling: a control file that
-names a package this batch builds cannot be satisfied before the batch has run,
-so those names are dropped and everything else is left to @command{dpkg} - a
-dependency this machine does not have is a build that stops before it starts."
+A control file that names a package this batch builds cannot be satisfied before
+the batch has run, so those names are dropped and everything else is left to
+@command{dpkg} - a dependency this machine does not have is a build that stops
+before it starts."
   (sort (delete-duplicates
          (remove (lambda (dependency) (member dependency builds))
                  (append-map debian-build-depends builds)))
         string<?))
 
-;; ===========================================
-;; Reading the openSUSE packaging
-;; ===========================================
-
-(define (collection-opensuse-path name)
-  "Return the path of @var{name}'s openSUSE packaging in this checkout."
-  (format #f "~a/~a" collection-opensuse-directory name))
-
-(define (collection-opensuse-spec-path name)
-  "Return the path of @var{name}'s RPM spec in this checkout."
-  (format #f "~a/~a.spec" (collection-opensuse-path name) name))
-
-(define (collection-opensuse-package? name)
-  "Return @code{#t} when @var{name} has an RPM spec here."
-  (file-exists? (collection-opensuse-spec-path name)))
-
-(define (opensuse-spec-version name)
-  "Return the version @var{name}'s RPM spec names, e.g. @code{0.53.1}, or @code{#f}.
-
-The spec's @code{Version:} field is the upstream release the package builds, so
-it is compared with the template's version as it stands: unlike the Debian
-changelog it carries no packaging revision."
-  (let* ((path (collection-opensuse-spec-path name))
-         (match (and (file-exists? path)
-                  (regexp-exec (make-regexp "^Version:[ \t]+([^ \t]+)"
-                                            regexp/newline)
-                               (slurp path)))))
-    (and match (match:substring match 1))))
-
-(define (opensuse-build-requires name)
-  "Return the build dependencies @var{name}'s spec names, one string each.
-
-These are the packages an RPM machine checks for before it starts, and the ones
-this batch has to answer for on the machine it runs on.  A field holds one
-dependency per line here.
-
-shortcut: a field with a version constraint (@code{guile >= 3.0}) is read as its
-first word, because no spec in this tree carries one; parse the comparison when
-one does."
-  (let ((path (collection-opensuse-spec-path name)))
-    (if (file-exists? path)
-      (append-map (lambda (line)
-                    (let ((match (regexp-exec
-                                  (make-regexp "^BuildRequires:[ \t]+(.*)$")
-                                  line)))
-                      (if match
-                        (delete "" (string-split (match:substring match 1)
-                                                 #\space))
-                        '())))
-                  (string-split (slurp path) #\newline))
-      '())))
-
-(define (collection-opensuse-names)
-  "Return the names of the packages an RPM batch builds."
-  (filter collection-opensuse-package? (collection-package-names)))
-
-(define (machine-provides? dependency)
-  "Return @code{#t} when installed @var{dependency} is a package this machine has.
-
-The question is asked of @command{rpm} rather than of a file, because a spec asks
-for a virtual name as often as a package name - @code{pkgconfig(gtk4)} is no
-package called that - and what provides it is the machine's own answer."
-  (and (program-on-path? "rpm")
-    (zero? (status:exit-val
-            (parameterize ((current-output-port (%make-void-port "w"))
-                           (current-error-port (%make-void-port "w")))
-              (system* "rpm" "-q" "--whatprovides" dependency))))))
-
-(define* (missing-build-requires
-          #:key (builds (collection-opensuse-names))
-          (installed? machine-provides?))
-  "Return the build dependencies this batch cannot answer for.
-
-A spec's @code{BuildRequires} names two kinds of package: the machine's own, which
-have to be installed before `rpmbuild' starts, and the collection's, which this
-batch builds in the same run and therefore cannot ask for - the package does not
-exist until the batch makes it.  A dependency that is neither is named here, in
-one sentence, before an archive is fetched instead of an hour into a build."
-  (sort (delete-duplicates
-         (filter (lambda (dependency)
-                   (and (not (member dependency builds))
-                     (not (installed? dependency))))
-                 (append-map opensuse-build-requires builds)))
-        string<?))
-
 (define (collection-disagreements)
   "Return every way the packagings disagree about a package.
 
-A disagreement is a package this tree builds that Debian or openSUSE has no
-packaging for, a Debian changelog with no version, a spec with no version, or a
-version whose upstream half is not the template's.  Each one is a machine that
-would get two different releases depending on which distribution installed it,
-which is the one thing several packagings of one program must not do."
+A disagreement is a package this tree builds that Debian has no packaging for, a
+Debian changelog with no version, or a version whose upstream half is not the
+template's.  Each one is a machine that would get two different releases
+depending on which distribution installed it, which is the one thing several
+packagings of one program must not do."
   (append-map (lambda (package)
                 (let ((name (collection-package-name package))
                       (version (collection-package-version package)))
@@ -617,15 +513,6 @@ which is the one thing several packagings of one program must not do."
                                    name
                                    version
                                    (debian-changelog-version name)))]
-                    [(not (collection-opensuse-package? name))
-                     (list (format #f "~a: no openSUSE packaging" name))]
-                    [(not (opensuse-spec-version name))
-                     (list (format #f "~a: a spec with no version" name))]
-                    [(not (string=? version (opensuse-spec-version name)))
-                     (list (format #f "~a: template says ~a, spec says ~a"
-                                   name
-                                   version
-                                   (opensuse-spec-version name)))]
                     [else '()])))
               (collection-packages)))
 
@@ -637,34 +524,29 @@ which is the one thing several packagings of one program must not do."
   "Return the package manager this machine installs local packages with.
 
 @code{'apt} when @command{apt-get} is on @env{PATH}, @code{'xbps} when
-@command{xbps-install} is, @code{'zypper} when @command{zypper} is, and
-@code{#f} when none of them is: a machine with none is not one of the
-distributions this tree packages for."
+@command{xbps-install} is, and @code{#f} when neither is: a machine with neither
+is not one of the distributions this tree packages for."
   (cond
     [(program-on-path? "apt-get") 'apt]
     [(program-on-path? "xbps-install") 'xbps]
-    [(program-on-path? "zypper") 'zypper]
     [else #f]))
 
 (define* (collection-built-files manager #:key directory)
   "Return the built package files of this checkout, for @var{manager}, sorted.
 
-@code{dist/deb/*.deb} is what `maak deb-build' leaves,
-@code{dist/xbps/*.xbps} is what `maak xbps-build' leaves and
-@code{dist/rpm/*.rpm} is what `maak rpm-build' leaves; the caller asks for the
-one its machine installs, and @var{directory} is read only in a test.  An absent
+@code{dist/deb/*.deb} is what `maak deb-build' leaves and `dist/xbps/*.xbps' is
+what `maak xbps-build' leaves; the caller asks for the one its machine installs,
+and @var{directory} is read only in a test.  An absent
 directory is no files rather than an error, so the task that needs them is the
 one that says how to make them."
   (let* ((directory (or directory
                       (case manager
                         [(apt) "dist/deb"]
                         [(xbps) "dist/xbps"]
-                        [(zypper) "dist/rpm"]
                         [else #f])))
          (suffix (case manager
                    [(apt) ".deb"]
                    [(xbps) ".xbps"]
-                   [(zypper) ".rpm"]
                    [else #f])))
     (if (and directory suffix (file-exists? directory))
       (sort (filter-map (lambda (name)
@@ -744,18 +626,10 @@ not that something is missing but what to run about it."
 file is one argument, the way every installer in this tree is handed a vector.
 @command{xbps-install} needs no sync for a file it is given, and
 @command{apt-get} is told not to reach for the network by naming the files
-themselves rather than package names: a path is what it installs.
-
-@command{zypper} gets @code{--no-gpg-checks} because the packages were built
-here, from archives this tree checked against the digest its template pins, and
-a locally built package carries no signature for zypper to check - it answers an
-unsigned file with an error rather than an install.  The option is this
-invocation's, not the machine's: what the repositories serve is still checked."
+themselves rather than package names: a path is what it installs."
   (case manager
     [(apt) (append (list "sudo" "apt-get" "install" "--yes") files)]
     [(xbps) (append (list "sudo" "xbps-install" "--yes") files)]
-    [(zypper) (append (list "sudo" "zypper" "--no-gpg-checks" "install" "-y")
-                      files)]
     [else (error "collection-install-argv: unknown manager:" manager)]))
 
 (define (install-collection)
@@ -763,12 +637,12 @@ invocation's, not the machine's: what the repositories serve is still checked."
 
 It refuses when nothing has been built, and names the task that builds it: the
 packages are this repository's, not the distribution's, and a machine that has
-not run `maak xbps-build', `maak deb-build' or `maak rpm-build' has nothing to
-install.  What it installs is every program in @code{collection-desktop-names} -
-the bar, the cards, the notification daemon, the launcher, the night light, the
-lock screen, the wallpaper engine, Lambdock and the command line tools - plus the
-libraries the machine has no package of its own for, from whichever of the three
-managers this machine has.
+not run `maak xbps-build' or `maak deb-build' has nothing to install.  What it
+installs is every program in @code{collection-desktop-names} - the bar, the
+cards, the notification daemon, the launcher, the night light, the lock screen,
+the wallpaper engine, Lambdock and the command line tools - plus the libraries
+the machine has no package of its own for, from whichever of the two managers
+this machine has.
 
 A program that was never built is named before the install and is an error after
 it, while everything that was built is installed: a build that stopped on one
@@ -778,12 +652,10 @@ desktop missing its bar is the failure this task exists to report."
          (directory (case manager
                       [(apt) "dist/deb"]
                       [(xbps) "dist/xbps"]
-                      [(zypper) "dist/rpm"]
                       [else #f]))
          (task (case manager
                  [(apt) "maak deb-build"]
                  [(xbps) "maak xbps-build"]
-                 [(zypper) "maak rpm-build"]
                  [else #f]))
          (files (and manager
                   (collection-files-for-desktop
@@ -792,8 +664,7 @@ desktop missing its bar is the failure this task exists to report."
     (cond
       [(not manager)
        (error (string-append "no package manager this tree packages for:"
-                             " install xbps on Void, apt on Debian, or"
-                             " zypper on openSUSE"))]
+                             " install xbps on Void, or apt on Debian"))]
       [(null? files)
        (error (format #f "nothing built in ~a: run ~a first" directory task))]
       [else
@@ -988,178 +859,3 @@ medium.  A package that fails is one package's failure, not the batch's: see
                                 (cons name (lambda () (build-deb package))))))
                           (collection-packages)))
   (format #t "\nthe packages are in ~a\n" debian-build-directory))
-
-;; ===========================================
-;; Building the RPM packages
-;; ===========================================
-
-(define rpm-build-directory
-  "dist/rpm")
-
-(define (rpm-files-in root)
-  "Return every .rpm in @var{root}'s RPM directory, one per architecture."
-  (let ((rpms (format #f "~a/RPMS" root)))
-    (if (file-exists? rpms)
-      (append-map (lambda (arch)
-                    (let ((directory (format #f "~a/~a" rpms arch)))
-                      (if (file-exists? directory)
-                        (map (lambda (name) (format #f "~a/~a" directory name))
-                             (scandir directory
-                                      (lambda (name)
-                                        (string-suffix? ".rpm" name))))
-                        '())))
-                  (scandir rpms (lambda (name)
-                                  (not (member name '("." ".."))))))
-      '())))
-
-(define (rpmbuild-argv name topdir)
-  "Return the argument vector that builds @var{name}'s spec in @var{topdir}.
-
-@code{--nodeps} is the flag the local batch needs and an OBS build does not: the
-specs' @code{BuildRequires} name the collection's own libraries, which this batch
-builds in the same run, so at the moment a spec is built the package it asks for
-is a file the batch has not produced yet - and the Guile modules those libraries
-provide are on the load path of the pinned shell the task runs in, which is what
-actually compiles them.  What the machine's own dependencies are is
-@code{missing-build-requires}' question, asked once before the batch starts.
-
-@code{debug_package} is empty because these are Scheme sources and a launcher
-rather than something a debugger is pointed at."
-  (list "-bb"
-        "--nodeps"
-        "--define"
-        (format #f "_topdir ~a" topdir)
-        "--define"
-        "debug_package %{nil}"
-        (format #f "SPECS/~a.spec" name)))
-
-;; The packages whose build has to run the machine's own Guile instead of the
-;; pinned shell's.
-;;
-;; The shell is what byte-compiles a Scheme package against the collection's
-;; libraries, and for those it is exactly right.  Two kinds of package are not:
-;;
-;; - one whose configure *loads a library through the interpreter* - guile-gcrypt
-;;   asks whether the machine's libgcrypt can be loaded, and the shell's Guile is
-;;   a Guix build whose C library searches the store, so the answer is "no" for a
-;;   library the machine has installed;
-;; - one that installs where Guile says - guile-lib asks for the interpreter's
-;;   site directory, and the shell's pkg-config answers with a path in the store,
-;;   which is not a directory a package on the machine can own.
-;;
-;; A package added here is built with the shell taken back out of the environment.
-(define collection-native-build-names
-  '("guile-gcrypt" "guile-lib"))
-
-(define (native-build? name)
-  "Return @code{#t} when @var{name} is built with the machine's own tools."
-  (if (member name collection-native-build-names) #t #f))
-
-;; The variables `guix shell' sets that point a compiler at the profile.  A build
-;; that has to use the machine's Guile must not see any of them.
-(define collection-shell-variables
-  '("GUILE_LOAD_PATH" "GUILE_LOAD_COMPILED_PATH" "GUILE_EXTENSIONS_PATH"
-    "PKG_CONFIG_PATH" "CPATH" "C_INCLUDE_PATH" "CPLUS_INCLUDE_PATH"
-    "LIBRARY_PATH" "ACLOCAL_PATH" "CMAKE_PREFIX_PATH"))
-
-;; The directories a distribution puts its programs in, in the order a login shell
-;; reads them.  They come before the pinned shell's when a package is built with
-;; the machine's own tools.
-(define machine-bin-directories
-  '("/usr/local/bin" "/usr/bin" "/bin" "/usr/local/sbin" "/usr/sbin" "/sbin"))
-
-(define* (machine-path #:key (path (getenv "PATH")))
-  "Return @var{path} with the machine's own directories in front.
-
-The task runs under `guix shell', which puts the profile's @file{bin} - a symlink
-into the store - ahead of the machine's, so the interpreter @command{pkg-config}
-and `configure' find on @env{PATH} is the shell's.  Moving the machine's
-directories in front is what a build that has to use the machine asks for; the
-rest of the path follows, because a person's own tools are still theirs."
-  (string-join (delete-duplicates
-                (append machine-bin-directories
-                        (string-split (or path "") #\:)))
-               ":"))
-
-(define (native-environment-argv)
-  "Return the @command{env} arguments that undo the pinned shell's environment."
-  (append (append-map (lambda (variable) (list "-u" variable))
-                      collection-shell-variables)
-          (list (format #f "PATH=~a" (machine-path)))))
-
-(define* (build-rpm package #:key (directory rpm-build-directory))
-  "Fetch, verify and build @var{package} into @var{directory}.
-
-The archive is the one the package's Void template names - rpmbuild wants it in
-@file{SOURCES/} under the name the spec's @code{Source0} gives it - and it is
-checked against that template's own checksum before anything is unpacked: one
-pin, three packagings.  The spec from @file{packaging/opensuse/} is dropped into
-the same top directory, and @command{rpmbuild} builds the binary package, which
-is what a machine installs.
-
-The spec's own @code{%check} still runs, because that is the package's gate."
-  (let* ((name (collection-package-name package))
-         (version (collection-package-version package))
-         (work (format #f "~a/build/~a-~a" directory name version))
-         (sources (format #f "~a/SOURCES" work))
-         (archive (format #f "~a/~a-~a.tar.gz" sources name version)))
-    (run-step "rm" (list "-rf" work))
-    (run-step "mkdir" (list "-p" sources (format #f "~a/SPECS" work)))
-    (run-step "curl" (list "-fsSL" "-o" archive
-                           (collection-package-archive package)))
-    (write-text! (format #f "~a/archive.sha256" sources)
-                 (format #f "~a  ~a\n"
-                         (collection-package-checksum package)
-                         (basename-of archive)))
-    (in-directory sources
-                  (lambda ()
-                    (run-step "sha256sum" (list "-c" "archive.sha256"))))
-    (run-step "cp" (list (collection-opensuse-spec-path name)
-                         (format #f "~a/SPECS" work)))
-    ;; `--define' names the tree with an absolute path: rpmbuild resolves it
-    ;; before the spec's own `cd' moves anywhere, and a relative one would point
-    ;; inside the directory it came from.
-    (let ((topdir (canonicalize-path work)))
-      (in-directory work
-                    (lambda ()
-                      (if (native-build? name)
-                        (run-step "env"
-                                  (append (native-environment-argv)
-                                          (cons "rpmbuild"
-                                                (rpmbuild-argv name topdir))))
-                        (run-step "rpmbuild" (rpmbuild-argv name topdir))))))
-    (for-each (lambda (file)
-                (run-step "cp" (list "-a" file directory)))
-              (rpm-files-in work))
-    (format #t "~a ~a is built\n" name version)))
-
-(define (build-rpms)
-  "Build every package in `packaging/opensuse' into `dist/rpm'.
-
-It needs an RPM machine - @command{rpmbuild}, the toolchain and the machine's own
-build dependencies, which `maak install-zypper' carries on openSUSE - and a
-reachable crates.io for the Rust programs, which an OBS build vendors and this one
-fetches.  The collection's own libraries are not a dependency to install: this
-task builds them from the same batch, and the Guile modules they provide are on
-the pinned shell's load path.  The result is one .rpm per package, which
-`maak install-collection' installs."
-  (unless (program-on-path? "rpmbuild")
-    (error (string-append "rpmbuild is not on PATH: this task builds RPM"
-                          " packages, so it runs where rpm does")))
-  (let ((disagreements (collection-disagreements)))
-    (unless (null? disagreements)
-      (error "the packagings disagree:" (string-join disagreements "; "))))
-  (let ((missing (missing-build-requires)))
-    (unless (null? missing)
-      (error (string-append "this machine is missing the build dependencies: "
-                            (string-join missing " ")
-                            "; install them with zypper - the desktop's own"
-                            " tools are in `maak install-zypper', and the"
-                            " collection's libraries are built by this task"))))
-  (run-step "mkdir" (list "-p" rpm-build-directory))
-  (build-each (filter-map (lambda (package)
-                            (let ((name (collection-package-name package)))
-                              (and (collection-opensuse-package? name)
-                                (cons name (lambda () (build-rpm package))))))
-                          (collection-packages)))
-  (format #t "\nthe packages are in ~a\n" rpm-build-directory))

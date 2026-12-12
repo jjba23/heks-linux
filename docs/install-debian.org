@@ -58,7 +58,8 @@ Three layers, and a first install is easiest when they are kept apart:
 
 | *Layer*                      | *What it is*                                                   | *Installed by* |
 |------------------------------+----------------------------------------------------------------+----------------|
-| Debian's own packages        | the session, the login prompt, the toolchain, the fonts Debian carries | ~apt~, through ~maak install-apt~ |
+| Debian's own packages        | the session, the login prompt, the virtual machines, the toolchain, the fonts Debian carries | ~apt~, through ~maak install-apt~ |
+| The virtual machines         | ~qemu-system-x86~, ~qemu-utils~, ~libvirt-daemon-system~, ~libvirt-clients~, ~virt-manager~, ~virt-viewer~, ~dnsmasq-base~, ~ovmf~ and ~swtpm~, with ~libvirtd~ enabled at boot; the administrator manages guests without a password, through the rule in ~polkit.scm~ | ~apt~, through ~maak install-apt~ |
 | This repository's packages   | Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, vindauga, Lambdock and maak, with the command line tools and the Guile libraries they need - built here, from =packaging/debian/~ | ~apt~, through ~maak deb-build~ and ~maak install-collection~ |
 | The pieces Debian does not package | Niri, its Xwayland satellite, the editor, two of the desktop's faces | built from source, steps 8 to 10 and 12 |
 | The pinned Guile environment | ~guile-scriba~, ~guile-json~, ~guile-gcrypt~ and ~maak~ at the versions this tree is tested against | Guix, once, for the reasons below |
@@ -238,6 +239,31 @@ that a first boot of the medium runs by itself.
 Two things the list names and Debian 13 has no package for, which are steps 8 and
 10: Niri and the editor.
 
+** The virtual machines, and the guests' own tools
+
+A machine installed from this page is a KVM host: `maak install-apt` names the
+monitor, the daemon, the window onto it, the firmware and the default network's
+DHCP, and the medium enables `libvirtd` at boot.  A machine that installed those
+packages by hand enables it in one command:
+
+#+begin_src shell
+sudo systemctl enable --now libvirtd
+#+end_src
+
+An account reaches the system daemon through libvirt's socket, which belongs to
+the =libvirt= group libvirt's own package creates - Debian's installer made your
+account, so it is the one thing this page has to ask for:
+
+#+begin_src shell
+sudo usermod -aG libvirt "$USER"     # then log out and back in
+#+end_src
+
+The rule in =polkit.scm= is the second half: libvirt asks polkit before it lets a
+client through, and the administrator's group is answered the same way it is for
+powering the machine off - so no password is asked on the way in.  ~virt-manager~
+then opens, connects, and creates its default NAT network on first use; a guest
+that must be reachable from the network is a bridged libvirt network of your own.
+
 * 7. The collection's programs
 
 Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, vindauga, Lambdock and Maak are packages this
@@ -302,7 +328,8 @@ opened when they are asked for, so nothing starts them at login and nothing keep
 them running.  The session asks the @env{PATH} for each of the others and starts
 what it finds, which is what makes one list right on this distribution and on
 Void - and a machine here that has no hittir opens Rofi instead, and one with no
-loka locks with swaylock.
+loka locks with swaylock: =heks-power lock= asks for loka first and falls back
+to the lock screen the distribution carries.
 
 ** Configuring one of them
 

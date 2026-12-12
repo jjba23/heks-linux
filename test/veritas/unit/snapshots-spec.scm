@@ -28,6 +28,8 @@
 
 (define-module (veritas unit snapshots-spec)
   #:use-module (veritas veritas)
+  #:use-module (veritas support)
+  #:use-module (heks-linux snapshot)
   #:use-module (heks-linux snapshots)
   #:use-module (heks-linux services)
   #:use-module (ice-9 format)
@@ -129,6 +131,31 @@ fi
 exit 0
 ")
 
+(define (snapshot-driver machine)
+  "Return a program that runs the snapshot program on @var{machine}.
+
+It is what the launcher renders, without the search for a tree or for an
+interpreter: the suite runs inside the pinned manifest shell, where @command{guile}
+is on the @env{PATH} already.  Two things are bound here and nowhere else - the
+subvolume is this case's own directory instead of @file{/.snapshots}, and the
+program is told it is root.  A suite that needed both to test the one command that
+can lose a home is a suite nobody runs.
+  "
+  (let* ((expression
+          (string-append
+           "(use-modules (heks-linux snapshot)) "
+           "(parameterize ((snapshot-running-as-root? #t)) "
+           "((@ (heks-linux snapshot) snapshot-main) (command-line) "
+           (format #f "#:dir ~s #:keep ~a))"
+                   (machine-path machine 'snapshots)
+                   (snapshot-keep))))
+         (path (format #f "~a/heks-snapshot" (machine-path machine 'root))))
+    (write-executable path
+                      (format #f "exec guile --no-auto-compile -L ~a -c ~s \"$@\""
+                              (source-tree "heks-linux/snapshot")
+                              expression))
+    path))
+
 (define (make-machine)
   "Return a machine to take snapshots on, as an alist of the paths a case wants."
   (set! machine-counter (+ machine-counter 1))
@@ -144,24 +171,21 @@ exit 0
     (make-directory (format #f "~a/@" top))
     (write-executable (format #f "~a/btrfs" bin) (btrfs-fake))
     (write-executable (format #f "~a/mountpoint" bin) (mountpoint-fake))
-    (write-executable (format #f "~a/id" bin) (fake-command "id" "echo root"))
     (write-executable (format #f "~a/findmnt" bin) (findmnt-fake))
     ;; A clock that does not move: the snapshot names carry the time, so a case
     ;; that asserts on a whole command line needs one it can write down.
     (write-executable (format #f "~a/date" bin)
                       (fake-command "date" "echo 2026-01-02T030405"))
-    ;; The program is rendered the way the machine gets it, with the snapshots
-    ;; subvolume in a directory of this case's own: a case that wrote into
-    ;; /.snapshots would need root and would leave something behind.
-    (let ((script (format #f "~a/heks-snapshot" root)))
-      (parameterize ((snapshot-dir snapshots))
-        (write-executable script (snapshot-script)))
-      (list (cons 'root root)
-            (cons 'bin bin)
-            (cons 'snapshots snapshots)
-            (cons 'top top)
-            (cons 'log (format #f "~a/commands.log" root))
-            (cons 'script script)))))
+    (let ((machine (list (cons 'root root)
+                         (cons 'bin bin)
+                         (cons 'snapshots snapshots)
+                         (cons 'top top)
+                         (cons 'log (format #f "~a/commands.log" root)))))
+      ;; The program is run the way a machine runs it, with the snapshots
+      ;; subvolume in a directory of this case's own: a case that wrote into
+      ;; /.snapshots would need root and would leave something behind.
+      (append machine
+              (list (cons 'script (snapshot-driver machine)))))))
 
 (define (machine-path machine key)
   "Return the path @var{key} names on @var{machine}."
@@ -218,6 +242,31 @@ says is not one."
                     #:top-device top-device
                     #:not-a-mount not-a-mount)))
 
+(define* (run-output machine arguments
+                     #:key (fsroot "/") (top-device #f) (not-a-mount #f))
+  "Return what the program prints for @var{arguments} on @var{machine}.
+
+The read end of a pipe is what a program's output arrives on: a port a case
+invented would not be one the child process inherits, so @code{open-pipe*} hands
+it an argument vector instead of a shell line."
+  (let* ((log (machine-path machine 'log))
+         (port (begin
+                 (when (file-exists? log)
+                   (delete-file log))
+                 (apply open-pipe*
+                        (append (list OPEN_READ "env")
+                                (machine-environment machine log
+                                                     #:fsroot fsroot
+                                                     #:top-device top-device
+                                                     #:not-a-mount not-a-mount)
+                                (list "bash" "-c" "exec \"$@\" 2>&1" "sh"
+                                      "bash"
+                                      (machine-path machine 'script))
+                                arguments))))
+         (output (get-string-all port)))
+    (close-pipe port)
+    output))
+
 (define (make-snapshot machine name)
   "Create a snapshot called @var{name} on @var{machine}, as a day's run would."
   (make-directory (format #f "~a/~a" (machine-path machine 'snapshots) name)))
@@ -262,22 +311,83 @@ written for."
   (and (string-contains haystack needle) #t))
 
 (define (listed machine)
-  "Return what the program's @command{list} prints on @var{machine}, as lines.
+  "Return what the program's @command{list} prints on @var{machine}, as lines."
+  (sort (remove string-null?
+                (string-split (run-output machine '("list")) #\newline))
+        string<?))
 
-The read end of a pipe is what a program's output arrives on: a port a case
-invented would not be one the child process inherits, so @code{open-pipe*} hands
-it an argument vector instead of a shell line."
-  (let* ((log (machine-path machine 'log))
-         (port (begin
-                 (when (file-exists? log)
-                   (delete-file log))
-                 (apply open-pipe*
-                        (append (list OPEN_READ "env")
-                                (machine-environment machine log)
-                                (list "bash" (machine-path machine 'script) "list")))))
-         (output (get-string-all port)))
-    (close-pipe port)
-    (sort (remove string-null? (string-split output #\newline)) string<?)))
+;; -------------------------------------------
+;; The policy, before a machine is asked
+;; -------------------------------------------
+
+(define (policy-cases)
+  (suite "The Policy, As Functions"
+    (test "A Snapshot Is Named By The Time And One Word For The Description"
+      ;; The break: a description with a space, a slash or a quote in it used to
+      ;; be one name by way of `tr' and `sed', and that pipeline was where a name
+      ;; that sorts and deletes correctly came from.
+      (assert-equal #:expect "2026-01-02T030405-daily"
+        #:got (snapshot-name "daily" "2026-01-02T030405")
+        #:name "The time comes first, so the oldest sort first")
+      (assert-equal #:expect "2026-01-02T030405-before-update"
+        #:got (snapshot-name "before update" "2026-01-02T030405")
+        #:name "A space becomes a dash")
+      (assert-equal #:expect "2026-01-02T030405-a-b"
+        #:got (snapshot-name "  a -  b! " "2026-01-02T030405")
+        #:name "Runs of what is not a word become one dash, and the ends go")
+      (assert-equal #:expect "2026-01-02T030405"
+        #:got (snapshot-name "" "2026-01-02T030405")
+        #:name "No description is no trailing dash")
+      (assert-equal #:expect "before-update"
+        #:got (snapshot-slug "before/update")
+        #:name "A slash is not a path inside a name"))
+
+    (test "A Name That Is A Path Or An Option Is Not A Snapshot"
+      (assert-equal #:expect '(#t #f #f #f #f #f)
+        #:got (map snapshot-name? '("2026-01-02T030405-daily" ".." "." "-rf"
+                                    "/etc/shadow" ""))
+        #:name "Only one path component, and not one that reads as a flag"))
+
+    (test "A Cleanup Keeps The Newest And Deletes The Rest"
+      (assert-equal #:expect '(("a" "b") "c" "d")
+        #:got (snapshot-cleanup-plan '("c" "a" "b" "d") 2)
+        #:name "The answer is what goes and what stays, oldest first")
+      (assert-equal #:expect '(() "a" "b")
+        #:got (snapshot-cleanup-plan '("b" "a") 2)
+        #:name "A machine with no more than the count deletes nothing")
+      (assert-equal #:expect '(("a" "b") "c")
+        #:got (snapshot-cleanup-plan '("a" "c" "b") 1)
+        #:name "One is the newest and nothing else")
+      (assert-equal #:expect '(("a" "b"))
+        #:got (snapshot-cleanup-plan '("a" "b") 0)
+        #:name "A count of none deletes everything - which is why the program refuses one")
+      (assert-equal #:expect '(() "a" "b" "c" "d")
+        #:got (snapshot-cleanup-plan '("a" "b" "c" "d") 14)
+        #:name "A young machine's cleanup is a no-op"))
+
+    (test "A Cleanup Count Is A Number Or It Is Refused"
+      (assert-equal #:expect 3
+        #:got (snapshot-keep-number "3")
+        #:name "Digits are a count")
+      (assert-equal #:expect '(#f #f #f #f)
+        #:got (map snapshot-keep-number '("nought" "" "-1" "2.5"))
+        #:name "A word, an empty answer, a sign and a fraction are not"))
+
+    (test "The Machine A Restore Would Replace Refuses First"
+      ;; The kernel will not rename a subvolume in use, so the question is asked
+      ;; as a function before any command runs - which is the case a machine
+      ;; cannot provide without breaking itself.
+      (assert-true (not (eq? #f (snapshot-restore-refusal "/mnt/@" "/@" "0:43" "0:43")))
+        #:name "The root of this filesystem, on this disk, is the machine itself")
+      (assert-equal #:expect #f
+        #:got (snapshot-restore-refusal "/mnt/@" "/" "0:43" "0:43")
+        #:name "A live medium runs from /, which is not the subvolume")
+      (assert-equal #:expect #f
+        #:got (snapshot-restore-refusal "/mnt/@" "/@" "0:43" "0:44")
+        #:name "Another disk is another machine, and that is what a medium is")
+      (assert-equal #:expect #f
+        #:got (snapshot-restore-refusal "/mnt/@" "/@home" "0:43" "0:43")
+        #:name "A machine running from another subvolume is not running from this one"))))
 
 ;; -------------------------------------------
 ;; The program
@@ -285,24 +395,23 @@ it an argument vector instead of a shell line."
 
 (define (script-cases)
   (suite "The Snapshot Program"
-    (test "The Program Is A Script Bash Reads"
-      (let ((path (format #f "/tmp/heks-snapshots-spec-parse-~a.sh" (getpid))))
-        (call-with-output-file path
-                               (lambda (port) (display (snapshot-script) port)))
-        (let ((status (status:exit-val (system* "bash" "-n" path))))
-          (delete-file path)
-          (assert-equal #:expect 0
-            #:got status
-            #:name "A quoting mistake in the template is a machine whose snapshots stop"))))
-    (test "Every Verb Is Named In Its Usage"
-      (assert-equal #:expect '()
-        #:got (remove (lambda (verb) (string-contains (snapshot-script) verb))
-                      '("create [DESCRIPTION]"
-                        "list"
-                        "delete NAME"
-                        "cleanup [KEEP]"
-                        "restore NAME --top=MOUNT"))
-        #:name "What a person types is on the line that answers a wrong one"))
+    (test "Every Verb Is Named In The Usage"
+      ;; The break: a verb added to the dispatch and left out of the usage, which
+      ;; is the only answer a person gets for typing one the program does not know.
+      (let* ((machine (make-machine))
+             (usage (run-output machine '())))
+        (assert-equal #:expect '()
+          #:got (remove (lambda (verb) (string-contains usage verb))
+                        '("create [DESCRIPTION]"
+                          "list"
+                          "delete NAME"
+                          "cleanup [KEEP]"
+                          "restore NAME --top=MOUNT"))
+          #:name "What a person types is on the line that answers a wrong one")
+        (assert-true (not (eq? #f (string-contains
+                                   usage
+                                   (machine-path machine 'snapshots))))
+          #:name "And it names the subvolume the snapshots are in")))
     (test "A Snapshot Is Read-Only And Named By When It Was Taken"
       (let* ((machine (make-machine))
              (taken (run-command machine '("create" "daily"))))
@@ -570,7 +679,8 @@ it an argument vector instead of a shell line."
   ;; The daily schedule is a fact about a machine, and this suite describes both
   ;; of them: the init system is bound per case rather than inherited from the
   ;; host the suite runs on.
-  (veritas-run (script-cases)
+  (veritas-run (policy-cases)
+    (script-cases)
     (restore-refusals)
     (restore-work)
     (schedule-cases)

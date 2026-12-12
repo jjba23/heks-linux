@@ -17,8 +17,8 @@ msgstr ""
 msgid "Capture failed"
 msgstr "La capture a échoué"
 
-msgid "missing: %s"
-msgstr "manquant : %s"
+msgid "missing: ~a"
+msgstr "manquant : ~a"
 
 msgid "missing: a recorder (wl-screenrec or wf-recorder)"
 msgstr "manquant : un enregistreur (wl-screenrec ou wf-recorder)"
@@ -32,8 +32,8 @@ msgstr "facultatif : gifski (ffmpeg encode le GIF sans lui)"
 msgid "every capture tool is installed"
 msgstr "tous les outils de capture sont installés"
 
-msgid "install with: maak install-zypper and maak install-nix-packages"
-msgstr "installez avec : maak install-zypper et maak install-nix-packages"
+msgid "install with: maak install-xbps or maak install-apt, and maak install-nix-packages"
+msgstr "installez avec : maak install-xbps ou maak install-apt et maak install-nix-packages"
 
 msgid "Welcome to the Heks-Linux power user session"
 msgstr "Bienvenue dans la session avancée de Heks-Linux"

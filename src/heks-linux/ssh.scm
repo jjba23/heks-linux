@@ -20,9 +20,9 @@
 ;;   this file.
 ;; - @file{~/.config/systemd/user/ssh-agent.service} - the same agent as a user
 ;;   unit, under systemd, and only where the machine does not already ship
-;;   @code{gcr-ssh-agent.socket}.  openSUSE does: that agent keeps the
-;;   decrypted keys in the login keyring, so the passphrase is asked once ever
-;;   rather than once per session.
+;;   @code{gcr-ssh-agent.socket}.  A machine with the keyring does: that agent
+;;   keeps the decrypted keys in the login keyring, so the passphrase is asked
+;;   once ever rather than once per session.
 ;; - the session's own startup, under runit - there is no user manager to read
 ;;   either file, so Niri starts @code{ssh-agent} on @file{~/.ssh/agent.sock}
 ;;   and exports that path in its @code{environment} block.  The agent is then
@@ -41,7 +41,9 @@
 
 (define-module (heks-linux ssh)
   #:declarative? #t
+  #:use-module (heks-linux command)
   #:use-module (heks-linux prelude)
+  #:use-module (heks-linux session-start)
   #:use-module (heks-linux services)
   #:use-module (srfi srfi-1)
   #:use-module (scriba scriba)
@@ -107,7 +109,7 @@
 (define (gcr-ssh-agent-available?)
   "Whether this machine ships the keyring-backed SSH agent.
 
-openSUSE (through GNOME's keyring) provides @code{gcr-ssh-agent.socket}, which
+A machine with GNOME's keyring provides @code{gcr-ssh-agent.socket}, which
 stores the decrypted key in the login keyring.  That is the difference between
 being asked for the passphrase once ever and once per session, so it is used
 whenever it exists rather than replaced."
@@ -152,23 +154,20 @@ runtime directory."
   (string-append (ssh-config-dir) "/agent.sock"))
 
 (define (ssh-agent-session-command)
-  "Return the shell command that starts the session's agent.
+  "Return the command that starts the session's agent.
 
 Niri runs its startup list again on every config reload, so the agent starts
 under a lock it holds for its lifetime: a reload finds the lock taken and starts
 nothing, while an agent that died leaves it free and is started again.  A socket
 left behind by a session that ended badly is removed under the same lock, and a
 machine where the SSH surface was never installed has no directory to start in,
-so the command exits quietly."
-  (let ((socket (ssh-agent-session-socket)))
-    (format #f
-            "[ -d ~a ] || exit 0; flock -n ~a sh -c ~a || true"
-            (shell-single-quote (ssh-config-dir))
-            (shell-single-quote (string-append socket ".lock"))
-            (shell-single-quote
-             (format #f "rm -f ~a; exec ssh-agent -D -a ~a"
-                     (shell-single-quote socket)
-                     (shell-single-quote socket))))))
+so the command exits quietly.
+
+Which lock and which socket are @code{(heks-linux session-start)}'s answers: the
+command is three commands that have to be one process - the stale socket goes and
+the agent takes its place - and the paths are this module's, so they travel in
+the session's launcher expression rather than in a sentence here."
+  (command-line-text (list (session-start-filename) "ssh-agent")))
 
 ;; ====== The hosts ======
 

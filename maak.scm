@@ -50,16 +50,16 @@
                    install-tela-icons
                    install-theme install-unsloth install-vindauga install-vm-guest
                    install-wallpaper-files install-wallpapers install-xbps
-                   install-zypper lint
+                   lint
                    nix-argv palette-reload-commands pins pins-check pins-update
                    profile pulled-guix reconfigure record-demo
-                   reload-palette-surfaces render-configs repl rpm-build
+                   reload-palette-surfaces render-configs repl
                    run-heks-command run-heks-expression
                    run-heks-install-config-script run-heks-install-config-scripts
                    slurp spec-name? spec-names split-into-groups surfaces
                    template-field test test-spec thermal
                    time-machine-manifest-container-shell update update-apt
-                   update-flatpak update-guix update-nix update-xbps update-zypper
+                   update-flatpak update-guix update-nix update-xbps
                    users users-check validate xbps-build xbps-build-script
                    xbps-package-built? xbps-template-packages)
   #:declarative? #t
@@ -96,8 +96,8 @@
 
 ;;; Guix links its Git support against OpenSSL, whose compiled-in trust store
 ;;; is its own store directory and therefore empty; libgit2 then falls back to
-;;; /etc/ssl/certs/ca-certificates.crt, which openSUSE does not have -- it keeps
-;;; the bundle in /etc/ssl/ca-bundle.pem.  Without a bundle every channel fetch
+;;; /etc/ssl/certs/ca-certificates.crt, which a distribution that keeps its
+;;; bundle somewhere else does not have.  Without a bundle every channel fetch
 ;;; fails with "Git-fout: the SSL certificate is invalid" before a single object
 ;;; moves, which reads like a network problem rather than a missing CA file, and
 ;;; it is what `guix time-machine --channels=channels.scm' -- and with it every
@@ -591,26 +591,9 @@ It runs on Debian, because that is what builds a .deb: the toolchain and the
 machine's own build dependencies have to be there, and the collection's own
 libraries are not one of them - this task builds those from the same batch, so a
 control file that names them is answered here rather than asked of the machine.
-On Void the same programs come from `maak xbps-build', and on openSUSE from
-`maak rpm-build'."
+On Void the same programs come from `maak xbps-build'."
   (run-heks-expression
    "'((@ (heks-linux packages collection) build-debs))'"))
-
-(define (rpm-build)
-  "Build the collection's RPM packages into `dist/rpm'.
-
-The RPM specs in `packaging/opensuse/' - every program in
-`collection-desktop-names' and the Guile libraries they need - are the machine's
-own packages the way the Void and Debian recipes are: this task fetches the
-release each one's Void template names, the same version, the same archive, the
-same SHA-256, and runs `rpmbuild' on it with the spec dropped in.  What comes out
-is one .rpm per program, which `maak install-collection' installs with zypper.
-
-It runs where RPM runs - openSUSE is what `maak install-zypper' provisions - and
-the Rust programs want crates.io, which an OBS build vendors and this one
-fetches."
-  (run-heks-expression
-   "'((@ (heks-linux packages collection) build-rpms))'"))
 
 (define (install-collection)
   "Install the collection's desktop programs from the packages built here.
@@ -619,10 +602,10 @@ The bar, the cards, the notification daemon, the launcher, the night light, the
 lock screen, the wallpaper engine and Lambdock are what a session
 needs and what no distribution repository
 carries, so they are this repository's packages rather than a store's: build
-them with `maak xbps-build' on Void, `maak deb-build' on Debian or `maak
-rpm-build' on openSUSE, and this task installs what was built with the machine's
-own manager - xbps, apt or zypper - which is what makes them upgraded, removed
-and audited like everything else on the machine.
+them with `maak xbps-build' on Void or `maak deb-build' on Debian, and this task
+installs what was built with the machine's own manager - xbps or apt - which is
+what makes them upgraded, removed and audited like everything else on the
+machine.
 
 Maak itself is packaged too and is not installed here: a machine that is running
 this task already has a runner, and a second copy from a package is a second
@@ -635,10 +618,9 @@ version to keep in step."
 
 Lambdock is one of the collection's three programs, so it is installed the way
 the other two are: as a package this repository builds - `maak xbps-build' on
-Void, `maak deb-build' on Debian, `maak rpm-build' on openSUSE - and installed
-by `maak install-collection'.  No store is involved, and `maak update-xbps',
-`maak update-apt' or `maak update-zypper' is what moves it with the rest of the
-machine.
+Void, `maak deb-build' on Debian - and installed by `maak install-collection'.
+No store is involved, and `maak update-xbps' or `maak update-apt' is what moves
+it with the rest of the machine.
 
 Its configuration is what this renders - ~/.config/lambdock/settings.scm and
 styles.css, both read by the running dock."
@@ -1097,12 +1079,6 @@ profile that @code{pulled-guix} then names."
   (run (list "guix" "gc")
        #:verbose? #t))
 
-(define (install-zypper)
-  "Install Heks Linux system Zypper packages (openSUSE, SLE, etc)."
-  (time-machine-manifest-shell (list "guile" "-L" "./src" "-c"
-                                     "'((@(heks-linux packages zypper) install-zypper))'")
-                               #:verbose? #t))
-
 (define (install-xbps)
   "Install Heks Linux system XBPS packages (Void Linux)."
   (time-machine-manifest-shell (list "guile" "-L" "./src" "-c"
@@ -1245,18 +1221,6 @@ dependency with it.  A machine that wants the second one runs it itself."
        #:sudo? #t
        #:verbose? #t)
   (run (list "apt-get" "upgrade" "-y")
-       #:sudo? #t
-       #:verbose? #t))
-
-(define (update-zypper)
-  "Update Zypper package manager."
-  (run (list "zypper" "refresh")
-       #:sudo? #t
-       #:verbose? #t)
-  (run (list "zypper" "update" "-y")
-       #:sudo? #t
-       #:verbose? #t)
-  (run (list "zypper" "dup")
        #:sudo? #t
        #:verbose? #t))
 
@@ -1534,25 +1498,39 @@ cannot render last release's `build-iso.sh'."
 (define (image-check)
   "Check the rendered build without building it.
 
-Every rendered script is parsed by the shell that will run it, which catches the
-mistake that costs a build: a template quoted one level wrong.  What it cannot
-say is whether Void has a package - only an install can - so the list is checked
-for its shape, not its contents.  No root."
+Every rendered shell script is parsed by the shell that will run it, which
+catches the mistake that costs a build: a template quoted one level wrong.  The
+programs that are not shell - the medium's window, its renderer, the bar's system
+menu and the snapshot program - are checked the way they fail instead: their
+modules are loaded from the payload the medium carries, which is what their
+launchers do at startup, so a missing dependency is a red check rather than a
+compositor that opens a window onto an error.  What neither can say is whether
+Void has a package - only an install can - so the list is checked for its shape,
+not its contents.  No root."
   (image-render)
   (for-each (lambda (script)
               (run (list "bash" "-n" (string-append image-description-dir "/" script))
                    #:verbose? #t))
             (list "config.sh" "build-rootfs.sh" "build-iso.sh"
-                  "root/usr/local/lib/heks-linux/heks-render"
-                  "root/usr/local/lib/heks-linux/heks-install"
                   "root/usr/local/lib/heks-linux/heks-setup"
-                  "root/usr/local/lib/heks-linux/heks-snapshot"
                   "root/etc/grub.d/40_custom"
                   "root/etc/sv/heks-snapshot/run"
                   "root/etc/sv/heks-snapshot/log/run"
-                  "live/usr/local/lib/heks-linux/heks-live-gui"
                   "live/etc/sv/heks-installer/run"
                   "live/etc/sv/heks-live-gui/run"))
+  ;; The programs that are Scheme are checked the way they fail instead: their
+  ;; modules are loaded from the payload the medium carries, which is what their
+  ;; launchers do at startup, so a missing dependency is a red check rather than a
+  ;; compositor that opens a window onto an error.  A launcher in a `bash -n' list
+  ;; is a check that fails on a file that is not shell at all.
+  (run (list "guile" "--no-auto-compile"
+             "-L" (format #f "~a/root/usr/local/lib/heks-linux/src" image-description-dir)
+             "-c" (string-append "(use-modules (heks-linux live-menu)"
+                                 " (heks-linux render)"
+                                 " (heks-linux system-menu)"
+                                 " (heks-linux snapshot)"
+                                 " (heks-linux installer))"))
+       #:verbose? #t)
   (unless (file-exists? (string-append image-description-dir "/packages.txt"))
     (error "the rendered build has no package list")))
 
@@ -1670,10 +1648,9 @@ medium a tree that never ran `maak deb-build' ships, and the task says so.
 
 Where it runs is asked, not assumed.  On Debian, which has live-build, the
 rendered description is built here, through sudo.  Everywhere else - a Guix
-machine, a Void one, openSUSE - it is built in a Debian container with podman or
-docker, which is the same description, the same `build-iso.sh' and the same
-artefact in the same directory: live-build is Debian's tool, and a container is
-Debian.
+machine, a Void one - it is built in a Debian container with podman or docker,
+which is the same description, the same `build-iso.sh' and the same artefact in
+the same directory: live-build is Debian's tool, and a container is Debian.
 
 Root, and once: the build script runs through `with-elevation-asked', so a machine
 that wants a password is asked for it before the `.deb' files are built rather
@@ -2280,7 +2257,7 @@ no pull has happened yet falls back to whatever PATH finds."
 
 The palettes derive their icon theme from their own accent and their light or
 dark classification, so all 45 variants have to be present, not only the one
-the current palette names.  Tela is not packaged by openSUSE or by Guix, so the
+the current palette names.  Tela is not packaged by either distribution or by Guix, so the
 task checks it out at the release tag declared in `src/heks-linux/icons.scm'
 and runs the upstream installer into ~/.local/share/icons - the directory GTK
 searches before the profile, and the one the image build checks.
@@ -2526,9 +2503,10 @@ English msgids."
   (install-home-config #:locale? #t)
   ;; The packages the module lists declare come from Nix, and a reconfigure is
   ;; where a machine notices one is missing - the capture tooling is the case
-  ;; that matters: satty, swappy and gifski are in no openSUSE repository.  The
-  ;; step is guarded twice, because a reconfigure must not be lost to it: only
-  ;; run where Nix exists, and report a failed install without failing the rest.
+  ;; that matters: the two annotation editors are one per distribution, and
+  ;; gifski is in neither repository.  The step is guarded twice, because a
+  ;; reconfigure must not be lost to it: only run where Nix exists, and report a
+  ;; failed install without failing the rest.
   (when (zero? (status:exit-val (system* "sh" "-c" "command -v nix")))
     (catch #t
            (lambda () (install-nix-packages))
@@ -2679,7 +2657,7 @@ the channel pins rather than whatever `sift' happens to be on PATH."
 ;;; in another, and the sum is the total the tree may carry, so a rule this
 ;;; table does not name has a budget of zero.
 (define lint-warning-budget
-  '((line-length . 31)
+  '((line-length . 30)
     (negated-if . 0)
     (naming-convention . 1)))
 

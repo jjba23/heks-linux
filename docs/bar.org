@@ -93,12 +93,13 @@ The bar is one program now, so the readings that belong to another program are
 | password     | the password manager     | -                         |
 
 The session menu is one file, ~~/.local/bin/heks-session-menu~, which
-~(heks-linux hittir)~ renders and ~hittir --menu~ reads: every row of it runs
-~heks-power~, the one place the per-init-system answer to logging out, sleeping,
-restarting and shutting down lives.  The bar carries two marks for it - the
-battery, which is where the reference keeps it, and the shut down mark beside
-it - so a desktop with no battery, and a bar whose readings were folded away,
-still has a click that ends the session.
+~(heks-linux hittir)~ renders and ~hittir --menu~ reads: its rows are
+~(heks-linux session-menu)~'s, a table with the label and the command beside it,
+and every row of it runs ~heks-power~, the one place the per-init-system answer to
+logging out, sleeping, restarting and shutting down lives.  The bar carries two
+marks for it - the battery, which is where the reference keeps it, and the shut
+down mark beside it - so a desktop with no battery, and a bar whose readings were
+folded away, still has a click that ends the session.
 
 Every mark is Bálkr's own artwork - a name in the set it compiles in, drawn in
 the bar's ink at the output's scale - so the bar needs no icon font and no icon
@@ -168,3 +169,12 @@ starts Bálkr when it is installed and *Waybar* when it is not, and ~waybar.scm~
 renders Waybar's JSONC configuration and stylesheet from the same palette. The
 floating session wears the same bar: ~labwc.scm~ starts the same programs and
 does not ask for a second settings file.
+
+The menu behind that bar's mark is a program of this tree's too, not a rendered
+script: ~(heks-linux system-menu)~ is the table - what this machine is, a rule,
+the ways into it, a rule, and then the ways out - and ~heks-system-menu~ is the
+launcher Rofi calls. Its last group is ~(power-menu-rows)~, the very rows the
+power menu on a right click reads, so the two menus cannot offer different ways
+out. A row carries its argv, and the row a person chooses is started in a session
+of its own with that vector, which is also why the menu closes at once instead of
+waiting for the program it started.

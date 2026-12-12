@@ -615,7 +615,14 @@ exec /usr/local/lib/heks-linux/~a \"$@\"
     ;; The bar's power-profile reading is `powerprofilesctl', which is the
     ;; daemon's client: a medium with the package and no enabled unit renders a
     ;; power tile that can never appear, and nothing on screen says why.
-    "power-profiles-daemon.service"))
+    "power-profiles-daemon.service"
+    ;; The virtual machines.  Debian enables `libvirtd.socket' from the
+    ;; package's own preset and leaves the service to socket activation, which
+    ;; starts a daemon on the first connection; naming the unit here is what
+    ;; makes the medium's answer the same as the Void one's - the daemon is
+    ;; running before anything asks, and `virt-manager' has something to
+    ;; connect to.  `Also=' in the unit brings the sockets with it.
+    "libvirtd.service"))
 
 (define (debian-services-hook)
   "Return the live-build hook that enables @code{debian-enabled-services}.
@@ -751,7 +758,14 @@ live root - and the script that builds it.
    ;; The sessions the prompt lists, one system file each: the list is
    ;; (heks-linux greeter)'s, so the medium offers what the rest of the tree
    ;; offers, and a machine that builds Niri finds its entry already there.
-   (debian-session-entries)))
+   (debian-session-entries)
+   ;; The modules the payload's Scheme programs load.  `heks-render' is one of
+   ;; them, and this medium's copy of it is the Void payload's file: a launcher
+   ;; with nothing behind it renders nothing, so the tree travels too - at the
+   ;; same path, so the two media resolve the same module the same way.
+   (image-module-files
+    #:prefix (format #f "config/includes.chroot~a/src/heks-linux"
+                     (image-payload-path)))))
 
 (define (debian-program? contents)
   "Return whether @var{contents}, a file in the description, is a program.

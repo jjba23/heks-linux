@@ -117,8 +117,6 @@ do if it is interrupted.
 | ~maak install-apps~    | Install the applications the desktop's keys open: browser, file manager, GIMP, OBS, and the Flatpak ones (Signal, Bruno, 1Password).  ~-- packages~ or ~-- flatpak~ installs one half: the first is root's, the second the account's. |
 | ~maak install-shell-emacs~ | Install and configure the shell (heks-bash) and the editor (heks-emacs), with the distribution's Emacs when the machine has none. |
 | ~maak update-apt~      | Refresh apt's indexes and upgrade, without removing a package. |
-| ~maak install-zypper~  | Install the openSUSE system package set.                   |
-| ~maak update-zypper~   | Refresh zypper's repositories and upgrade.                   |
 | ~maak install-flatpak~ | Install the Flatpak application set.                       |
 | ~maak install-flatpak-overrides~ | Apply the per-application Flatpak permissions the settings declare.  What a program may reach is a machine's decision, so nothing is declared by default; [[file:installation.org][the installation page]] says what a grant may name. |
 | ~maak install-snapshots~ | Install ~heks-snapshot~ and the daily schedule for this machine's init system - the missing half on a machine whose three subvolumes were made by hand. [[file:snapshots.org][BTRFS and snapshots]] has the layout it expects. |
@@ -127,7 +125,6 @@ do if it is interrupted.
 | ~maak install-collection~ | Install the collection's programs - Bálkr, gagn, Gná, heill, hittir, kveld, loka, Skýla, vindauga, Lambdock and the command line tools - from the packages built here, with the libraries the machine has no package of its own for. |
 | ~maak xbps-build~      | Build the collection's Void packages into ~dist/xbps~.      |
 | ~maak deb-build~       | Build the collection's Debian packages into ~dist/deb~ (Debian). |
-| ~maak rpm-build~       | Build the collection's RPM packages into ~dist/rpm~.        |
 | ~maak install-nix-packages~ | Install the development tooling the distribution does not carry. |
 | ~maak install-unsloth~ | Install Unsloth Desktop, the local-model window, from its own pinned and digest-checked release.  No catalog carries it, and the download is 170 MB, so it is a task and not part of a reconfigure.  The window lands in the launcher, with the icon the release carries. |
 | ~maak update-flatpak~  | Update Flatpak applications and garbage-collect.            |

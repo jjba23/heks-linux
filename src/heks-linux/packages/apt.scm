@@ -17,7 +17,7 @@
 ;; resolves the whole command or none of it.
 ;;
 ;; Which is why a name here is a package only if a Debian repository the machine
-;; has carries it, exactly as in the zypper list.  `apt-cache policy NAME'
+;; has carries it, exactly as in the Void list.  `apt-cache policy NAME'
 ;; answers from the indexes the machine already has, and is the minute each name
 ;; below deserves:
 ;;
@@ -100,7 +100,7 @@
                     ;; machine without this renders a tile that can never appear,
                     ;; which is indistinguishable from a bar that lost the
                     ;; reading.  Debian carries the daemon under the same name
-                    ;; Void and openSUSE do.
+                    ;; Void does.
                     power-profiles-daemon
                     rtkit
                     network-manager
@@ -207,7 +207,25 @@
                     ;; The typing tools Bálkr's global menu sends a row's chord
                     ;; through: wtype on a Wayland window, xdotool on an X11 one.
                     wtype
-                    xdotool)))
+                    xdotool
+                    ;; A machine that can run other machines, in Debian's
+                    ;; spellings.  Debian splits QEMU one target per package and
+                    ;; puts `qemu-img' in a package of its own; its libvirt is
+                    ;; the daemon, the client tools and the system integration
+                    ;; where Void keeps one package; its firmware is `ovmf' and
+                    ;; its default network's DHCP is `dnsmasq-base', because the
+                    ;; `dnsmasq' package is a daemon of its own and this list
+                    ;; passes `--no-install-recommends'.  The KVM kernel module
+                    ;; is in the kernel Debian already runs.
+                    qemu-system-x86
+                    qemu-utils
+                    libvirt-daemon-system
+                    libvirt-clients
+                    virt-manager
+                    virt-viewer
+                    dnsmasq-base
+                    ovmf
+                    swtpm)))
 
 ;; ===========================================
 ;; The applications a workstation opens

@@ -13,6 +13,7 @@
 
 (define-module (veritas unit niri-spec)
   #:use-module (veritas veritas)
+  #:use-module (veritas support)
   #:use-module (heks-linux niri)
   #:use-module (heks-linux palette)
   #:use-module (heks-linux prelude)
@@ -90,123 +91,14 @@
   "Whether FRAGMENT appears inside the rendered touchpad block, as a boolean."
   (not (eq? #f (string-contains (touchpad-block) fragment))))
 
-;; --- running the focus watcher ------------------------------------------
+;; --- the focus policy's other half -------------------------------------
 ;;
-;; The notification half of the focus policy is a shell program, so it is
-;; tested the way `heks-capture' is: rendered into a scratch directory, run
-;; against a stub `niri' that replays a recorded event stream, and judged by
-;; what the stub `fyi' was told.  An assertion on the script's text would pass
-;; with the program broken; this one fails when the event it reads, the field it
-;; tests or the window it skips changes.
-
-(define (block . lines)
-  "Return LINES as one text, one per line, ending in a newline."
-  (string-append (string-join lines "\n") "\n"))
-
-(define (find-bash)
-  "Return the bash this environment can actually run.
-
-`/usr/bin/env' is not where the hermetic container keeps it, so the rendered
-program is started by naming an interpreter rather than through its shebang."
-  (let loop ((dirs (string-split (or (getenv "PATH") "") #\:)))
-    (cond [(null? dirs) "bash"]
-          [(file-exists? (string-append (car dirs) "/bash"))
-           (string-append (car dirs) "/bash")]
-          [else (loop (cdr dirs))])))
-
-(define (write-file! path text)
-  (ensure-directory-tree! (dirname path))
-  (call-with-output-file path
-                         (lambda (port)
-                           (display text port))))
-
-(define (read-file path)
-  "Return PATH's text, or the empty string when it is not there."
-  (if (file-exists? path)
-    (call-with-input-file path
-                          (lambda (port)
-                            (let loop ((chars '()))
-                              (let ((c (read-char port)))
-                                (if (eof-object? c)
-                                  (list->string (reverse chars))
-                                  (loop (cons c chars)))))))
-    ""))
-
-(define (contains? text fragment)
-  "Whether FRAGMENT appears in TEXT, as a boolean."
-  (if (string-contains text fragment) #t #f))
-
-(define (count-lines text fragment)
-  "How many lines of TEXT contain FRAGMENT."
-  (let loop ((lines (string-split text #\newline))
-             (n 0))
-    (cond [(null? lines) n]
-          [(contains? (car lines) fragment) (loop (cdr lines) (1+ n))]
-          [else (loop (cdr lines) n)])))
-
-(define (stub! root name text)
-  "Write an executable stub called NAME into ROOT/bin and return its path."
-  (let ((path (format #f "~a/bin/~a" root name)))
-    (write-file! path text)
-    ;; `chmod' and not `system* "chmod"': the latter leaks a descriptor per call
-    ;; under the runner's output capture, and this spec writes many stubs.
-    (chmod path #o755)
-    path))
-
-(define (opened-event id title app-id focused?)
-  "Return the event stream line niri emits when window ID opens with TITLE.
-
-The window object is the one `niri msg --json event-stream' carries, trimmed to
-the fields the watcher reads - including `is_focused', which is the whole
-question: a window that maps focused was asked for, one that maps unfocused
-turned up."
-  (format #f
-          "{\"WindowOpenedOrChanged\":{\"window\":{\"id\":~a,\"title\":\"~a\",\
-\"app_id\":\"~a\",\"pid\":7,\"workspace_id\":1,\"is_focused\":~a,\
-\"is_floating\":false,\"is_urgent\":false}}}\n"
-          id title app-id focused?))
-
-(define (untitled-event id app-id)
-  "Return the event for a window that maps before its toolkit has named it.
-
-The same line, spaced the way a pretty printer writes JSON: how niri spaces its
-output is not part of what it promises to keep stable, and the watcher must not
-be the thing that depends on it."
-  (format #f
-          "{\"WindowOpenedOrChanged\": {\"window\": {\"id\": ~a, \"title\": null, \
-\"app_id\": \"~a\", \"pid\": 7, \"workspace_id\": 1, \"is_focused\": false, \
-\"is_floating\": false, \"is_urgent\": false}}}\n"
-          id app-id))
-
-(define (run-focus-watcher events)
-  "Run the rendered watcher over EVENTS and answer what `fyi' was told."
-  (let* ((root (format #f "/tmp/heks-niri-spec-~a/watcher" (getpid)))
-         (script (format #f "~a/bin/heks-window-notify" root))
-         (log (format #f "~a/calls.log" root))
-         (stream (format #f "~a/events.jsonl" root)))
-    (write-file! script (niri-window-notify-script))
-    (write-file! stream events)
-    ;; The log is read, not appended: a second run answers about itself.
-    (when (file-exists? log)
-      (delete-file log))
-    (stub! root "fyi"
-           (block (format #f "#!~a" (find-bash))
-                  "echo \"fyi $*\" >> \"$LOG\""
-                  "exit 0"))
-    ;; The compositor answers the one request the watcher makes, and nothing
-    ;; else: the stream ends when the recording does, which is what ends the run.
-    (stub! root "niri"
-           (block (format #f "#!~a" (find-bash))
-                  "echo \"niri $*\" >> \"$LOG\""
-                  "case \"$*\" in *event-stream*) cat \"$EVENTS\" ;; esac"
-                  "exit 0"))
-    (system* "env"
-             (format #f "PATH=~a/bin:~a" root (or (getenv "PATH") ""))
-             (format #f "LOG=~a" log)
-             (format #f "EVENTS=~a" stream)
-             (find-bash)
-             script)
-    (read-file log)))
+;; The focus policy's two halves are pinned here: the configuration that decides
+;; whether a new window takes the focus, and the line that starts the watcher when
+;; it does not.  The watcher itself is a program of its own module now - the event
+;; stream read as JSON - so its cases live in
+;; @file{test/veritas/unit/window-notify-spec.scm} and this file only asks whether
+;; the session starts it.
 
 (define niri-suite
   (suite "Niri Configuration Suite"
@@ -353,12 +245,10 @@ be the thing that depends on it."
       ;; loka owns the lock: on a compositor with ext-session-lock-v1 the
       ;; compositor holds it, and loka asks PAM for the password.  A machine
       ;; that has no loka - a Debian install that never built this tree's
-      ;; packages - has swaylock instead, and the key asks for loka first:
-      ;; one binding, one lock, whichever program the machine has.
-      (assert-true (niri-conf-occurs? "exec loka --lock")
-        #:name "The lock binding should ask loka to lock")
-      (assert-true (niri-conf-occurs? "exec swaylock -f")
-        #:name "And fall back to swaylock on a machine without it"))
+      ;; packages - has swaylock instead, and `heks-power lock' picks between
+      ;; them: one binding, one lock, whichever program the machine has.
+      (assert-true (niri-conf-occurs? "spawn-sh \"heks-power lock\"")
+        #:name "The lock binding asks the program that chooses the lock screen"))
 
     (test "The Clipboard Is hittir's Own"
       ;; hittir's clipboard mode reads cliphist and wl-clipboard; clipman is the
@@ -367,16 +257,12 @@ be the thing that depends on it."
       ;; never two.
       (assert-true (niri-conf-occurs? "exec balkr")
         #:name "The bar should be started with the session, or Waybar behind it")
-      (assert-true (niri-conf-occurs? "cliphist store")
-        #:name "The history hittir reads is being stored")
-      (assert-true (niri-conf-occurs? "clipman store")
-        #:name "With clipman's own store as the fallback")
       (assert-equal #:expect 1
         #:got (length (filter (lambda (line)
-                                (not (eq? #f (string-contains line
-                                                              "heks-clipboard.lock"))))
+                                (not (eq? #f (string-contains
+                                              line "heks-session-start clipboard"))))
                               (string-split (render-niri-config) #\newline)))
-        #:name "One watcher, not two"))
+        #:name "One watcher, and it is the start program's verb"))
 
     (test "Startup Scripts Exist Under ~/.local/bin"
       (assert-true (niri-conf-occurs? "write-heks-linux-dconf-settings")
@@ -559,9 +445,7 @@ be the thing that depends on it."
       ;; runtime directory for as long as the dock lives instead.
       ;; The dock is a package this tree builds, so the line asks the PATH
       ;; first: a machine without it - every Debian one - starts nothing.
-      (assert-true (niri-conf-occurs?
-                    "command -v lambdock >/dev/null 2>&1 && exec flock -n \
-${XDG_RUNTIME_DIR:-/tmp/heks-linux-$USER}/lambdock-session.lock lambdock")
+      (assert-true (niri-conf-occurs? "heks-session-start dock")
         #:name "The dock should start under a lock held for its lifetime")
       (assert-true (not (niri-conf-occurs? "spawn-sh-at-startup \"lambdock"))
         #:name "The dock should never be started under its bare name")
@@ -569,10 +453,7 @@ ${XDG_RUNTIME_DIR:-/tmp/heks-linux-$USER}/lambdock-session.lock lambdock")
       ;; killed is still holding the lock while it dies, so the
       ;; replacement queues for it rather than failing inside that
       ;; window and leaving no dock at all.
-      (assert-true (niri-conf-occurs?
-                    "pkill lambdock || true; command -v lambdock >/dev/null 2>&1 \
-&& exec flock -w 2 \
-${XDG_RUNTIME_DIR:-/tmp/heks-linux-$USER}/lambdock-session.lock lambdock")
+      (assert-true (niri-conf-occurs? "heks-session-start dock --wait")
         #:name "Restarting the dock should queue for the same lock"))
 
     (test "The Session Is The Agent's Manager Under Runit"
@@ -583,18 +464,13 @@ ${XDG_RUNTIME_DIR:-/tmp/heks-linux-$USER}/lambdock-session.lock lambdock")
                     (format #f "SSH_AUTH_SOCK \"~a\""
                             (ssh-agent-session-socket)))
         #:name "The session should export the agent's own socket")
-      (assert-true (niri-conf-occurs? "exec ssh-agent -D -a")
+      (assert-true (niri-conf-occurs? "heks-session-start ssh-agent")
         #:name "The agent should be started by the session, under its lock")
-      (assert-true (niri-conf-occurs?
-                    (format #f "flock -n '~a.lock' sh -c"
-                            (ssh-agent-session-socket)))
-        #:name
-        "Under the lock that keeps a config reload from starting a second one")
       (assert-true (parameterize ((init-system 'systemd))
                      (not (niri-conf-occurs? "SSH_AUTH_SOCK")))
         #:name "Systemd's user manager exports the socket, so Niri should not")
       (assert-true (parameterize ((init-system 'systemd))
-                     (not (niri-conf-occurs? "ssh-agent -D -a")))
+                     (not (niri-conf-occurs? "heks-session-start ssh-agent")))
         #:name "And it starts the agent, so the session should not"))
 
     (test "The Session Says What It Is, And Tells D-Bus"
@@ -655,16 +531,12 @@ ${XDG_RUNTIME_DIR:-/tmp/heks-linux-$USER}/lambdock-session.lock lambdock")
       ;; file no task in this tree writes any more: the key did nothing at all.
       (assert-true (niri-conf-occurs? "Mod+Ctrl+w")
         #:name "Restarting the desktop should have a binding of its own")
-      (assert-true (niri-conf-occurs? "pkill -x")
-        #:name "It should stop the running bar, not start a second one")
-      (assert-true (niri-conf-occurs? "for p in balkr gna skyla gagn kveld")
-        #:name "and start the collection's programs again")
+      (assert-true (niri-conf-occurs? "spawn-sh \"heks-session-start restart\"")
+        #:name "It should stop the running programs and start them again")
       (assert-true (niri-conf-occurs? "Mod+Ctrl+e")
         #:name "Restarting the editor daemon should keep its binding")
-      (assert-true (niri-conf-occurs? "kill-emacs")
-        #:name "It should ask the running daemon to shut down")
-      (assert-true (niri-conf-occurs? "emacs --daemon")
-        #:name "And start the daemon the session starts")
+      (assert-true (niri-conf-occurs? "spawn-sh \"heks-session-start emacs\"")
+        #:name "It should ask the running daemon to shut down, and start it")
       (assert-true (not (niri-conf-occurs? "user-script-restart-emacs.bash"))
         #:name "Not a script nothing in this tree writes"))
 
@@ -832,36 +704,7 @@ ${XDG_RUNTIME_DIR:-/tmp/heks-linux-$USER}/lambdock-session.lock lambdock")
                      "spawn-sh-at-startup \"flock -n \
 ${XDG_RUNTIME_DIR:-/tmp/heks-linux-$USER}/heks-window-notify.lock")))
           #:name
-          "The watcher should start under a session lock, so a reload starts no second one")))
-
-    (test "A Window That Opens Behind You Is Announced"
-      ;; The watcher reads niri's event stream: a window that maps unfocused is
-      ;; announced, one that maps focused was asked for and is not.  A window's
-      ;; title changing fires the same event, so an id is announced once - and a
-      ;; window that maps before its toolkit names it is announced without one.
-      (let ((log (run-focus-watcher
-                  (string-append (opened-event 42 "Updater" "org.gnome.Software" "false")
-                                 (opened-event 43 "term" "kitty" "true")
-                                 (opened-event 42 "Updater - installing"
-                                               "org.gnome.Software" "false")
-                                 (untitled-event 44 "org.gnome.Nautilus")
-                                 "{\"WindowClosed\":{\"id\":43}}\n"))))
-        (assert-true (contains? log
-                                "fyi -i applications-other-symbolic -a \
-org.gnome.Software Updater")
-          #:name "A window that opened behind the focused one should be named")
-        (assert-true (contains? log
-                                "fyi -i applications-other-symbolic -a \
-org.gnome.Nautilus A window opened")
-          #:name
-          "A window with no title yet should still be announced, and spaced JSON read")
-        (assert-equal #:expect 2
-          #:got (count-lines log "fyi ")
-          #:name "Two windows opened behind you, so two announcements")
-        (assert-true (not (contains? log "kitty"))
-          #:name "A window that opened focused should not be announced")
-        (assert-true (not (contains? log "installing"))
-          #:name "A title change should not be announced as a new window")))))
+          "The watcher should start under a session lock, so a reload starts no second one")))))
 
 (define (spec)
   ;; Niri's startup list follows the init system; the suite pins the target's.

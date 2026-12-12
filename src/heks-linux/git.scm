@@ -100,7 +100,8 @@
    `((core (editor . "emacsclient")
            (excludesfile . "~/.gitignore-global")
            ;; Every diff - `git diff', `git log -p', `git show' - is paged
-           ;; through delta, which `packages/zypper.scm' installs.
+           ;; through delta, which this tree does not install: it is the
+           ;; machine's own package.
            (pager . "delta"))
      (interactive
       ;; `git add -p' hands delta a patch, not a pager's input: without this it

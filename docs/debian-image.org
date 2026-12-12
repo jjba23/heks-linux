@@ -70,8 +70,8 @@ script, and leaves the same artefact:
 #+begin_src shell
   # on Debian, live-build is all the build needs
   sudo apt-get install live-build
-  # anywhere else, the engine the build runs live-build in
-  sudo zypper install podman
+  # on Void, the engine the build runs live-build in
+  sudo xbps-install podman
   maak image-debian         # the collection's packages, then the medium carrying them
 #+end_src
 

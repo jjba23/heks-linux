@@ -28,6 +28,7 @@
 (define-module (veritas unit image-spec)
   #:use-module (veritas veritas)
   #:use-module (heks-linux image)
+  #:use-module (heks-linux render)
   #:use-module (heks-linux polkit)
   #:use-module (heks-linux emacs)
   #:use-module (heks-linux greeter)
@@ -640,7 +641,8 @@ the phase is one wall clock, not the sum of two.
          (card (format #f "~a/.config/heill/settings.scm" home))
          (bar (format #f "~a/.config/balkr/settings.scm" home))
          (picker (format #f "~a/.local/bin/heks-theme-menu" (image-user-home)))
-         (niri (format #f "~a/.config/niri/config.kdl" home)))
+         (niri (format #f "~a/.config/niri/config.kdl" home))
+         (start (format #f "~a/.local/bin/heks-session-start" home)))
     (list (assert-true (file-exists? niri)
             #:name "The compositor's configuration travels with the image")
           (assert-true (contains? (slurp-or-empty niri) "binds {")
@@ -700,6 +702,11 @@ the phase is one wall clock, not the sum of two.
             #:name "The card's picker row names the account's own script")
           (assert-true (contains? (slurp-or-empty bar) picker)
             #:name "And so does the bar's, which is the same command")
+          ;; Every startup line the payload's configuration names is a verb of
+          ;; this program, and a machine whose payload has the config and not the
+          ;; program is a login that starts nothing.
+          (assert-true (file-exists? start)
+            #:name "The session's start program travels with the image")
           ;; The engine's settings name pictures, and a picture that is not there
           ;; is a black background on the first login.  The collection travels
           ;; with the medium, so the desktop is dressed before the machine has
@@ -1000,38 +1007,20 @@ it.  These cases follow the work to its new home rather than dropping it."
             #:name "And the account's own is what installs into its profile")
           (assert-true (contains? setup "/usr/local/bin/heks-render \"$user\"")
             #:name "The setup hands the rendering to the one renderer")
-          (assert-true (contains? render "maak home-reconfigure")
-            #:name "Which runs the same task a person runs")
-          (assert-true (contains? render "maak install-nix-packages")
-            #:name "And fills the shell's store")
-          ;; Not fatal: the store is where the development tooling comes from and
-          ;; the desktop is rendered by then, so a store that says no is a line in
-          ;; the log and not a render that stops.
-          (assert-true
-            (contains?
-             render
-             "|| echo 'the nix packages did not install: run maak install-nix-packages'")
-            #:name "A store that says no does not stop the render")
-          (assert-true (contains? render "maak install-wallpaper-files")
-            #:name "The wallpapers are part of the render, not a second script")
-          ;; The faces the desktop configures and the distributions do not
-          ;; carry: they go into the account's own font directory, so the
-          ;; medium's render is what puts them on an installed machine before
-          ;; its first network.
-          (assert-true (contains? render "maak install-font-files")
-            #:name "The faces the desktop is drawn in come with the medium")
-          (assert-true
-            (contains? render "the fonts did not install: run maak install-font-files")
-            #:name "And a machine with no network still renders in its default")
-          (assert-true (contains? render "maak install-emacs-config")
-            #:name "So is the editor's configuration")
-          ;; ble.sh before the configuration that sources it: what heks-bash
-          ;; renders is a .bashrc with a line that loads ~/.local/share/blesh,
-          ;; and the other order leaves every session opening on a missing file.
-          (assert-true (let ((sh (string-contains render "maak install-ble-sh"))
-                             (bash (string-contains render "maak install-bash")))
-                         (and sh bash (< sh bash)))
-            #:name "The line editor is installed before the shell that reads it"))))
+          ;; The renderer is a program of its own now - `(heks-linux render)`,
+          ;; with its own cases for the order, the flags and the argv - so what
+          ;; this suite asks of it is that it is wired in: a launcher the setup can
+          ;; run with an account, and the modules it loads in the payload it reads
+          ;; them from.
+          (assert-true (contains? render "(use-modules (heks-linux render))")
+            #:name "The renderer is a launcher for the module that renders")
+          (assert-true (contains? render (format #f "-L ~a/src" (image-payload-path)))
+            #:name "And it finds the modules in the payload")
+          ;; The account is an argument, and the image's own is the default: a
+          ;; medium that runs it by hand renders for the account it built.
+          (assert-equal #:expect (image-user)
+            #:got (render-default-user)
+            #:name "The renderer's default account is the image's own"))))
 
 (define (home-copy-cases)
   "Return the cases for handing the medium's home to the account.
@@ -1075,10 +1064,9 @@ left alone, and it has to leave them alone."
 (define (package-sets-manager managers)
   "Return what the rendered manager function answers with MANAGERS on PATH.
 
-The function is run rather than read: which of `xbps', `apt' and `zypper' a
-machine answers with is a question about the machine, and these stubs are the
-machine.  A fresh directory per answer, so one case's stubs are not the next
-one's manager."
+The function is run rather than read: whether a machine answers with `xbps' or
+`apt' is a question about the machine, and these stubs are the machine.  A fresh
+directory per answer, so one case's stubs are not the next one's manager."
   (let* ((dir (format #f "/tmp/heks-setup-manager-spec-~a-~a"
                       (getpid)
                       (if (null? managers) "none" (string-join managers "-"))))
@@ -1127,21 +1115,17 @@ machine whose disk another distribution's installer wrote."
        #:name "The two jobs are a phase of their own")
      (assert-true (contains? setup "command -v xbps-install")
        #:name "The manager is asked where it is, not read from the medium")
-     (assert-true (and (contains? setup "printf 'install-apt\\n'")
-                    (contains? setup "printf 'install-zypper\\n'"))
-       #:name "And the three managers this tree has a backend for are its answers")
+     (assert-true (contains? setup "printf 'install-apt\\n'")
+       #:name "And both managers this tree has a backend for are its answers")
      (assert-equal #:expect "install-xbps"
        #:got (package-sets-manager '("xbps-install"))
        #:name "A Void machine answers with the task its manager has")
      (assert-equal #:expect "install-apt"
        #:got (package-sets-manager '("apt-get"))
        #:name "A Debian one answers with apt's, from the same script")
-     (assert-equal #:expect "install-zypper"
-       #:got (package-sets-manager '("zypper"))
-       #:name "And an openSUSE one with zypper's")
      (assert-equal #:expect ""
        #:got (package-sets-manager '())
-       #:name "A machine with none of the three answers with nothing")
+       #:name "A machine with neither answers with nothing")
      (assert-true (and sets pull (< sets pull))
        #:name "The package sets start before the pinned channels are pulled")
      (assert-true (and pull render (< pull render))
@@ -1527,10 +1511,12 @@ is checked before the ISO is built around it."
           (assert-true (contains? config "check_path \"/etc/pam.d/chpasswd\"")
             #:name "And the build checks that it is in the image it packs")
           ;; The installer renames the account the desktop was rendered for, so
-          ;; the re-render has to be told which account to render for: a script
+          ;; the re-render has to be told which account to render for: a program
           ;; with one account compiled into it renders a home nobody owns.
-          (assert-true (contains? (image-payload-script) "${1:-heks}")
-            #:name "The re-render takes the account as its argument")
+          (assert-true (contains? (image-payload-script) "(render-main)")
+            #:name "The re-render reads the account it is given")
+          (assert-true (contains? (image-setup-script) "heks-render \"$user\"")
+            #:name "And the setup passes it the account's name")
           ;; The stores are not in the image, so the thing that starts them is
           ;; the setup, and it starts them before it renders anything.
           (assert-true (let ((started (string-contains (image-setup-script)
@@ -1700,11 +1686,18 @@ touch the script the other consoles share."
           (assert-true (and (contains? gui "/dev/dri/card")
                          (contains? gui "exec agetty"))
             #:name "And a machine with no device to draw on gets the console back")
-          (assert-true (and (contains? menu "heks-install")
-                         (contains? menu "runuser -u anon"))
-            #:name "The window offers the install and a shell of the medium's account")
-          (assert-true (contains? menu "heks-help")
-            #:name "And the quickstart, from the command that opens it")
+          ;; The window is a launcher now: the menu it draws is real Scheme in
+          ;; the payload, and its own cases in live-menu-spec run it.  What is
+          ;; worth asserting here is that the launcher finds the module and the
+          ;; palette, since a launcher with a path one directory short is a
+          ;; window onto a Guile error.
+          (assert-true (contains? menu "(use-modules (heks-linux live-menu))")
+            #:name "The window is a launcher for the module that draws it")
+          (assert-true (contains? menu (format #f "-L ~a/src" (image-payload-path)))
+            #:name "And it finds the payload the medium carries the modules in")
+          (assert-true (contains? menu (format #f "~a/~a" (image-share-dir)
+                                               (image-dialog-theme-filename)))
+            #:name "And the palette the wizard is drawn with")
           ;; Live only: what an installed machine keeps is not a menu of the
           ;; medium's choices, and a file that reaches a disk is one nobody can
           ;; remove.
@@ -1712,7 +1705,11 @@ touch the script the other consoles share."
                              (format #f "~a/~a/usr/local/lib/heks-linux/~a"
                                      directory (image-payload-dir)
                                      (image-live-gui-filename))))
-            #:name "The window is the medium's alone: a disk never gets it"))))
+            #:name "The window is the medium's alone: a disk never gets it")
+          (assert-true (file-exists?
+                        (format #f "~a/root/usr/local/lib/heks-linux/src~a"
+                                directory "/heks-linux/live-menu.scm"))
+            #:name "The modules the window loads travel in the payload"))))
 
 (define (foreign-host-cases)
   "Return the cases for building from a distribution other than Void.
@@ -2624,6 +2621,26 @@ installed."
            "ln -sfn /etc/sv/power-profiles-daemon /etc/runit/runsvdir/default/")
           #:name "Enabled the way Void enables a service")))
 
+(define (virtualisation-cases)
+  "Return the cases for the daemon behind virt-manager.
+
+A KVM host is a package list and one service: `libvirt' owns the guests and the
+network they sit on, and `virt-manager' is only a window onto it - so a machine
+with the packages and no daemon is a manager that opens, cannot connect, and says
+so in a dialog nobody can act on.  The link is the same one Bluetooth's is, and
+for the same reason: Void ships the service and links nothing."
+  (list (assert-true (not (eq? #f (member "qemu" (image-packages))))
+          #:name "The monitor a guest runs on is in the image")
+        (assert-true (not (eq? #f (member "libvirt" (image-packages))))
+          #:name "So is the daemon that owns the guests")
+        (assert-true (not (eq? #f (member "virt-manager" (image-packages))))
+          #:name "And the window a person opens onto them")
+        (assert-true (not (eq? #f (member "libvirtd" image-services)))
+          #:name "And the installed system is told to start the daemon")
+        (assert-true (contains? (image-config-script)
+                                "ln -sfn /etc/sv/libvirtd /etc/runit/runsvdir/default/")
+          #:name "Enabled the way Void enables a service")))
+
 (define image-suite
   (suite "Void Image Suite"
     (test "The Package List Is A Session" (package-cases))
@@ -2663,6 +2680,7 @@ installed."
     (test "What It Was Not Asked For Does Not Get In" (firewall-cases))
     (test "Bluetooth Is A Daemon, Not Only A Package" (bluetooth-cases))
     (test "The Power Tile Has A Daemon Behind It" (power-profile-cases))
+    (test "A Guest Has A Daemon To Run On" (virtualisation-cases))
     (test "The Boot Menu Is The Palette, On Both Systems" (boot-menu-cases))
     (test "The Artefacts Are Named After The Tag" (version-cases))
     (test "It Builds The Collection's Void Packages" (packaging-cases))

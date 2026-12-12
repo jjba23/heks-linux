@@ -70,6 +70,13 @@ because a snapshot belongs to the filesystem, and it always says what it did:
 | ~sudo heks-snapshot cleanup [KEEP]~      | delete the oldest, keeping the newest KEEP (14 by default)      |
 | ~sudo heks-snapshot restore NAME --top=MOUNT~ | make NAME the root subvolume again; runs from a live system |
 
+The program is ~(heks-linux snapshot)~, a module of this tree, and
+~heks-snapshot~ is the launcher that finds it: the verbs are argument vectors,
+and the two questions worth a test rather than a machine — which snapshots a
+cleanup keeps, and whether a restore may run where it was asked to — are
+functions with cases of their own. That matters most for ~restore~, which is the
+one command here that can lose a home.
+
 A run looks like this — the names begin with the time, which is why they sort:
 
 #+begin_src shell

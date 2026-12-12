@@ -1,0 +1,258 @@
+;; heks-linux
+;;
+;; SPDX-License-Identifier: MIT
+;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
+
+;;; Commentary:
+;;
+;; Unit tests for (heks-linux dialog), the one place this tree draws a screen.
+;;
+;; A screen is a program's argv: @command{dialog} is a program, so the stub the
+;; cases install is one too, and it writes down the words it was handed.  That is
+;; the question a substring assertion cannot answer - "is a label with a space in
+;; it one word, or three?" - and the reason this spec runs the code rather than
+;; reading it.
+;;
+;; Three things the stub proves that reading the module would not: the rows reach
+;; @command{dialog} as separate arguments, the theme is in the child's environment
+;; and gone from the parent's afterwards, and Cancel is answered as @code{#f}
+;; instead of as an empty choice.
+
+;;; Code:
+
+(define-module (veritas unit dialog-spec)
+  #:use-module (veritas veritas)
+  #:use-module (veritas support)
+  #:use-module (heks-linux dialog)
+  #:use-module (ice-9 textual-ports)
+  #:use-module (srfi srfi-1)
+  #:use-module (srfi srfi-13)
+  #:export (spec))
+
+(define (machine-file machine name)
+  "Return the path of @var{name} inside @var{machine}'s scratch directory."
+  (machine-path machine name))
+
+(define (find-bash)
+  "Return the bash this environment can run, by absolute path.
+
+The stub a case installs has to start: the pinned test shell is a Guix container
+where @file{/usr/bin/env} does not exist, so a shebang that names it records
+nothing and every assertion below would read an empty file.
+  "
+  (let loop ((directories (string-split (or (getenv "PATH") "") #\:)))
+    (cond
+      [(null? directories) "bash"]
+      [(file-exists? (format #f "~a/bash" (car directories)))
+       (format #f "~a/bash" (car directories))]
+      [else (loop (cdr directories))])))
+
+(define (read-file path)
+  "Return @var{path}'s contents, or the empty string when it is not there."
+  (if (file-exists? path)
+    (call-with-input-file path get-string-all)
+    ""))
+
+(define (recorded-words machine)
+  "Return the words the stub @var{machine} ran with, as read from its own file."
+  (remove string-null? (string-split (read-file (machine-file machine "argv"))
+                                     #\newline)))
+
+(define (word-after words needle offset)
+  "Return the word @var{offset} places after @var{needle} in @var{words}, or #f.
+
+The screens are an argument list, so a case about one of them names the option it
+is about and counts from there rather than counting from the front of a list the
+module is free to grow.
+  "
+  (let ((index (list-index (lambda (word) (string=? word needle)) words)))
+    (and index (list-ref words (+ index offset)))))
+
+(define* (screen-stub machine #:key (answer "") (status 0))
+  "Install a @command{dialog} that writes its argv down and answers @var{answer}.
+
+The answer is what the stub prints, which is what `--stdout' is for; the argv goes
+to a file of its own rather than to the environment, so the cases here share
+nothing with the other suites running beside them.
+  "
+  (render-script! machine "dialog"
+                  (format #f "#!~a
+for word in \"$@\"; do printf '%s\\n' \"$word\"; done > ~a
+printf 'DIALOGRC=%s\\n' \"${DIALOGRC:-}\" >> ~a
+~a
+exit ~a"
+                          (find-bash)
+                          (machine-file machine "argv")
+                          (machine-file machine "argv")
+                          (if (string-null? answer)
+                            ":"
+                            (format #f "printf '%s\\n' '~a'" answer))
+                          status)))
+
+(define (stub-dialog machine)
+  "Return a screen handle whose @command{dialog} is @var{machine}'s stub."
+  (make-dialog #:program (format #f "~a/dialog" (machine-bin machine))
+               #:plain? #f
+               #:backtitle "Heks GNU/Linux installer"))
+
+(define (plain-dialog)
+  "Return a screen handle that asks on the console."
+  (make-dialog #:plain? #t))
+
+(define dialog-test-suite
+  (suite "dialog test suite"
+    (test "A Menu's Rows Reach The Program As Separate Words"
+      (let ((machine (test-machine "dialog-menu")))
+        (screen-stub machine #:answer "existing")
+        (let ((chosen (dialog-menu (stub-dialog machine) "The layout"
+                                   "What should it look like?"
+                                   '(("luks-btrfs" . "One disk, encrypted (LUKS2 + BTRFS)")
+                                     ("existing" . "Partitions I made")))))
+          (assert-equal #:expect "existing" #:got chosen
+            #:name "the tag of the row that was taken is the answer")
+          (assert-true (not (eq? #f (member "One disk, encrypted (LUKS2 + BTRFS)"
+                                            (recorded-words machine))))
+            #:name "a label with spaces and brackets is still one word")
+          (assert-true (not (eq? #f (member "--hline" (recorded-words machine))))
+            #:name "every box says what the keys do")
+          (assert-equal #:expect "Heks GNU/Linux installer"
+            #:got (cadr (member "--backtitle" (recorded-words machine)))
+            #:name "every box wears the medium's name"))))
+
+    (test "A Menu Is As Tall As Its List"
+      (let ((machine (test-machine "dialog-rows")))
+        (screen-stub machine #:answer "b")
+        (dialog-menu (stub-dialog machine) "Disks" "Which one?"
+                     '(("a" . "first") ("b" . "second") ("c" . "third")))
+        (assert-equal #:expect "3"
+          #:got (word-after (recorded-words machine) "--menu" 4)
+          #:name "the menu height is the number of rows")))
+
+    (test "The Default Row Is Offered First"
+      (let ((machine (test-machine "dialog-default")))
+        (screen-stub machine #:answer "uefi")
+        (dialog-menu (stub-dialog machine) "Firmware" "Which?"
+                     '(("uefi" . "UEFI") ("mbr" . "Legacy MBR"))
+                     #:default "mbr")
+        (assert-equal #:expect "mbr"
+          #:got (word-after (recorded-words machine) "--menu" 5)
+          #:name "the default is the first row of the list")
+        (assert-equal #:expect "uefi"
+          #:got (word-after (recorded-words machine) "--menu" 7)
+          #:name "the other row follows it")))
+
+    (test "Leaving A Screen Is Not An Answer"
+      (let ((machine (test-machine "dialog-cancel")))
+        (screen-stub machine #:status 1)
+        (assert-true (not (dialog-menu (stub-dialog machine) "The layout" "Which?"
+                                       '(("a" . "first"))))
+          #:name "Cancel is #f, not the empty string")
+        (assert-true (not (dialog-input (stub-dialog machine) "Hostname" "Name it"))
+          #:name "an input box that was left is #f")
+        (assert-true (not (dialog-secret (stub-dialog machine) "Encryption" "Passphrase"))
+          #:name "a password box that was left is #f")
+        (assert-true (not (dialog-checklist (stub-dialog machine) "Extras" "What else?"
+                                            '(("a" "first" #t))))
+          #:name "a checklist that was left is #f, not an empty list")))
+
+    (test "A Checklist Carries Each Row's State"
+      (let ((machine (test-machine "dialog-checklist")))
+        (screen-stub machine #:answer "apps emacs")
+        (let ((chosen (dialog-checklist (stub-dialog machine) "Extras" "What else?"
+                                        '(("apps" "The browser" #t)
+                                          ("emacs" "Build the editor" #f)))))
+          (assert-equal #:expect '("apps" "emacs") #:got chosen
+            #:name "the tags that were left on are the answer")
+          (assert-true (not (eq? #f (member "--checklist" (recorded-words machine))))
+            #:name "the widget is a checklist")
+          (assert-equal #:expect "on"
+            #:got (word-after (recorded-words machine) "--checklist" 7)
+            #:name "a row that starts on says so")
+          (assert-equal #:expect "off"
+            #:got (word-after (recorded-words machine) "--checklist" 10)
+            #:name "a row that starts off says so"))))
+
+    (test "The Theme Is The Child's Environment And Not The Process's"
+      (let ((machine (test-machine "dialog-theme")))
+        (screen-stub machine #:answer "yes")
+        (let ((dialog (make-dialog #:program (format #f "~a/dialog" (machine-bin machine))
+                                   #:plain? #f
+                                   #:theme "/tmp/heks-theme.rc")))
+          (dialog-menu dialog "The layout" "Which?" '(("a" . "first")))
+          (assert-true (not (eq? #f (member "DIALOGRC=/tmp/heks-theme.rc"
+                                            (recorded-words machine))))
+            #:name "the box was drawn with the palette the medium ships")
+          (assert-true (not (getenv "DIALOGRC"))
+            #:name "and the wizard's own environment is unchanged"))))
+
+    (test "A Plain Console Answers From The Line It Is Given"
+      (assert-equal #:expect "existing"
+        #:got (with-input-from-string "existing\n"
+                                      (lambda ()
+                                        (dialog-menu (plain-dialog) "The layout"
+                                                     "Which?"
+                                                     '(("luks-btrfs" . "One disk")
+                                                       ("existing" . "Mine")))))
+        #:name "the tag that was typed is the answer")
+      (assert-equal #:expect "box"
+        #:got (with-input-from-string "\n"
+                                      (lambda ()
+                                        (dialog-input (plain-dialog) "Hostname"
+                                                      "Name it" #:default "box")))
+        #:name "an empty line keeps the default")
+      (assert-equal #:expect "other"
+        #:got (with-input-from-string "other\n"
+                                      (lambda ()
+                                        (dialog-input (plain-dialog) "Hostname"
+                                                      "Name it" #:default "box")))
+        #:name "a line replaces the default"))
+
+    (test "A Plain Console Reads The Defaults A Checklist Starts With"
+      (let ((rows '(("apps" "The browser" #t) ("emacs" "The editor" #f))))
+        (assert-equal #:expect '("apps")
+          #:got (with-input-from-string "\n"
+                                        (lambda ()
+                                          (dialog-checklist (plain-dialog) "Extras"
+                                                            "What else?" rows)))
+          #:name "an empty line is the rows that start on")
+        (assert-equal #:expect '("emacs")
+          #:got (with-input-from-string "emacs\n"
+                                        (lambda ()
+                                          (dialog-checklist (plain-dialog) "Extras"
+                                                            "What else?" rows)))
+          #:name "the tags that were typed are the rows that were kept")
+        (assert-equal #:expect '("apps")
+          #:got (with-input-from-string "apps and not a tag\n"
+                                        (lambda ()
+                                          (dialog-checklist (plain-dialog) "Extras"
+                                                            "What else?" rows)))
+          #:name "a word that names no row is not a row")))
+
+    (test "A Plain Console Says Yes Only When It Is Told To"
+      (assert-true (with-input-from-string "y\n"
+                                           (lambda ()
+                                             (dialog-yes? (plain-dialog) "Power off"
+                                                          "Power it off?")))
+        #:name "y is yes")
+      (assert-true (not (with-input-from-string "\n"
+                                                (lambda ()
+                                                  (dialog-yes? (plain-dialog) "Power off"
+                                                               "Power it off?"))))
+        #:name "an empty line is no")
+      (assert-true (not (with-input-from-string ""
+                                                (lambda ()
+                                                  (dialog-yes? (plain-dialog) "Power off"
+                                                               "Power it off?"))))
+        #:name "the end of the input is no, not yes"))
+
+    (test "A Medium Without Dialog Asks On The Console"
+      (let ((absent (make-dialog #:program "heks-no-such-dialog")))
+        (assert-true (dialog-plain? absent)
+          #:name "a program that is not there means the console")
+        (assert-true (dialog-plain? (plain-dialog))
+          #:name "the console can also be asked for")
+        (assert-true (not (dialog-plain? (make-dialog #:program "sh" #:plain? #f)))
+          #:name "a box can be asked for")))))
+
+(define (spec)
+  (veritas-run dialog-test-suite))

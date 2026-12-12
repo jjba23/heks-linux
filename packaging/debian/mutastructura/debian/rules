@@ -35,7 +35,7 @@ override_dh_auto_build:
 		guild compile -L $(BUILD_SITE) -o "$$go_file" "$$scm_file"; \
 	done
 
-# Upstream's SQLite runner tests fail against guile-dbi 3.2.0, and Debian and openSUSE do not package guile-dbi; the suite is not run.
+# Upstream's SQLite runner tests fail against guile-dbi 3.2.0, and Debian does not package guile-dbi either; the suite is not run.
 override_dh_auto_test:
 
 override_dh_auto_install:

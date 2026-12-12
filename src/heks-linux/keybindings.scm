@@ -84,6 +84,7 @@
   #:use-module (srfi srfi-9)
   #:use-module (heks-linux hittir)
   #:use-module (heks-linux palette-picker)
+  #:use-module (heks-linux balkr)
   #:use-module (heks-linux session)
   #:use-module (heks-linux welcome)
   #:export (binding keybinding?
@@ -1211,10 +1212,11 @@ reader types anyway."
             #:emacs "Mod+Ctrl+w"
             #:cua "Mod+Ctrl+w"
             ;; A program in both sessions, and a different one: the floating
-            ;; session's bar is started with the file that keeps its window list.
+            ;; session's bar is started with the file that keeps its window list,
+            ;; and the restart brings it back with that file.
             #:niri (cons 'run (desktop-restart-command))
             #:labwc (desktop-restart-command
-                     #:bar "balkr --config $HOME/.config/balkr/labwc-settings.scm"))
+                     #:bar-config (balkr-stacking-config-filename)))
    (binding 'restart-emacs
             #:group 'system
             #:label "Restart the Emacs daemon"
@@ -1381,7 +1383,7 @@ An action is its name and its arguments - @code{set-column-width \"+10%\"},
 (define (labwc-action-name action)
   "Return the name of the LabWC action element @var{action}, or @code{#f}.
 
-A LabWC action is SXML - @code{(action (@ (name \"SnapToEdge\")
+A LabWC action is SXML - @code{(action (@@ (name \"SnapToEdge\")
 (direction \"left\")) \"\")} - because the serializer is what escapes it, so the
 name is an attribute of the element rather than its first word."
   (let ((attributes (and (pair? action)

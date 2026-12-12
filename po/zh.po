@@ -17,8 +17,8 @@ msgstr ""
 msgid "Capture failed"
 msgstr "截屏失败"
 
-msgid "missing: %s"
-msgstr "缺少：%s"
+msgid "missing: ~a"
+msgstr "缺少：~a"
 
 msgid "missing: a recorder (wl-screenrec or wf-recorder)"
 msgstr "缺少：录像工具（wl-screenrec 或 wf-recorder）"
@@ -32,8 +32,8 @@ msgstr "可选：gifski（没有它，GIF 由 ffmpeg 编码）"
 msgid "every capture tool is installed"
 msgstr "所有截屏工具都已安装"
 
-msgid "install with: maak install-zypper and maak install-nix-packages"
-msgstr "安装方式：maak install-zypper 和 maak install-nix-packages"
+msgid "install with: maak install-xbps or maak install-apt, and maak install-nix-packages"
+msgstr "安装方式：maak install-xbps 或 maak install-apt 和 maak install-nix-packages"
 
 msgid "Welcome to the Heks-Linux power user session"
 msgstr "欢迎进入 Heks-Linux 高级用户会话"

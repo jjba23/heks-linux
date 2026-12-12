@@ -137,6 +137,19 @@ print(JSON.stringify(answers));")
           #:name "The prefix the rule matches is named")
         (assert-true (contains? text "indexOf(heksNetworkPrefix) === 0")
           #:name "And matched from its start, so a look-alike action is not it")))
+    (test "The Virtual Machines Are The Administrator's Too"
+      ;; libvirt asks polkit before it lets a client talk to the system daemon,
+      ;; and its own rule answers the `libvirt' group - which an account that
+      ;; installed this desktop is not in.  The same account that turns the
+      ;; machine off starts its guests, or `virt-manager' is a window that asks
+      ;; for a password nobody set.
+      (let ((text (polkit-wheel-rules)))
+        (assert-true (contains? text "heksVirtualisationPrefix")
+          #:name "The prefix the rule matches is named")
+        (assert-true (contains? text "indexOf(heksVirtualisationPrefix) === 0")
+          #:name "And matched from its start, so a look-alike action is not it")
+        (assert-true (contains? text (polkit-virtualisation-prefix))
+          #:name "The namespace is libvirt's own")))
     (test "Every Name It Declares Is A JavaScript Identifier"
       ;; A hyphen is not an identifier character in any ECMAScript grammar, so
       ;; `var heks-admin-groups' is a file polkitd refuses to parse - and a rule
@@ -159,8 +172,8 @@ print(JSON.stringify(answers));")
       ;; Two grants, one per family, and a `null' on every other path: a third
       ;; `polkit.Result.YES' is a right this rule was not meant to give.
       (let ((text (polkit-wheel-rules)))
-        (assert-equal #:expect 2 #:got (how-many text "polkit.Result.YES")
-          #:name "The rule answers yes twice, in the two branches")
+        (assert-equal #:expect 3 #:got (how-many text "polkit.Result.YES")
+          #:name "The rule answers yes three times, in the three branches")
         (assert-equal #:expect 2 #:got (how-many text "return null;")
           #:name "And no opinion everywhere else, so the distribution's rule stands")
         (assert-true (not (contains? text "polkit.Result.AUTHENTICATION_REQUIRED"))

@@ -157,6 +157,8 @@
           #:name "The hook enables the Bluetooth daemon")
         (assert-true (contains? hook "power-profiles-daemon.service")
           #:name "And the power-profiles daemon the bar's power tile reads")
+        (assert-true (contains? hook "libvirtd.service")
+          #:name "And the daemon virt-manager connects to")
         (assert-true (contains? hook "systemctl enable")
           #:name "Through systemd's own enable, so aliases and wants are its business")
         (assert-true (contains? hook "is-enabled")
@@ -239,12 +241,22 @@
       ;; Void ones is a command a person will try to run.
       ;;
       ;; The one script both media carry is `heks-setup', and it asks the machine
-      ;; for its manager - `xbps-install', `apt-get' or `zypper' - rather than
+      ;; for its manager - `xbps-install' or `apt-get' - rather than
       ;; carrying the medium's answer.  So the check is that no task is *run*
       ;; against a manager this medium's machine does not have, not that the word
       ;; never appears: a script that names the manager it will find is a script
       ;; that finishes the job on whichever machine it runs.
-      (let ((everything (string-join (map cdr (debian-description)) "\n")))
+      ;; The modules the payload's Scheme programs load are the project's own
+      ;; source: every module is there, so a scan of the whole description reads
+      ;; the texts of programs this medium does not run.  What the medium
+      ;; *carries* is what is not a module.
+      (let ((everything (string-join
+                         (map cdr
+                              (remove (lambda (entry)
+                                        (not (eq? #f (string-contains (car entry)
+                                                                      "/src/heks-linux/"))))
+                                      (debian-description)))
+                         "\n")))
         (assert-true (not (contains? everything "/usr/local/bin/heks-install"))
           #:name "There is no wizard of this tree's on it")
         (assert-true (not (contains? everything "maak install-xbps"))
@@ -253,6 +265,14 @@
           #:name "Debian's index is refreshed by the half that installs its sets")
         (assert-true (not (contains? everything "/etc/sv/"))
           #:name "And nothing writes a runit service")
+        ;; The one thing that does travel from the Void payload is the modules:
+        ;; `heks-render' on this medium is the same launcher, and a launcher with
+        ;; nothing behind it renders nothing.
+        (assert-true (any (lambda (entry)
+                            (string-suffix? "/src/heks-linux/render.scm"
+                                            (car entry)))
+                          (debian-description))
+          #:name "The modules the payload's programs load are carried too")
         ;; Void's administration right is `%wheel' in a drop-in under sudoers.d,
         ;; and it is there because Void's own sudo ships that rule commented out.
         ;; Debian's file grants `%sudo' and is not commented out, and its

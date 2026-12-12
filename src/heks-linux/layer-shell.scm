@@ -224,7 +224,7 @@ install() {
 verify() {
     # The pkg-config module is `gtk4-layer-shell-0', not `gtk4-layer-shell':
     # that is the filebase upstream's meson passes to pkgconfig.generate, as
-    # this tree's own openSUSE specs already spell it.  The shorter name is
+    # this tree's own packaging already spells it.  The shorter name is
     # asked for as a fallback, because a distribution that renames the module
     # would otherwise fail a check on a library that is there.
     export PKG_CONFIG_PATH=\"$prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}\"

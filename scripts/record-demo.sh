@@ -508,7 +508,7 @@ stop_recorder() {
 
 # ====== Encoding ======
 
-# openSUSE ships an ffmpeg without libx264, so the scaling pass cannot name one
+# Not every build's ffmpeg carries libx264, so the scaling pass cannot name one
 # encoder and hope: it asks for the first the build has.  mpeg4 at q2 is the
 # safe floor, and the 256-colour palette the GIF gets afterwards hides what
 # little it costs.

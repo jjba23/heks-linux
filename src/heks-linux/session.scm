@@ -22,6 +22,10 @@
 (define-module (heks-linux session)
   #:declarative? #t
   #:use-module (ice-9 format)
+  #:use-module (heks-linux command)
+  #:use-module (heks-linux launcher)
+  #:use-module (heks-linux power-menu)
+  #:use-module (heks-linux session-start)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux services)
   #:use-module (heks-linux ssh)
@@ -52,8 +56,16 @@
             session-path-dir
             session-path-conf
             install-session-config
+            session-start-command
+            session-autostart-main
+            session-start-dir
+            session-start-program
             desktop-restart-command
-            emacs-daemon-restart-command))
+            emacs-daemon-restart-command)
+  ;; The program's name is the module that has its verbs; every startup line this
+  ;; module renders names it, so a caller that asks this module for the line asks
+  ;; it for the name too.
+  #:re-export (session-start-filename))
 
 (define s
   (scriba-auto-logger))
@@ -91,13 +103,10 @@ the next session starts its own.
 @var{wait} makes the launch queue for the lock for two seconds instead of failing
 at once, which is what the restart keybinding wants: the dock it just killed has
 not let go of the lock yet at the moment its replacement is spawned."
-  (let ((lock "${XDG_RUNTIME_DIR:-/tmp/heks-linux-$USER}/lambdock-session.lock"))
-    ;; The dock is a package this repository builds: a machine that never built
-    ;; it - every Debian one - asks the PATH first and starts nothing, like every
-    ;; other optional program the session starts.
-    (format #f "command -v lambdock >/dev/null 2>&1 && exec flock ~a ~a lambdock || true"
-            (if wait "-w 2" "-n")
-            lock)))
+  (command-line-text
+   (if wait
+     (list (session-start-filename) "dock" "--wait")
+     (list (session-start-filename) "dock"))))
 
 (define (session-clipboard-startup)
   "Return the command that keeps the clipboard history.
@@ -108,15 +117,7 @@ cliphist uses clipman's own store instead, which is what the fallback bar's
 clipboard glyph reads.  One command chooses between the two, under one lock, so
 a compositor that re-runs its startup list does not start a second watcher and a
 machine with both does not store every copy twice."
-  (format #f "sh -c 'lock=${XDG_RUNTIME_DIR:-/tmp/heks-linux-$USER}/heks-clipboard.lock
-if command -v hittir >/dev/null 2>&1 && command -v cliphist >/dev/null 2>&1 \
-&& command -v wl-paste >/dev/null 2>&1; then
-    exec flock -n \"$lock\" wl-paste --watch cliphist store
-fi
-if command -v clipman >/dev/null 2>&1; then
-    exec flock -n \"$lock\" clipman store
-fi
-exit 0'"))
+  (command-line-text (list (session-start-filename) "clipboard")))
 
 (define (session-audio-startup)
   "Return the command that starts the session's sound.
@@ -137,22 +138,7 @@ calls what is left @samp{Dummy Output} while the program that holds the device
 has no sound to play.  One lock per program rather than one for the three,
 because a session manager that died is then started again by the next reload
 without restarting the server the other two talk to."
-  "sh -c 'command -v pipewire >/dev/null 2>&1 || exit 0
-dir=\"${XDG_RUNTIME_DIR:-/tmp/heks-linux-$USER}\"
-[ -d \"$dir\" ] || mkdir -p \"$dir\" 2>/dev/null
-start() {
-    if command -v flock >/dev/null 2>&1
-    then flock -n \"$dir/heks-audio-$1.lock\" \"$@\" >/dev/null 2>&1 &
-    else \"$@\" >/dev/null 2>&1 &
-    fi
-}
-start pipewire
-socket=\"${XDG_RUNTIME_DIR:-/tmp}/pipewire-0\"
-tries=0
-while [ ! -S \"$socket\" ] && [ \"$tries\" -lt 50 ]; do tries=$((tries + 1)); sleep 0.1; done
-command -v wireplumber >/dev/null 2>&1 && start wireplumber
-command -v pipewire-pulse >/dev/null 2>&1 && start pipewire-pulse
-exit 0'")
+  (command-line-text (list (session-start-filename) "audio")))
 
 (define (session-polkit-startup)
   "Return the command that starts the authentication agent.
@@ -166,47 +152,19 @@ graphical prompts do nothing is missing.
 The program is not the same on every distribution, and it is not always on the
 @env{PATH}: Void's @code{polkit-gnome} installs its agent into
 @file{/usr/libexec}, and Debian 13 has no @code{polkit-gnome} at all - the
-package was removed - so its agent is @code{mate-polkit}'s.  The line therefore
-asks the @env{PATH} and then each packaged path, checks that what it found can
-run, and starts that same path: a guard that asks only the @env{PATH} skips an
-agent that is installed.
+package was removed - so its agent is @code{mate-polkit}'s.  Which one this
+machine has is @code{(heks-linux session-start)}'s answer: it asks the @env{PATH}
+and then each packaged path, checks that what it found can run, and starts that
+same path - a guard that asks only the @env{PATH} skips an agent that is
+installed.
 
 A compositor re-runs its startup list when its configuration is reloaded, so the
 launch holds a lock for as long as the agent lives, the way the dock and the
 clipboard watcher do.  A reload finds it held and starts nothing; an agent that
 died leaves it free and is started again.  Reading the process table for the
-agent's own name is not an answer - the @code{sh -c} that starts it carries that
-name too."
-  "sh -c 'dir=${XDG_RUNTIME_DIR:-/tmp/heks-linux-$USER}
-[ -d \"$dir\" ] || mkdir -p \"$dir\" 2>/dev/null
-lock=\"$dir/heks-polkit-agent.lock\"
-agent=
-for candidate in \\
-    polkit-gnome-authentication-agent-1 \\
-    /usr/libexec/polkit-gnome-authentication-agent-1 \\
-    /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 \\
-    polkit-mate-authentication-agent-1 \\
-    /usr/libexec/polkit-mate-authentication-agent-1 \\
-    /usr/lib/polkit-1/polkit-mate-authentication-agent-1 \\
-    polkit-kde-authentication-agent-1 \\
-    /usr/libexec/polkit-kde-authentication-agent-1 \\
-    lxpolkit; do
-    case \"$candidate\" in
-        */*) if [ -x \"$candidate\" ]; then agent=\"$candidate\"; break; fi ;;
-        *) if command -v \"$candidate\" >/dev/null 2>&1; then
-               agent=$(command -v \"$candidate\")
-               break
-           fi ;;
-    esac
-done
-[ -n \"$agent\" ] || exit 0
-# flock is what makes the second run of a compositor start nothing; a machine
-# without it starts the agent rather than nothing at all, which is worse.
-if command -v flock >/dev/null 2>&1; then
-    flock -n \"$lock\" \"$agent\" >/dev/null 2>&1 || true
-else
-    \"$agent\" >/dev/null 2>&1 || true
-fi'")
+agent's own name is not an answer - the process that starts it carries that name
+in its own argument list."
+  (command-line-text (list (session-start-filename) "polkit")))
 
 (define* (session-environment-import-command #:key (variables '()))
   "Return the command that hands D-Bus the environment of the session.
@@ -249,48 +207,48 @@ A machine without the collection's programs still gets greeted: the session
 sends the notification it has always sent, and heill is what the machines that
 have it get instead.  A greeting is not a program, and the second one is one
 line."
-  (format #f
-          "sh -c 'if command -v heill >/dev/null 2>&1; then exec ~a; fi; \
-exec fyi -i distributor-logo-symbolic ~a ~a'"
-          (welcome-command)
+  ;; The body is one shell word, and it holds words of its own: a greeting is one
+  ;; quoted argument per sentence, and the outer quote has to escape them or the
+  ;; sentence ends at the first apostrophe.
+  (format #f "sh -c ~a"
           (shell-single-quote
-           (G_ "Welcome to the Heks-Linux power user session"))
-          (shell-single-quote
-           (G_ "Enter and explore, for the cosmos of computation is yours to command."))))
+           (format #f
+                   "if command -v heill >/dev/null 2>&1; then exec ~a; fi; \
+exec fyi -i distributor-logo-symbolic ~a ~a"
+                   (welcome-command)
+                   (shell-single-quote
+                    (G_ "Welcome to the Heks-Linux power user session"))
+                   (shell-single-quote
+                    (G_ "Enter and explore, for the cosmos of computation is\
+ yours to command."))))))
 
 ;; Both binaries a keybinding restarts are the session's, not a compositor's: the
 ;; desktop's programs and the editor daemon are on this list, and a second
 ;; session with the same chords needs the same two commands rather than a copy
 ;; of them.
-(define* (desktop-restart-command #:key (bar "balkr"))
-  "Return the shell command that restarts the desktop's own programs.
+(define* (desktop-restart-command #:key (bar-config #f))
+  "Return the command that restarts the desktop's own programs.
 
 Each program is a separate process now - the bar, the notification daemon, the
-wallpaper engine, the cards and the night light - so a restart is one loop that
-stops each and one that starts the ones this machine has.  A program that is
-missing is skipped rather than reported: a machine without the night light
-should not read an error every time the shell is restarted.
+wallpaper engine, the cards and the night light - so a restart stops each and
+starts the ones this machine has.  A program that is missing is skipped rather
+than reported: a machine without the night light should not read an error every
+time the desktop is restarted.
 
-@var{bar} is the command line the session started the bar with: a bar brought
-back with the other session's settings file would change shape under a hand that
-only asked for a restart - the floating session would lose its window list."
-  (let* ((bar-program (car (string-tokenize bar)))
-         (others (cdr (session-desktop-commands)))
-         (starts (string-join
-                  (append
-                   (map (lambda (program)
-                          (format #f
-                                  "command -v ~a >/dev/null 2>&1 && ~a >/dev/null 2>&1 &"
-                                  program program))
-                        others)
-                   (list (format #f
-                                 "command -v ~a >/dev/null 2>&1 && ~a >/dev/null 2>&1 &"
-                                 bar-program bar)))
-                  " ")))
-    (format #f
-            "sh -c 'for p in ~a ~a; do pkill -x \"$p\" >/dev/null 2>&1 || true; \
-done; sleep 0.3; ~a'"
-            bar-program (string-join others " ") starts)))
+@var{bar-config} is the settings file the session started the bar with: a bar
+brought back with the other session's file would change shape under a hand that
+only asked for a restart - the floating session would lose its window list.  The
+path is Bálkr's own directory plus this name, made at restart time, because the
+line is rendered on a machine that is not the one that runs it.
+
+@example
+(desktop-restart-command)
+@result{} \"heks-session-start restart\"
+@end example"
+  (command-line-text
+   (if bar-config
+     (list (session-start-filename) "restart" bar-config)
+     (list (session-start-filename) "restart"))))
 
 (define (emacs-daemon-restart-command)
   "Return the shell command that (re)starts the editor daemon.
@@ -304,9 +262,7 @@ bridge and the palette picker were talking to before it.
 
 A restart is a restart: the frames and the unsaved buffers the daemon held go
 with it."
-  (string-append "emacsclient --eval '(kill-emacs)' >/dev/null 2>&1"
-                 " || pkill -f 'emacs --daemon' || true; "
-                 "sleep 0.5; emacs --daemon"))
+  (command-line-text (list (session-start-filename) "emacs")))
 
 (define (session-installed-command command)
   "Return @var{command} as a shell line that runs only when its program is here.
@@ -350,7 +306,7 @@ Waybar carries both distributions and its configuration is rendered from the
 same palette: a bar is what a session opens its windows from, so the fallback is
 a bar rather than nothing.  It runs only when Bálkr is missing, so a machine
 with both does not draw two bars."
-  "sh -c 'command -v balkr >/dev/null 2>&1 || exec waybar'")
+  (command-line-text (list (session-start-filename) "bar")))
 
 (define (session-launcher-command)
   "Return the command the session's launcher key runs.
@@ -364,16 +320,19 @@ so a machine that installed one has the launcher and a machine that did not has
 a keybinding that says nothing.  It is the compositor's to start, not this
 list's: a second copy started here would be the one that did not export
 @env{DISPLAY}."
-  (string-append
-   "sh -c 'if command -v hittir >/dev/null 2>&1; then exec hittir --launcher; fi; "
-   "exec rofi -show drun'"))
+  (command-line-text (list (session-start-filename) "launcher")))
 
 (define (session-lock-command)
   "Return the command the session's lock key runs.
 
-loka locks every output and verifies the password through PAM; a machine
-without it has @command{swaylock}."
-  "sh -c 'if command -v loka >/dev/null 2>&1; then exec loka --lock; fi; exec swaylock -f'")
+@command{heks-power lock} locks every output, and which lock screen it starts -
+@command{loka}, which verifies the password through PAM, or the
+@command{swaylock} a machine without it carries - is settled in
+@code{(heks-linux power)} rather than in this line.  The command itself is
+@code{(heks-linux power-menu)}'s, beside the menu's Lock row, so a machine cannot
+lock with one program from the key and another from the menu.
+"
+  (command-line-text (power-menu-lock-argv)))
 
 (define (session-portals-filename)
   "Return the name of the file the portal reads its back ends from."
@@ -433,21 +392,54 @@ than editing this one."
   "PATH=${HOME}/.local/bin:${HOME}/.cargo/bin:${PATH}
 ")
 
+;; The program's own name is @code{(heks-linux session-start)}'s, where the verbs
+;; are: this module renders the launcher and the lines that name it, and both name
+;; one program.
+
+(define session-start-dir
+  (make-parameter (format #f "~a/.local/bin" (or (getenv "HOME") "/tmp"))))
+
+(define (session-start-program)
+  "Return @file{heks-session-start}: the program a session's commands name.
+
+The verbs are @code{(heks-linux session-start)}'s - the sound stack, the
+authentication agent, the clipboard, the dock, the launcher, the fallback bar, a
+restart of the desktop and of the editor daemon - and each one used to be a shell
+sentence in a rendered line: a condition, a lock and a program, with no test that
+could read it.
+
+The desktop's programs travel in the launcher expression, because the program on
+the machine cannot read this module's settings: a restart stops and starts the
+five programs the session started, and the list is this module's."
+  (machine-launcher (session-start-filename) "heks-linux session-start"
+                    #:form (format #f
+                                   "(session-start-main (command-line) ~
+#:desktop '~s #:ssh-socket ~s)"
+                                   (session-desktop-commands)
+                                   (if (eq? 'session (user-service-manager))
+                                     (ssh-agent-session-socket)
+                                     #f))))
+
 (define (install-session-config)
-  "Write the two session-wide files: the portal's back ends, and the PATH.
+  "Write the session-wide files: the portal's back ends, the PATH and the program.
 
 They are configuration of the session rather than of any one surface, which is
-why they live here: the portal answers for every client in it, and the PATH is
-what makes the programs under @file{~/.local/bin} reachable from a keybinding, a
-bar item and a terminal alike."
-  (log-info s "Installing the session's portal and PATH configuration")
+why they live here: the portal answers for every client in it, the PATH is what
+makes the programs under @file{~/.local/bin} reachable from a keybinding, a bar
+item and a terminal alike, and @file{heks-session-start} is the program every
+startup line names."
+  (log-info s "Installing the session's portal, PATH and start program")
   (install-config-file! #:name (session-portals-filename)
                         #:dir (session-portals-dir)
                         #:contents (session-portals-conf))
   (install-config-file! #:name (session-path-filename)
                         #:dir (session-path-dir)
                         #:contents (session-path-conf))
-  (log-success s "Installed the session's portal and PATH configuration"))
+  (install-config-file! #:name (session-start-filename)
+                        #:dir (session-start-dir)
+                        #:contents (session-start-program)
+                        #:perms 493)
+  (log-success s "Installed the session's portal, PATH and start program"))
 
 (define* (session-startup-programs #:key (dock? #t) (bar "balkr"))
   "Return the commands every Heks session starts.
@@ -465,6 +457,11 @@ machine this tree assembled and on one somebody installed a distribution onto -
 the second has no editor daemon, no container service and no Cloudflare client,
 and says nothing about any of them at login.
 
+The session's own machinery - the sound stack, the authentication agent, the dock,
+the clipboard, the fallback bar and the launcher - is one program's verbs:
+@code{session-start-program}, whose answer to the question of which agent a
+machine has is a list and a lookup rather than a shell sentence.
+
 @var{dock?} is the one part of the list a session leaves out: the floating
 session's bar is a taskbar with the desktop's windows on it, and a dock beside it
 is a second place to click the same window.
@@ -477,23 +474,37 @@ presence check looks at its first word."
   (append
    ;; The session's own machinery before the surfaces that draw on it: sound, and
    ;; the dialog that asks for a password when something wants to elevate.
-   (list (session-audio-startup)
-         (session-polkit-startup))
+   ;; The session's machinery is one program, and every line of it is guarded on
+   ;; that program: a machine whose configuration was re-rendered before the
+   ;; program was written starts nothing and says nothing, which is what the
+   ;; guard is for.  See `session-installed-command'.
+   (map session-installed-command
+        (list (session-audio-startup)
+              (session-polkit-startup)))
    (map session-installed-command
         (cons bar (cdr (session-desktop-commands))))
    ;; A machine without Bálkr still gets a bar; one with it draws nothing here.
-   (list (session-shell-fallback-command))
-   (if dock? (list (session-dock-command)) '())
+   (list (session-installed-command (session-shell-fallback-command)))
+   (if dock?
+     (list (session-installed-command (session-dock-command)))
+     '())
    ;; The clipboard history: cliphist when hittir is there to read it, clipman
    ;; when it is not.  The command chooses under one lock, so a reload does not
    ;; start a second watcher.
-   (list (session-clipboard-startup))
+   (list (session-installed-command (session-clipboard-startup)))
    (map session-installed-command (heks-linux-session-startups))
    (list (session-installed-command (session-password-startup))
-         (session-installed-command (session-welcome-command))
+         ;; The greeting is a line of its own already: it chooses between heill
+         ;; and the notification in the same sentence, so guarding it on `sh'
+         ;; - its first word - was a second shell around the first.
+         (session-welcome-command)
          "xdg-user-dirs-update"
-         "bash ~/.local/bin/write-gtk-dconf-settings"
-         "bash ~/.local/bin/write-heks-linux-dconf-settings")
+         ;; The two writers are launchers in @file{~/.local/bin}, which the
+         ;; session's wrapper puts on the PATH: naming the directory and the
+         ;; shell that runs them was two ways of saying one thing, and the
+         ;; second was wrong the day one of them stopped being Bash.
+         "write-gtk-dconf-settings"
+         "write-heks-linux-dconf-settings")
    ;; Runit has no per-user supervisor, so the session is the agent's manager.
    (if (eq? 'session (user-service-manager))
      (list (ssh-agent-session-command))
@@ -586,5 +597,64 @@ init systems, because they are the desktop's contract rather than a manager's."
    (list (cons "HASP_BIN" "loka")
          (cons "CHIME_BIN" "gna")
          (cons "DUSK_BIN" "kveld"))))
+
+;; ===========================================
+;; Starting the session's programs
+;; ===========================================
+
+;; The programs a session starts are lines of shell - a command, its arguments,
+;; and the occasional `|| true' - so each one is handed to a shell of its own,
+;; which is what the rendered autostart script's `&' did.
+(define (session-start-command command)
+  "Start @var{command} as a child of this process and return its pid.
+
+The child is a @command{sh} running @var{command}, and it inherits this process's
+standard streams: a session's programs write where the session writes, which is
+the compositor's log.  A shell that cannot start answers 127 rather than leaving
+a child that never ran.
+
+@example
+(session-start-command \"balkr\")
+@end example"
+  (force-output)
+  (let ((pid (primitive-fork)))
+    (if (zero? pid)
+      (begin
+        (catch #t
+               (lambda () (execlp "sh" "sh" "-c" command))
+               (lambda arguments (exit 127)))
+        (exit 127))
+      pid)))
+
+(define* (session-autostart-main args #:key
+                                 (commands (session-startup-programs))
+                                 (port (current-output-port)))
+  "Start every command of @var{commands}, then wait for them, and exit 0.
+
+@var{args} is @code{(command-line)} and is not read.
+
+The wait is the program's reason to exist.  A compositor runs its autostart again
+on every reconfigure, and a session with one autostart process that lives as long
+as the programs it started is a session that does not start its bar twice.  The
+wait is on each child in turn, which is what a shell's @code{wait} does: it
+returns when the last of them is gone.
+
+@var{commands} travels in the launcher, because the list is built from this
+module's settings and from the compositor's own bar command.
+
+@example
+(session-autostart-main '(\"autostart\"))
+@end example"
+  (let ((pids (map session-start-command commands)))
+    (for-each (lambda (pid)
+                ;; A child somebody else already collected - a compositor that
+                ;; reaped it, a signal - is not an error here: the question is
+                ;; whether the rest are still running.
+                (catch #t
+                       (lambda () (waitpid pid))
+                       (lambda arguments #f)))
+              pids)
+    (when port (force-output port))
+    (exit 0)))
 
 ;;; session.scm ends here

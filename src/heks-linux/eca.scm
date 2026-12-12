@@ -15,7 +15,7 @@
 ;; buffer.
 ;;
 ;; Three things have to be on the machine for that, and none of them is packaged
-;; by openSUSE or by nixpkgs:
+;; by either distribution or by nixpkgs:
 ;;
 ;; - @command{eca} - the *server* the Emacs package starts.  It answers the
 ;;   protocol; the terminal client does not, so the name the editor runs is the

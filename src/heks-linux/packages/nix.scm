@@ -5,35 +5,33 @@
 
 ;;; Commentary:
 ;;;
-;;; The Nix side of the package lists: what openSUSE does not carry.
+;;; The Nix side of the package lists: what the distributions do not carry.
 ;;;
 ;;; A package belongs here only when the distribution's own repositories do not
-;;; have it.  Zypper upgrades what it installed along with the rest of the system,
-;;; while every Nix package is another profile generation to keep current, so the
-;;; two lists stay apart instead of naming the same tool twice.
+;;; have it.  The machine's manager upgrades what it installed along with the rest
+;;; of the system, while every Nix package is another profile generation to keep
+;;; current, so the two lists stay apart instead of naming the same tool twice.
 ;;;
 ;;; What lands here is the tooling around the code this configuration is written
 ;;; in and the legacy image formats it has to read:
 ;;;
-;;; - the language servers no openSUSE package provides: @code{nil} for Nix
+;;; - the language servers no distribution package provides: @code{nil} for Nix
 ;;; (the flake at the root), @code{yaml-language-server} for the CI workflows
 ;;; and the desktop's YAML, @code{marksman} for the Markdown half of the
-;;; documentation, and @code{vscode-langservers-extracted}, which is the JSON,
-;;; CSS and HTML servers in one package.  Bash, Lua and TOML servers are
-;;; packaged by openSUSE and live in @code{(heks-linux packages zypper)}
-;;; instead;
+;;; documentation, @code{vscode-langservers-extracted}, which is the JSON, CSS
+;;; and HTML servers in one package, and @code{bash-language-server};
 ;;; - the readers for .dmg disk images that only Nix packages:
 ;;; @code{undmg} unpacks a @file{.dmg} into the HFS+ volume inside it, and
 ;;; @code{hfsprogs} provides the @command{fsck.hfsplus} and
 ;;; @command{mkfs.hfsplus} that check and rebuild that volume;
-;;; - the capture tooling openSUSE does not carry: @code{satty} and
+;;; - the capture tooling no distribution carries: @code{satty} and
 ;;; @code{swappy} to annotate a screenshot, and @code{gifski} for the GIF
 ;;; encoder the capture program prefers;
 ;;; - the dev tooling the distribution does not package: the Rust components a
 ;;; @command{rustup} toolchain only grows on request, Kotlin, Gradle and the
 ;;; two JVM language servers, the database shells and clients, and the Guile
-;;; modules openSUSE has no package for.  Each category says in its own
-;;; comment why that package lives here rather than in the Zypper list.
+;;; modules neither distribution has a package for.  Each category says in its
+;;; own comment why that package lives here rather than in a distribution list.
 ;;;
 ;;; The declaration is a list of attributes rather than installables, so the
 ;;; @code{.#} prefix the installer needs is built in exactly one place
@@ -205,7 +203,7 @@ They come before the subcommand, which is where @command{nix} reads them.
 
 ;;; --- The lists ---
 
-;;; The editor's language servers that no openSUSE repository packages.  nil is
+;;; The editor's language servers that no distribution repository packages.  nil is
 ;;; the Nix one - the flake at the root of this repository is the first file it
 ;;; opens here - and marksman covers the Markdown that docs/ and the generated
 ;;; API reference are written in.
@@ -219,10 +217,10 @@ They come before the subcommand, which is where @command{nix} reads them.
                         ;; all.
                         (nix-package "vscode-langservers-extracted"))))
 
-;;; The .dmg disk-image readers.  dmg2img (in the Zypper list) only converts a
-;;; compressed .dmg, so unpacking it into files is undmg's job; hfsprogs then
-;;; checks and rebuilds the HFS+ volume that came out - on Linux its two programs
-;;; are fsck.hfsplus and mkfs.hfsplus.  Neither is packaged by openSUSE.
+;;; The .dmg disk-image readers.  dmg2img only converts a compressed .dmg, so
+;;; unpacking it into files is undmg's job; hfsprogs then checks and rebuilds
+;;; the HFS+ volume that came out - on Linux its two programs are fsck.hfsplus
+;;; and mkfs.hfsplus.  Neither is in a distribution's list here.
 (define heks-linux-disk-image-nix
   (make-parameter (list (nix-package "undmg")
                         (nix-package "hfsprogs"))))
@@ -269,12 +267,11 @@ They come before the subcommand, which is where @command{nix} reads them.
 (define heks-linux-desktop-nix
   (make-parameter '()))
 
-;;; The Rust tooling that no openSUSE repository packages.  rustup, cargo,
-;;; cargo-audit, sccache, mold and lld are in the Zypper list; these are the
-;;; pieces a rustup toolchain only grows after `rustup component add', pinned
-;;; here so a fresh machine has them without that step, plus the two cargo
-;;; subcommands openSUSE does not carry.  The nix copies do not replace the
-;;; toolchain: they work on any crate because rustfmt and clippy read source.
+;;; The Rust tooling the distributions' lists do not carry: the pieces a rustup
+;;; toolchain only grows after `rustup component add', pinned here so a fresh
+;;; machine has them without that step, plus the two cargo subcommands no
+;;; distribution carries.  The nix copies do not replace the toolchain: they work
+;;; on any crate because rustfmt and clippy read source.
 (define heks-linux-rust-nix
   (make-parameter (list (nix-package "rust-analyzer")
                         (nix-package "clippy")
@@ -298,11 +295,10 @@ They come before the subcommand, which is where @command{nix} reads them.
                         (nix-package "jdt-language-server")
                         (nix-package "clojure-lsp"))))
 
-;;; The database clients no openSUSE repository packages.  postgresql, mariadb
-;;; and valkey are in the Zypper list; these read the same servers from a shell
-;;; (pgcli), from a window (dbeaver) or not at all (sqlite-utils).  No server is
-;;; installed from here: a database is a service the machine runs, not a dotfile
-;;; this configuration renders.
+;;; The database clients the distributions' lists do not carry.  These read a
+;;; server from a shell (pgcli), from a window (dbeaver) or not at all
+;;; (sqlite-utils).  No server is installed from here: a database is a service
+;;; the machine runs, not a dotfile this configuration renders.
 ;;;
 ;;; mycli, usql and duckdb are named and commented, not deleted: a profile is
 ;;; built from every attribute in this list, so one the store cannot resolve is a
@@ -315,35 +311,32 @@ They come before the subcommand, which is where @command{nix} reads them.
                         ;; (nix-package "duckdb")
                         (nix-package "sqlite-utils"))))
 
-;;; The Scheme and Lisp tooling openSUSE lacks: the two Guile modules it has no
-;;; package for, and a second implementation to read the standard against.
-;;; guile, guile-devel, emacs, sbcl, racket, clisp and ecl are in the Zypper
-;;; lists.
+;;; The Scheme and Lisp tooling no distribution carries: the two Guile modules
+;;; they have no package for, and a second implementation to read the standard
+;;; against.
 (define heks-linux-scheme-nix
   (make-parameter (list (nix-package "guile-lib")
                         (nix-package "guile-ssh")
                         (nix-package "chicken"))))
 
-;;; The language servers no openSUSE repository packages.  eglot starts one per
-;;; buffer, and a server that is not on PATH is a buffer with no completion,
-;;; hover or rename: TypeScript's server needs the compiler beside it, Pyright
-;;; is the Python one, and the C in this tree - a Guix checkout through CMake -
-;;; is read through CMake's.  Clangd is
-;;; not here: openSUSE's clang package carries it, and clang-tidy and
-;;; clang-format beside it.
+;;; The language servers no distribution repository packages.  eglot starts one
+;;; per buffer, and a server that is not on PATH is a buffer with no completion,
+;;; hover or rename: TypeScript's server needs the compiler beside it, Pyright is
+;;; the Python one, and the C in this tree - a Guix checkout through CMake - is
+;;; read through CMake's.  Clangd is not here: Void's llvm carries it, with
+;;; clang-tidy and clang-format beside it.
 (define heks-linux-lsp-nix
   (make-parameter (list (nix-package "typescript")
                         (nix-package "typescript-language-server")
                         (nix-package "pyright")
-                        ;; openSUSE dropped nodejs-bash-language-server, so the
-                        ;; flake is where the Bash server comes from now.
+                        ;; no distribution packages the Bash language server, so
+                        ;; the flake is where it comes from.
                         (nix-package "bash-language-server")
                         (nix-package "mesonlsp")
                         (nix-package "cmake-language-server"))))
 
-;;; The Python tooling the distribution does not carry.  ruff is the formatter
-;;; and the linter at once, and heks-emacs' doctor names it; openSUSE has no
-;;; package for it.
+;;; The Python tooling the distributions' lists do not carry.  ruff is the
+;;; formatter and the linter at once, and heks-emacs' doctor names it.
 (define heks-linux-python-nix
   (make-parameter (list (nix-package "ruff"))))
 

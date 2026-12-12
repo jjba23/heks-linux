@@ -36,6 +36,7 @@
   #:declarative? #t
   #:use-module (ice-9 format)
   #:use-module (srfi srfi-1)
+  #:use-module (heks-linux launcher)
   #:use-module (heks-linux prelude)
   #:export (init-system
             detected-init-system
@@ -44,7 +45,9 @@
             service-disable-command
             user-service-manager
             power-command
-            power-script power-script-dir power-script-filename
+            power-program
+            power-script-dir
+            power-script-filename
             install-power-config))
 
 ;; What the machine runs as PID 1, read from the directory the system itself
@@ -197,63 +200,24 @@ inhibitors, a pending lock - in the way of a hasty reboot."
 (define power-script-dir
   (make-parameter (format #f "~a/.local/bin" (power-home))))
 
-(define (power-script)
+(define (power-program)
   "Return @file{heks-power}: the session's way out on either init system.
 
+The program is @code{(heks-linux power)} - the four answers to a verb, in order,
+as a list with a case of its own in the spec - and this is the launcher that finds
+the modules and calls it.  What it replaces was a shell @code{case} of six
+@code{|| exit 0} lines, where the order was the order of the text and the only
+test that could read it was a substring of the script.
+
 @code{poweroff}, @code{reboot}, @code{suspend}, @code{hibernate} and
-@code{logout}.  A verb that did not happen says so on stderr, with the three
-things that were tried, rather than exiting quietly - the failure this program
-exists for is a row that nothing answers."
-  "#!/bin/sh
-# ====== Heks-Linux: the session's way out ======
-#
-# auto-generated file, DO NOT EDIT!
-
-set -u
-
-verb=\"${1:-}\"
-
-case \"$verb\" in
-    poweroff|reboot|suspend|hibernate) ;;
-    logout)
-        # The session manager ends it when it has the id; the account's own
-        # sessions are what is left when it does not.
-        loginctl terminate-session \"${XDG_SESSION_ID:-}\" 2>/dev/null && exit 0
-        loginctl terminate-user \"$USER\" 2>/dev/null && exit 0
-        # A session with neither logind nor elogind still has its compositor's
-        # own exit verb: niri's on the tiling session, labwc's on the floating
-        # one.  Asking the compositor is what signalling a guessed process would
-        # have been, without the guess.
-        niri msg action quit 2>/dev/null && exit 0
-        labwc --exit 2>/dev/null && exit 0
-        echo 'heks-power: logout did not happen: loginctl and the compositor refused' >&2
-        exit 1
-        ;;
-    *)
-        echo 'heks-power: poweroff, reboot, suspend, hibernate or logout' >&2
-        exit 2
-        ;;
-esac
-
-# elogind and logind both answer this for an active session without a password,
-# and both keep the session's own policy in the way of a hasty reboot.
-loginctl \"$verb\" 2>/dev/null && exit 0
-# The second answer is for a systemd session whose bus is in the way rather than
-# for systemd as a target: on Void there is no systemctl and this is one failure.
-systemctl \"$verb\" 2>/dev/null && exit 0
-# The last resort is the distribution's own tool - runit's `reboot' and
-# `poweroff' are one binary under two names - and it needs root.  `-n' is what
-# keeps a menu row from hanging on a prompt nobody is watching for.
-sudo -n \"$verb\" 2>/dev/null && exit 0
-doas -n \"$verb\" 2>/dev/null && exit 0
-
-echo \"heks-power: $verb did not happen: loginctl, systemctl and elevation all refused\" >&2
-exit 1
-")
+@code{logout}.  A verb that did not happen says so on stderr, with the answers
+that were tried, rather than exiting quietly - the failure this program exists for
+is a row that nothing answers."
+  (machine-launcher (power-script-filename) "heks-linux power"))
 
 (define (install-power-config)
   "Write @file{heks-power} to @code{power-script-dir} with mode #o755."
   (install-config-file! #:name (power-script-filename)
                         #:dir (power-script-dir)
-                        #:contents (power-script)
+                        #:contents (power-program)
                         #:perms 493))

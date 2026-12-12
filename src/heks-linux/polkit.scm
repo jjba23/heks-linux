@@ -51,6 +51,7 @@
             polkit-admin-groups
             polkit-power-actions
             polkit-network-prefix
+            polkit-virtualisation-prefix
             polkit-wheel-rules
             install-polkit-rules
             stage-polkit-rules))
@@ -98,13 +99,23 @@
 (define polkit-network-prefix
   (make-parameter "org.freedesktop.NetworkManager."))
 
+;; libvirt's actions, by their namespace: connecting to the system daemon,
+;; defining a guest, starting one, changing the network it sits on.  libvirt
+;; ships a policy of its own that asks for a password and a rule that answers
+;; members of its `libvirt' group - and an account that installed this desktop is
+;; in `wheel' or `sudo', not in a group a package made on the day libvirt was
+;; installed.  So the same administrator who turns the machine off and changes
+;; its network is the one who starts a virtual machine.
+(define polkit-virtualisation-prefix
+  (make-parameter "org.libvirt."))
+
 (define (polkit-wheel-rules)
   "Return @file{49-heks-wheel.rules}: what an administrator is not asked about.
 
-The rule reads the subject's groups, then answers two questions: is this one of
-logind's power actions, and is this one of NetworkManager's actions.  A `yes' is
-returned for those and `null' for everything else, which is polkit's way of
-saying \"no opinion\": the next rule is asked, and with none left the
+The rule reads the subject's groups, then answers three questions: is this one
+of logind's power actions, one of NetworkManager's, or one of libvirt's.  A
+`yes' is returned for those and `null' for everything else, which is polkit's
+way of saying \"no opinion\": the next rule is asked, and with none left the
 distribution's own answer stands - the dialog for an account with the password,
 a refusal for one without.
 
@@ -115,12 +126,13 @@ back without giving up the rest."
           "/* ~a -- written by Heks-Linux.
  *
  * The account in the administration group is this machine's administrator, and
- * the two things an administrator does all day are asked for through polkit:
- * turning the machine off or suspending it, and changing the network.  Asking
- * that person for their password on every lid close is not a check, it is a
- * habit - and a habit of typing a password without reading what was asked.
+ * the three things an administrator does all day are asked for through polkit:
+ * turning the machine off or suspending it, changing the network, and starting
+ * or stopping the virtual machines this desktop can host.  Asking that person
+ * for their password on every lid close is not a check, it is a habit - and a
+ * habit of typing a password without reading what was asked.
  *
- * What is granted is these two families of actions and nothing else: every
+ * What is granted is these three families of actions and nothing else: every
  * other privileged action still goes to the distribution's rule, which asks for
  * the password through the agent or refuses.
  *
@@ -135,6 +147,7 @@ back without giving up the rest."
 var heksAdminGroups = [~a];
 var heksPowerActions = [~a];
 var heksNetworkPrefix = ~a;
+var heksVirtualisationPrefix = ~a;
 
 polkit.addRule(function (action, subject) {
     var i;
@@ -146,6 +159,9 @@ polkit.addRule(function (action, subject) {
             return polkit.Result.YES;
         }
         if (action.id.indexOf(heksNetworkPrefix) === 0) {
+            return polkit.Result.YES;
+        }
+        if (action.id.indexOf(heksVirtualisationPrefix) === 0) {
             return polkit.Result.YES;
         }
         return null;
@@ -162,7 +178,8 @@ polkit.addRule(function (action, subject) {
                               (format #f "\"~a\"" action))
                             (polkit-power-actions))
                        ",\n                       ")
-          (format #f "\"~a\"" (polkit-network-prefix))))
+          (format #f "\"~a\"" (polkit-network-prefix))
+          (format #f "\"~a\"" (polkit-virtualisation-prefix))))
 
 (define* (install-polkit-rules #:key (dir (polkit-rules-dir)))
   "Write the administration rule into @var{dir}.

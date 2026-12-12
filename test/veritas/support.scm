@@ -47,7 +47,8 @@
             stub!
             machine-calls
             machine-calls-until
-            machine-run))
+            machine-run
+            source-tree))
 
 (define-record-type <test-machine>
   (%test-machine root)
@@ -211,6 +212,26 @@ fails on the assertion rather than hanging.
         [(done? calls) calls]
         [(zero? remaining) calls]
         [else (usleep 20000) (loop (1- remaining))]))))
+
+(define (source-tree module)
+  "Return the directory the module named @var{module} is loaded from.
+
+A rendered launcher is a program that finds a tree and hands it to an interpreter,
+so a case that runs one has to say which tree - and the answer is the one the
+launcher itself would find, not a relative path that works from the repository
+root and nowhere else.
+
+@var{module} is the module's path below the load path, without the extension:
+@code{heks-linux/power}.
+
+@example
+(source-tree (symbol->string 'heks-linux/power))
+@result{} ./src
+@end example"
+  (or (find (lambda (directory)
+              (file-exists? (format #f "~a/~a.scm" directory module)))
+            %load-path)
+    "src"))
 
 (define* (machine-run machine script arguments
                       #:key (stubs '()) (env '()) (without '()))

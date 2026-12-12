@@ -54,10 +54,10 @@
     ;; and two schedules - the runit loop and the systemd timer - which is the
     ;; question that page exists to answer.
     "docs/snapshots.org"
-    ;; The sandbox page compares its three backends, and two of them are another
-    ;; target's: `systemd-run' hardens what systemd runs, which is Debian and
-    ;; openSUSE, and it is named there to say why it lost rather than to instruct
-    ;; a Void machine to run it.
+    ;; The sandbox page compares its backends, and one of them is another
+    ;; target's: `systemd-run' hardens what systemd runs, which is Debian, and it
+    ;; is named there to say why it lost rather than to instruct a Void machine to
+    ;; run it.
     "docs/sandbox.org"))
 
 ;; What the page that installs Heks on Void may not tell a reader to run: the
@@ -270,9 +270,7 @@ one is about a reader following an instruction rather than about a word:
         (assert-true (contains? (slurp "README.org") "Void")
           #:name "And the README says which distribution that is")
         (assert-true (contains? (slurp "README.org") "Debian")
-          #:name "And which one it runs on second")
-        (assert-true (contains? (slurp "README.org") "openSUSE")
-          #:name "And the third packaging's own name")))
+          #:name "And which one it runs on second")))
 
 (define (command-cases)
   "Return the cases for the commands the manual hands a reader.
