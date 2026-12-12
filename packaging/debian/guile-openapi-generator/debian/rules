@@ -32,7 +32,7 @@ override_dh_auto_test:
 	# whose after-thunk deletes the temporary file; a fiber that writes a large
 	# string to the port is suspended inside that body, so the guard runs, deletes
 	# the file, and the `rename-file' that follows fails with ENOENT.  It is a race
-	# in the program, not in the packaging - it fails on Void and on openSUSE the
+	# in the program, not in the packaging - it fails on Void and on Debian the
 	# same way, and `call-with-fiber-safe-wind' is the helper the project already
 	# has for it - so the build does not run a suite that cannot pass, and the fix
 	# belongs upstream.

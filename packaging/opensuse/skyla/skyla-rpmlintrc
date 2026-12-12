@@ -1,3 +1,0 @@
-addFilter("spelling-error .*Wayland")
-addFilter("spelling-error .*Skyla")
-addFilter("spelling-error .*guile")
