@@ -1,7 +1,7 @@
 ;; heks-linux
 ;;
 ;; SPDX-License-Identifier: MIT
-;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
+;; Copyright ?? Josep Bigorra <jjbigorra@gmail.com>
 
 ;;; Commentary:
 ;;
@@ -9,89 +9,73 @@
 ;; in, the menu the key opens, and the flag the `ai' wrapper used to pass by
 ;; hand.
 ;;
-;; The menu is a shell script, so the cases run it: `heks-agent --list' is asked
-;; what this machine declares, a declared agent is started with the argument
-;; vector the record promises - the work tree root as `--workspace' - and a
-;; machine that declares none is asked not to open a menu.  What is asserted is
-;; what the program did, not the text it contains; the break these catch is a
-;; table written down once and a script that disagrees with it.
+;; The menu was a rendered Bash script, so the cases ran it and asserted what it
+;; printed.  Now the rows and the argument vector are the module's, so a case
+;; asks them directly - and the runs are kept for the part a function cannot
+;; answer: which terminal a chat is opened in, which work tree it is opened in,
+;; and what a menu somebody closed does.
+;;
+;; The break these catch is a table written down once and a menu that disagrees
+;; with it: every case declares its own agents, so a row that stopped being the
+;; record's is red.
 
 ;;; Code:
 
 (define-module (veritas unit agents-spec)
   #:use-module (veritas veritas)
+  #:use-module (veritas support)
   #:use-module (heks-linux agents)
   #:use-module (heks-linux keybindings)
-  #:use-module (heks-linux prelude)
-  #:use-module (ice-9 popen)
+  #:use-module (ice-9 format)
   #:use-module (ice-9 textual-ports)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-13)
   #:export (spec))
 
-(define scratch-counter 0)
+(define (declaration name label command config workspace?)
+  "Return the Scheme that declares one agent called @var{name}."
+  (format #f "(ai-agent '~a #:label ~s #:command ~s #:config-file ~s~a)"
+          name
+          label
+          command
+          config
+          (if workspace? " #:workspace? #t" "")))
 
-(define (scratch-directory name)
-  "Return a fresh directory no other case renders into."
-  (set! scratch-counter (+ scratch-counter 1))
-  (let ((root (format #f "/tmp/heks-agents-spec-~a/~a-~a"
-                      (getpid) name scratch-counter)))
-    (ensure-directory-tree! root)
-    root))
+(define (agent-driver machine declarations terminal)
+  "Return the program that runs the agent menu on @var{machine}.
 
-(define (write-executable path contents)
-  "Write @var{contents} to @var{path}, executable."
-  (call-with-output-file path (lambda (port) (display contents port)))
-  (chmod path #o755))
+@var{declarations} is the Scheme of the agents the machine declares and
+@var{terminal} the name it looks for - both are rendered into the program, the
+way the launcher renders them, so a case plays a machine of its own instead of
+the one running the suite.
+  "
+  (render-script! machine "heks-agent"
+                  (format #f "exec guile --no-auto-compile -L ~a -c ~s \"$@\""
+                          (source-tree "heks-linux/agents")
+                          (format #f
+                                  "(use-modules (heks-linux agents)) ~
+((@ (heks-linux agents) agent-menu-main) (command-line) ~
+#:terminal ~s #:agents ~a)"
+                                  terminal
+                                  declarations))))
 
-(define (read-file path)
-  "Return the text of @var{path}."
-  (call-with-input-file path get-string-all))
+(define (printed output)
+  "Return the lines @var{output} holds that a menu would read.
 
-(define (contains? text fragment)
-  "Return @code{#t} when @var{fragment} is in @var{text}."
-  (and (string-contains text fragment) #t))
+The suite merges a program's standard error into its output, and a module logs
+while it loads, so a case about rows drops the log lines and the interpreter's
+own warning about the locale.
+  "
+  (remove (lambda (line)
+            (or (string-null? line)
+              (string-prefix? "guile:" line)
+              (string-prefix? "[" line)))
+          (string-split output #\newline)))
 
-(define (which program)
-  "Return the path of @var{program} on this machine's PATH, or @code{#f}.
-
-A case that plays a machine with fewer programs than this one has to point PATH
-at the few it keeps, and a symlink to the real one is how they are kept."
-  (let loop ((directories (string-split (or (getenv "PATH") "") #\:)))
-    (cond
-      [(null? directories) #f]
-      [else
-        (let ((path (format #f "~a/~a" (car directories) program)))
-          (if (file-exists? path) path (loop (cdr directories))))])))
-
-(define (write-script directory)
-  "Write the menu the table declares into @var{directory} and return its path."
-  (let ((path (format #f "~a/heks-agent" directory)))
-    (write-executable path (heks-agent-script))
-    path))
-
-(define* (run-script path #:key (arguments '()) (in #f))
-  "Run the menu at @var{path} and return (STATUS . OUTPUT).
-
-@var{in} is the directory the child starts in, and it is passed as
-@command{env -C} rather than by a @code{chdir} here: the suite runs its cases as
-concurrent fibers, and a working directory changed in one is a path another case
-is about to resolve.  The output is read from a pipe, because that is the only
-way a child's standard output is the port this reads.
-
-Which terminal the script starts the chat in is a parameter, so a case names
-one instead of depending on the programs the machine running the suite has.
-"
-  (let* ((port (apply open-pipe*
-                      OPEN_READ
-                      (append (if in (list "env" "-C" in) '())
-                              ;; An absolute bash, because a case that
-                              ;; narrows PATH for the child would otherwise
-                              ;; narrow it out of reach of `env'.
-                              (list (or (which "bash") "bash") path)
-                              arguments)))
-         (output (get-string-all port)))
-    (cons (status:exit-val (close-pipe port)) output)))
+(define (calls-to machine program)
+  "Return every call @var{machine} recorded to @var{program}."
+  (filter (lambda (call) (equal? (car call) program))
+          (machine-calls machine)))
 
 (define (table-suite)
   (suite "The Agent Table"
@@ -120,123 +104,184 @@ one instead of depending on the programs the machine running the suite has.
           #:got (agent-declared? 'eca)
           #:name "A machine that declares none has no assistant")))))
 
+(define (rows-suite)
+  (suite "The Rows The Table Makes"
+    (test "A Row Is The Record, In The Menu's Encoding"
+      (let ((row (agent-menu-line (ai-agent 'spec
+                                            #:label "Spec chat"
+                                            #:command "spec-chat"
+                                            #:config-file "~/.config/spec/config.json"))))
+        (assert-equal #:expect
+          (format #f "spec~cdisplay~cSpec chat~cicon~cutilities-terminal"
+                  (integer->char 0)
+                  (integer->char 31)
+                  (integer->char 0)
+                  (integer->char 31))
+          #:got row
+          #:name "The name, the label and the icon, separated the way hittir reads")
+        (assert-equal #:expect
+          '("spec\tSpec chat\t~/.config/spec/config.json")
+          #:got (list (agent-name-line (ai-agent 'spec
+                                                 #:label "Spec chat"
+                                                 #:command "spec-chat"
+                                                 #:config-file
+                                                 "~/.config/spec/config.json")))
+          #:name "The listing is the id, the label and the file, tab-separated")))
+
+    (test "A Menu Of One Row Is The Row"
+      (parameterize ((ai-agents (list (ai-agent 'a #:label "A" #:command "a"))))
+        (assert-equal #:expect 1
+          #:got (length (agent-menu-rows))
+          #:name "Every declared agent is a row"))
+      (parameterize ((ai-agents '()))
+        (assert-equal #:expect '()
+          #:got (agent-menu-rows)
+          #:name "A machine that declares none has no rows")))))
+
 (define (script-suite)
-  (suite "The Menu Script"
+  (suite "The Menu Program"
     (test "What The Table Declares Is What The Menu Lists"
       ;; The list is one line per agent: id, label and the file the agent reads.
       ;; A label that stopped being the table's is a red case, which is the
       ;; whole point of a single table.
-      (let* ((directory (scratch-directory "list"))
-             (path (format #f "~a/heks-agent" directory)))
-        (parameterize ((ai-agents (list (ai-agent 'spec
-                                                  #:label "Spec chat"
-                                                  #:command "spec-chat"
-                                                  #:config-file "~/.config/spec/config.json"
-                                                  #:installer 'install-spec))))
-          (write-executable path (heks-agent-script))
-          (let ((run (run-script path #:arguments '("--list"))))
-            (assert-equal #:expect 0
-              #:got (car run)
-              #:name "Listing is a question the script answers")
-            (assert-equal #:expect
-              (list "spec\tSpec chat\t~/.config/spec/config.json")
-              #:got (remove string-null?
-                            (string-split (cdr run) #\newline))
-              #:name "The label and the file come from the record")))))
+      (let* ((machine (test-machine "agents-list"))
+             (script (agent-driver
+                      machine
+                      (format #f
+                              "(list ~a)"
+                              (declaration 'spec "Spec chat" "spec-chat"
+                                           "~/.config/spec/config.json" #f))
+                      "kitty"))
+             (run (machine-run machine script '("--list"))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "Listing is a question the program answers")
+        (assert-equal #:expect
+          (list "spec\tSpec chat\t~/.config/spec/config.json")
+          #:got (printed (cdr run))
+          #:name "The label and the file come from the record")))
 
     (test "The Chat Opens In The Terminal The Script Finds"
       ;; The key is not a terminal and the chat is a terminal program: started
       ;; bare it reads EOF and exits without drawing anything.  The stub is what
-      ;; the script finds when it looks for kitty, and the assertion is the argv
-      ;; kitty is handed.
-      (let* ((directory (scratch-directory "terminal"))
-             (bin (format #f "~a/bin" directory))
-             (log (format #f "~a/kitty-argv" directory))
-             (chat (format #f "~a/spec-chat" directory))
-             (path #f))
-        (ensure-directory-tree! bin)
-        (write-executable chat "#!/bin/sh
-exit 0
-")
-        (write-executable (format #f "~a/kitty" bin)
-                          (format #f "#!/bin/sh
-printf '%s\\n' \"$*\" > ~a
-" log))
-        (parameterize ((heks-agent-terminal (format #f "~a/kitty" bin))
-                       (ai-agents (list (ai-agent 'spec
-                                                  #:label "Spec chat"
-                                                  #:command chat
-                                                  #:config-file "~/.config/spec/config.json"
-                                                  #:installer 'install-spec
-                                                  #:workspace? #t))))
-          (set! path (write-script directory))
-          (assert-equal #:expect 0
-            #:got (car (run-script path #:in directory))
-            #:name "The key starts the chat"))
+      ;; the program finds when it looks for kitty, and the assertion is the
+      ;; argv kitty is handed - including the work tree `git' answered with.
+      (let* ((machine (test-machine "agents-terminal"))
+             (chat (format #f "~a/spec-chat" (machine-bin machine)))
+             (script (agent-driver
+                      machine
+                      (format #f
+                              "(list ~a)"
+                              (declaration 'spec "Spec chat" chat
+                                           "~/.config/spec/config.json" #t))
+                      "kitty"))
+             (run (machine-run machine script '()
+                               #:stubs (list (list "kitty" "exit 0")
+                                             (list "spec-chat" "exit 0")
+                                             (list "git"
+                                                   "printf '%s\\n' /work/tree")))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The key starts the chat")
         (assert-equal #:expect
-          (format #f "--class heks-agent -- ~a --workspace ~a" chat directory)
-          #:got (string-trim-both (read-file log))
+          (list (list "kitty" "--class" "heks-agent" "--" chat
+                      "--workspace" "/work/tree"))
+          #:got (calls-to machine "kitty")
           #:name "kitty is handed the chat and the work tree root")))
 
     (test "One Declared Agent Is Started Where There Is No Terminal"
       ;; A machine without kitty still runs the agent: what a headless session
       ;; gets is the program, and the workspace flag `ai' passed by hand.
-      (let* ((directory (scratch-directory "single"))
-             (bin (format #f "~a/bin" directory))
-             (log (format #f "~a/argv" directory))
-             (chat (format #f "~a/spec-chat" directory))
-             (path #f))
-        ;; The script itself needs cut and wc; it must not find a kitty, or it
-        ;; would open one and this case would become the other one.
-        (ensure-directory-tree! bin)
-        (for-each (lambda (program)
-                    (let ((found (which program)))
-                      (when found
-                        (symlink found (format #f "~a/~a" bin program)))))
-                  '("cut" "wc" "git"))
-        (write-executable chat
-                          (format #f "#!/bin/sh
-printf '%s\\n' \"$*\" > ~a
-" log))
-        (parameterize ((heks-agent-terminal "a-terminal-nothing-installs")
-                       (ai-agents (list (ai-agent 'spec
-                                                  #:label "Spec chat"
-                                                  #:command chat
-                                                  #:config-file "~/.config/spec/config.json"
-                                                  #:installer 'install-spec
-                                                  #:workspace? #t))))
-          (set! path (write-script directory))
-          (assert-equal #:expect 0
-            #:got (car (run-script path #:in directory))
-            #:name "The agent is what a bare call starts"))
+      (let* ((machine (test-machine "agents-single"))
+             (chat (format #f "~a/spec-chat" (machine-bin machine)))
+             (script (agent-driver
+                      machine
+                      (format #f
+                              "(list ~a)"
+                              (declaration 'spec "Spec chat" chat
+                                           "~/.config/spec/config.json" #t))
+                      "a-terminal-nothing-installs"))
+             (run (machine-run machine script '()
+                               #:stubs (list (list "spec-chat" "exit 0")
+                                             (list "git"
+                                                   "printf '%s\\n' /work/tree")))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The agent is what a bare call starts")
         (assert-equal #:expect
-          (format #f "--workspace ~a" directory)
-          #:got (string-trim-both (read-file log))
-          #:name "The work tree root is passed the way the ai wrapper passed it")))
+          (list (list "spec-chat" "--workspace" "/work/tree"))
+          #:got (calls-to machine "spec-chat")
+          #:name "The work tree root is passed the way the ai wrapper passed it")
+        (assert-equal #:expect #f
+          #:got (any (lambda (line) (string-contains line "display"))
+                     (printed (cdr run)))
+          #:name "And no menu row is drawn: there is nothing to choose")))
 
     (test "A Machine With No Agents Opens No Menu"
       ;; Nothing is declared, so nothing is listed and the key says so instead
       ;; of drawing an empty menu over the desktop.
-      (let ((path #f))
-        (parameterize ((ai-agents '()))
-          (set! path (write-script (scratch-directory "none"))))
-        (let ((listed (run-script path #:arguments '("--list")))
-              (bare (run-script path)))
-          (assert-equal #:expect ""
-            #:got (cdr listed)
-            #:name "The list is empty")
-          (assert-equal #:expect #t
-            #:got (not (zero? (car bare)))
-            #:name "A bare call says there is no assistant and fails"))))
+      (let* ((machine (test-machine "agents-none"))
+             (script (agent-driver machine "'()" "kitty"))
+             (listed (machine-run machine script '("--list")))
+             (bare (machine-run machine script '()
+                                #:stubs '(("fyi" "exit 0")))))
+        (assert-equal #:expect '()
+          #:got (printed (cdr listed))
+          #:name "The list is empty")
+        (assert-equal #:expect #t
+          #:got (not (zero? (car bare)))
+          #:name "A bare call says there is no assistant and fails")))
 
-    (test "The Menu Speaks The Protocol The Picker Speaks"
-      (let ((script (heks-agent-script)))
-        (assert-true (contains? script "WHELK_RETV")
-          #:name "hittir hands the accepted entry back under the same variable")
-        (assert-true (contains? script "display\\x1f")
-          #:name "An entry is an id, a label and an icon, as hittir reads them")
-        (assert-true (contains? script "\"${1:-}\"")
-          #:name "An empty accepted entry is a cancelled menu, not an agent called nothing")))))
+    (test "The Menu Hands Back The Name It Was Given"
+      (let* ((machine (test-machine "agents-pick"))
+             (chat (format #f "~a/spec-chat" (machine-bin machine)))
+             (script (agent-driver
+                      machine
+                      (format #f
+                              "(list ~a ~a)"
+                              (declaration 'spec "Spec chat" chat
+                                           "~/.config/spec/config.json" #f)
+                              (declaration 'other "Other chat" "other-chat"
+                                           "~/.config/other/config.json" #f))
+                      "a-terminal-nothing-installs")))
+        (let ((menu (machine-run machine script '())))
+          (assert-equal #:expect 0
+            #:got (car menu)
+            #:name "A menu of two rows is printed")
+          (assert-equal #:expect
+            (list (format #f "spec~cdisplay~cSpec chat~cicon~c~a"
+                          (integer->char 0) (integer->char 31)
+                          (integer->char 0) (integer->char 31)
+                          "utilities-terminal")
+                  (format #f "other~cdisplay~cOther chat~cicon~c~a"
+                          (integer->char 0) (integer->char 31)
+                          (integer->char 0) (integer->char 31)
+                          "utilities-terminal"))
+            #:got (printed (cdr menu))
+            #:name "Each row is the agent's own, in the protocol's encoding"))
+        (let ((taken (machine-run machine script '("spec")
+                                  #:env '("WHELK_RETV=1")
+                                  #:stubs '(("spec-chat" "exit 0")))))
+          (assert-equal #:expect 0
+            #:got (car taken)
+            #:name "The accepted entry is started"))
+        (assert-equal #:expect (list (list "spec-chat"))
+          #:got (calls-to machine "spec-chat")
+          #:name "The row that was taken is the program that ran")
+        (let ((closed (machine-run machine script '("")
+                                   #:env '("WHELK_RETV=1"))))
+          (assert-equal #:expect 0
+            #:got (car closed)
+            #:name "An empty name is a menu somebody closed"))
+        (let ((unknown (machine-run machine script '("nobody")
+                                    #:env '("WHELK_RETV=1"))))
+          (assert-equal #:expect #t
+            #:got (not (zero? (car unknown)))
+            #:name "A name no record carries is refused")
+          (assert-equal #:expect #t
+            #:got (not (eq? #f (string-contains (cdr unknown)
+                                                "no agent called nobody")))
+            #:name "And says which name it was"))))))
 
 (define (binding-suite)
   (suite "The Key The Table Is Reached By"
@@ -255,5 +300,6 @@ printf '%s\\n' \"$*\" > ~a
 
 (define (spec)
   (veritas-run (table-suite)
+    (rows-suite)
     (script-suite)
     (binding-suite)))
