@@ -51,22 +51,23 @@ login that prints a shell error instead of a greeting."
   (find (lambda (command) (not (eq? #f (string-contains command fragment))))
         (session-startup-programs)))
 
-(define (run-agent-command machine command)
-  "Run one session command against @var{machine}'s scratch PATH, as a session does.
+(define (start-session-start machine verb)
+  "Start @file{heks-session-start}'s @var{verb} on @var{machine}, in the background.
 
-The command is written to a file and executed, not handed to another `sh -c' in
-a double-quoted string: it is a shell line of its own, and its `$' variables
-belong to the shell that runs it rather than to the one that starts it."
-  (let ((path (format #f "~a/run-agent.sh" (machine-path machine "tmp"))))
-    (call-with-output-file path
-                           (lambda (port) (display command port)))
-    (chmod path #o755)
-    (status:exit-val
-     (system (format #f "PATH=~a:$PATH XDG_RUNTIME_DIR=~a HEKS_SPEC_LOG=~a ~a"
-                     (machine-bin machine)
-                     (machine-path machine "run")
-                     (machine-log machine)
-                     path)))))
+The program is run the way the launcher on the machine runs it - a `guile' of
+its own, with the machine's stub directory in front of the @env{PATH} - and it
+is backgrounded because the verbs that hold a lock run in the foreground for as
+long as the program they start: a case about a reload has to ask twice while the
+first one still lives, which is what the old `&' after the shell line did.
+  "
+  (system (format #f "PATH=~a:$PATH XDG_RUNTIME_DIR=~a HEKS_SPEC_LOG=~a \
+guile --no-auto-compile -L ./src -c ~s &"
+                  (machine-bin machine)
+                  (machine-path machine "run")
+                  (machine-log machine)
+                  (string-append
+                   "((@ (heks-linux session-start) session-start-main) "
+                   (format #f "(list \"heks-session-start\" ~s))" verb)))))
 
 (define (command-count fragment)
   "Return how many session commands contain @var{fragment}."
@@ -108,28 +109,24 @@ done"
                     #:name (format #f "~a is on the list once" program)))
                 '("balkr" "gna" "skyla" "gagn" "kveld"))
       (assert-equal #:expect 1
-        #:got (command-count "exec waybar")
+        #:got (command-count "heks-session-start bar")
         #:name "With the bar both distributions carry behind it")
       (assert-true (command-starts-with? "sh -c 'command -v balkr")
         #:name "And the fallback is chosen at login, not when the file was written")
       (assert-true (command-starts-with? "xdg-user-dirs-update")
         #:name "The user directories are made once per session")
-      (assert-true (command-starts-with?
-                    "bash ~/.local/bin/write-gtk-dconf-settings")
-        #:name "The dconf writer is shared"))
+      (assert-true (command-starts-with? "write-gtk-dconf-settings")
+        #:name "The dconf writer is shared, by the name the session's PATH carries"))
 
     (test "The Clipboard History Watcher Starts Once"
       ;; hittir's clipboard mode reads cliphist, which stores nothing unless
       ;; something is watching the clipboard; the fallback bar reads clipman's
-      ;; own store.  One command chooses between them, so a machine with both
-      ;; runs one watcher rather than two.
-      (assert-true (not (eq? #f (command-containing "cliphist store")))
-        #:name "hittir's history has a watcher")
-      (assert-true (not (eq? #f (command-containing "clipman store")))
-        #:name "A machine without cliphist falls back to clipman's")
+      ;; own store.  Which one runs, and under which lock, is the start program's
+      ;; case - here the list has to name it once, or a machine with both would
+      ;; start two watchers.
       (assert-equal #:expect 1
-        #:got (command-count "heks-clipboard.lock")
-        #:name "The two are one startup and one lock"))
+        #:got (command-count "heks-session-start clipboard")
+        #:name "The watcher is one startup line"))
 
     (test "A Startup Runs Only When Its Program Is Here"
       ;; The list used to be the author's machine written into everybody's:
@@ -162,37 +159,12 @@ done"
       ;; every elevation a desktop program asks for is refused with nothing on
       ;; screen to answer - which is the machine that cannot install a package
       ;; from a graphical prompt.
-      (assert-true (not (eq? #f (command-containing "pipewire")))
-        #:name "The sound server is started with the session")
-      (assert-true (not (eq? #f (command-containing "wireplumber")))
-        #:name "And the policy manager that gives it the machine's devices")
-      (assert-true (not (eq? #f (command-containing "pipewire-pulse")))
-        #:name "And the PulseAudio door for the programs that still use it")
-      (assert-true
-        (not (eq? #f (command-containing
-                      "polkit-gnome-authentication-agent-1")))
-        #:name "And the agent that asks for the password"))
-
-    (test "The Agent Is The Distribution's Own, Found By Path"
-      ;; Void's polkit-gnome installs its agent into /usr/libexec, which is not
-      ;; on a session's PATH, so a guard that asks the PATH alone skips the agent
-      ;; that is installed.  Debian 13 has no polkit-gnome at all - the package
-      ;; was removed - and its agent is mate-polkit's.  So the line asks the PATH
-      ;; and then each packaged path, checks that the file can run, and launches
-      ;; the one it found.
-      (let ((command (command-containing "heks-polkit-agent.lock"))
-            (gnome "/usr/libexec/polkit-gnome-authentication-agent-1")
-            (mate "polkit-mate-authentication-agent-1"))
-        (assert-true (not (eq? #f command))
-          #:name "The agent's line is there, under the session's lock")
-        (assert-true (not (eq? #f (string-contains command gnome)))
-          #:name "Void's agent is found where its package puts it, off the PATH")
-        (assert-true (not (eq? #f (string-contains command mate)))
-          #:name "And Debian's, which is mate-polkit's")
-        (assert-true (not (eq? #f (string-contains command "[ -x")))
-          #:name "A packaged path is asked whether it can run before it is launched")
-        (assert-true (eq? #f (string-contains command "pgrep"))
-          #:name "And nothing searches a command line for the agent's own name")))
+      (assert-equal #:expect 1
+        #:got (command-count "heks-session-start audio")
+        #:name "The sound stack is one startup line, started once")
+      (assert-equal #:expect 1
+        #:got (command-count "heks-session-start polkit")
+        #:name "And the agent that asks for the password is another"))
 
     (test "The Machine That Runs These Cases Has The Lock They Assert"
       ;; Every one of the locks below is `flock(1)', and the rendered line starts
@@ -211,19 +183,18 @@ done"
       ;; is started again.  `pgrep -f polkit-gnome-authentication-agent-1' is not
       ;; an answer at all - the launcher's own `sh -c' carries that name.
       (let* ((machine (test-machine "polkit-agent"))
-             (command (command-containing "heks-polkit-agent.lock"))
              (release (machine-path machine "tmp/release")))
         (holding-stub machine "polkit-gnome-authentication-agent-1" release)
-        (assert-true (not (eq? #f command))
-          #:name "The line the session starts is the one under test")
-        (run-agent-command machine (string-append command " &"))
+        (assert-true (not (eq? #f (command-containing "heks-session-start polkit")))
+          #:name "The session's agent is the start program's verb")
+        (start-session-start machine "polkit")
         (let ((first (machine-calls-until machine
                                           (lambda (calls)
                                             (>= (length calls) 1))
                                           #:tries 500)))
           (assert-equal #:expect 1 #:got (length first)
             #:name "The first start runs the agent, which keeps its lock"))
-        (run-agent-command machine command)
+        (start-session-start machine "polkit")
         (let ((calls (machine-calls machine)))
           (assert-equal #:expect 1 #:got (length calls)
             #:name "A reload while the agent lives starts no second agent")
@@ -240,30 +211,24 @@ done"
       ;; as long as it runs, so a reload starts nothing - and one that died
       ;; leaves its lock free and is started again without the other two.
       (let* ((machine (test-machine "audio"))
-             ;; The lock is named per program by the line itself, so the
-             ;; prefix is what names it here; the calls below are what prove
-             ;; that each of the three is guarded by its own.
-             (line (command-containing "heks-audio-"))
-             ;; An empty line rather than the crash a `#f' would raise: the
-             ;; assertions below are what must say the line is missing.
-             (command (or line ""))
-             ;; The line waits for the server's socket before it starts the two
-             ;; that talk to it; the test binds one, so it does not wait.
+             ;; The socket is bound before the program runs, so its wait is a
+             ;; read rather than five seconds of polling; the calls below are
+             ;; what prove that each of the three holds its own lock.
              (server (socket AF_UNIX SOCK_STREAM 0))
              (release (machine-path machine "tmp/release")))
-        (assert-true (not (eq? #f line))
-          #:name "The line the session starts is the one under test")
+        (assert-true (not (eq? #f (command-containing "heks-session-start audio")))
+          #:name "The session's sound is the start program's verb")
         (bind server AF_UNIX (machine-path machine "run/pipewire-0"))
         (for-each (lambda (name) (holding-stub machine name release))
                   '("pipewire" "wireplumber" "pipewire-pulse"))
-        (run-agent-command machine (string-append command " &"))
+        (start-session-start machine "audio")
         (let ((first (machine-calls-until machine
                                           (lambda (calls)
                                             (>= (length calls) 3))
                                           #:tries 500)))
           (assert-equal #:expect 3 #:got (length first)
             #:name "The first start runs the server and the two that talk to it"))
-        (run-agent-command machine command)
+        (start-session-start machine "audio")
         (let ((calls (machine-calls machine)))
           (assert-equal #:expect 3 #:got (length calls)
             #:name "A reload while the stack lives starts no second server")
@@ -313,15 +278,14 @@ done"
         #:name "Read from environment.d, where the manager and the session both look"))
 
     (test "The Dock Starts Under Its Session Lock"
-      (let ((start (session-dock-command)))
-        (assert-true (not (eq? #f (string-contains start "flock -n ")))
-          #:name "A reload must not draw a second dock")
-        (assert-true (not (eq? #f (string-contains start "lambdock-session.lock")))
-          #:name "The lock is the session's own")
-        (assert-true (not (eq? #f (string-contains start " lambdock")))
-          #:name "The dock is what the lock guards"))
-      (assert-true (not (eq? #f (string-contains (session-dock-command #:wait #t)
-                                                 "flock -w 2 ")))
+      ;; Which lock, and how long a restart queues for it, is the start
+      ;; program's case; the list's part is that the dock is started through it
+      ;; and never under its bare name.
+      (assert-equal #:expect "heks-session-start dock"
+        #:got (session-dock-command)
+        #:name "The dock is the start program's verb, under its own lock")
+      (assert-equal #:expect "heks-session-start dock --wait"
+        #:got (session-dock-command #:wait #t)
         #:name "A restart queues for the lock the dead dock still holds")
       (assert-equal #:expect #f
         #:got (member "lambdock" (session-startup-programs))
@@ -336,13 +300,15 @@ done"
       (assert-equal #:expect 0
         #:got (count (lambda (command)
                        (and (string? command)
-                         (not (eq? #f (string-contains command "lambdock")))))
+                         (not (eq? #f (string-contains
+                                       command "heks-session-start dock")))))
                      (session-startup-programs #:dock? #f))
         #:name "No command on the list starts the dock")
       (assert-equal #:expect 1
         #:got (count (lambda (command)
                        (and (string? command)
-                         (not (eq? #f (string-contains command "lambdock")))))
+                         (not (eq? #f (string-contains
+                                       command "heks-session-start dock")))))
                      (session-startup-programs))
         #:name "And every other session keeps it"))
 

@@ -193,18 +193,17 @@ does - without importing that helper, which is the module's and not the spec's."
         "It should live in the 0700 directory that holds the keys"))
 
     (test "The Session Agent Is Started Once And Survives A Reload"
-      (let ((command (ssh-agent-session-command)))
-        (assert-true (not (eq? #f (string-contains command "flock -n ")))
-          #:name "Niri re-runs its startups, so the agent starts under a lock")
-        (assert-true (not (eq? #f (string-contains command "rm -f ")))
-          #:name "A stale socket from a dead session should go under it")
-        (assert-true (not (eq? #f (string-contains command
-                                                   "ssh-agent -D -a")))
-          #:name "The plain agent should be detached and told where to listen")
-        (assert-true (not (eq? #f
-                               (string-contains command
-                                                (ssh-agent-session-socket))))
-          #:name "and the socket it listens on should be the one exported")))))
+      ;; Which lock, which stale socket and which socket the agent is told to
+      ;; listen on are the session's start program's answers - it holds the lock
+      ;; through `flock(1)' and hands `ssh-agent' the account's own path.  What
+      ;; this module owns is the command the session's list names, and the socket
+      ;; every program in the session is told to look for.
+      (assert-equal #:expect "heks-session-start ssh-agent"
+        #:got (ssh-agent-session-command)
+        #:name "The session starts the agent through the start program")
+      (assert-true (not (eq? #f (string-contains (ssh-agent-session-socket)
+                                                 "/.ssh/")))
+        #:name "And the socket it listens on is the account's own file"))))
 
 (define (spec)
   ;; The SSH agent is the session's or the user manager's; the suite pins the

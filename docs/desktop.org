@@ -118,6 +118,13 @@ compositors read that one list.
   its agent is ~mate-polkit~'s.  So the session asks the ~PATH~ and then each
   packaged path, and starts the one that is there and executable.
 
+Both are verbs of one program, ~heks-session-start~: ~heks-session-start audio~
+asks the ~PATH~ for the three sound programs and starts each under its own lock,
+and ~heks-session-start polkit~ is the candidate list above and the answer to
+which of them a machine has.  They were sentences of shell in the startup list,
+and a sentence is a rule no test can read - see ~(heks-linux session-start)~ and
+~session-start-spec~.
+
 Every line is guarded on its program, so a machine without sound or without the
 agent starts nothing and says nothing at login.  A compositor re-runs its
 startup list when its configuration is reloaded, so each of these launches holds

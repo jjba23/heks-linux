@@ -11,6 +11,32 @@ line here; the commit that made it has the reason.
   :CUSTOM_ID: unreleased
   :END:
 
+** The session's startup is a program, and its conditions are procedures
+
+The first thing a session runs - the sound stack, the authentication agent, the
+clipboard watcher, the dock, the launcher, the fallback bar, and the two
+keybindings that restart the desktop and the editor daemon - was eight shell
+sentences in a rendered list.  Each of them was a condition: "the agent, if this
+machine has one, under a lock"; "the sound stack, once, waiting for the server's
+socket"; "Waybar, but only when Bálkr is missing".  The polkit one was
+twenty-five lines with a `for`/`case` over the paths each distribution installs
+its agent into, and the only test that could read it was a substring.
+
+They are verbs of `heks-session-start` - `(heks-linux session-start)` - and the
+questions are procedures: `session-start-agent` is a list of candidates and the
+first that can run, `session-start-audio-commands` is the three programs each
+under its own lock, `session-start-clipboard-argv` is the case that picks
+cliphist's store or clipman's, and `session-start-restart-stops` /
+`-starts` are the programs a restart stops and brings back.  `session-start-spec`
+asks them, and the two cases that run something - the agent and the sound stack
+starting once across a compositor reload - start the program the list names.
+
+A machine with neither lock screen, no agent or no sound now says so in one place
+rather than in three, and a session's startup line is one word of it.
+
+The one shell that stays is the user's own: `heks-linux-session-startups` is a
+list of lines somebody wrote for their shell, and their shell runs them.
+
 ** The installer is a program, and `heks-install` is a launcher
 
 The wizard that puts this system on a disk was the last big script this tree

@@ -641,7 +641,8 @@ the phase is one wall clock, not the sum of two.
          (card (format #f "~a/.config/heill/settings.scm" home))
          (bar (format #f "~a/.config/balkr/settings.scm" home))
          (picker (format #f "~a/.local/bin/heks-theme-menu" (image-user-home)))
-         (niri (format #f "~a/.config/niri/config.kdl" home)))
+         (niri (format #f "~a/.config/niri/config.kdl" home))
+         (start (format #f "~a/.local/bin/heks-session-start" home)))
     (list (assert-true (file-exists? niri)
             #:name "The compositor's configuration travels with the image")
           (assert-true (contains? (slurp-or-empty niri) "binds {")
@@ -701,6 +702,11 @@ the phase is one wall clock, not the sum of two.
             #:name "The card's picker row names the account's own script")
           (assert-true (contains? (slurp-or-empty bar) picker)
             #:name "And so does the bar's, which is the same command")
+          ;; Every startup line the payload's configuration names is a verb of
+          ;; this program, and a machine whose payload has the config and not the
+          ;; program is a login that starts nothing.
+          (assert-true (file-exists? start)
+            #:name "The session's start program travels with the image")
           ;; The engine's settings name pictures, and a picture that is not there
           ;; is a black background on the first login.  The collection travels
           ;; with the medium, so the desktop is dressed before the machine has

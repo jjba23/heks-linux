@@ -673,6 +673,8 @@ the dock this desktop's shelf rather than lambdock's fallback."
                         ;; this is the difference between the first login being
                         ;; the desktop's greeting and being the program's demo.
                         (welcome-config-dir (format #f "~a/.config/heill" dir))
+                        (session-start-dir
+                         (format #f "~a/.local/bin" dir))
                         (session-portals-dir
                          (format #f "~a/.config/xdg-desktop-portal" dir))
                         (session-path-dir (format #f "~a/.config/environment.d" dir))
@@ -952,6 +954,7 @@ them there before the wizard draws its second screen."
     ;; session whose keys open nothing is a render that stopped before these.
     (".local/bin/heks-capture" . "the capture stack")
     (".local/bin/heks-theme-menu" . "the palette picker")
+    (".local/bin/heks-session-start" . "what a session starts")
     (".bashrc" . "the shell")
     (".emacs.d/init.el" . "the editor")
     (".local/share/icons/Tela" . "the icon themes")))
