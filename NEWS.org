@@ -6,9 +6,9 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
-* Unreleased
+* 11.0.0 — the programs are modules, and openSUSE is gone
   :PROPERTIES:
-  :CUSTOM_ID: unreleased
+  :CUSTOM_ID: v11-0-0
   :END:
 
 ** openSUSE is gone: the tree installs on Void and Debian
