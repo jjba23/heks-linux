@@ -46,6 +46,7 @@
   #:use-module (ice-9 rdelim)
   #:use-module (ice-9 textual-ports)
   #:use-module (srfi srfi-1)
+  #:use-module (heks-linux command)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux audit)
   #:use-module (heks-linux profile)
@@ -332,20 +333,18 @@ is the child's decision because the child is the process that holds the bytes."
         (let ((report (format #f "~a/heks-users-~a-~a.report"
                               (or (getenv "TMPDIR") "/tmp")
                               name (getpid))))
+          ;; The child's two streams are the report, and `command-run-to-file'
+          ;; is what says so: the shell line this used to be existed for its
+          ;; redirection alone.
           (call-with-environment
            (target-environment name entry (cdr record) mode report
                                users-file)
            (lambda ()
-             (system* "sh" "-c"
-                      (string-join
-                       (list "exec guile --no-auto-compile"
-                             "-L \"$1/src\" -c"
-                             "\"(use-modules (heks-linux users)) (apply-target-user!)\""
-                             ">\"$2\" 2>&1")
-                       " ")
-                      "heks-users"
-                      (clone-directory)
-                      report)))
+             (command-run-to-file
+              (list "guile" "--no-auto-compile"
+                    "-L" (format #f "~a/src" (clone-directory))
+                    "-c" "(use-modules (heks-linux users)) (apply-target-user!)")
+              report)))
           (let ((summary (read-report report)))
             (when (file-exists? report) (delete-file report))
             (append (list (cons 'user name))

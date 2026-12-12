@@ -127,6 +127,17 @@
       (assert-true (not (passwd-entry "heks-user-that-does-not-exist"))
         #:name "An unknown account answers #f"))
 
+    (test "An Account The Machine Does Not Have Is Not Rendered"
+      ;; The child is a @code{guile} of its own, started with the account's
+      ;; environment and its report as the two streams - so an account that is not
+      ;; in @file{/etc/passwd} is answered before anything is started, rather than
+      ;; by a child that cannot find the home it was told to write.
+      (assert-equal
+        #:expect '((user . heks-user-that-does-not-exist) (status . unknown))
+        #:got ((@@ (heks-linux users) render-user)
+               '(heks-user-that-does-not-exist))
+        #:name "A name with no passwd row is an answer, not a run"))
+
     (test "A Home Must Be A Home"
       (assert-equal #:expect "/home/alice"
         #:got (home-of '((home . "/home/alice")))
