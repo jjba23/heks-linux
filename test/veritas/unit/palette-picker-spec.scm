@@ -61,21 +61,35 @@
         "The installed name is the one the menu runs"))
 
     (test "A Row Is A Palette, Its Label And Its Picture"
-      (let ((row (find (lambda (candidate)
-                         (string=? "nord" (first candidate)))
-                       (theme-menu-rows #:current 'nord))))
-        (assert-equal #:expect "nord  (current)"
-          #:got (second row)
-          #:name "The palette the desktop wears says so")
-        (assert-equal #:expect
-          (palette-swatch-path "nord")
-          #:got (third row)
-          #:name "The row's icon is the cached swatch"))
-      (assert-equal #:expect "heavy-metal  (current)"
-        #:got (second (find (lambda (candidate)
-                              (string=? "heavy-metal" (first candidate)))
-                            (theme-menu-rows #:current 'heavy-metal)))
-        #:name "And the label follows the palette in use")
+      ;; The picture is a file the cache holds, and the case puts one there: a
+      ;; case that read the machine's own cache passed on a warm machine and
+      ;; failed on a cold one, which is a fact about the tester and not about the
+      ;; row.  `maak ci' runs the suite with a cache of its own, so it was always
+      ;; the cold machine.
+      (let* ((machine (test-machine "palette-rows"))
+             (dir (machine-root machine))
+             (swatch (palette-swatch-path "nord" #:dir dir)))
+        (call-with-output-file swatch (lambda (port) (display "png" port)))
+        (let ((row (find (lambda (candidate)
+                           (string=? "nord" (first candidate)))
+                         (theme-menu-rows #:current 'nord #:dir dir))))
+          (assert-equal #:expect "nord  (current)"
+            #:got (second row)
+            #:name "The palette the desktop wears says so")
+          (assert-equal #:expect swatch
+            #:got (third row)
+            #:name "The row's icon is the cached swatch"))
+        (assert-equal #:expect "preferences-desktop-theme"
+          #:got (third (find (lambda (candidate)
+                               (string=? "heavy-metal" (first candidate)))
+                             (theme-menu-rows #:dir dir)))
+          #:name "A palette with no swatch of its own gets the theme icon")
+        (assert-equal #:expect "heavy-metal  (current)"
+          #:got (second (find (lambda (candidate)
+                                (string=? "heavy-metal" (first candidate)))
+                              (theme-menu-rows #:current 'heavy-metal
+                                               #:dir dir)))
+          #:name "And the label follows the palette in use"))
       (assert-equal #:expect
         (format #f "nord~cdisplay~cnord  (current)~cicon~c/tmp/nord.png"
                 (integer->char 0) (integer->char 31)
