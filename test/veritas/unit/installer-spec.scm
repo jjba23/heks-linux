@@ -114,11 +114,16 @@ script whose shebang names it cannot start, so bash is spelled out from
         (list "no-kernel" 'uefi #:case-name "no-kernel" #:no-kernel? #t)
         (list "no-password" 'uefi #:case-name "no-password"
               #:no-password? #t)
-        (list "no-wheel" 'uefi #:case-name "no-wheel" #:no-wheel? #t)))
+        (list "no-wheel" 'uefi #:case-name "no-wheel" #:no-wheel? #t)
+        (list "uefi-guest" 'uefi #:case-name "guest" #:guest? #t)
+        (list "uefi-guest-offline" 'uefi #:case-name "guest-offline"
+              #:guest? #t #:offline? #t)
+        (list "uefi-wizard" 'uefi #:case-name "wizard" #:wizard? #t
+              #:offline? #t)))
 
 (define* (installer-answers mode
                             #:key (admin "yes") (layout "luks-btrfs") (swap "4")
-                            (dir #f))
+                            (dir #f) (guest? #f))
   "Return the answers the program would have been given on its screens."
   (let ((existing? (string=? layout "existing")))
     `((mode . ,mode)
@@ -139,26 +144,70 @@ script whose shebang names it cannot start, so bash is spelled out from
       (rootpass . "hunter2hunter2")
       (admin . ,(string=? admin "yes"))
       (extras . ("checkouts"))
-      (guest . #f)
+      (guest . ,guest?)
       (pbkdf-memory . 1048576)
       (nm-profile-dirs . (,(format #f "~a/nm-etc" dir)
                           ,(format #f "~a/nm-run" dir))))))
+
+(define (write-line-file path contents)
+  "Write @var{contents} to @var{path}, making the directory above it."
+  (let ((parent (dirname path)))
+    (unless (file-exists? parent) (mkdir parent)))
+  (call-with-output-file path (lambda (port) (display contents port))))
+
+(define (installer-answers-file dir)
+  "Return the answers a person would type at the wizard's plain screens."
+  (string-join
+   (list "en_US" ; the language, from the input
+         "" ; accessibility: the defaults
+         "" ; the welcome: read it
+         "install" ; the main menu
+         "uefi" ; the firmware
+         "luks-btrfs" ; the layout
+         "vda" ; the disk
+         "ERASE" ; the confirmation
+         "" ; no NetworkManager: read the notice
+         "secret1secret1" ; the passphrase
+         "secret1secret1"
+         "4" ; the swap file
+         "Europe/Madrid" ; the clock, from two zones
+         "es" ; the keyboard, from two keymaps
+         "box" ; the hostname
+         "joe" ; the account
+         "hunter2hunter2" ; its password
+         "hunter2hunter2"
+         "yes" ; administration
+         "rootpass123" ; root's password
+         "rootpass123"
+         "" ; the extras: the defaults
+         "install" ; the plan
+         "n") ; the last screen: stay on
+   "\n"))
 
 (define* (prepare-install mode
                           #:key (admin "yes") (layout "luks-btrfs") (swap "4")
                           (offline? #f) (case-name "")
                           (payload-broken? #f) (no-kernel? #f)
                           (no-password? #f) (no-wheel? #f)
-                          (mounted #f) (disk-size #f))
+                          (mounted #f) (disk-size #f) (guest? #f) (wizard? #f))
   "Write @var{mode}'s fake install into its own directory, and return the command
-that runs it, as a list of words."
+that runs it, as a list of words.
+
+@var{guest?} gives the machine a firmware that names a hypervisor, so the guest
+phase has something to install into.  @var{wizard?} runs @code{main} instead of
+@code{installer-work}: the answers travel on the standard input, and the three
+lists a picked answer comes from are scratch directories."
   (let* ((dir (scratch-of mode #:admin admin #:layout layout #:swap swap
                           #:offline? offline? #:case-name case-name))
          (driver (format #f "~a/driver.scm" dir))
          (facts (format #f "~a/facts.scm" dir))
          (payload (format #f "~a/payload/heks-linux-test-rootfs.x86_64.tar.xz" dir))
          (target (format #f "~a/target" dir))
-         (log (format #f "~a/heks-install.log" dir)))
+         (log (format #f "~a/heks-install.log" dir))
+         (dmi (format #f "~a/dmi" dir))
+         (zoneinfo (format #f "~a/zoneinfo" dir))
+         (keymaps (format #f "~a/keymaps" dir))
+         (answers (format #f "~a/answers" dir)))
     (system* "rm" "-rf" dir)
     (false-if-exception (mkdir dir))
     (call-with-output-file facts
@@ -166,6 +215,20 @@ that runs it, as a list of words."
                              (write (acons 'payload payload
                                            (image-installer-facts))
                                     port)))
+    (when guest?
+      (for-each (lambda (field)
+                  (write-line-file (format #f "~a/~a" dmi field)
+                                   "QEMU Standard PC"))
+                '("sys_vendor" "product_name" "board_vendor" "bios_vendor")))
+    (when wizard?
+      (write-line-file
+       (format #f "~a/zone.tab" zoneinfo)
+       "ES\t+4025-00342\tEurope/Madrid\tMadrid\nFR\t+4852+00220\tEurope/Paris\tParis\n")
+      (write-line-file (format #f "~a/Europe/Madrid" zoneinfo) "")
+      (write-line-file (format #f "~a/Europe/Paris" zoneinfo) "")
+      (write-line-file (format #f "~a/es.map.gz" keymaps) "")
+      (write-line-file (format #f "~a/fr.map.gz" keymaps) "")
+      (write-line-file answers (installer-answers-file dir)))
     (call-with-output-file driver
                            (lambda (port)
                              (format port "(use-modules (heks-linux installer) (heks-linux command))
@@ -176,18 +239,34 @@ that runs it, as a list of words."
 (installer-command dispatch)
 (installer-capture capture)
 (installer-facts (call-with-input-file ~s read))
-(installer-state '~s)
-(parameterize ((installer-target ~s) (installer-log ~s) (installer-lock ~s))
-  (installer-work))
+~a
 "
                                      facts
-                                     (installer-answers mode
-                                                        #:admin admin
-                                                        #:layout layout
-                                                        #:swap swap
-                                                        #:dir dir)
-                                     target log
-                                     (format #f "~a/heks-install.lock" dir))))
+                                     (if wizard?
+                                       (format #f "(parameterize ((installer-target ~s) (installer-log ~s)
+               (installer-lock ~s) (installer-dmi-dir ~s)
+               (installer-zoneinfo-dir ~s) (installer-keymap-dir ~s)
+               (installer-keyfile ~s))
+  (main (command-line) (installer-facts)))
+"
+                                               target log
+                                               (format #f "~a/heks-install.lock" dir)
+                                               dmi zoneinfo keymaps
+                                               (format #f "~a/key" dir))
+                                       (format #f "(installer-state '~s)
+(parameterize ((installer-target ~s) (installer-log ~s) (installer-lock ~s)
+               (installer-dmi-dir ~s))
+  (installer-work))
+"
+                                               (installer-answers mode
+                                                                  #:admin admin
+                                                                  #:layout layout
+                                                                  #:swap swap
+                                                                  #:dir dir
+                                                                  #:guest? guest?)
+                                               target log
+                                               (format #f "~a/heks-install.lock" dir)
+                                               dmi)))))
     (cons dir
           (list "env"
                 (format #f "FAKE_LAYOUT=~a" layout)
@@ -203,7 +282,8 @@ that runs it, as a list of words."
                         (if disk-size (number->string disk-size) ""))
                 (format #f "HEKS_SRC=~a/src" (or (getenv "PWD") "."))
                 (find-bash) "test/installer/fake-disk.sh"
-                driver (symbol->string mode) dir))))
+                driver (symbol->string mode) dir
+                (if wizard? answers "")))))
 
 (define (quoted word)
   "Return WORD as one shell word: single-quoted, with its own quotes escaped."
@@ -614,6 +694,71 @@ set -uo pipefail
         #:got (installer-swap-commands "/mnt" #:size 0)
         #:name "A machine that wants no swap gets no file"))))
 
+(define (extras-suite)
+  (suite "What the medium offers once the disk is written"
+    (test "The Extras Are A List Of Defaults And Answers"
+      (let ((extras (installer-extras)))
+        (assert-equal #:expect 8
+          #:got (length extras)
+          #:name "Eight things a machine can be left ready with")
+        (assert-equal #:expect '(checkouts packages apps shell-emacs assistant)
+          #:got (map (lambda (extra) (assq-ref extra 'key))
+                     (filter (lambda (extra) (assq-ref extra 'default?)) extras))
+          #:name "The defaults are what a workstation wants")
+        (assert-equal #:expect '(flatpak sandbox emacs)
+          #:got (map (lambda (extra) (assq-ref extra 'key))
+                     (remove (lambda (extra) (assq-ref extra 'default?)) extras))
+          #:name "The three that cost the most are offered off")))
+
+    (test "Every Extra Names A Task And A Line For The Screen"
+      (for-each (lambda (extra)
+                  (assert-true (symbol? (assq-ref extra 'key))
+                    #:name "The tag the checklist returns is a symbol")
+                  (assert-true (string? (assq-ref extra 'label))
+                    #:name "The label is a sentence")
+                  (assert-true (symbol? (assq-ref extra 'task))
+                    #:name "The task is the maak task it runs"))
+                (installer-extras)))
+
+    (test "The Emacs Build Knows Its Project And Its Source"
+      ;; The build lives in heks-emacs and reads a checkout of Emacs master,
+      ;; which are two things `maak emacs-update' does not make.
+      (let ((emacs (find (lambda (extra) (eq? (assq-ref extra 'key) 'emacs))
+                         (installer-extras))))
+        (assert-equal #:expect "heks-emacs"
+          #:got (assq-ref emacs 'project)
+          #:name "The task runs in the editor's own project")
+        (assert-true (contains? (assq-ref emacs 'clone) "emacs-mirror")
+          #:name "And the source it builds is named")))
+
+    (test "The Checklist Rows Are The Extras' Own Tags"
+      (let ((rows (installer-extras-checklist)))
+        (assert-equal #:expect 8
+          #:got (length rows)
+          #:name "One row per extra")
+        (assert-equal #:expect "checkouts"
+          #:got (first (first rows))
+          #:name "The first row is the one that is cheap and on")
+        (assert-equal #:expect "on"
+          #:got (third (first rows))
+          #:name "A default is on")
+        (assert-equal #:expect "off"
+          #:got (third (last rows))
+          #:name "And the Emacs build is off")))
+
+    (test "The Projects The Desktop Is Made Of Have One URL Each"
+      (let ((projects (installer-project-sources)))
+        (assert-equal #:expect 12
+          #:got (length projects)
+          #:name "Three checkouts and the nine collection programs")
+        (assert-equal #:expect (length projects)
+          #:got (length (delete-duplicates (map car projects)))
+          #:name "Each project is named once")
+        (assert-true (every (lambda (project)
+                              (contains? (cdr project) ".git"))
+                            projects)
+          #:name "And each URL is a clone URL")))))
+
 (define (launcher-suite)
   (suite "heks-install is a launcher, and the facts are the build's"
     (test "The Program Is A Launcher That Runs The Installer Module"
@@ -941,7 +1086,31 @@ set -uo pipefail
         (assert-equal #:expect 'kvm
           #:got (parameterize ((installer-dmi-dir dir))
                   (installer-virtual-machine-kind))
-          #:name "A machine whose firmware says QEMU is a KVM guest")))))
+          #:name "A machine whose firmware says QEMU is a KVM guest")))
+
+    (test "The Guest Packages Are Installed On A Machine That Is One"
+      (let ((run (install-result 'uefi #:case-name "guest")))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "A guest install finishes")
+        (assert-true (contains?
+                      (cdr run)
+                      "xbps-install -S --yes qemu-ga spice-vdagent")
+          #:name "The packages the KVM table names are installed in the target")
+        (assert-true (contains? (cdr run) "the guest tools are installed")
+          #:name "And the record says they are")))
+
+    (test "A Guest Installed Offline Leaves The Answer For The First Boot"
+      (let ((run (install-result 'uefi #:case-name "guest-offline"
+                                 #:offline? #t)))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "An offline guest install finishes")
+        (assert-true
+          (file-exists?
+           (format #f "~a/target/etc/heks-linux/vm-guest-tools"
+                   (scratch-of 'uefi #:case-name "guest-offline" #:offline? #t)))
+          #:name "The answer is a file heks-setup reads at the first boot")))))
 
 (define (offline-suite)
   (suite "Installing with no network"
@@ -1025,6 +1194,91 @@ set -uo pipefail
 ;; The suite
 ;; ===========================================
 
+(define (canned-capture table)
+  "Return a capture procedure that answers @var{table}'s argv and nothing else."
+  (lambda (argv . rest)
+    (let ((entry (assoc argv table)))
+      (if entry (cons 0 (cdr entry)) (cons 0 "")))))
+
+(define (safety-suite)
+  (suite "A disk the medium is using is refused"
+    (test "The Disk The Medium Runs From Is Not A Target"
+      ;; Erasing it would take the installer with it, mid-write.
+      (parameterize ((installer-capture
+                      (canned-capture
+                       '((("findmnt" "-no" "SOURCE" "/") . "/dev/vda1\n")
+                         (("lsblk" "-dpno" "NAME" "/dev/vda1") . "/dev/vda\n")))))
+        (assert-true (installer-target-disk? "/dev/vda")
+          #:name "A disk the root partition sits on is refused")))
+
+    (test "Another Disk Is A Target"
+      (parameterize ((installer-capture
+                      (canned-capture
+                       '((("findmnt" "-no" "SOURCE" "/") . "/dev/vda1\n")
+                         (("lsblk" "-dpno" "NAME" "/dev/vda1") . "/dev/vda\n")))))
+        (assert-true (not (installer-target-disk? "/dev/sda"))
+          #:name "A disk the medium does not run from is offered")))
+
+    (test "A Partition Of The Medium Is Refused Too"
+      (parameterize ((installer-capture
+                      (canned-capture
+                       '((("lsblk" "-no" "PKNAME" "/dev/vda2") . "vda\n")
+                         (("findmnt" "-no" "SOURCE" "/") . "/dev/vda1\n")
+                         (("lsblk" "-dpno" "NAME" "/dev/vda1") . "/dev/vda\n")))))
+        (assert-true (installer-medium-partition? "/dev/vda2")
+          #:name "A partition whose parent is the medium's disk is refused")))))
+
+(define (wizard-dir)
+  "Return the scratch directory the answered wizard wrote into."
+  (scratch-of 'uefi #:case-name "wizard" #:offline? #t))
+
+(define (wizard-file path)
+  "Return what @var{path} holds inside the answered wizard's target."
+  (call-with-input-file (format #f "~a/target/~a" (wizard-dir) path)
+                        get-string-all))
+
+(define (wizard-suite)
+  (suite "The wizard, answered on the plain screens"
+    (test "The Questions Are Asked And The Disk Is Written"
+      ;; The spec's other runs call the phases with the answers already set.
+      ;; This one calls `main' and types the answers: the screens, the counts,
+      ;; the passphrase, the pickers and the last screen are the program's.
+      (let ((run (install-result 'uefi #:case-name "wizard" #:offline? #t)))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The wizard runs from the first screen to the last")
+        (for-each (lambda (line)
+                    (assert-true (contains? (cdr run) line)
+                      #:name (format #f "The record says ~s" line)))
+                  '("the language: en_US"
+                    "the firmware: uefi"
+                    "the layout: luks-btrfs"
+                    "the target is /dev/vda"
+                    "the swap file: 4 GiB"
+                    "the clock: Europe/Madrid"
+                    "the keyboard: es"
+                    "administration for joe: yes"))))
+
+    (test "The Answers Are The Ones The Person Typed"
+      (assert-equal #:expect "box\n"
+        #:got (wizard-file "etc/hostname")
+        #:name "The hostname")
+      (assert-equal #:expect "LANG=en_US.UTF-8\n"
+        #:got (wizard-file "etc/locale.conf")
+        #:name "The language")
+      (assert-true (contains? (wizard-file "etc/rc.conf") "KEYMAP=es")
+        #:name "The console's keymap")
+      (assert-true (contains?
+                    (wizard-file
+                     "home/joe/.config/heks-linux/local-settings.scm")
+                    "(heks-linux-timezone \"Europe/Madrid\")")
+        #:name "The clock the desktop will read"))
+
+    (test "The Passphrase File Is Gone When The Volume Exists"
+      (assert-equal #:expect #f
+        #:got (file-exists? (format #f "~a/key" (wizard-dir)))
+        #:name "The file only its owner could read is shredded"))))
+
 (define (spec)
   ;; The installs run once, before any suite reads what they left.
   (run-the-installs!)
@@ -1034,8 +1288,11 @@ set -uo pipefail
       (layout-suite)
       (mount-suite)
       (plan-suite)
+      (extras-suite)
       (launcher-suite)
       (run-suite)
       (guest-suite)
+      (wizard-suite)
+      (safety-suite)
       (offline-suite)
       (refusal-suite))))

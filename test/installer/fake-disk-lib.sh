@@ -225,6 +225,11 @@ chown() {
 lsblk() {
     case "$*" in
         "-dpno NAME") printf '%s\n' "$fake_disk" ;;
+        # The same question about one disk: a machine that has the node says so,
+        # and a program that cannot see /dev asks this instead.
+        *"-dpno NAME"*) if [ "$(last "$@")" = "$fake_disk" ]; then
+                             printf '%s\n' "$fake_disk"
+                         fi ;;
         *PKNAME*) printf '%s\n' "$(basename "$fake_disk")" ;;
         *SIZE*) printf '%s\n' "$fake_size" ;;
         *MOUNTPOINT*) if [ -n "${FAKE_MOUNTED:-}" ]; then printf '%s\n' "$FAKE_MOUNTED"; fi ;;

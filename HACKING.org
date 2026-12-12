@@ -428,8 +428,10 @@ calls, as shell functions - and every call reaches it through one dispatcher on 
 the pending partitions, the stubbed devices, the stash a mount hides.  The spec
 writes a driver that hands the program the dispatcher as its ~installer-command~
 and ~installer-capture~, sets the answers a person would have typed, and calls
-~installer-work~.  What runs inside the new system is recorded and not run:
-those programs belong to the installed system, and there is none.
+~installer-work~.  One case drives ~main~ with those answers on the standard
+input instead, so the screens, the counts, the pickers and the passphrase are the
+program's too.  What runs inside the new system is recorded and not run: those
+programs belong to the installed system, and there is none.
 
 The run prints every mount, every unmount and every program it would have run
 inside the target, in order, and leaves the target holding the system it wrote:

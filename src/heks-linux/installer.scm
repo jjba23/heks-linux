@@ -60,6 +60,9 @@
   #:export (installer-facts
             installer-state
             installer-dmi-dir
+            installer-zoneinfo-dir
+            installer-keymap-dir
+            installer-keyfile
             installer-boot-modes
             installer-boot-mode
             installer-efi?
@@ -99,6 +102,8 @@
             installer-virtual-machine-kind
             installer-virtual-machine-name
             installer-guest-packages
+            installer-target-disk?
+            installer-medium-partition?
             installer-required-payload-entries
             installer-proof-check?
             installer-proof-checks
@@ -277,6 +282,27 @@
 
 (define installer-script-filename
   (make-parameter "heks-install"))
+
+;; The lists the three picked answers come from.  They are parameters because a
+;; spec asks the questions without a machine that carries a zone database or a
+;; directory of keymaps, and because a medium that keeps them somewhere else
+;; should be able to say so.
+(define installer-zoneinfo-dir
+  (make-parameter "/usr/share/zoneinfo"))
+
+(define installer-keymap-dir
+  (make-parameter "/usr/share/kbd/keymaps"))
+
+;; Where the passphrase waits for the container to be made.  It is a parameter
+;; so a spec can keep it in its own scratch directory, and so a medium that has
+;; a better place than /tmp can say so.
+(define installer-keyfile
+  (make-parameter #f))
+
+;; Where the firmware says what machine this is.  A parameter for the same
+;; reason: a spec asks about a guest without being one.
+(define installer-dmi-dir
+  (make-parameter "/sys/class/dmi/id"))
 
 ;; ===========================================
 ;; The plan, as data
@@ -732,6 +758,11 @@ means here."
         (list (cons 'key 'emacs)
               (cons 'default? #f)
               (cons 'label "Build Emacs master with PGTK (network, about an hour)")
+              ;; The build lives in heks-emacs, and it reads a checkout of
+              ;; Emacs master in the account's Scratch directory: the task can
+              ;; make neither, so the extra carries them.
+              (cons 'project "heks-emacs")
+              (cons 'clone "https://github.com/emacs-mirror/emacs.git")
               (cons 'task 'emacs-update))))
 
 (define (installer-extras-checklist)
@@ -1105,8 +1136,14 @@ Nothing after this point ran, and ~a may be half written.  The whole record is ~
       0)))
 
 (define (installer-block-device? device)
-  "Return @code{#t} when @var{device} is there to write to."
-  (file-exists? device))
+  "Return @code{#t} when @var{device} is there to write to.
+
+A medium that has the device node answers with the node; a program that runs
+where the node is not visible - a spec, a container - asks @command{lsblk}, which
+names the device only when the kernel has one."
+  (or (file-exists? device)
+    (equal? (installer-output (list "lsblk" "-dpno" "NAME" device))
+            device)))
 
 (define (installer-disk-details disk)
   "Return what a person picks @var{disk} by: size, bus, model, table, contents.
@@ -1318,13 +1355,16 @@ pt_PT." answer))
   "Return every zone the database names, one per line."
   (installer-lines
    (list "sh" "-c"
-         "awk -F'\\t' '!/^#/ && NF >= 3 { print $3 }' /usr/share/zoneinfo/zone.tab | sort -u")))
+         (format #f "awk -F'\\t' '!/^#/ && NF >= 3 { print $3 }' ~a | sort -u"
+                 (command-word
+                  (format #f "~a/zone.tab" (installer-zoneinfo-dir)))))))
 
 (define (installer-keymap-candidates)
   "Return every layout kbd carries, by the name it is asked for."
   (installer-lines
    (list "sh" "-c"
-         "find /usr/share/kbd/keymaps -name '*.map*' 2>/dev/null | sed 's|.*/||; s|\\.map.*$||' | sort -u")))
+         (format #f "find ~a -name '*.map*' 2>/dev/null | sed 's|.*/||; s|\\.map.*$||' | sort -u"
+                 (command-word (installer-keymap-dir))))))
 
 (define (installer-pick-from-list label prompt filter default candidates)
   "Ask for one of @var{candidates}, narrowing the list with a filter.
@@ -1704,7 +1744,8 @@ everything except the desktop stores installs offline." choice))
         (let ((second (installer-secret "Encryption"
                                         "The same passphrase again.")))
           (if (string=? first second)
-            (let ((keyfile (format #f "/tmp/heks-key.~a" (getpid))))
+            (let ((keyfile (or (installer-keyfile)
+                             (format #f "/tmp/heks-key.~a" (getpid)))))
               (installer-write-file-mode keyfile first #o600)
               (state-set! 'keyfile keyfile)
               (state-set! 'passphrase #f))
@@ -1735,20 +1776,19 @@ Whole gibibytes, as digits: 4 is four, 0 is no swap at all." answer))
           (loop))))))
 
 (define (installer-keymap-exists? name)
-  "Return @code{#t} when kbd carries the layout @var{name}."
-  (any (lambda (directory)
-         (file-exists? (format #f "~a/~a.map.gz" directory name)))
-       (let ((root "/usr/share/kbd/keymaps"))
-         (list root
-               (format #f "~a/i386/qwerty" root)
-               (format #f "~a/i386/qwertz" root)
-               (format #f "~a/i386/azerty" root)
-               (format #f "~a/mac" root)))))
+  "Return @code{#t} when kbd carries the layout @var{name}.
+
+The list the picker shows is the tree's own, so the check is the same list: a
+layout in a directory this file has never heard of is still a layout the medium
+carries."
+  (or (file-exists? (format #f "~a/~a.map.gz" (installer-keymap-dir) name))
+    (and (member name (installer-keymap-candidates)) #t)))
 
 (define (installer-ask-timezone)
   "Ask which zone the clock keeps, from the database's own list."
   (let loop ((answer
-              (if (file-exists? "/usr/share/zoneinfo/zone.tab")
+              (if (file-exists?
+                   (format #f "~a/zone.tab" (installer-zoneinfo-dir)))
                 (installer-pick-from-list
                  "The clock" "Which zone is this machine in?" ""
                  (installer-fact 'timezone) (installer-timezone-candidates))
@@ -1757,7 +1797,7 @@ Whole gibibytes, as digits: 4 is four, 0 is no swap at all." answer))
                  "The timezone this machine is in, as the zone database names it: Europe/Amsterdam, America/Sao_Paulo, Asia/Tokyo.  UTC is a clock that never moves."
                  #:default (installer-fact 'timezone)))))
     (if (and (string-match "^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$" answer)
-          (file-exists? (format #f "/usr/share/zoneinfo/~a" answer)))
+          (file-exists? (format #f "~a/~a" (installer-zoneinfo-dir) answer)))
       (begin
         (state-set! 'timezone answer)
         (installer-log-line (format #f "the clock: ~a" answer)))
@@ -1776,7 +1816,7 @@ moves." answer))
 (define (installer-ask-keymap)
   "Ask which layout this keyboard has, against the keymaps the medium carries."
   (let loop ((answer
-              (if (and (file-exists? "/usr/share/kbd/keymaps")
+              (if (and (file-exists? (installer-keymap-dir))
                     (pair? (installer-keymap-candidates)))
                 (installer-pick-from-list
                  "The keyboard" "Which layout does this keyboard have?" ""
@@ -1919,9 +1959,6 @@ account's password is asked again by sudo while they run."
                        (call-with-input-file path get-string-all)))))
                 '("sys_vendor" "product_name" "board_vendor" "bios_vendor"))
     " ")))
-
-(define installer-dmi-dir
-  (make-parameter "/sys/class/dmi/id"))
 
 (define (installer-virtual-machine-kind)
   "Return the hypervisor this machine runs under, or @code{#f}."
@@ -2220,14 +2257,21 @@ Nothing here writes: it reads the tree that is about to become the machine."
                       text
                       (format #f "rd.luks.uuid=~a" (state-ref 'luks-uuid)))))))))
 
+(define (installer-symlink? path)
+  "Return @code{#t} when @var{path} is a symbolic link."
+  (catch 'system-error
+         (lambda () (eq? 'symlink (stat:type (lstat path))))
+         (lambda (key . args) #f)))
+
 (define (installer-fstab-devices-exist?)
-  "Return @code{#t} when every UUID fstab mounts names a device that is here."
-  (every (lambda (line)
-           (let ((match (string-match "^UUID=([^[:space:]]*).*" line)))
-             (or (not match)
-               (zero? (installer-run-command
-                       (list "blkid" "-U" (match:substring match 1)))))))
-         (installer-target-lines "etc/fstab")))
+  "Return @code{#t} when fstab is there and every UUID it mounts is here."
+  (and (file-exists? (installer-target-file "etc/fstab"))
+    (every (lambda (line)
+             (let ((match (string-match "^UUID=([^[:space:]]*).*" line)))
+               (or (not match)
+                 (zero? (installer-run-command
+                         (list "blkid" "-U" (match:substring match 1)))))))
+           (installer-target-lines "etc/fstab"))))
 
 (define (installer-account-name)
   "Return the account's name, by the id the target's own database gave it."
@@ -2327,7 +2371,7 @@ machine."
         (cons "the clock"
               (lambda ()
                 (let ((clock (installer-target-file "etc/localtime")))
-                  (or (file-exists? clock)))))
+                  (or (installer-symlink? clock) (file-exists? clock)))))
 
         (cons "the language"
               (lambda () (installer-file-is-set? "etc/locale.conf")))
@@ -2949,16 +2993,16 @@ online() {
     (installer-log-line
      "the machine finishes the desktop itself at its first boot with a network")))
 
-(define (installer-run-task task)
-  "Run @var{task} as the account inside the new system.
+(define (installer-run-task project task)
+  "Run @var{task} of @var{project} as the account inside the new system.
 
-The shell string is a constant and the task is an argument: the account's home
-is validated, and no word of an answer is read as shell."
+The shell string is a constant and the project and task are arguments: the
+account's home is validated, and no word of an answer is read as shell."
   (installer-forgive
    (list "chroot" (installer-target) "runuser" "-u" (state-ref 'user) "--"
          "bash" "-lc"
-         "cd \"$HOME/Hacking/heks-linux\" && exec maak \"$1\""
-         "heks" task)))
+         "cd \"$HOME/Hacking/$1\" && exec maak \"$2\""
+         "heks" project task)))
 
 (define (installer-clone-project-sources)
   "Clone or update every project the desktop is made of, as the account."
@@ -2967,7 +3011,7 @@ is validated, and no word of an answer is read as shell."
     (for-each
      (lambda (project)
        (let ((dest (format #f "~a/Hacking/~a" home (car project))))
-         (if (file-exists? (format #f "~a/.git" dest))
+         (if (file-exists? (installer-target-file (format #f "~a/.git" dest)))
            (installer-forgive
             (list "chroot" (installer-target) "runuser" "-u" user "--"
                   "git" "-C" dest "pull" "--ff-only"))
@@ -2975,6 +3019,24 @@ is validated, and no word of an answer is read as shell."
             (list "chroot" (installer-target) "runuser" "-u" user "--"
                   "git" "clone" "--depth" "1" (cdr project) dest)))))
      (installer-project-sources))))
+
+(define (installer-run-extra extra)
+  "Run one checklist answer, as the account, inside the new system."
+  (let ((task (assq-ref extra 'task)))
+    (if (eq? task 'clone)
+      (installer-clone-project-sources)
+      (begin
+        (let ((clone (assq-ref extra 'clone)))
+          (when clone
+            (let ((dest (format #f "~a/Scratch/emacs-build" (state-ref 'home))))
+              (unless (file-exists?
+                       (installer-target-file (format #f "~a/.git" dest)))
+                (installer-forgive
+                 (list "chroot" (installer-target) "runuser" "-u"
+                       (state-ref 'user) "--" "git" "clone" "--depth" "1"
+                       clone dest))))))
+        (installer-run-task (or (assq-ref extra 'project) "heks-linux")
+                            (symbol->string task))))))
 
 (define (installer-extras-phase)
   "Phase: what the checklist left on, run as the account."
@@ -2986,9 +3048,7 @@ is validated, and no word of an answer is read as shell."
        (when (member (symbol->string (assq-ref extra 'key))
                      (or (state-ref 'extras) '()))
          (installer-log-line (assq-ref extra 'label))
-         (case (assq-ref extra 'task)
-           [(clone) (installer-clone-project-sources)]
-           [else (installer-run-task (assq-ref extra 'task))])))
+         (installer-run-extra extra)))
      (installer-extras))))
 
 (define (installer-guest-tools-later)

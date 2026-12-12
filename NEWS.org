@@ -26,6 +26,9 @@ with `$disk` and `$target` in them.  It is `(heks-linux installer)` now, and
 - The thirteen phases are procedures, and the files the new system boots with -
   fstab, grub, dracut, hostname, locale, rc.conf and the sudoers drop-in - are
   written by Scheme.
+- The extras keep the project they run in: the Emacs build runs in `heks-emacs`
+  after cloning Emacs master, and the rest run in the checkout.  The old script
+  checked for that checkout on the medium instead of in the target.
 - The spec runs the program against `test/installer/fake-disk.sh`'s modelled
   disk: the commands are shell functions behind a dispatcher on a PATH of its
   own, the devices are directories, and a case asks what the install did.
