@@ -104,6 +104,13 @@
             installer-guest-packages
             installer-target-disk?
             installer-medium-partition?
+            installer-partition-candidates
+            installer-locale-candidates
+            installer-timezone-candidates
+            installer-keymap-candidates
+            installer-keymap-exists?
+            installer-net-interfaces
+            installer-wifi-networks
             installer-required-payload-entries
             installer-proof-check?
             installer-proof-checks
@@ -1346,25 +1353,74 @@ pt_PT." answer))
                                    #:default (installer-fact 'language)))))))))
 
 (define (installer-locale-candidates)
-  "Return every language the machine can speak, as @code{ll_CC}, one per line."
-  (installer-lines
-   (list "sh" "-c"
-         "locale -a 2>/dev/null | sed -n 's/\\.utf8$//p; s/\\.UTF-8$//p' | grep -E '^[a-z][a-z]_[A-Z][A-Z]$' | sort -u")))
+  "Return every language the machine can speak, as @code{ll_CC}, sorted.
+
+`locale -a' is the machine's own list and not a copy of one somebody has to
+maintain: glibc-locales puts the prebuilt set in the archive and glibc prints it,
+each name with its codeset after a dot.  Only the names that are a lowercase
+language and a capitalised country are offered, because that is the shape the
+answer is checked as - a codeset or a territory nobody names is not a row."
+  (sort (delete-duplicates
+         (filter-map
+          (lambda (name)
+            (let ((name (cond [(string-suffix? ".utf8" name)
+                               (string-drop-right name 5)]
+                              [(string-suffix? ".UTF-8" name)
+                               (string-drop-right name 6)]
+                              [else name])))
+              (and (string-match "^[a-z][a-z]_[A-Z][A-Z]$" name) name)))
+          (installer-lines (list "locale" "-a"))))
+        string<?))
 
 (define (installer-timezone-candidates)
-  "Return every zone the database names, one per line."
-  (installer-lines
-   (list "sh" "-c"
-         (format #f "awk -F'\\t' '!/^#/ && NF >= 3 { print $3 }' ~a | sort -u"
-                 (command-word
-                  (format #f "~a/zone.tab" (installer-zoneinfo-dir)))))))
+  "Return every zone the database names, sorted.
+
+The table is the database's own list: comments, then country, coordinates, the
+zone name and the city.  Sorting it is what makes the menu an order a person can
+read rather than the order a publisher wrote."
+  (let ((path (format #f "~a/zone.tab" (installer-zoneinfo-dir))))
+    (if (file-exists? path)
+      (sort (delete-duplicates
+             (filter-map
+              (lambda (line)
+                (let ((fields (string-split line #\tab)))
+                  (and (>= (length fields) 3)
+                    (not (string-prefix? "#" line))
+                    (not (string-null? (third fields)))
+                    (third fields))))
+              (string-split (installer-read-file path) #\newline)))
+            string<?)
+      '())))
+
+(define (installer-files-under dir)
+  "Return every file under @var{dir}, recursively, and nothing when it is not there."
+  (if (file-exists? dir)
+    (append-map
+     (lambda (name)
+       (let ((path (format #f "~a/~a" dir name)))
+         (if (eq? 'directory
+                  (catch #t
+                         (lambda () (stat:type (stat path)))
+                         (lambda (key . args) 'unknown)))
+           (installer-files-under path)
+           (list path))))
+     (scandir dir (lambda (name) (not (member name '("." ".."))))))
+    '()))
 
 (define (installer-keymap-candidates)
-  "Return every layout kbd carries, by the name it is asked for."
-  (installer-lines
-   (list "sh" "-c"
-         (format #f "find ~a -name '*.map*' 2>/dev/null | sed 's|.*/||; s|\\.map.*$||' | sort -u"
-                 (command-word (installer-keymap-dir))))))
+  "Return every layout kbd carries, by the name it is asked for, sorted.
+
+The name is a file under the keymap tree, two or three directories down -
+@file{i386/qwerty/us.map.gz}, @file{mac/...} - so the tree is walked and the
+file's own name, without the suffix, is the answer."
+  (sort (delete-duplicates
+         (filter-map
+          (lambda (path)
+            (let* ((name (basename path))
+                   (at (string-contains name ".map")))
+              (and at (substring name 0 at))))
+          (installer-files-under (installer-keymap-dir))))
+        string<?))
 
 (define (installer-pick-from-list label prompt filter default candidates)
   "Ask for one of @var{candidates}, narrowing the list with a filter.
@@ -1432,22 +1488,33 @@ keymap is named it."
       (state-set! 'layout-counted #t))
     (installer-log-line (format #f "the layout: ~a" choice))))
 
+(define (installer-partition-candidates)
+  "Return the partitions that carry a filesystem, by the name lsblk gives them.
+
+Nothing here formats anything, so a partition with no filesystem is not a row:
+the person made it for a filesystem and has not put one on it yet."
+  (filter-map
+   (lambda (line)
+     (let ((fields (string-split line #\space)))
+       (and (>= (length fields) 3)
+         (not (string-null? (second fields)))
+         (string=? (third fields) "part")
+         (first fields))))
+   (installer-lines (list "lsblk" "-rpno" "NAME,FSTYPE,TYPE"))))
+
 (define (installer-ask-partitions)
   "Ask which partitions a person already made are /, /boot and the ESP."
-  (let* ((lines (installer-lines
-                 (list "sh" "-c"
-                       "lsblk -rpno NAME,FSTYPE,TYPE | awk '$3 == \"part\" { printf \"%s %s\\n\", $1, $2 }'")))
+  (let* ((partitions (installer-partition-candidates))
          (items (filter-map
-                 (lambda (line)
-                   (let ((partition (car (string-split line #\space))))
-                     (if (installer-medium-partition? partition)
-                       (begin
-                         (installer-log-line
-                          (format #f "refuse a partition this medium is using: ~a"
-                                  partition))
-                         #f)
-                       (cons partition (installer-partition-details partition)))))
-                 lines)))
+                 (lambda (partition)
+                   (if (installer-medium-partition? partition)
+                     (begin
+                       (installer-log-line
+                        (format #f "refuse a partition this medium is using: ~a"
+                                partition))
+                       #f)
+                     (cons partition (installer-partition-details partition))))
+                 partitions)))
     (when (null? items)
       (installer-die "no formatted partition to install on: lay the disk out in a shell first (cfdisk, fdisk, mkfs)"))
     (let ((root (installer-menu
@@ -1596,6 +1663,7 @@ machine that could have fetched them."
    (lambda (line)
      (let ((parts (string-split line #\:)))
        (and (= (length parts) 2)
+         (not (string-null? (first parts)))
          (member (second parts) '("ethernet" "wifi"))
          (cons (first parts) (second parts)))))
    (installer-lines (list "nmcli" "-t" "-f" "DEVICE,TYPE" "device" "status"))))

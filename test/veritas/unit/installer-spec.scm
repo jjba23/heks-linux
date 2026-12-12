@@ -149,10 +149,18 @@ script whose shebang names it cannot start, so bash is spelled out from
       (nm-profile-dirs . (,(format #f "~a/nm-etc" dir)
                           ,(format #f "~a/nm-run" dir))))))
 
+(define (make-directory-tree! dir)
+  "Make @var{dir} and every directory above it that is not there yet."
+  (unless (or (string-null? dir) (file-exists? dir))
+    (make-directory-tree! (dirname dir))
+    (catch 'system-error
+           (lambda () (mkdir dir))
+           (lambda (key . args)
+             (unless (file-exists? dir) (apply throw key args))))))
+
 (define (write-line-file path contents)
   "Write @var{contents} to @var{path}, making the directory above it."
-  (let ((parent (dirname path)))
-    (unless (file-exists? parent) (mkdir parent)))
+  (make-directory-tree! (dirname path))
   (call-with-output-file path (lambda (port) (display contents port))))
 
 (define (installer-answers-file dir)
@@ -759,6 +767,80 @@ set -uo pipefail
                             projects)
           #:name "And each URL is a clone URL")))))
 
+(define (candidate-dir name)
+  "Return a scratch directory for @var{name}, under this process's own path."
+  (format #f "/tmp/heks-cand-~a/~a" (getpid) name))
+
+(define (candidates-suite)
+  (suite "The lists the picked answers come from"
+    (test "The Partitions Are The Ones With A Filesystem On Them"
+      ;; A partition with no filesystem is one the person has not finished
+      ;; making; offering it as a row is a menu of partitions that cannot be
+      ;; mounted.
+      (parameterize
+        ((installer-capture
+          (canned-capture
+           '((("lsblk" "-rpno" "NAME,FSTYPE,TYPE")
+              . "/dev/vda1 vfat part\n/dev/vda2  part\n/dev/vda3 btrfs part\n")))))
+        (assert-equal #:expect '("/dev/vda1" "/dev/vda3")
+          #:got (installer-partition-candidates)
+          #:name "The empty filesystem is not a row")))
+
+    (test "The Zones Are The Table's Own Names, Sorted"
+      (let ((dir (candidate-dir "tz")))
+        (write-line-file
+         (format #f "~a/zone.tab" dir)
+         "# a comment with\ttabs\tand three fields\nES\t+4025-00342\tEurope/Madrid\tMadrid\nFR\t+4852+00220\tEurope/Paris\tParis\n")
+        (parameterize ((installer-zoneinfo-dir dir))
+          (assert-equal #:expect '("Europe/Madrid" "Europe/Paris")
+            #:got (installer-timezone-candidates)
+            #:name "The comment is not a zone and the names are sorted"))))
+
+    (test "The Keymaps Are The Tree's Own File Names"
+      (let ((dir (candidate-dir "keymaps")))
+        (write-line-file (format #f "~a/i386/qwerty/es.map.gz" dir) "")
+        (write-line-file (format #f "~a/i386/azerty/fr.map.gz" dir) "")
+        (write-line-file (format #f "~a/us.map.gz" dir) "")
+        (parameterize ((installer-keymap-dir dir))
+          (assert-equal #:expect '("es" "fr" "us")
+            #:got (installer-keymap-candidates)
+            #:name "A layout two directories down is a row")
+          (assert-true (installer-keymap-exists? "es")
+            #:name "And it is an answer the check accepts")
+          (assert-true (not (installer-keymap-exists? "de"))
+            #:name "A layout the tree does not carry is refused"))))
+
+    (test "The Languages Are The Machine's Own, Without A Codeset"
+      (parameterize
+        ((installer-capture
+          (canned-capture
+           '((("locale" "-a")
+              . "C\nC.utf8\nen_US.utf8\nen_US.UTF-8\npt_BR.utf8\nPOSIX\n")))))
+        (assert-equal #:expect '("en_US" "pt_BR")
+          #:got (installer-locale-candidates)
+          #:name "Both spellings of UTF-8 are one language, and C is none")))
+
+    (test "The Interfaces Are The Ones With A Type The Wizard Can Join"
+      (parameterize
+        ((installer-capture
+          (canned-capture
+           '((("nmcli" "-t" "-f" "DEVICE,TYPE" "device" "status")
+              . "wlan0:wifi\neth0:ethernet\nlo:loopback\n:ethernet\n")))))
+        (assert-equal #:expect '(("wlan0" . "wifi") ("eth0" . "ethernet"))
+          #:got (installer-net-interfaces)
+          #:name "Loopback and an empty device are not rows")))
+
+    (test "The Networks One Interface Hears Are Named Once"
+      (parameterize
+        ((installer-capture
+          (canned-capture
+           '((("nmcli" "-t" "-f" "SSID" "device" "wifi" "list"
+               "ifname" "wlan0")
+              . "heks\n\nheks\ncafe\n")))))
+        (assert-equal #:expect '("heks" "cafe")
+          #:got (installer-wifi-networks "wlan0")
+          #:name "A network heard twice is one row, and the blank is none")))))
+
 (define (launcher-suite)
   (suite "heks-install is a launcher, and the facts are the build's"
     (test "The Program Is A Launcher That Runs The Installer Module"
@@ -1289,6 +1371,7 @@ set -uo pipefail
       (mount-suite)
       (plan-suite)
       (extras-suite)
+      (candidates-suite)
       (launcher-suite)
       (run-suite)
       (guest-suite)
