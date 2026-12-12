@@ -1343,6 +1343,21 @@ set -uo pipefail
             #:name "A lock left by a process the kernel no longer has is taken over"))
         (catch #t (lambda () (delete-file lock)) (lambda (key . args) #f))))))
 
+(define (secret-suite)
+  (suite "The passphrase waits in a file only its owner can read"
+    (test "The File Is Created 0600, Not Chmodded To It"
+      ;; A passphrase written into a world-readable file and chmodded afterwards
+      ;; is a passphrase another account can read in the window between the two.
+      (let ((path (format #f "/tmp/heks-secret-~a" (getpid))))
+        (catch #t (lambda () (delete-file path)) (lambda (key . args) #f))
+        (call-with-output-file path
+                               (lambda (port) (display "an old secret" port)))
+        (installer-write-secret-file path "secret1secret1")
+        (assert-equal #:expect #o600
+          #:got (stat:perms (stat path))
+          #:name "A file that was 0644 is replaced by a 0600 one")
+        (delete-file path)))))
+
 (define (wizard-dir)
   "Return the scratch directory the answered wizard wrote into."
   (scratch-of 'uefi #:case-name "wizard" #:offline? #t))
@@ -1417,5 +1432,6 @@ set -uo pipefail
       (wizard-suite)
       (safety-suite)
       (lock-suite)
+      (secret-suite)
       (offline-suite)
       (refusal-suite))))

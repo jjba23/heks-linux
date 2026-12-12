@@ -118,6 +118,7 @@
             installer-capture
             installer-take-lock!
             installer-process-alive?
+            installer-write-secret-file
             main
             installer-script))
 
