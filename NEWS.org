@@ -11,6 +11,23 @@ line here; the commit that made it has the reason.
   :CUSTOM_ID: unreleased
   :END:
 
+** The two dconf writers are a program, and a setting is a pair
+
+The keys `maak install-theme` applies between its GTK and its desktop passes were
+two generated shell scripts - `write-heks-linux-dconf-settings` and
+`write-gtk-dconf-settings` - each a list of
+`echo "path --> value" && dconf write "a" "b"` lines.  A value with a space in it
+was one argument only as long as the quoting into that line was right, and the
+only test that could reach it read the generated text.
+
+They are `(heks-linux dconf-writer)` now, and each machine's list of settings
+travels in its launcher as data: a setting is `(path . value)`, a write is
+`("dconf" "write" path value)`, and a case asserts the vector - so
+`'~/my code'` is one argument because it is one argument, not because a quote
+happened to survive.  The program still names every key on the way past, because
+running it by hand is how a person sees what a machine is set to, and it exits
+non-zero when a write failed instead of leaving that in a log.
+
 ** `heks-snapshot` is a module, and its two dangerous questions are functions
 
 The program that can lose a home was the last large script in a module: about 310
