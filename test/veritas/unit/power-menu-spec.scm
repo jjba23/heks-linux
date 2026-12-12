@@ -45,25 +45,20 @@
       ;; fails silently on the distribution this tree is validated against.
       (assert-equal #:expect '()
         #:got (remove (lambda (argv)
-                        (member (first argv) '("heks-power" "sh")))
+                        (equal? "heks-power" (first argv)))
                       (map third (power-menu-rows)))
-        #:name "The ways out are heks-power's, and the lock row is a shell line")
+        #:name "Every way out is a verb of the one program, the lock included")
       (assert-equal #:expect '("logout" "suspend" "hibernate" "reboot" "poweroff")
         #:got (map second (map third (cdr (power-menu-rows))))
         #:name "And each of them is a verb heks-power answers"))
 
     (test "The Lock Row Is The Command The Session's Key Runs"
-      (assert-equal #:expect '("sh" "-c")
-        #:got (take (power-menu-lock-argv) 2)
-        #:name "It is a shell line, because it is a condition")
-      (assert-true (not (eq? #f (string-contains
-                                 (command-line-text (third (first (power-menu-rows))))
-                                 "loka --lock")))
-        #:name "The desktop's own lock screen is the first answer")
-      (assert-true (not (eq? #f (string-contains
-                                 (command-line-text (third (first (power-menu-rows))))
-                                 "swaylock -f")))
-        #:name "And a machine without it still locks"))
+      (assert-equal #:expect '("heks-power" "lock")
+        #:got (power-menu-lock-argv)
+        #:name "The lock is a verb of the program, not a condition in a string")
+      (assert-equal #:expect (command-line-text (power-menu-lock-argv))
+        #:got (command-line-text (third (first (power-menu-rows))))
+        #:name "And the menu's Lock row and the key are the same command"))
 
     (test "A Row Is Found By The Label Rofi Hands Back"
       (assert-equal #:expect "Suspend"

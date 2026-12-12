@@ -21,6 +21,12 @@
 ;; that order, as a list of argv.  Every surface that ends a session runs it: the
 ;; session menu, the launcher's fallback menu and whatever a person types.
 ;;
+;; @code{lock} is the same shape for the other question a session asks: the
+;; desktop's own lock screen first, and the distribution's for a machine that
+;; never built this tree's packages.  It lives here rather than in the string a
+;; keybinding used to carry, so the menu row and the key cannot name different
+;; programs and a machine with neither says so.
+;;
 ;; What it replaces was a shell `case' of six `|| exit 0' lines, where the order
 ;; was the order of the text and the only test that could read it was a substring.
 ;; A row here is an attempt, the attempts are a list, and the spec runs them
@@ -37,6 +43,7 @@
             power-verb?
             power-attempts
             power-logout-attempts
+            power-lock-attempts
             power-succeeds?
             main))
 
@@ -47,8 +54,9 @@
 (define (power-verbs)
   "Return every verb the machine answers to, in the order a menu lists them.
 
-@code{logout} is not among them: it ends a session rather than the machine, and
-what has to be asked for it is a different list.
+@code{logout} and @code{lock} are not among them: neither ends the machine, and
+each asks a different question - a session's own list, or the lock screens this
+machine has - so each has an answer of its own.
 
 @example
 (power-verbs)
@@ -103,6 +111,22 @@ would have been, without the guess.
         (list "niri" "msg" "action" "quit")
         (list "labwc" "--exit")))
 
+(define (power-lock-attempts)
+  "Return the argument vectors that lock every output, in the order to try them.
+
+The desktop's own lock screen first: @command{loka} takes the compositor's lock
+and verifies the password through PAM.  Then @command{swaylock}, which both
+distributions carry, for a machine that never built this tree's packages.  A
+machine with neither says so rather than leaving the screen open, which is the
+failure this list exists to make visible.
+
+@example
+(power-lock-attempts)
+@result{} ((\"loka\" \"--lock\") (\"swaylock\" \"-f\"))
+@end example"
+  (list (list "loka" "--lock")
+        (list "swaylock" "-f")))
+
 (define (power-succeeds? attempts)
   "Return @code{#t} when one of @var{attempts} was performed, and stop there.
 
@@ -141,7 +165,7 @@ not a silent exit.
     (begin (power-say failure) 1)))
 
 (define (main args)
-  "Leave the session, or the machine, the way @var{args} asks, and exit.
+  "Leave the session, lock it, or end the machine, the way @var{args} asks, and exit.
 
 @var{args} is @code{(command-line)}: its first element is the program's own name,
 so the verb is the second.  Exit status 0 is a verb that was performed, 1 one that
@@ -161,13 +185,17 @@ with @code{exit}, so the argv shape of the two is one convention.
        (exit (power-perform
               (power-logout-attempts session user)
               "logout did not happen: loginctl and the compositor refused"))]
+      [(string=? (or verb "") "lock")
+       (exit (power-perform
+              (power-lock-attempts)
+              "lock did not happen: loka and swaylock both refused"))]
       [(power-verb? verb)
        (exit (power-perform
               (power-attempts verb)
               (format #f "~a did not happen: loginctl, systemctl and elevation all refused"
                       verb)))]
       [else
-        (power-say "poweroff, reboot, suspend, hibernate or logout")
+        (power-say "poweroff, reboot, suspend, hibernate, logout or lock")
         (exit 2)])))
 
 ;;; power.scm ends here

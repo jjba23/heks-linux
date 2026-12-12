@@ -302,7 +302,8 @@ opened when they are asked for, so nothing starts them at login and nothing keep
 them running.  The session asks the @env{PATH} for each of the others and starts
 what it finds, which is what makes one list right on this distribution and on
 Void - and a machine here that has no hittir opens Rofi instead, and one with no
-loka locks with swaylock.
+loka locks with swaylock: =heks-power lock= asks for loka first and falls back
+to the lock screen the distribution carries.
 
 ** Configuring one of them
 

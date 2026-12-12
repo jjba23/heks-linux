@@ -375,8 +375,10 @@ list's: a second copy started here would be the one that did not export
 (define (session-lock-command)
   "Return the command the session's lock key runs.
 
-loka locks every output and verifies the password through PAM; a machine without
-it has @command{swaylock}.  The command itself is
+@command{heks-power lock} locks every output, and which lock screen it starts -
+@command{loka}, which verifies the password through PAM, or the
+@command{swaylock} a machine without it carries - is settled in
+@code{(heks-linux power)} rather than in this line.  The command itself is
 @code{(heks-linux power-menu)}'s, beside the menu's Lock row, so a machine cannot
 lock with one program from the key and another from the menu.
 "

@@ -362,8 +362,9 @@
       (let* ((machine (test-machine "rofi-power"))
              (script (render-script! machine "heks-rofi-power-menu"
                                      (make-rofi-power-menu-script)))
-             (tree (format #f "HEKS_LINUX_CLONE=~a" (dirname (source-tree "heks-linux/power-menu"))))
-             (expected '(("Lock" . ("loka" "--lock"))
+             (tree (format #f "HEKS_LINUX_CLONE=~a"
+                           (dirname (source-tree "heks-linux/power-menu"))))
+             (expected '(("Lock" . ("heks-power" "lock"))
                          ("Log Out" . ("heks-power" "logout"))
                          ("Suspend" . ("heks-power" "suspend"))
                          ("Hibernate" . ("heks-power" "hibernate"))

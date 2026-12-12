@@ -245,12 +245,10 @@
       ;; loka owns the lock: on a compositor with ext-session-lock-v1 the
       ;; compositor holds it, and loka asks PAM for the password.  A machine
       ;; that has no loka - a Debian install that never built this tree's
-      ;; packages - has swaylock instead, and the key asks for loka first:
-      ;; one binding, one lock, whichever program the machine has.
-      (assert-true (niri-conf-occurs? "exec loka --lock")
-        #:name "The lock binding should ask loka to lock")
-      (assert-true (niri-conf-occurs? "exec swaylock -f")
-        #:name "And fall back to swaylock on a machine without it"))
+      ;; packages - has swaylock instead, and `heks-power lock' picks between
+      ;; them: one binding, one lock, whichever program the machine has.
+      (assert-true (niri-conf-occurs? "spawn-sh \"heks-power lock\"")
+        #:name "The lock binding asks the program that chooses the lock screen"))
 
     (test "The Clipboard Is hittir's Own"
       ;; hittir's clipboard mode reads cliphist and wl-clipboard; clipman is the

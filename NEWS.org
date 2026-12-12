@@ -262,6 +262,13 @@ was handed, and the Lock row's command is the same definition the session's lock
 key uses, so a machine cannot lock with one program from the key and another from
 the menu.
 
+The lock is a verb of that program too.  Which lock screen a machine has was a
+`sh -c` condition - `if command -v loka ...; then exec loka --lock; fi; exec
+swaylock -f` - carried by the key, the menu row and the floating session's menu,
+so three copies of one rule and no way to test any of them.  `(power-lock-attempts)`
+is the list, `heks-power lock` is what all three now name, and a machine with
+neither lock screen says so instead of leaving the screen open.
+
 Those three programs had the same shape: a table that existed only inside a
 rendered string, a dispatch that was a `case`, and a test that could only read the
 text.

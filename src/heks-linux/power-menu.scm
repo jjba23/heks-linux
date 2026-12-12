@@ -48,10 +48,10 @@
   "Return the argv that locks every output.
 
 The desktop's lock screen is @command{loka}, which verifies the password through
-PAM, and @command{swaylock} is the fallback for a machine without it.  The check
-is a shell line because it is one: a rule that says \"run this program if it is
-there, and that one otherwise\" is a condition, not a command, and writing it as
-a list of argv would mean writing a conditional in argv.
+PAM, and @command{swaylock} is the fallback for a machine without it.  Which one
+runs is @code{(heks-linux power)}'s @code{lock} verb, not a condition in the
+string: the attempts are a list there, and a machine with neither program says so
+instead of leaving the screen open.
 
 This is the single definition: the session's lock keybinding and the menu's Lock
 row both come here, so a machine cannot lock with one program from the keyboard
@@ -59,12 +59,9 @@ and another from the menu.
 
 @example
 (power-menu-lock-argv)
-@result{} (\"sh\" \"-c\" \"if command -v loka ...\")
+@result{} (\"heks-power\" \"lock\")
 @end example"
-  (list "sh" "-c"
-        (string-append
-         "if command -v loka >/dev/null 2>&1; then exec loka --lock; fi; "
-         "exec swaylock -f")))
+  (list "heks-power" "lock"))
 
 (define (power-menu-rows)
   "Return the menu's rows, in the order a person reads them.
@@ -75,7 +72,7 @@ are Font Awesome's, which is the set the bar and the launcher draw from.
 
 @example
 (power-menu-rows)
-@result{} ((\"Lock\" \"system-lock-screen\" (\"sh\" \"-c\" \"...\")) ...)
+@result{} ((\"Lock\" \"system-lock-screen\" (\"heks-power\" \"lock\")) ...)
 @end example"
   (list (list "Lock" "system-lock-screen" (power-menu-lock-argv))
         (list "Log Out" "system-log-out" (list "heks-power" "logout"))

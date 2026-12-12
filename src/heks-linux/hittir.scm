@@ -189,8 +189,8 @@ hittir's @code{--lock} starts the lock program it knows, and since hittir 0.8
 that is @command{hasp}: the verb is the launcher's own, and the session menu's
 Lock row runs it.  This collection installs no @command{hasp}, so the row is
 what a machine with it on @env{PATH} gains; the session's lock key does not go
-through hittir at all - @code{session-lock-command} runs @command{loka} itself,
-which is the lock screen these machines carry."
+through hittir at all - @code{session-lock-command} runs @command{heks-power}
+@code{lock}, which chooses the lock screen these machines carry."
   "hittir --lock")
 
 (define* (install-hittir-config)
