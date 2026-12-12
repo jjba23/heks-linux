@@ -908,8 +908,9 @@ else - and the file that is run is a launcher that finds the tree and calls it.
 ~heks-rofi-power-menu~, ~heks-language-label~, ~heks-language-menu~,
 ~heks-system-menu~, ~heks-media-menu~, ~heks-snapshot~, ~heks-about~,
 ~heks-agent~, ~heks-sandbox~, ~heks-deb~, ~heks-window-notify~,
-~heks-theme-menu~, ~heks-rofi-theme-menu~, the LabWC autostart, the two dconf
-writers and the music player's two hooks are the ones that have moved so far:
+~heks-theme-menu~, ~heks-rofi-theme-menu~, ~heks-capture~, the LabWC autostart,
+the two dconf writers and the music player's two hooks are the ones that have
+moved so far:
 
 #+begin_src scheme
 #!/usr/bin/env -S guile --no-auto-compile -L /usr/local/lib/heks-linux/src -s
@@ -1090,7 +1091,7 @@ rather than by eye:
 #+begin_src shell
 niri validate -c /tmp/heks-scratch/config.kdl      # compositor config
 guile --no-auto-compile -c '(read (open-input-string (call-with-input-file "/tmp/heks-scratch/balkr/settings.scm" read)))'
-bash -n /tmp/heks-scratch/heks-capture             # the shell this tree still renders
+bash -n /tmp/heks-scratch/heks-agent               # a launcher: the shell that finds an interpreter
 skyla --print-config --config /tmp/heks-scratch/skyla/settings.scm   # the engine reads the rendered settings
 git config --file /tmp/heks-scratch/.gitconfig -l   # git config syntax
 kitty +runpy 'from kitty.options.parse import parse_conf_item, create_result_dict
@@ -1123,10 +1124,12 @@ Know what each of those actually proves:
 
 ** Logs and telemetry
 
-Generated shell scripts deliberately log to ~/tmp~ (~~/tmp/heks-ffmpeg.log~,
-~~/tmp/heks-theme.log~, ~~/tmp/heks-wf-recorder.log~,
-~~/tmp/heks-theme.log~). When something silently does nothing, read those
-first - the scripts are written to be quiet on success.
+Generated shell scripts deliberately log to ~/tmp~ (=~/tmp/heks-theme.log=).
+When something silently does nothing, read those first - the scripts are written to
+be quiet on success.  The capture program's logs are not there: a recording writes
+into the runtime directory, =$XDG_RUNTIME_DIR/heks-capture/<mode>.log=, because a
+log that outlives the session it describes names a recorder that is no longer
+running.
 
 ** Per-machine overrides as a debugging tool
 

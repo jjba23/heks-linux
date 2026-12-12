@@ -177,7 +177,7 @@ in the middle of a question must not leave the last thing a person typed lying i
                (lambda () (delete-file path))
                (lambda (key . args) #f))))))
 
-(define* (command-capture argv #:key (stderr "/dev/null") input)
+(define* (command-capture argv #:key (stderr "/dev/null") input input-file)
   "Run @var{argv} with its standard output captured.
 
 Returns @code{(@var{status} . @var{output})}, where @var{output} is everything the
@@ -191,7 +191,9 @@ wizard is drawing.
 that much: the program sees the end of it and does not wait for a keyboard.  That
 is what a program that takes its list from stdin needs - Rofi's @option{-dmenu}
 among them - and it is why the input cannot simply be inherited: a menu reading a
-terminal would wait for a person nobody asked.
+terminal would wait for a person nobody asked.  @var{input-file} is the same
+question asked of a path: a picture copied to the clipboard is megabytes the
+caller has no reason to hold, so the file is handed over rather than read.
 
 @example
 (command-capture '(\"printf\" \"hi\"))
@@ -205,14 +207,20 @@ terminal would wait for a person nobody asked.
   ;; `open-pipe*' reads one stream - without ever putting data in a shell word.
   ;; The input takes the same road: it is a file whose path is one more argument,
   ;; so the shell reads a `<', a variable and never the input itself.
-  (if input
-    (call-with-input-file-contents
-     input
-     (lambda (path)
-       (capture-through (format #f "f=$1; shift; exec \"$@\" < \"$f\"~a"
-                                (if stderr " 2>/dev/null" ""))
-                        (cons path argv))))
-    (capture-through (if stderr "exec \"$@\" 2>/dev/null" "exec \"$@\"") argv)))
+  (cond
+    [input-file
+      (capture-through (format #f "f=$1; shift; exec \"$@\" < \"$f\"~a"
+                               (if stderr " 2>/dev/null" ""))
+                       (cons input-file argv))]
+    [input
+      (call-with-input-file-contents
+       input
+       (lambda (path)
+         (capture-through (format #f "f=$1; shift; exec \"$@\" < \"$f\"~a"
+                                  (if stderr " 2>/dev/null" ""))
+                          (cons path argv))))]
+    [else
+      (capture-through (if stderr "exec \"$@\" 2>/dev/null" "exec \"$@\"") argv)]))
 
 (define* (command-spawn-argv argv #:key (log "/dev/null"))
   "Return the command that starts @var{argv} in a session of its own, and returns.

@@ -17,8 +17,8 @@ msgstr ""
 msgid "Capture failed"
 msgstr "La captura falló"
 
-msgid "missing: %s"
-msgstr "falta: %s"
+msgid "missing: ~a"
+msgstr "falta: ~a"
 
 msgid "missing: a recorder (wl-screenrec or wf-recorder)"
 msgstr "falta: un grabador (wl-screenrec o wf-recorder)"

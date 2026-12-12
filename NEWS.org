@@ -11,6 +11,42 @@ line here; the commit that made it has the reason.
   :CUSTOM_ID: unreleased
   :END:
 
+** `heks-capture` is a module, and a recording is tracked by a pid file
+
+The program that takes the screen's pixels was the last one rendered as shell:
+about a thousand lines, twelve verbs, a `printf` per row and a `case` per verb, and
+the verbs that record were state machines over a pid file and a finish lock, spelled
+in a language where the only test that could reach them ran the generated text
+against stubs.
+
+It is `(heks-linux capture)` now, and `heks-capture` is a launcher for it. The
+parts a machine is awkward to ask are functions, and the cases ask them directly:
+
+- `capture-even-geometry` - the region H.264 can encode, rounded down, and refused
+  when it is under two pixels rather than handed to an encoder that would fail
+  with a message about alignment;
+- `capture-video-flags` and `capture-recorder-argv` - what each recorder is told,
+  including the `profile=main` the system's libopenh264 needs to decode the result,
+  and no H.264 profile at all for HEVC, whose own profiles are not those names;
+- `capture-gif-preset` and `capture-gif-edit-chain` - the two GIF presets and the
+  filter chain an edit builds, where gifsicle's `X,Y+WxH` crop becomes ffmpeg's
+  `crop=W:H:X:Y`;
+- `capture-duration-playable?` - whether a duration ffprobe reported is a recording
+  or the 48-byte header a SIGTERM during the trailer flush leaves behind;
+- `capture-doctor-report` - what is missing, as lines, with the one absence that is
+  not a failure named as optional.
+
+Three things the shell could not do are true now. `video --hevc` actually encodes
+HEVC, and `capture-video-fps` actually reaches the recorder: both were exported and
+read by nothing, so a machine that asked for either silently got H.264 at the
+recorder's own default. And the timer that `--seconds` leaves behind is a child of
+the program that detaches its own standard output, so a caller reading `gif-from`'s
+answer is not kept waiting for a recording that is meant to outlive it.
+
+The window screenshot no longer looks for a file newer than a marker either - a
+timestamp misses one written in the same second - but for a picture that was not in
+the directory before the compositor's action ran.
+
 ** Seven one-off programs are Scheme, and their tables are data
 
 The issue that asked for it listed them as "the one-off programs still rendered as
@@ -44,10 +80,6 @@ substring test could reach it.
   override file is rewritten by `theme-setting-lines`, which is a function a case
   can read, and a failed render answers non-zero where the old script left the bad
   news to a notification.
-
-`heks-capture` is the one still rendered as shell: twelve verbs and about a
-thousand lines, and the verbs that record are state machines over a recorder's pid
-and a finish lock.  It is the next one, and it is a session of its own.
 
 ** The music player's two hooks are programs too
 
