@@ -1330,10 +1330,24 @@ Erasing it would take the installer with it, mid-write."
 ;; The questions
 ;; ===========================================
 
+(define (installer-refresh-dialog-prose!)
+  "Re-translate the title and the key line after the language answer.
+
+The handle is made before the question is asked, so its two fixed lines are in
+the medium's language; the answer is what they should be drawn in afterwards."
+  (let ((dialog (installer-dialog)))
+    (when dialog
+      (set-dialog-backtitle! dialog (installer-G_ "Heks GNU/Linux installer"))
+      (set-dialog-hline!
+       dialog
+       (installer-G_ "Tab = move   Enter = take it   Esc = leave")))))
+
 (define (installer-read-ui-prefs-and-dialog)
   "Make the dialog handle and apply the answers a stopped install left."
   (let ((dialog (make-dialog
-                 #:backtitle "Heks GNU/Linux installer"
+                 #:backtitle (installer-G_ "Heks GNU/Linux installer")
+                 #:hline (installer-G_
+                          "Tab = move   Enter = take it   Esc = leave")
                  #:theme (and (file-exists? (installer-fact 'theme))
                            (installer-fact 'theme))
                  #:plain? 'auto)))
@@ -1423,6 +1437,7 @@ where it is."))
             (setenv "LANGUAGE" (car (string-split answer #\_)))
             ;; Every screen after this one is drawn in the answer.
             (installer-setup-i18n!)
+            (installer-refresh-dialog-prose!)
             answer)
           (begin
             (installer-message

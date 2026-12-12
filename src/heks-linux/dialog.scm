@@ -149,6 +149,16 @@ from having to remember that the zeros come after the prompt.
   "
   (append options (list "0" "0")))
 
+(define (dialog-G_ msg)
+  "Translate @var{msg} with the process's catalogue, or answer it unchanged.
+
+The fixed words of a plain screen are this module's, not the caller's: the
+installer binds the catalogue before it draws, and a program that does not bind
+one reads the English msgid."
+  (catch #t
+         (lambda () (gettext msg))
+         (lambda (key . args) msg)))
+
 (define (read-answer prompt port)
   "Write @var{prompt} to the standard error and read one line from @var{port}.
 
@@ -180,7 +190,7 @@ reading it decides when to go on.
   (if (dialog-plain? dialog)
     (begin
       (format (current-error-port) "~%~a~%~%" text)
-      (format (current-error-port) "press enter to continue ")
+      (format (current-error-port) "~a" (dialog-G_ "press enter to continue "))
       (read-line))
     (draw dialog (list "--title" title
                        "--hline" (dialog-hline dialog)
@@ -240,7 +250,8 @@ and a scroll bar, and the disks a machine has are worth seeing all at once.
         (for-each (lambda (row)
                     (format (current-error-port) "  ~a) ~a~%" (car row) (cdr row)))
                   ordered)
-        (let ((answer (read-answer "choice: " (current-input-port))))
+        (let ((answer (read-answer (dialog-G_ "choice: ")
+                                   (current-input-port))))
           (and answer (not (string-null? answer)) answer)))
       (let ((result (draw dialog
                           (append (list "--title" title
@@ -275,7 +286,8 @@ than leaving the screen.  @code{#f} is the screen that was left.
                 rows)
       (let* ((defaults (map first (filter on? rows)))
              (answer (read-answer
-                      "keep which? (tags separated by spaces, empty for the defaults) "
+                      (dialog-G_
+                       "keep which? (tags separated by spaces, empty for the defaults) ")
                       (current-input-port))))
         (and answer
           (if (string-null? (string-trim answer))
@@ -315,7 +327,7 @@ console has no button to read that from.  @code{#f} is the screen that was left.
       (format (current-error-port) "~%~a~%~a~%~%" title prompt)
       (unless (string-null? default)
         (format (current-error-port) "(empty line keeps it: ~a)~%" default))
-      (let ((answer (read-answer "> " (current-input-port))))
+      (let ((answer (read-answer (dialog-G_ "> ") (current-input-port))))
         (and answer
           (if (string-null? answer) default answer))))
     (let ((result (draw dialog
