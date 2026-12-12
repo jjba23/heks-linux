@@ -130,7 +130,7 @@ what the record and the log window are for.  A program killed by a signal answer
   "Run @var{argv} behind the fixed @var{script} and answer @code{(status . output)}.
 
 @var{script} is one of two constants, and @var{argv} is handed to it as separate
-arguments - @code{exec \"$@\"} and nothing else - so the shell never reads a word
+arguments - @code{exec \"$@@\"} and nothing else - so the shell never reads a word
 that came from data.  That is the same shape @code{(veritas support)} runs a
 script in: a fixed line, and the argument list after it.
   "

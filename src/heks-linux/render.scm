@@ -22,7 +22,7 @@
 ;; The login shell is load-bearing and stays: ~maak home-reconfigure~ runs the
 ;; manifest's shell, so it needs the account's own ~guix~ on @env{PATH}, and that
 ;; comes from the account's profile.  It is given the command as arguments -
-;; @code{bash -lc 'exec "$@"' bash maak -C ...} - so nothing here is a shell word
+;; @code{bash -lc 'exec "$@@"' bash maak -C ...} - so nothing here is a shell word
 ;; assembled out of data.
 
 ;;; Code:
@@ -104,12 +104,12 @@ missing file.
 
 The task runner takes the directory itself - @option{-C} - so the checkout is an
 argument and not a @code{cd}.  @command{bash} is there for the login profile the
-account's own @command{guix} lives in, and it is handed @code{exec \"$@\"}: the
+account's own @command{guix} lives in, and it is handed @code{exec \"$@@\"}: the
 words after it are the command, and the shell never reads one of them.
 
 @example
 (render-argument-vector \"heks\" '(\"heks-bash\" \"install-bash\" #t))
-@result{} (\"runuser\" \"-u\" \"heks\" \"--\" \"bash\" \"-lc\" \"exec \\\"$@\\\"\"
+@result{} (\"runuser\" \"-u\" \"heks\" \"--\" \"bash\" \"-lc\" \"exec \\\"$@@\\\"\"
     \"bash\" \"maak\" \"-C\" \"/home/heks/Hacking/heks-bash\" \"install-bash\")
 @end example"
   (list (render-switch-user) "-u" user "--" "bash" "-lc" "exec \"$@\""

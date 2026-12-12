@@ -57,7 +57,7 @@ load the module it is about.
 @var{module} is a module's name as the imports spell it, without brackets:
 @code{\"heks-linux audit\"} or @code{\"heks-linux power\"}.
 
-The @code{use-modules} is not decoration.  @code{(@ (heks-linux power) main)} is
+The @code{use-modules} is not decoration.  @code{(@@ (heks-linux power) main)} is
 an interface lookup on a module, and a module nobody has loaded has no
 @code{main} to look up: @command{guile -c} starts in @code{(guile-user)}, so the
 lookup failed with @code{Unbound variable: main} and every @code{heks-*} command
@@ -66,7 +66,7 @@ launcher and a launcher that launches.
 
 @example
 (module-main-expression \"heks-power\")
-@result{} \"(use-modules (heks-linux power)) ((@ (heks-linux power) main) (command-line))\"
+@result{} \"(use-modules (heks-linux power)) ((@@ (heks-linux power) main) (command-line))\"
 @end example"
   (format #f "~a ((@ (~a) main) (command-line))"
           (module-load-expression module) module))

@@ -388,9 +388,8 @@ one, and the caller owns removing it."
 
 @code{WRITES} is a list of @code{(TARGET PERMS CONTENTS)}.  The status is kept
 beside the writes because a surface can legitimately write nothing - the
-@@(wallpaper) surface retires the front end it replaced and writes no file of its
-own - and a render that failed must be told apart from one that had nothing to
-say."
+wallpaper surface retires the front end it replaced and writes no file of its own
+- and a render that failed must be told apart from one that had nothing to say."
   (let* ((scratch (or directory (make-scratch-directory)))
          (result (run-render surface scratch)))
     (list (car result)

@@ -1381,7 +1381,7 @@ An action is its name and its arguments - @code{set-column-width \"+10%\"},
 (define (labwc-action-name action)
   "Return the name of the LabWC action element @var{action}, or @code{#f}.
 
-A LabWC action is SXML - @code{(action (@ (name \"SnapToEdge\")
+A LabWC action is SXML - @code{(action (@@ (name \"SnapToEdge\")
 (direction \"left\")) \"\")} - because the serializer is what escapes it, so the
 name is an attribute of the element rather than its first word."
   (let ((attributes (and (pair? action)

@@ -129,7 +129,7 @@ commands in order and stops at the first that fails.
 
 @code{RequiresMountsFor} is what the runit service spells as
 @command{mountpoint}: @file{/.snapshots} is a mount of its own, and a snapshot
-written because it happened to be there is a snapshot inside @."
+written because it happened to be there is a snapshot inside @code{@@}."
   (format #f "[Unit]
 Description=Heks GNU/Linux: a snapshot of the root subvolume
 RequiresMountsFor=~a

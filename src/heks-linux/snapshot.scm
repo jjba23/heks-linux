@@ -9,8 +9,8 @@
 ;; that stops them filling the disk, and the way back to one.
 ;;
 ;; A snapshot here is a BTRFS subvolume snapshot, and the layout the program
-;; assumes is the one this tree installs on both of its targets: @code{@} mounted
-;; at /, @code{@home} at /home and @code{@snapshots} at @file{/.snapshots}.  The
+;; assumes is the one this tree installs on both of its targets: @code{@@} mounted
+;; at /, @code{@@home} at /home and @code{@@snapshots} at @file{/.snapshots}.  The
 ;; three are subvolumes rather than directories for two reasons that belong
 ;; together: a snapshot of the system is then a snapshot without anybody's home
 ;; directory in it, and it is stored outside the subvolume it copies - a snapshot
@@ -70,7 +70,7 @@
             snapshot-main))
 
 ;; The subvolume the installer mounts and every command writes into.  It is a
-;; subvolume of its own rather than a directory in @code{@} - see the commentary -
+;; subvolume of its own rather than a directory in @code{@@} - see the commentary -
 ;; and the installer is what makes it one.  The renderer in
 ;; @code{(heks-linux snapshots)} reads these as the defaults of its own
 ;; parameters, so the schedule it writes and the program it calls cannot disagree.
@@ -257,8 +257,8 @@ root is - so the question is both where @file{/} sits inside its filesystem and
 which device that filesystem is on.
 
 @example
-(snapshot-restore-refusal \"/mnt/@\" \"/@\" \"0:43\" \"0:43\")
-@result{} \"this machine is running from /mnt/@: run this from the medium\"
+(snapshot-restore-refusal \"/mnt/@@\" \"/@@\" \"0:43\" \"0:43\")
+@result{} \"this machine is running from /mnt/@@: run this from the medium\"
 @end example"
   (and (string=? running-root "/@")
     (string=? running-device top-device)
@@ -307,7 +307,7 @@ made writable before anything boots from it."
 (define (snapshot-require-snapshots directory)
   "Refuse to go on unless @var{directory} is the subvolume the layout mounted.
 
-A directory that is not a mount is part of @code{@} - the fstab line is missing,
+A directory that is not a mount is part of @code{@@} - the fstab line is missing,
 or the mount failed - and a snapshot in there would be stored inside the thing it
 copies, so a rollback would take it too."
   (unless (file-exists? directory)
