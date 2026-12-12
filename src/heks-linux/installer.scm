@@ -112,6 +112,7 @@
             installer-keymap-exists?
             installer-net-interfaces
             installer-wifi-networks
+            installer-join-wifi
             installer-required-payload-entries
             installer-proof-check?
             installer-proof-checks
@@ -2926,6 +2927,20 @@ machine."
        (format #f "the payload carries no ~a service: the new system has none"
                name)))))
 
+(define (installer-boot-disk)
+  "Return the disk the root partition sits on, or @code{#f} when nothing names it.
+
+A whole-disk layout names the disk in its answer; a layout built from partitions
+somebody made named only the partitions, and the disk is the root partition's
+parent - the one the BIOS boot code goes on and the one the firmware's entry
+points at."
+  (or (state-ref 'disk)
+    (let ((parent (installer-output
+                   (list "lsblk" "-no" "PKNAME" (state-ref 'root-part)))))
+      (and parent
+        (not (string-null? parent))
+        (format #f "/dev/~a" parent)))))
+
 (define (installer-write-efi-loader)
   "Install GRUB into the ESP and rebuild the firmware's entries."
   (let ((target (installer-target)))
@@ -2965,9 +2980,13 @@ machine."
                         (list "chroot" target "efibootmgr" "-b" number "-B"))))))
                (installer-target-lines-from
                 (installer-output (list "chroot" target "efibootmgr"))))
-              (installer-forgive
-               (list "chroot" target "efibootmgr" "-c" "-d" (state-ref 'disk)
-                     "-p" "1" "-L" (installer-bootloader-id) "-l" entry))
+              (let ((boot-disk (installer-boot-disk)))
+                (installer-forgive
+                 (if boot-disk
+                   (list "chroot" target "efibootmgr" "-c" "-d" boot-disk
+                         "-p" "1" "-L" (installer-bootloader-id) "-l" entry)
+                   (list "chroot" target "efibootmgr" "-c"
+                         "-L" (installer-bootloader-id) "-l" entry))))
               (installer-log-line
                (installer-output (list "chroot" target "efibootmgr" "-v"))))
             (installer-log-line
@@ -2979,14 +2998,7 @@ machine."
 
 (define (installer-write-bios-loader)
   "Write GRUB's first stage into the disk's own boot sector."
-  (let* ((disk (state-ref 'disk))
-         (boot-disk (or (and disk (not (string-null? disk)) disk)
-                      (let ((parent (installer-output
-                                     (list "lsblk" "-no" "PKNAME"
-                                           (state-ref 'root-part)))))
-                        (and parent
-                          (not (string-null? parent))
-                          (format #f "/dev/~a" parent))))))
+  (let ((boot-disk (installer-boot-disk)))
     (unless boot-disk
       (installer-die
        "the BIOS boot code needs the disk the root partition is on: nothing names it"))

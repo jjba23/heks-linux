@@ -223,13 +223,22 @@ chown() {
 }
 
 lsblk() {
+    local dev
     case "$*" in
         "-dpno NAME") printf '%s\n' "$fake_disk" ;;
         # The same question about one disk: a machine that has the node says so,
-        # and a program that cannot see /dev asks this instead.
-        *"-dpno NAME"*) if [ "$(last "$@")" = "$fake_disk" ]; then
-                             printf '%s\n' "$fake_disk"
-                         fi ;;
+        # and a program that cannot see /dev asks this instead.  A partition of
+        # the disk is a block device too.
+        *"-dpno NAME"*) dev="$(last "$@")"
+                         case "$dev" in
+                             "$fake_disk"|"$fake_disk"[0-9]*) printf '%s\n' "$dev" ;;
+                         esac ;;
+        # The partitions a person made, when the wizard asks which are which.
+        *"-rpno NAME,FSTYPE,TYPE"*)
+            case "$firmware" in
+                uefi) printf '/dev/vda1 vfat part\n/dev/vda2 ext4 part\n/dev/vda3 btrfs part\n' ;;
+                *) printf '/dev/vda1 ext4 part\n/dev/vda2 btrfs part\n' ;;
+            esac ;;
         *PKNAME*) printf '%s\n' "$(basename "$fake_disk")" ;;
         *SIZE*) printf '%s\n' "$fake_size" ;;
         *MOUNTPOINT*) if [ -n "${FAKE_MOUNTED:-}" ]; then printf '%s\n' "$FAKE_MOUNTED"; fi ;;

@@ -29,6 +29,7 @@
   #:use-module (veritas veritas)
   #:use-module (heks-linux installer)
   #:use-module (heks-linux image)
+  #:use-module (heks-linux dialog)
   #:use-module (ice-9 format)
   #:use-module (ice-9 ftw)
   #:use-module (ice-9 textual-ports)
@@ -119,7 +120,9 @@ script whose shebang names it cannot start, so bash is spelled out from
         (list "uefi-guest-offline" 'uefi #:case-name "guest-offline"
               #:guest? #t #:offline? #t)
         (list "uefi-wizard" 'uefi #:case-name "wizard" #:wizard? #t
-              #:offline? #t)))
+              #:offline? #t)
+        (list "uefi-wizard-existing" 'uefi #:case-name "wizard-existing"
+              #:wizard? #t #:layout "existing" #:offline? #t)))
 
 (define* (installer-answers mode
                             #:key (admin "yes") (layout "luks-btrfs") (swap "4")
@@ -192,6 +195,34 @@ script whose shebang names it cannot start, so bash is spelled out from
          "n") ; the last screen: stay on
    "\n"))
 
+(define (installer-existing-answers-file)
+  "Return the answers a person would type at the existing-partitions wizard."
+  (string-join
+   (list "en_US" ; the language, from the input
+         "" ; accessibility: the defaults
+         "" ; the welcome: read it
+         "install" ; the main menu
+         "uefi" ; the firmware
+         "existing" ; the layout
+         "/dev/vda3" ; /, from the partitions the machine has
+         "/dev/vda2" ; /boot
+         "/dev/vda1" ; the ESP
+         "" ; no NetworkManager: read the notice
+         "4" ; the swap file
+         "Europe/Madrid" ; the clock, from two zones
+         "es" ; the keyboard, from two keymaps
+         "box" ; the hostname
+         "joe" ; the account
+         "hunter2hunter2" ; its password
+         "hunter2hunter2"
+         "yes" ; administration
+         "rootpass123" ; root's password
+         "rootpass123"
+         "" ; the extras: the defaults
+         "install" ; the plan
+         "n") ; the last screen: stay on
+   "\n"))
+
 (define* (prepare-install mode
                           #:key (admin "yes") (layout "luks-btrfs") (swap "4")
                           (offline? #f) (case-name "")
@@ -236,7 +267,10 @@ lists a picked answer comes from are scratch directories."
       (write-line-file (format #f "~a/Europe/Paris" zoneinfo) "")
       (write-line-file (format #f "~a/es.map.gz" keymaps) "")
       (write-line-file (format #f "~a/fr.map.gz" keymaps) "")
-      (write-line-file answers (installer-answers-file dir)))
+      (write-line-file answers
+                       (if (string=? layout "existing")
+                         (installer-existing-answers-file)
+                         (installer-answers-file dir))))
     (call-with-output-file driver
                            (lambda (port)
                              (format port "(use-modules (heks-linux installer) (heks-linux command))
@@ -857,6 +891,46 @@ set -uo pipefail
           #:got (installer-wifi-networks "wlan0")
           #:name "A network heard twice is one row, and the blank is none")))))
 
+(define (network-suite)
+  (suite "Joining a wireless network"
+    (test "A Network Is Picked, Joined, And Its Password Asked Only When Needed"
+      ;; The first join is tried without a password, because an open network is
+      ;; one screen shorter; the password is asked when that fails, and the
+      ;; second join carries it.
+      (let* ((log (format #f "/tmp/heks-wifi-~a.log" (getpid)))
+             (calls '())
+             (connects 0)
+             (capture (canned-capture
+                       '((("nmcli" "-t" "-f" "SSID" "device" "wifi" "list"
+                           "ifname" "wlan0")
+                          . "heks\ncafe\n"))))
+             (command (lambda (argv)
+                        (set! calls (cons argv calls))
+                        (if (and (>= (length argv) 4)
+                              (equal? (list-head argv 4)
+                                      '("nmcli" "device" "wifi" "connect"))
+                              (not (member "password" argv)))
+                          (begin
+                            (set! connects (+ connects 1))
+                            (if (= connects 1) 1 0))
+                          0))))
+        (catch #t (lambda () (delete-file log)) (lambda (key . args) #f))
+        (parameterize ((installer-command command)
+                       (installer-capture capture)
+                       (installer-log log))
+          (installer-state
+           (acons 'dialog (make-dialog #:plain? #t) (installer-state)))
+          (let ((answers (open-input-string "heks\nhunter2\n")))
+            (parameterize ((current-input-port answers))
+              (assert-true (installer-join-wifi "wlan0")
+                #:name "The join answers true when the second attempt works"))))
+        (assert-true
+          (not (eq? #f (member (list "nmcli" "device" "wifi" "connect" "heks"
+                                     "password" "hunter2" "ifname" "wlan0")
+                               calls)))
+          #:name "The network is joined with the password the person typed")
+        (catch #t (lambda () (delete-file log)) (lambda (key . args) #f))))))
+
 (define (translation-suite)
   (suite "The screens' prose is the catalogue's"
     (test "A Message With No Catalogue Is Itself"
@@ -1388,6 +1462,11 @@ set -uo pipefail
   "Return the scratch directory the answered wizard wrote into."
   (scratch-of 'uefi #:case-name "wizard" #:offline? #t))
 
+(define (wizard-existing-dir)
+  "Return the scratch directory the existing-partitions wizard wrote into."
+  (scratch-of 'uefi #:layout "existing" #:case-name "wizard-existing"
+              #:offline? #t))
+
 (define (wizard-file path)
   "Return what @var{path} holds inside the answered wizard's target."
   (call-with-input-file (format #f "~a/target/~a" (wizard-dir) path)
@@ -1439,7 +1518,40 @@ set -uo pipefail
       (assert-equal #:expect #f
         #:got (file-exists?
                (format #f "~a/heks-install.lock" (wizard-dir)))
-        #:name "A second wizard is not refused by a lock nobody holds"))))
+        #:name "A second wizard is not refused by a lock nobody holds"))
+
+    (test "The Existing-Partitions Wizard Mounts What It Is Given"
+      ;; The other half of the layout screen: no disk, no table, no filesystem -
+      ;; three partitions the person made, mounted in the order that works.
+      (let* ((run (install-result 'uefi #:layout "existing"
+                                  #:case-name "wizard-existing" #:offline? #t))
+             (output (cdr run))
+             (fstab (call-with-input-file
+                     (format #f "~a/target/etc/fstab" (wizard-existing-dir))
+                     get-string-all)))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The existing-partitions wizard finishes")
+        (assert-true (contains?
+                      output
+                      "the partitions: / on /dev/vda3, /boot on /dev/vda2, ESP on /dev/vda1")
+          #:name "The three answers are the partitions it mounts")
+        (assert-true (contains? output "mount /dev/vda3 ")
+          #:name "The root partition is the one mounted on the target")
+        (assert-equal #:expect #f
+          #:got (contains? output "parted")
+          #:name "It writes no partition table")
+        (assert-equal #:expect #f
+          #:got (contains? output "mkfs")
+          #:name "And formats nothing")
+        (assert-true (contains?
+                      fstab
+                      "UUID=5555-root  /  btrfs  compress=zstd,noatime  0 1")
+          #:name "fstab mounts the root as the filesystem it already carries")
+        (assert-true (contains? fstab "UUID=1111-boot  /boot  ext4")
+          #:name "The boot partition follows")
+        (assert-true (contains? fstab "UUID=2222-esp  /boot/efi  vfat")
+          #:name "And the ESP inside it")))))
 
 (define (spec)
   ;; The installs run once, before any suite reads what they left.
@@ -1452,6 +1564,7 @@ set -uo pipefail
       (plan-suite)
       (extras-suite)
       (candidates-suite)
+      (network-suite)
       (translation-suite)
       (launcher-suite)
       (run-suite)
