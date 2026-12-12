@@ -1,7 +1,7 @@
 ;;; heks-linux
 ;;;
 ;;; SPDX-License-Identifier: MIT
-;;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
+;;; Copyright ?? Josep Bigorra <jjbigorra@gmail.com>
 
 ;;; Commentary:
 ;;;
@@ -23,6 +23,7 @@
   #:use-module (veritas support)
   #:use-module (heks-linux waybar)
   #:use-module (heks-linux palette)
+  #:use-module (heks-linux prelude)
   #:use-module (heks-linux palette-picker)
   #:use-module (heks-linux user-settings)
   #:use-module (ice-9 match)
@@ -122,9 +123,9 @@ test about one ink rather than about which palette happens to be in use."
                    'format)
         #:name
         "The first item should wear the machine's mark")
-      (assert-equal #:expect "<span font_family=\"DejaVu Sans\">🐧\ufe0e</span>"
+      (assert-equal #:expect "<span font_family=\"DejaVu Sans\">????\ufe0e</span>"
         #:got
-        (parameterize ((waybar-system-menu-label "🐧\ufe0e")
+        (parameterize ((waybar-system-menu-label "????\ufe0e")
                        (waybar-system-menu-face "DejaVu Sans"))
           (assoc-ref (waybar-system-menu-button)
                      'format))
@@ -139,7 +140,7 @@ test about one ink rather than about which palette happens to be in use."
         "A word is left to the bar's own font, not wrapped in the mark's")
       (assert-equal #:expect 1
         #:got
-        (length (waybar-mark-characters "🐮\ufe0e"))
+        (length (waybar-mark-characters "????\ufe0e"))
         #:name
         "The variation selector should not count as a second character")
       (assert-true (not (eq? #f (string-contains
@@ -216,33 +217,15 @@ test about one ink rather than about which palette happens to be in use."
 
     (test "About This Heks"
       ;; The first row of the system menu answers what the reference answers
-      ;; with its About dialog: what the machine says it is, and not what
-      ;; this configuration guesses.
+      ;; with its About dialog: what the machine says it is, and not what this
+      ;; configuration guesses.  The window itself is a program of its own
+      ;; module, so this asks the row's half of it: the file it opens.
       (assert-true (not (eq? #f (string-contains (waybar-about)
-                                                 "/etc/os-release")))
-        #:name
-        "The window should read what the machine says it runs")
+                                                 (waybar-about-filename))))
+        #:name "The row opens the About window the bar installs beside it")
       (assert-true (not (eq? #f (string-contains (waybar-about)
-                                                 (format #f "~a"
-                                                         (heks-linux-palette)))))
-        #:name
-        "It should name the palette the desktop is wearing")
-      (assert-true (not (eq? #f (string-contains (waybar-about)
-                                                 "/proc/uptime")))
-        #:name
-        "The uptime should not depend on a flag uptime may not have")
-      (assert-true (not (eq? #f (string-contains (waybar-about)
-                                                 "zenity")))
-        #:name
-        "It should open a window rather than a second Rofi menu")
-      (assert-true (not (eq? #f (string-contains (waybar-about)
-                                                 "fyi")))
-        #:name
-        "A machine with no GTK dialog should still say something")
-      (assert-true (not (eq? #f (string-contains (waybar-about)
-                                                 "-i applications-system-symbolic")))
-        #:name
-        "The notification should carry the system icon"))
+                                                 "heks-linux about")))
+        #:name "And that window is the module's, not a script of this renderer's"))
 
     (test "Search Glyph"
       ;; Rofi used to hide behind the bar's own label.  It keeps a glyph of its
@@ -1007,6 +990,20 @@ test about one ink rather than about which palette happens to be in use."
                       calls)
              #t)))))
 
+(define (about-driver machine)
+  "Return the About window, as a program that runs on @var{machine}.
+
+The window is a module of its own now - the fields read from the machine's own
+/proc, /etc and settings - so the case runs the program with the machine's tree
+on its load path instead of a rendered script.
+  "
+  (render-script! machine "heks-about"
+                  (format #f "exec guile --no-auto-compile -L ~a -c ~s \"$@\""
+                          (source-tree "heks-linux/about")
+                          (format #f
+                                  "(use-modules (heks-linux about)) ~
+((@ (heks-linux about) about-main) (command-line))"))))
+
 (define (about-execution)
   (suite "The About Window, Executed"
     (test "It Shows The Machine In The Words The Machine Uses"
@@ -1014,11 +1011,19 @@ test about one ink rather than about which palette happens to be in use."
       ;; `unknown' on the machine it is describing.  The window is a dialog when
       ;; there is one, and its text is what the case reads.
       (let* ((machine (test-machine "about-dialog"))
-             (script (render-script! machine "heks-about" (waybar-about)))
-             (run (machine-run machine script '()
-                               #:stubs '(("zenity" "exit 0")
-                                         ("setsid" "exit 0")
-                                         ("niri" "printf 'niri 25.08\n'")))))
+             (settings (format #f "~a/.config/heks-linux/local-settings.scm"
+                               (machine-home machine)))
+             (script (about-driver machine))
+             (run (begin
+                    (ensure-directory-tree! (dirname settings))
+                    (call-with-output-file settings
+                                           (lambda (port)
+                                             (display "(heks-linux-palette (quote nord))"
+                                                      port)))
+                    (machine-run machine script '()
+                                 #:stubs '(("zenity" "exit 0")
+                                           ("setsid" "exit 0")
+                                           ("niri" "printf 'niri 25.08\n'"))))))
         (assert-equal #:expect 0
           #:got (car run)
           #:name "The window opens")
@@ -1038,17 +1043,28 @@ test about one ink rather than about which palette happens to be in use."
                                                     "--title=About This Heks")))
                                dialog)
                          #t)
-            #:name "It is the About window, by title"))))
+            #:name "It is the About window, by title")
+          (assert-true (and dialog
+                         (find (lambda (word)
+                                 (and (string? word)
+                                   (string-contains word "nord")))
+                               dialog)
+                         #t)
+            #:name "And it names the palette the machine says it is wearing"))))
 
     (test "A Machine With No Dialog Still Says What It Is"
       ;; The fallback is the notification daemon, and its text is the dialog's
       ;; with the markup taken out: a notification showing <b> tags is a
       ;; fallback that reads as a bug.
       (let* ((machine (test-machine "about-fallback"))
-             (script (render-script! machine "heks-about" (waybar-about)))
+             (script (about-driver machine))
              (run (machine-run machine script '()
                                #:without '("zenity")
+                               ;; A machine whose PATH had to lose the directory
+                               ;; zenity lives in has lost `sh' with it, and the
+                               ;; fallbacks reach the notifier through one.
                                #:stubs '(("fyi" "exit 0")
+                                         ("sh" "shift 3; exec \"$@\"")
                                          ("niri" "printf 'niri 25.08\n'")))))
         (assert-equal #:expect 0
           #:got (car run)
@@ -1064,7 +1080,7 @@ test about one ink rather than about which palette happens to be in use."
 
     (test "With Neither, The Fields Still Reach A Person"
       (let* ((machine (test-machine "about-stdout"))
-             (script (render-script! machine "heks-about" (waybar-about)))
+             (script (about-driver machine))
              (run (machine-run machine script '()
                                #:without '("zenity" "fyi")
                                #:stubs '(("niri" "printf 'niri 25.08\n'")))))
@@ -1072,22 +1088,33 @@ test about one ink rather than about which palette happens to be in use."
           #:got (car run)
           #:name "It prints instead of failing")
         (assert-true (not (eq? #f (string-contains (cdr run) "Startup Disk")))
-          #:name "And the startup disk is one of the fields")))
-    (test "The Palette It Shows Is The One That Was Rendered"
+          #:name "And the startup disk is one of the fields")
+        (assert-true (eq? #f (string-contains (cdr run) "<b>"))
+          #:name "With no markup in it")))
+
+    (test "The Palette It Shows Is The Machine's Own Setting"
+      ;; The window reads the settings the desktop reads, so a machine that
+      ;; switched palette since the bar was rendered still says the truth.
       (let* ((machine (test-machine "about-palette"))
-             (script (parameterize ((heks-linux-palette 'nord))
-                       (render-script! machine "heks-about" (waybar-about))))
-             (run (machine-run machine script '()
-                               #:without '("zenity")
-                               #:stubs '(("fyi" "exit 0")
-                                         ("niri" "printf 'niri 25.08\n'")))))
-        (assert-equal #:expect 0
-          #:got (car run)
-          #:name "The window opens")
-        (let* ((notification (call-to machine "fyi"))
-               (text (if notification (last notification) "")))
-          (assert-true (and (string-contains text "nord") #t)
-            #:name "The palette is the one the render baked in"))))))
+             (settings (format #f "~a/.config/heks-linux/local-settings.scm"
+                               (machine-home machine)))
+             (script (about-driver machine)))
+        (ensure-directory-tree! (dirname settings))
+        (call-with-output-file settings
+                               (lambda (port)
+                                 (display "(heks-linux-palette (quote nord))" port)))
+        (let ((run (machine-run machine script '()
+                                #:without '("zenity")
+                                #:stubs '(("fyi" "exit 0")
+                                          ("sh" "shift 3; exec \"$@\"")
+                                          ("niri" "printf 'niri 25.08\n'")))))
+          (assert-equal #:expect 0
+            #:got (car run)
+            #:name "The window opens")
+          (let* ((notification (call-to machine "fyi"))
+                 (text (if notification (last notification) "")))
+            (assert-true (and (string-contains text "nord") #t)
+              #:name "The palette is the machine's, not the renderer's")))))))
 
 (define (rofi-answering answer)
   "Return a @command{rofi} stub that answers every menu with @var{answer}."
@@ -1143,11 +1170,11 @@ exit 0"
                                #:stubs (list (list "niri"
                                                    (niri-layouts "Keyboard layouts
   0 English (US)
- * 2 Français"))))))
+ * 2 Fran??ais"))))))
         (assert-equal #:expect 0
           #:got (car run)
           #:name "The label answers")
-        (assert-equal #:expect "Français"
+        (assert-equal #:expect "Fran??ais"
           #:got (string-trim-both (cdr run))
           #:name "A layout the list does not know is shown by the name niri gives it")))
 

@@ -1,7 +1,7 @@
 ;; heks-linux
 ;;
 ;; SPDX-License-Identifier: MIT
-;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
+;; Copyright ?? Josep Bigorra <jjbigorra@gmail.com>
 
 (define-module (heks-linux waybar)
   #:declarative? #t
@@ -178,9 +178,9 @@ menus to whichever height was compiled in, which is the bug the spec pins."
 ;;   (waybar-system-menu-face "Font Awesome 6 Free Solid")
 ;;   (waybar-system-menu-label "\uf17c")             ; Font Awesome's penguin
 ;;   (waybar-system-menu-face "Font Awesome 6 Brands")
-;;   (waybar-system-menu-label "λ")                  ; the language this desktop is written in
+;;   (waybar-system-menu-label "??")                  ; the language this desktop is written in
 ;;   (waybar-system-menu-face "DejaVu Sans")
-;;   (waybar-system-menu-label "🐧\ufe0e")           ; the penguin as line art
+;;   (waybar-system-menu-label "????\ufe0e")           ; the penguin as line art
 ;;   (waybar-system-menu-face "DejaVu Sans")
 ;;   (waybar-system-menu-label "Heks")               ; the wordmark, in the text font
 ;;
@@ -578,103 +578,24 @@ into the desktop, which name this module's settings and the palette picker's."
                                      (waybar-system-menu-desktop)))))
 
 (define (waybar-about)
-  "Render the About This Heks window as a Bash script.
+  "Return @file{heks-about}: the launcher of the About This Heks window.
 
 The system menu's first row answers the question every desktop's first row
-answers - what am I running - and it is a small GTK dialog rather than a second
-Rofi menu: the row that opens it is itself a row of a Rofi menu, and two menus
-at once would race for the keyboard grab.  On a machine with no zenity the same
-fields go to the notification daemon, so the row is never a click that does
-nothing.
+answers - what am I running - and the window is @code{(heks-linux about)}'s: a GTK
+dialog when the machine has one, the notification daemon when it does not, and the
+fields on standard output when it has neither, so the row is never a click that
+does nothing.
 
 The layout is the reference's About dialog: the machine's name and the system it
 runs at the top, then one line per fact with the label bold and the value beside
 it - including a startup disk, which the reference names as a disk and this
 machine reports as the space left on the root filesystem.
 
-The palette is baked in at render time, the way the palette picker's current
-name is, so the window says which palette the desktop is wearing without having
-to find and parse the settings file at click time."
-  (format #f (string-append "#!/usr/bin/env bash
-# ====== Heks-Linux About This Heks ======
-#
-# auto-generated file, DO NOT EDIT!
-#
-# What the first row of the system menu opens: the machine, in the words the
-# machine uses for itself.
-
-set -u
-
-os='GNU/Linux'
-if [ -r /etc/os-release ]; then
-    # Sourcing is how os-release is meant to be read: every field it defines is
-    # a variable afterwards, and the file is written for exactly this.  The
-    # directive is for shellcheck, which cannot follow a distribution file.
-    # shellcheck source=/dev/null
-    . /etc/os-release
-    os=\"${PRETTY_NAME:-${NAME:-$os}}\"
-fi
-
-host=$(uname -n)
-kernel=$(uname -sr)
-cpu=$(awk -F': ' '/^model name/ { print $2; exit }' /proc/cpuinfo 2>/dev/null)
-[ -n \"${cpu:-}\" ] || cpu=$(uname -m)
-memory=$(awk '/^MemTotal:/ { total = $2 } /^MemAvailable:/ { free = $2 }
-              END { if (total > 0)
-                        printf \"%.1f GiB of %.1f GiB\", (total - free) / 1048576, "
-                            "total / 1048576 }' \\
-        /proc/meminfo 2>/dev/null)
-# Not `uptime -p': the procps of some distributions has never learned the flag,
-# and a field that reads unknown on the machine it is describing is worse than
-# no field at all.  /proc/uptime is a number of seconds everywhere.
-uptime=$(awk '{ d = int($1 / 86400); h = int(($1 % 86400) / 3600); m = int(($1 % 3600) / 60)
-                if (d > 0) printf \"%d days, \", d
-                if (d > 0 || h > 0) printf \"%d hours, \", h
-                printf \"%d minutes\", m }' /proc/uptime 2>/dev/null)
-compositor=$(niri --version 2>/dev/null | head -n 1)
-# The About window's Startup Disk: the reference names a disk, and this machine
-# reports the space left on the root filesystem.
-startup=$(df -h / 2>/dev/null | awk 'NR == 2 { printf \"%s free of %s\", $4, $2 }')
-
-[ -n \"${memory:-}\" ] || memory='unknown'
-[ -n \"${uptime:-}\" ] || uptime='unknown'
-[ -n \"${compositor:-}\" ] || compositor='niri'
-[ -n \"${startup:-}\" ] || startup='unknown'
-
-# The reference's About dialog puts the label and the value on one line - the
-# label bold, the value in the same face and size as everything else - and that
-# is the whole difference between a dialog that reads and a table of fields.
-row() {
-    printf '<b>%s</b>  %s\\n' \"$1\" \"$2\"
-}
-
-body=$(printf '%s\\n' \\
-    \"$(row 'Processor' \"$cpu\")\" \\
-    \"$(row 'Memory' \"$memory\")\" \\
-    \"$(row 'Startup Disk' \"$startup\")\" \\
-    \"$(row 'Kernel' \"$kernel\")\" \\
-    \"$(row 'Compositor' \"$compositor\")\" \\
-    \"$(row 'Palette' '~a')\" \\
-    \"$(row 'Uptime' \"$uptime\")\")
-
-text=\"<span size='x-large'><b>Heks GNU/Linux</b></span>
-<span size='small'>$os — ${USER:-$(id -un)}@$host</span>
-
-$body\"
-
-if command -v zenity >/dev/null 2>&1; then
-    setsid zenity --info --title='About This Heks' --width=420 --no-wrap \\
-        --text=\"$text\" >/dev/null 2>&1 &
-elif command -v fyi >/dev/null 2>&1; then
-    # No GTK dialog on this machine: the fields still have to reach somebody,
-    # so the notification daemon gets them with the markup stripped.
-    fyi -i applications-system-symbolic -a 'Heks Linux' 'About This Heks' \\
-        \"$(printf '%s' \"$body\" | sed -e 's/<[^>]*>//g')\" >/dev/null 2>&1
-else
-    printf '%s\\n' \"$body\" | sed -e 's/<[^>]*>//g'
-fi
-")
-          (heks-linux-palette)))
+The palette is not baked in any more.  The program reads it from the machine's own
+settings on the way past, which is the same file the render reads - so a window
+opened after a palette switch says what the desktop is wearing, and a machine that
+moved its settings keeps a window that still finds them."
+  (machine-launcher (waybar-about-filename) "heks-linux about"))
 
 (define (waybar-mark-characters text)
   "Return the visible characters of @var{text}, without its variation selectors.
@@ -708,7 +629,7 @@ bar's own font.  The rule is what keeps both halves honest:
   mark's face instead of the bar's - \"Heks\" in DejaVu Sans beside a title in
   the bar's own face is two different typefaces in one row.
 
-One character is the whole test: @code{🐮\\ufe0e}, @code{λ} and @code{\\uf8ff}
+One character is the whole test: @code{????\\ufe0e}, @code{??} and @code{\\uf8ff}
 are marks; @code{Heks} is a word.  A machine that wants a multi-glyph mark puts it
 in @code{waybar-extra-css} instead, where the row's own rules are."
   (let ((label (waybar-system-menu-label)))
@@ -729,8 +650,8 @@ the tooltip says both."
   `(custom/heks-system-menu (format unquote (waybar-system-menu-mark))
                             (tooltip-format unquote
                                             (string-append
-                                             "Heks GNU/Linux — the machine's own menu\n"
-                                             "Click: open it · Right-click: the session menu"))
+                                             "Heks GNU/Linux ??? the machine's own menu\n"
+                                             "Click: open it ?? Right-click: the session menu"))
                             (on-click unquote
                                       (rofi-relaunch-command
                                        (waybar-system-menu-filename)))
@@ -761,7 +682,7 @@ off - verified on this machine, which has Arial installed."
                        (tooltip-format unquote
                                        (string-append
                                         "Search applications\nClick: the launcher "
-                                        "· Right-click: switch windows"))
+                                        "?? Right-click: switch windows"))
                        (on-click unquote
                                  (rofi-relaunch-command
                                   (waybar-search-command)))
@@ -782,9 +703,9 @@ could plausibly open a camera app and this one does not."
   `(custom/heks-capture (format unquote (waybar-icon "\uf030"))
                         (tooltip-format unquote
                                         (string-append
-                                         "Capture — screenshot, GIF or video\n"
+                                         "Capture ??? screenshot, GIF or video\n"
                                          "Click: choose what to take "
-                                         "· Right-click: edit the last capture"))
+                                         "?? Right-click: edit the last capture"))
                         (on-click . "heks-capture choose")
                         (on-click-right . "heks-capture studio")))
 
@@ -816,7 +737,7 @@ one thing on this desktop that can be changed without being chosen."
                           (tooltip-format unquote
                                           (string-append
                                            "Wallpaper: the collection as a grid\n"
-                                           "Click: the picker · Right-click: shuffle"))
+                                           "Click: the picker ?? Right-click: shuffle"))
                           (on-click unquote "skyla pick")
                           (on-click-right unquote
                                           (format #f "~a random"
@@ -834,7 +755,7 @@ the mode is on, so the tooltip has only one thing to say."
                             (format #f "<span font_family=\"~a\">{}</span>" waybar-icon-face))
                     (tooltip . #t)
                     (tooltip-format unquote
-                                    (string-append "Do not disturb is on — "
+                                    (string-append "Do not disturb is on ??? "
                                                    "click to let notifications through"))
                     (interval . 3)
                     ;; A slashed bell, in the bar's own alphabet: "DND" was the
@@ -859,14 +780,14 @@ names the track and both."
                  (interval . 2)
                  (exec unquote
                        (string-append "playerctl metadata --format "
-                                      "'{{title}} — {{artist}}' 2>/dev/null || "
+                                      "'{{title}} ??? {{artist}}' 2>/dev/null || "
                                       "echo 'Nothing playing'"))
                  (max-length . 40)
                  (tooltip . #t)
                  (tooltip-format unquote
                                  (string-append
-                                  "{text}\nClick: transport controls · "
-                                  "Right: play or pause · Middle: next track"))
+                                  "{text}\nClick: transport controls ?? "
+                                  "Right: play or pause ?? Middle: next track"))
                  (on-click unquote (rofi-relaunch-command "heks-media-menu"))
                  (on-click-right . "playerctl play-pause")
                  (on-click-middle . "playerctl next")))
@@ -986,7 +907,7 @@ long name and the two buttons are written down."
                          (tooltip-format unquote
                                          (string-append
                                           "Keyboard layout: {text}\nClick: choose a layout "
-                                          "· Right-click: previous layout"))
+                                          "?? Right-click: previous layout"))
                          (interval . "once")
                          (signal . 8)
                          (exec unquote
@@ -1048,7 +969,7 @@ headset is connected."
     (tooltip-format unquote
                     (string-append
                      "Output: {desc}\nVolume: {volume}%\n"
-                     "Click: mixer · Right: mute · Middle: mute the microphone · "
+                     "Click: mixer ?? Right: mute ?? Middle: mute the microphone ?? "
                      "Scroll: volume"))
     (on-click . "pavucontrol")
     (on-click-right . "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle")
@@ -1121,8 +1042,8 @@ nearly flat."
                                   (waybar-icon "\uf240")))
             (tooltip-format unquote
                             (string-append
-                             "{capacity}% — {timeTo}\n"
-                             "Power: {power} W · Health: {health}% · Cycles: {cycles}\n"
+                             "{capacity}% ??? {timeTo}\n"
+                             "Power: {power} W ?? Health: {health}% ?? Cycles: {cycles}\n"
                              "Click: session menu"))
             (on-click unquote
                       (rofi-relaunch-command
@@ -1145,7 +1066,7 @@ because the other reason to look at a clock is to write the time down."
           (tooltip-format unquote
                           (string-append
                            "<big>{:%Y %B}</big>\n<tt><small>{calendar}</small></tt>\n"
-                           "Click: calendar · Right-click: copy the time"))
+                           "Click: calendar ?? Right-click: copy the time"))
           (interval unquote
                     (waybar-clock-interval))))
 
@@ -1166,8 +1087,8 @@ needs to be discovered by trying it is a puzzle, not a control."
                                     (waybar-icon "\uf185")))
               (tooltip-format unquote
                               (string-append
-                               "Brightness: {percent}%\nClick: brighter · "
-                               "Right: full · Scroll: adjust"))
+                               "Brightness: {percent}%\nClick: brighter ?? "
+                               "Right: full ?? Scroll: adjust"))
               (on-click . "brightnessctl set 5%+")
               (on-click-right . "brightnessctl set 100%")
               (on-scroll-up . "brightnessctl set 5%+")
@@ -1248,7 +1169,7 @@ needs to be discovered by trying it is a puzzle, not a control."
      (numlock . #f)
      (capslock . #t)
      (format . "{icon}")
-     (format-icons (locked . "⇪")
+     (format-icons (locked . "???")
                    (unlocked . "")))
     (tray (spacing . 6))
     ,(waybar-clock)
@@ -1276,8 +1197,8 @@ needs to be discovered by trying it is a puzzle, not a control."
                             (string-append
                              "RAM: {used:.1f}G of {total:.1f}G ({percentage}%)\n"
                              "Available: {avail:.1f}G\n"
-                             "Swap: {swapState} — {swapUsed:.1f}G of {swapTotal:.1f}G "
-                             "({swapPercentage}%)\nClick: a monitor · Right: btop"))
+                             "Swap: {swapState} ??? {swapUsed:.1f}G of {swapTotal:.1f}G "
+                             "({swapPercentage}%)\nClick: a monitor ?? Right: btop"))
             (on-click . "gnome-system-monitor")
             (on-click-right unquote
                             (string-append "sh -c 'command -v kitty >/dev/null 2>&1 "
