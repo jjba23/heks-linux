@@ -1,7 +1,7 @@
 ;; heks-linux
 ;;
 ;; SPDX-License-Identifier: MIT
-;; Copyright ?? Josep Bigorra <jjbigorra@gmail.com>
+;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
 
 ;;; Commentary:
 ;;
@@ -352,7 +352,7 @@ distribution onto."
 
 Waybar carries both distributions and its configuration is rendered from the
 same palette: a bar is what a session opens its windows from, so the fallback is
-a bar rather than nothing.  It runs only when B??lkr is missing, so a machine
+a bar rather than nothing.  It runs only when Bálkr is missing, so a machine
 with both does not draw two bars."
   "sh -c 'command -v balkr >/dev/null 2>&1 || exec waybar'")
 
@@ -488,7 +488,7 @@ presence check looks at its first word."
          (session-polkit-startup))
    (map session-installed-command
         (cons bar (cdr (session-desktop-commands))))
-   ;; A machine without B??lkr still gets a bar; one with it draws nothing here.
+   ;; A machine without Bálkr still gets a bar; one with it draws nothing here.
    (list (session-shell-fallback-command))
    (if dock? (list (session-dock-command)) '())
    ;; The clipboard history: cliphist when hittir is there to read it, clipman
@@ -584,7 +584,7 @@ The other three are hittir's companion lookup: its session menu, its
 notification toggle and its night-light toggle resolve the program they need as
 @code{$HASP_BIN}, @code{$CHIME_BIN} and @code{$DUSK_BIN}.  Those variables still
 carry the collection's older program names, so the session points them at the
-programs that do the work now - loka, Gn?? and kveld.  They are exported on both
+programs that do the work now - loka, Gná and kveld.  They are exported on both
 init systems, because they are the desktop's contract rather than a manager's."
   (append
    (if (eq? 'session (user-service-manager))

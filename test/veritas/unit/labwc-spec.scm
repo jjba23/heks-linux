@@ -1,7 +1,7 @@
 ;; heks-linux
 ;;
 ;; SPDX-License-Identifier: MIT
-;; Copyright ?? Josep Bigorra <jjbigorra@gmail.com>
+;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
 
 ;;; Commentary:
 ;;
@@ -321,7 +321,7 @@ only telling when it is the block it was meant for."
         #:got (length (filter (lambda (command) (holds? command "exec balkr"))
                               (labwc-autostart-commands)))
         #:name "The bar is started once: a bar started twice is two bars")
-      ;; This session needs one bar for the desktop, not two: B??lkr keeps the
+      ;; This session needs one bar for the desktop, not two: Bálkr keeps the
       ;; window list here, so a dock beside it is a second place to click the
       ;; same window.
       (assert-equal #:expect 0

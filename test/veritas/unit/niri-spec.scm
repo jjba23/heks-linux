@@ -1,7 +1,7 @@
 ;; heks-linux
 ;;
 ;; SPDX-License-Identifier: MIT
-;; Copyright ?? Josep Bigorra <jjbigorra@gmail.com>
+;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
 
 ;;; Commentary:
 ;;
@@ -135,7 +135,7 @@
         #:name "Do-not-disturb should be reachable from a binding"))
 
     (test "The Wallpaper Changes From A Binding"
-      ;; Sk??la owns the background, rotates it on its own clock and keeps the
+      ;; Skýla owns the background, rotates it on its own clock and keeps the
       ;; record of what is on screen, so a key that changes it runs the engine's
       ;; own verb.  The keybinding does not sit between the two: `skyla next'
       ;; writes the state file the running engine watches.
@@ -148,7 +148,7 @@
                             "Show the next wallpaper picture"))
         #:name "On Super+Ctrl+B, where no other key reaches")
       (assert-true (not (niri-conf-occurs? "heks-wallpaper"))
-        #:name "And nothing names the front end Sk??la's verbs replaced"))
+        #:name "And nothing names the front end Skýla's verbs replaced"))
 
     (test "The Wallpaper Picker Needs No Window Rule"
       ;; Skyla's picker is an overlay layer surface anchored to nothing: the
@@ -391,7 +391,7 @@
 
     (test "The Desktop's Panes Frost What They Cover"
       ;; A Wayland client cannot blur what is behind its own surface, so the
-      ;; glass Gn?? paints on its toasts and its notification centre, and the
+      ;; glass Gná paints on its toasts and its notification centre, and the
       ;; cards gagn draws, need the compositor's blur behind them - asked for by
       ;; the namespace each program gives its surface.  They all drop over a
       ;; window, so they are matched the way the launcher is: `xray' off,
@@ -405,7 +405,7 @@
         (assert-true (niri-rule-occurs? notifications "xray false")
           #:name "A pane's glass should show the window it drops over")
         (assert-true (niri-rule-occurs? notifications "geometry-corner-radius 14")
-          #:name "and rounds the blur behind the corners Gn?? paints")
+          #:name "and rounds the blur behind the corners Gná paints")
         (assert-true (parameterize ((heks-linux-blur? #f))
                        (niri-rule-occurs? notifications "blur false"))
           #:name
@@ -415,7 +415,7 @@
         #:name "The desktop cards should be matched by their namespace")
       (assert-true (niri-rule-occurs? "whelk-widget" "geometry-corner-radius 12")
         #:name "and round their blur at the card's own radius")
-      ;; The wallpaper surface is Sk??la's, and it is the one that must
+      ;; The wallpaper surface is Skýla's, and it is the one that must
       ;; never be blurred: the glass would have nothing left to show.
       (assert-equal #:expect #f
         #:got (niri-conf-occurs? "skyla-wallpaper")

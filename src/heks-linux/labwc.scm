@@ -1,7 +1,7 @@
 ;; heks-linux
 ;;
 ;; SPDX-License-Identifier: MIT
-;; Copyright ?? Josep Bigorra <jjbigorra@gmail.com>
+;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
 
 ;;; Commentary:
 ;;
@@ -20,7 +20,7 @@
 ;; and the whole thing is a function of parameters.  What a prompt lists is not
 ;; one of them: that entry is a system file read by an account that cannot see
 ;; this home, so (heks-linux greeter) owns the list and the command it runs.
-;; It is the same desktop around the compositor - B??lkr for the bar, hittir for
+;; It is the same desktop around the compositor - Bálkr for the bar, hittir for
 ;; the launcher, Lambdock for the dock, Kitty and Emacs on the same keys - so
 ;; switching sessions changes how windows are managed and nothing else.
 ;;
@@ -304,7 +304,7 @@ The ids are the same ones Niri's @code{window-rule} nodes match, so a browser
 opens wide and a vault stays out of the window list in both sessions.  A
 stacking compositor has no floating state to set - every window already floats
 - so the floating list has no rule here.  @code{skipTaskbar} removes the window
-from the foreign-toplevel list B??lkr's taskbar reads, and
+from the foreign-toplevel list Bálkr's taskbar reads, and
 @code{skipWindowSwitcher} removes it from LabWC's own switcher; the two
 together are how a window that should not be seen in a picture of the desktop
 is kept out of the lists that picture is taken from."
@@ -477,7 +477,7 @@ fonts and every command are escaped by the serializer."
 
 The keys are LabWC's `themerc-override' vocabulary: the active title bar takes the
 palette's own ink, the inactive one its dimmed sibling, and the border is the
-accent - the same three roles the Niri rules and B??lkr's bar are given, so a
+accent - the same three roles the Niri rules and Bálkr's bar are given, so a
 window on a light palette is not the one piece of the desktop still dressed for a
 dark one."
   (let ((background (get-color palette 'background))

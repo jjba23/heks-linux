@@ -1,7 +1,7 @@
 ;; heks-linux
 ;;
 ;; SPDX-License-Identifier: MIT
-;; Copyright ?? Josep Bigorra <jjbigorra@gmail.com>
+;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
 
 (define-module (heks-linux niri)
   #:declarative? #t
@@ -797,7 +797,7 @@ what its glass shows is the desktop it is covering."
              (dec 'geometry-corner-radius
                   (hittir-window-radius))
              (niri-glass-effect #:xray? #f))
-        ;; The notification centre and its toasts, in the two namespaces Gn??
+        ;; The notification centre and its toasts, in the two namespaces Gná
         ;; gives them.  They drop over a window, so `xray' is off: the window is
         ;; what their glass should show.
         (rul 'layer-rule

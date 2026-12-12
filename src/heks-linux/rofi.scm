@@ -1,7 +1,7 @@
 ;; heks-linux
 ;;
 ;; SPDX-License-Identifier: MIT
-;; Copyright ?? Josep Bigorra <jjbigorra@gmail.com>
+;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
 
 (define-module (heks-linux rofi)
   #:declarative? #t
@@ -302,7 +302,7 @@ theme.  The result is rendered with @code{mk-css-conf-lines}."
 
     ("button-light-close" unquote
      `((action . "\"kb-cancel\"")
-       (content . "\"???\"")
+       (content . "\"●\"")
        (expand . "false")
        (font unquote (format #f "\"~a 17\"" (heks-linux-sans-font)))
        ;; The one red dot a window carries.  It is a shape rather than a word,

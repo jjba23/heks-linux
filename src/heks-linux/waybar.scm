@@ -1,7 +1,7 @@
 ;; heks-linux
 ;;
 ;; SPDX-License-Identifier: MIT
-;; Copyright ?? Josep Bigorra <jjbigorra@gmail.com>
+;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
 
 (define-module (heks-linux waybar)
   #:declarative? #t
@@ -178,9 +178,9 @@ menus to whichever height was compiled in, which is the bug the spec pins."
 ;;   (waybar-system-menu-face "Font Awesome 6 Free Solid")
 ;;   (waybar-system-menu-label "\uf17c")             ; Font Awesome's penguin
 ;;   (waybar-system-menu-face "Font Awesome 6 Brands")
-;;   (waybar-system-menu-label "??")                  ; the language this desktop is written in
+;;   (waybar-system-menu-label "λ")                   ; the language this desktop is written in
 ;;   (waybar-system-menu-face "DejaVu Sans")
-;;   (waybar-system-menu-label "????\ufe0e")           ; the penguin as line art
+;;   (waybar-system-menu-label "🐧\ufe0e")            ; the penguin as line art
 ;;   (waybar-system-menu-face "DejaVu Sans")
 ;;   (waybar-system-menu-label "Heks")               ; the wordmark, in the text font
 ;;
@@ -629,7 +629,7 @@ bar's own font.  The rule is what keeps both halves honest:
   mark's face instead of the bar's - \"Heks\" in DejaVu Sans beside a title in
   the bar's own face is two different typefaces in one row.
 
-One character is the whole test: @code{????\\ufe0e}, @code{??} and @code{\\uf8ff}
+One character is the whole test: @code{🐮\\ufe0e}, @code{λ} and @code{\\uf8ff}
 are marks; @code{Heks} is a word.  A machine that wants a multi-glyph mark puts it
 in @code{waybar-extra-css} instead, where the row's own rules are."
   (let ((label (waybar-system-menu-label)))
@@ -650,8 +650,8 @@ the tooltip says both."
   `(custom/heks-system-menu (format unquote (waybar-system-menu-mark))
                             (tooltip-format unquote
                                             (string-append
-                                             "Heks GNU/Linux ??? the machine's own menu\n"
-                                             "Click: open it ?? Right-click: the session menu"))
+                                             "Heks GNU/Linux — the machine's own menu\n"
+                                             "Click: open it · Right-click: the session menu"))
                             (on-click unquote
                                       (rofi-relaunch-command
                                        (waybar-system-menu-filename)))
@@ -682,7 +682,7 @@ off - verified on this machine, which has Arial installed."
                        (tooltip-format unquote
                                        (string-append
                                         "Search applications\nClick: the launcher "
-                                        "?? Right-click: switch windows"))
+                                        "· Right-click: switch windows"))
                        (on-click unquote
                                  (rofi-relaunch-command
                                   (waybar-search-command)))
@@ -703,9 +703,9 @@ could plausibly open a camera app and this one does not."
   `(custom/heks-capture (format unquote (waybar-icon "\uf030"))
                         (tooltip-format unquote
                                         (string-append
-                                         "Capture ??? screenshot, GIF or video\n"
+                                         "Capture — screenshot, GIF or video\n"
                                          "Click: choose what to take "
-                                         "?? Right-click: edit the last capture"))
+                                         "· Right-click: edit the last capture"))
                         (on-click . "heks-capture choose")
                         (on-click-right . "heks-capture studio")))
 
@@ -737,7 +737,7 @@ one thing on this desktop that can be changed without being chosen."
                           (tooltip-format unquote
                                           (string-append
                                            "Wallpaper: the collection as a grid\n"
-                                           "Click: the picker ?? Right-click: shuffle"))
+                                           "Click: the picker · Right-click: shuffle"))
                           (on-click unquote "skyla pick")
                           (on-click-right unquote
                                           (format #f "~a random"
@@ -755,7 +755,7 @@ the mode is on, so the tooltip has only one thing to say."
                             (format #f "<span font_family=\"~a\">{}</span>" waybar-icon-face))
                     (tooltip . #t)
                     (tooltip-format unquote
-                                    (string-append "Do not disturb is on ??? "
+                                    (string-append "Do not disturb is on — "
                                                    "click to let notifications through"))
                     (interval . 3)
                     ;; A slashed bell, in the bar's own alphabet: "DND" was the
@@ -780,14 +780,14 @@ names the track and both."
                  (interval . 2)
                  (exec unquote
                        (string-append "playerctl metadata --format "
-                                      "'{{title}} ??? {{artist}}' 2>/dev/null || "
+                                      "'{{title}} — {{artist}}' 2>/dev/null || "
                                       "echo 'Nothing playing'"))
                  (max-length . 40)
                  (tooltip . #t)
                  (tooltip-format unquote
                                  (string-append
-                                  "{text}\nClick: transport controls ?? "
-                                  "Right: play or pause ?? Middle: next track"))
+                                  "{text}\nClick: transport controls · "
+                                  "Right: play or pause · Middle: next track"))
                  (on-click unquote (rofi-relaunch-command "heks-media-menu"))
                  (on-click-right . "playerctl play-pause")
                  (on-click-middle . "playerctl next")))
@@ -907,7 +907,7 @@ long name and the two buttons are written down."
                          (tooltip-format unquote
                                          (string-append
                                           "Keyboard layout: {text}\nClick: choose a layout "
-                                          "?? Right-click: previous layout"))
+                                          "· Right-click: previous layout"))
                          (interval . "once")
                          (signal . 8)
                          (exec unquote
@@ -969,7 +969,7 @@ headset is connected."
     (tooltip-format unquote
                     (string-append
                      "Output: {desc}\nVolume: {volume}%\n"
-                     "Click: mixer ?? Right: mute ?? Middle: mute the microphone ?? "
+                     "Click: mixer · Right: mute · Middle: mute the microphone · "
                      "Scroll: volume"))
     (on-click . "pavucontrol")
     (on-click-right . "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle")
@@ -1042,8 +1042,8 @@ nearly flat."
                                   (waybar-icon "\uf240")))
             (tooltip-format unquote
                             (string-append
-                             "{capacity}% ??? {timeTo}\n"
-                             "Power: {power} W ?? Health: {health}% ?? Cycles: {cycles}\n"
+                             "{capacity}% — {timeTo}\n"
+                             "Power: {power} W · Health: {health}% · Cycles: {cycles}\n"
                              "Click: session menu"))
             (on-click unquote
                       (rofi-relaunch-command
@@ -1066,7 +1066,7 @@ because the other reason to look at a clock is to write the time down."
           (tooltip-format unquote
                           (string-append
                            "<big>{:%Y %B}</big>\n<tt><small>{calendar}</small></tt>\n"
-                           "Click: calendar ?? Right-click: copy the time"))
+                           "Click: calendar · Right-click: copy the time"))
           (interval unquote
                     (waybar-clock-interval))))
 
@@ -1087,8 +1087,8 @@ needs to be discovered by trying it is a puzzle, not a control."
                                     (waybar-icon "\uf185")))
               (tooltip-format unquote
                               (string-append
-                               "Brightness: {percent}%\nClick: brighter ?? "
-                               "Right: full ?? Scroll: adjust"))
+                               "Brightness: {percent}%\nClick: brighter · "
+                               "Right: full · Scroll: adjust"))
               (on-click . "brightnessctl set 5%+")
               (on-click-right . "brightnessctl set 100%")
               (on-scroll-up . "brightnessctl set 5%+")
@@ -1169,7 +1169,7 @@ needs to be discovered by trying it is a puzzle, not a control."
      (numlock . #f)
      (capslock . #t)
      (format . "{icon}")
-     (format-icons (locked . "???")
+     (format-icons (locked . "⇪")
                    (unlocked . "")))
     (tray (spacing . 6))
     ,(waybar-clock)
@@ -1197,8 +1197,8 @@ needs to be discovered by trying it is a puzzle, not a control."
                             (string-append
                              "RAM: {used:.1f}G of {total:.1f}G ({percentage}%)\n"
                              "Available: {avail:.1f}G\n"
-                             "Swap: {swapState} ??? {swapUsed:.1f}G of {swapTotal:.1f}G "
-                             "({swapPercentage}%)\nClick: a monitor ?? Right: btop"))
+                             "Swap: {swapState} — {swapUsed:.1f}G of {swapTotal:.1f}G "
+                             "({swapPercentage}%)\nClick: a monitor · Right: btop"))
             (on-click . "gnome-system-monitor")
             (on-click-right unquote
                             (string-append "sh -c 'command -v kitty >/dev/null 2>&1 "

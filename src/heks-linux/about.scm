@@ -1,7 +1,7 @@
 ;; heks-linux
 ;;
 ;; SPDX-License-Identifier: MIT
-;; Copyright ?? Josep Bigorra <jjbigorra@gmail.com>
+;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
 
 ;;; Commentary:
 ;;
@@ -310,12 +310,14 @@ difference between a dialog that reads and a table of fields.
 The name is the desktop's own and not the distribution's: the dialog is about the
 desktop a person is sitting in, and the distribution is the second line's news.
 
+The second line is the machine: the distribution, a dash, and whoever is at it.
+
 @example
 (about-header)
-@result{} \"<span size='x-large'><b>Heks GNU/Linux</b></span>\\n<span size='small'>Void Linux ??? me@box</span>\"
+@result{} \"<span size='x-large'><b>Heks GNU/Linux</b></span>\\n...\"
 @end example"
   (format #f "<span size='x-large'><b>Heks GNU/Linux</b></span>
-<span size='small'>~a ??? ~a@~a</span>"
+<span size='small'>~a — ~a@~a</span>"
           (about-os-name)
           (or (getenv "USER") (command-output '("id" "-un")) "user")
           (or (gethostname) (about-unknown))))

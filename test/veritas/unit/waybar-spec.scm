@@ -1,7 +1,7 @@
 ;;; heks-linux
 ;;;
 ;;; SPDX-License-Identifier: MIT
-;;; Copyright ?? Josep Bigorra <jjbigorra@gmail.com>
+;;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
 
 ;;; Commentary:
 ;;;
@@ -123,9 +123,9 @@ test about one ink rather than about which palette happens to be in use."
                    'format)
         #:name
         "The first item should wear the machine's mark")
-      (assert-equal #:expect "<span font_family=\"DejaVu Sans\">????\ufe0e</span>"
+      (assert-equal #:expect "<span font_family=\"DejaVu Sans\">🐧\ufe0e</span>"
         #:got
-        (parameterize ((waybar-system-menu-label "????\ufe0e")
+        (parameterize ((waybar-system-menu-label "🐧\ufe0e")
                        (waybar-system-menu-face "DejaVu Sans"))
           (assoc-ref (waybar-system-menu-button)
                      'format))
@@ -140,7 +140,7 @@ test about one ink rather than about which palette happens to be in use."
         "A word is left to the bar's own font, not wrapped in the mark's")
       (assert-equal #:expect 1
         #:got
-        (length (waybar-mark-characters "????\ufe0e"))
+        (length (waybar-mark-characters "🐮\ufe0e"))
         #:name
         "The variation selector should not count as a second character")
       (assert-true (not (eq? #f (string-contains
@@ -1170,11 +1170,11 @@ exit 0"
                                #:stubs (list (list "niri"
                                                    (niri-layouts "Keyboard layouts
   0 English (US)
- * 2 Fran??ais"))))))
+ * 2 Français"))))))
         (assert-equal #:expect 0
           #:got (car run)
           #:name "The label answers")
-        (assert-equal #:expect "Fran??ais"
+        (assert-equal #:expect "Français"
           #:got (string-trim-both (cdr run))
           #:name "A layout the list does not know is shown by the name niri gives it")))
 
