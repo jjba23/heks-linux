@@ -926,7 +926,13 @@ them there before the wizard draws its second screen."
     "waybar" "rofi" "mako"
     "cryptsetup" "mkfs.btrfs" "mkfs.ext4" "grub-install"
     "parted" "dialog" "heks-install" "heks-setup" "heks-render"
-    "heks-snapshot"))
+    "heks-snapshot"
+    ;; The virtual machines, asked as the three commands a host is: the monitor
+    ;; a guest runs on, the client that talks to the daemon, and the window a
+    ;; person opens.  A package list that named them and an image that did not
+    ;; carry them is a build that says so here rather than a machine whose
+    ;; `virt-manager' is a command nobody has.
+    "qemu-system-x86_64" "virsh" "virt-manager"))
 
 ;; What `heks-setup' must have produced in the account's home.  It is the old
 ;; build check, moved to the machine that renders the files: a setup that stops
@@ -1181,6 +1187,13 @@ trap 'die \"line $LINENO: $BASH_COMMAND\"' ERR
             ;; package and no service the module returns nothing and hides
             ;; itself, so the desktop shows no power tile and nothing says why.
             "power-profiles-daemon"
+            ;; The virtual machines.  `libvirt' is a package and a package is
+            ;; not a daemon: until this link is there, `virt-manager' opens a
+            ;; window that cannot connect, and what it says is a connection
+            ;; error rather than a machine whose host service was never started.
+            ;; ONE service and not three: Void ships virtlogd and virtlockd
+            ;; beside libvirtd, and libvirtd starts the one it needs.
+            "libvirtd"
             "heks-snapshot" "plymouth-quit" "greetd")
           logging-services))
 
@@ -1526,8 +1539,13 @@ phase \"the account\"
 # the socklog group, and the person who owns the machine is the one who reads
 # them - the group exists by now because the syslog package was installed before
 # this phase ran.
+#
+# `libvirt' is the group that owns the virtual machines' socket: without it an
+# account opens virt-manager and is told it cannot connect, which reads as a
+# broken host rather than a missing group.
 if ! id -u ~a >/dev/null 2>&1; then
-    useradd -m -G wheel,video,audio,input,kvm,plugdev,socklog -s /bin/bash ~a
+    useradd -m -G wheel,video,audio,input,kvm,plugdev,socklog,libvirt \
+        -s /bin/bash ~a
 fi
 passwd -l ~a >/dev/null 2>&1 || log \"no passwd tool: the account keeps no password\"
 # A login shell reads .bash_profile, not .bashrc - and it is the login shell

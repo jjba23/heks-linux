@@ -11,6 +11,36 @@ line here; the commit that made it has the reason.
   :CUSTOM_ID: unreleased
   :END:
 
+** The desktop is a KVM host on both targets
+
+The package lists carry what a machine needs to run other machines, so a fresh
+Void or Debian install has a virtualiser without a second trip to a wiki:
+`qemu` for the monitor, `libvirt` for the daemon that owns the guests and the
+network they sit on, `virt-manager` and `virt-viewer` for the windows, `dnsmasq`
+for the default NAT network's addresses, `edk2-ovmf` for the UEFI firmware a
+guest boots when it is asked for one, and `swtpm` for the TPM Windows 11 refuses
+to install without.  Debian's spellings are its own - `qemu-system-x86` and
+`qemu-utils`, three libvirt packages where Void has one - and the parity table in
+`packages-parity-spec` holds the two lists together.
+
+KVM itself is in neither list: it is the kernel's, and both distributions ship it
+in the kernel they already run.
+
+`libvirtd` is enabled at boot on both mediums, because a package is not a daemon
+and a manager with nothing behind it opens a window, cannot connect, and says so
+in a dialog nobody can act on.
+
+libvirt's socket belongs to a `libvirt` group, so the account this tree creates
+is added to it - in the installer's group list, which now runs one `usermod` per
+group rather than one for all of them: a group that is missing takes only itself
+with it, where before it took the account's whole list.  A hand install on Debian
+adds the account with `usermod -aG libvirt`, and the Debian page says so.
+
+The rule in `polkit.scm` is the other half: libvirt asks polkit before it lets a
+client through, and the administrator's group is now granted libvirt's actions
+the same way it is granted the power actions and NetworkManager's - so
+`virt-manager` connects without a password.
+
 ** The session's startup is a program, and its conditions are procedures
 
 The first thing a session runs - the sound stack, the authentication agent, the

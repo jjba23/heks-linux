@@ -3143,9 +3143,16 @@ points at."
       (if (state-ref 'admin)
         (begin
           (installer-write-file-mode rule "%wheel ALL=(ALL:ALL) ALL\n" #o440)
-          (installer-forgive
-           (list "chroot" target "usermod" "-aG"
-                 "wheel,video,audio,input,kvm,plugdev" user)))
+          ;; One call per group.  `usermod -aG a,b,c' fails whole, so a group
+          ;; this target does not have - a package that did not arrive, a group a
+          ;; newer libvirt creates - would take every other group with it, and
+          ;; the account would be left with none of them.  A group that is not
+          ;; there is one line in the record and the rest still apply.
+          (for-each (lambda (group)
+                      (installer-forgive
+                       (list "chroot" target "usermod" "-aG" group user)))
+                    '("wheel" "video" "audio" "input" "kvm" "plugdev"
+                      "libvirt")))
         (installer-forgive
          (list "chroot" target "gpasswd" "-d" user "wheel"))))
     (let* ((user-id (installer-output (list "chroot" target "id" "-u" user)))

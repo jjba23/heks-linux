@@ -1242,8 +1242,10 @@ set -uo pipefail
           #:name "And the retry asks that one question, not a ping")))
 
     (test "The Account Administers The Machine When That Is The Answer"
-      (assert-true (contains? (output-of 'uefi) "chroot usermod -aG wheel,")
+      (assert-true (contains? (output-of 'uefi) "chroot usermod -aG wheel joe")
         #:name "The default answer puts the account in wheel")
+      (assert-true (contains? (output-of 'uefi) "chroot usermod -aG libvirt joe")
+        #:name "And in the group that owns the virtual machines' socket")
       (assert-true (contains? (installed-file 'uefi "etc/sudoers.d/10-heks-wheel")
                               "%wheel ALL=(ALL:ALL) ALL")
         #:name "And the rule that makes the group mean something is in the target")

@@ -2626,6 +2626,26 @@ installed."
            "ln -sfn /etc/sv/power-profiles-daemon /etc/runit/runsvdir/default/")
           #:name "Enabled the way Void enables a service")))
 
+(define (virtualisation-cases)
+  "Return the cases for the daemon behind virt-manager.
+
+A KVM host is a package list and one service: `libvirt' owns the guests and the
+network they sit on, and `virt-manager' is only a window onto it - so a machine
+with the packages and no daemon is a manager that opens, cannot connect, and says
+so in a dialog nobody can act on.  The link is the same one Bluetooth's is, and
+for the same reason: Void ships the service and links nothing."
+  (list (assert-true (not (eq? #f (member "qemu" (image-packages))))
+          #:name "The monitor a guest runs on is in the image")
+        (assert-true (not (eq? #f (member "libvirt" (image-packages))))
+          #:name "So is the daemon that owns the guests")
+        (assert-true (not (eq? #f (member "virt-manager" (image-packages))))
+          #:name "And the window a person opens onto them")
+        (assert-true (not (eq? #f (member "libvirtd" image-services)))
+          #:name "And the installed system is told to start the daemon")
+        (assert-true (contains? (image-config-script)
+                                "ln -sfn /etc/sv/libvirtd /etc/runit/runsvdir/default/")
+          #:name "Enabled the way Void enables a service")))
+
 (define image-suite
   (suite "Void Image Suite"
     (test "The Package List Is A Session" (package-cases))
@@ -2665,6 +2685,7 @@ installed."
     (test "What It Was Not Asked For Does Not Get In" (firewall-cases))
     (test "Bluetooth Is A Daemon, Not Only A Package" (bluetooth-cases))
     (test "The Power Tile Has A Daemon Behind It" (power-profile-cases))
+    (test "A Guest Has A Daemon To Run On" (virtualisation-cases))
     (test "The Boot Menu Is The Palette, On Both Systems" (boot-menu-cases))
     (test "The Artefacts Are Named After The Tag" (version-cases))
     (test "It Builds The Collection's Void Packages" (packaging-cases))

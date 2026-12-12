@@ -246,7 +246,28 @@
                     ;; through - wtype on a Wayland window, xdotool on an X11
                     ;; one - so the bar's menus have a tool for each session.
                     wtype
-                    xdotool)))
+                    xdotool
+                    ;; A machine that can run other machines.  KVM is the
+                    ;; kernel's own - it is in `base-system', not here - and what
+                    ;; is here is everything above it: `qemu' is the monitor that
+                    ;; uses it, `libvirt' the daemon that owns the guests and the
+                    ;; network they sit on, and `virt-manager' the window a person
+                    ;; opens.  `dnsmasq' is what libvirt's default NAT network
+                    ;; hands addresses out with, `edk2-ovmf' the UEFI firmware a
+                    ;; guest boots when it is asked for one, and `swtpm' the TPM
+                    ;; that Windows 11 refuses to install without.
+                    ;;
+                    ;; Void has no recommends: a name left out is a guest that
+                    ;; starts with no network or a manager with no window, and
+                    ;; nothing says which.  `virt-viewer' is named for the same
+                    ;; reason - the window virt-manager opens on a guest.
+                    qemu
+                    libvirt
+                    virt-manager
+                    virt-viewer
+                    dnsmasq
+                    edk2-ovmf
+                    swtpm)))
 
 ;; ===========================================
 ;; The applications a workstation opens

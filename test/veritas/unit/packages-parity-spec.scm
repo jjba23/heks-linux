@@ -186,6 +186,22 @@
     ;; ImageMagick 6.  The script tries both, and without either it writes no
     ;; cards rather than no picker.
     ("the palette cards" ImageMagick imagemagick)
+    ;; The desktop runs other desktops.  KVM is the kernel's own, so neither list
+    ;; names it: what a host needs above it is the monitor, the daemon that owns
+    ;; the guests and the network they sit on, and the window a person opens.
+    ;; Debian splits QEMU one target per package and puts its disk tool in a
+    ;; package of its own, its libvirt is three packages where Void has one, and
+    ;; the firmware and the default network's DHCP answer to different names on
+    ;; each side.
+    ("the virtual machine monitor" qemu qemu-system-x86)
+    ("QEMU's disk images" qemu qemu-utils)
+    ("the virtualisation daemon" libvirt libvirt-daemon-system)
+    ("the virtualisation tools" libvirt libvirt-clients)
+    ("the virtual machine window" virt-manager virt-manager)
+    ("the guest's own window" virt-viewer virt-viewer)
+    ("the default network's addresses" dnsmasq dnsmasq-base)
+    ("the UEFI firmware a guest boots" edk2-ovmf ovmf)
+    ("the guest's TPM" swtpm swtpm)
     ("zip archives" zip zip)
     ("unzip archives" unzip unzip)))
 

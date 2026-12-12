@@ -615,7 +615,14 @@ exec /usr/local/lib/heks-linux/~a \"$@\"
     ;; The bar's power-profile reading is `powerprofilesctl', which is the
     ;; daemon's client: a medium with the package and no enabled unit renders a
     ;; power tile that can never appear, and nothing on screen says why.
-    "power-profiles-daemon.service"))
+    "power-profiles-daemon.service"
+    ;; The virtual machines.  Debian enables `libvirtd.socket' from the
+    ;; package's own preset and leaves the service to socket activation, which
+    ;; starts a daemon on the first connection; naming the unit here is what
+    ;; makes the medium's answer the same as the Void one's - the daemon is
+    ;; running before anything asks, and `virt-manager' has something to
+    ;; connect to.  `Also=' in the unit brings the sockets with it.
+    "libvirtd.service"))
 
 (define (debian-services-hook)
   "Return the live-build hook that enables @code{debian-enabled-services}.

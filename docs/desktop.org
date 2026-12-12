@@ -12,7 +12,7 @@
 | ~.config/heks-linux/labwc-settings.scm~ | The floating session's pad: whether scrolling is natural, on the touchpad and on a plain mouse. Tap, tap-and-drag and disable-while-typing are literals in ~labwc.scm~. Not the bar's file of the same name. | ~maak install-labwc~ |
 | ~.config/heks-linux/greeter-settings.scm~ | The login: the console the prompt takes, the session greetd starts behind it, and whether a session starts before the prompt - which is a session with no password beyond the disk's. | ~maak image-render~ |
 | ~session.scm~                | Programs and variables every session starts, shared by the compositors. | - |
-| ~polkit.scm~                 | The administration rule: logind's power actions and NetworkManager's, granted to ~wheel~ and ~sudo~ with no dialog. | ~maak install-polkit~ |
+| ~polkit.scm~                 | The administration rule: logind's power actions, NetworkManager's and libvirt's, granted to ~wheel~ and ~sudo~ with no dialog. | ~maak install-polkit~ |
 | ~balkr.scm~                  | The bar: readings, the overflow shelf and the session menu's clicks. | ~maak install-balkr~         |
 | ~gagn.scm~                   | The desktop cards: clock, calendar, weather, notes, stocks and the rest. | ~maak install-gagn~          |
 | ~gna.scm~                    | Notifications and the notification centre.                 | ~maak install-gna~           |
@@ -161,6 +161,52 @@ log, not a message.  So a machine checks the rule rather than trusting it:
 ~pkcheck --action-id org.freedesktop.NetworkManager.network-control --process
 $$~ asks the second question.  A rule that is installed but not loaded still
 answers ~not authorized~ for the administrator.
+
+** Virtual machines
+
+The desktop is a KVM host on both targets: the package lists carry what a machine
+needs to run other machines, and one service is the difference between a package
+and a daemon.
+
+| *What it is*              | *Void*              | *Debian*                  |
+|---------------------------+---------------------+---------------------------|
+| the monitor guests run on | ~qemu~              | ~qemu-system-x86~, ~qemu-utils~ |
+| the daemon that owns them | ~libvirt~           | ~libvirt-daemon-system~, ~libvirt-clients~ |
+| the window onto them      | ~virt-manager~, ~virt-viewer~ | ~virt-manager~, ~virt-viewer~ |
+| the default network's DHCP | ~dnsmasq~          | ~dnsmasq-base~            |
+| the UEFI firmware a guest boots | ~edk2-ovmf~  | ~ovmf~                    |
+| the TPM Windows 11 wants  | ~swtpm~             | ~swtpm~                   |
+
+KVM itself is the kernel's and in no list: both distributions ship the module in
+the kernel they already run, and ~kvm-ok~ or ~ls /dev/kvm~ is the question a
+machine with a firmware setting to turn on answers "no" to.
+
+The service is ~libvirtd~, enabled at boot on both mediums the way every other
+service is - the link into runit's runlevel here, and the same enable on the
+Debian medium, which its own page walks through - because a manager with no
+daemon behind it opens a window, cannot connect, and says so in a dialog nobody
+can act on.  A machine that installed the packages by hand without a medium
+enables it in one command:
+
+#+begin_src shell
+ln -sfn /etc/sv/libvirtd /etc/runit/runsvdir/default/
+#+end_src
+
+Two things let an account use the system daemon, and both are the
+administrator's: the ~libvirt~ group, which is what owns libvirt's socket - the
+account this tree creates is put in it by the setup, and it is the reason a
+guest belongs to the machine rather than to one account - and the polkit rule,
+which answers libvirt's actions the way it answers for powering the machine off,
+so nothing asks for a password on the way in.  A machine where
+~virt-manager~ asks for a password it never set is a machine whose account was
+never put in the group: ~id -nG~ names the groups it has, and
+~pkcheck --action-id org.libvirt.unix.manage --process $$~ answers whether the
+rule is loaded.
+
+The default network libvirt creates is NAT, with ~dnsmasq~ handing out addresses
+and ~nftables~ - already the host's firewall - doing the forwarding.  A guest
+that must be reachable from the network is a bridged interface, which is a
+libvirt network of its own and not this list's business.
 
 ** The bar's right half, and its chevron
 

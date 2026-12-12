@@ -207,7 +207,25 @@
                     ;; The typing tools Bálkr's global menu sends a row's chord
                     ;; through: wtype on a Wayland window, xdotool on an X11 one.
                     wtype
-                    xdotool)))
+                    xdotool
+                    ;; A machine that can run other machines, in Debian's
+                    ;; spellings.  Debian splits QEMU one target per package and
+                    ;; puts `qemu-img' in a package of its own; its libvirt is
+                    ;; the daemon, the client tools and the system integration
+                    ;; where Void keeps one package; its firmware is `ovmf' and
+                    ;; its default network's DHCP is `dnsmasq-base', because the
+                    ;; `dnsmasq' package is a daemon of its own and this list
+                    ;; passes `--no-install-recommends'.  The KVM kernel module
+                    ;; is in the kernel Debian already runs.
+                    qemu-system-x86
+                    qemu-utils
+                    libvirt-daemon-system
+                    libvirt-clients
+                    virt-manager
+                    virt-viewer
+                    dnsmasq-base
+                    ovmf
+                    swtpm)))
 
 ;; ===========================================
 ;; The applications a workstation opens
