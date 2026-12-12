@@ -1,7 +1,7 @@
 ;; heks-linux
 ;;
 ;; SPDX-License-Identifier: MIT
-;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
+;; Copyright ?? Josep Bigorra <jjbigorra@gmail.com>
 
 ;;; Commentary:
 ;;
@@ -34,8 +34,8 @@
 ;; are the request; a seccomp policy or a session-wide boundary is a different
 ;; project with a much larger failure surface.
 ;;
-;; A profile is a record and the runner is a rendered script, so a machine edits
-;; its grants in @file{$XDG_CONFIG_HOME/heks-linux/sandbox-settings.scm} and
+;; A profile is a record and the runner is a program of this module, so a machine
+;; edits its grants in @file{$XDG_CONFIG_HOME/heks-linux/sandbox-settings.scm} and
 ;; nothing is sandboxed behind a person's back: the default list is empty.
 
 ;;; Code:
@@ -43,6 +43,8 @@
 (define-module (heks-linux sandbox)
   #:declarative? #t
   #:use-module (heks-linux prelude)
+  #:use-module (heks-linux command)
+  #:use-module (heks-linux launcher)
   #:use-module (ice-9 format)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-9)
@@ -56,11 +58,20 @@
             sandbox-profile-read-only
             sandbox-profile-read-write
             sandbox-profile-network?
+            sandbox-profile-named
+            sandbox-profile-expression
+            sandbox-profiles-expression
             sandbox-profiles
+            sandbox-backend
+            sandbox-port
             sandbox-home
             sandbox-script-dir
             sandbox-script-filename
             sandbox-expand-home
+            sandbox-mounts
+            sandbox-argv
+            sandbox-usage
+            sandbox-main
             sandbox-config
             install-sandbox-config
             install-sandbox))
@@ -110,7 +121,7 @@ it, and a settings file is data from the machine.
 
 @var{read-only} and @var{read-write} are the paths the program may reach, written
 the way a person writes them - @code{$HOME/Documents}, @code{~/Downloads} - and
-expanded against this machine when the runner is rendered.  Everything outside
+expanded against the machine's own home when the program runs.  Everything outside
 them is read-only, and @var{network?} is whether the program keeps the network:
 @code{#f} adds @code{--unshare-net}.
 
@@ -152,9 +163,9 @@ them is read-only, and @var{network?} is whether the program keeps the network:
 (define (sandbox-expand-home path)
   "Return @var{path} with its leading @code{$HOME} or @code{~/} written out.
 
-The runner is a file on the machine it runs on, rendered by that machine, so the
-home a grant names is that machine's home.  Written out here, the path reaches
-the script as an absolute one that no shell can re-read as anything but itself."
+The program runs on the machine whose boundary it draws, so the home a grant names
+is that machine's home.  Written out here, the path reaches the backend as one
+absolute word that names nothing else."
   (let ((home (sandbox-home)))
     (cond
       [(string-prefix? "$HOME" path) (string-append home (substring path 5))]
@@ -162,133 +173,169 @@ the script as an absolute one that no shell can re-read as anything but itself."
       [(string=? "~" path) home]
       [else path])))
 
-(define (sandbox-path-array name paths)
-  "Return @var{paths} as a bash array definition called @var{name}.
+(define (sandbox-profile-expression profile)
+  "Return @var{profile} as the Scheme that declares it again in a launcher.
 
-Each path is expanded and single-quoted, and an empty grant list is an empty
-array rather than a missing one: the runner asks how many entries it has."
-  (format #f "    ~a=(~a)\n"
-          name
-          (string-join (map (lambda (path)
-                              (shell-single-quote (sandbox-expand-home path)))
-                            paths)
-                       " ")))
-
-(define (sandbox-profile-arm profile)
-  "Return the @code{case} arm that describes @var{profile} to the runner."
-  (format #f "~a)\n    command=~a\n~a~a    network=~a\n    ;;\n"
+The grants travel as the profile wrote them - @code{$HOME/Documents} - because the
+program that runs on the machine expands them against its own home, which is the
+one the boundary is drawn on.
+  "
+  (format #f
+          "(sandbox-profile '~a #:command ~s #:read-only '~s ~
+#:read-write '~s #:network? ~s)"
           (sandbox-profile-name profile)
-          (shell-single-quote (sandbox-profile-command profile))
-          (sandbox-path-array "read_only" (sandbox-profile-read-only profile))
-          (sandbox-path-array "read_write" (sandbox-profile-read-write profile))
-          (if (sandbox-profile-network? profile) "yes" "no")))
+          (sandbox-profile-command profile)
+          (sandbox-profile-read-only profile)
+          (sandbox-profile-read-write profile)
+          (sandbox-profile-network? profile)))
+
+(define (sandbox-profiles-expression profiles)
+  "Return @var{profiles} as the Scheme that declares them again in a launcher."
+  (if (null? profiles)
+    "'()"
+    (format #f "(list ~a)"
+            (string-join (map sandbox-profile-expression profiles) " "))))
+
+(define (sandbox-profile-named profiles name)
+  "Return the profile of @var{profiles} called @var{name}, or @code{#f}.
+
+@var{name} is the word a person typed, and a profile name is a symbol, so the
+comparison is of the two written forms.
+
+@example
+(sandbox-profile-named (sandbox-profiles) \"browser\")
+@end example"
+  (find (lambda (profile)
+          (string=? name (symbol->string (sandbox-profile-name profile))))
+        profiles))
+
+;; ===========================================
+;; The boundary, as an argument vector
+;; ===========================================
+
+;; The backend, which is the one package this boundary costs: xbps, apt and
+;; zypper all carry bubblewrap, and it needs unprivileged user namespaces, which
+;; the distributions this tree supports enable.
+(define sandbox-backend
+  (make-parameter "bwrap"))
+
+(define sandbox-port
+  (make-parameter (current-output-port)))
+
+(define (sandbox-mounts profile)
+  "Return the mounts @var{profile} asks for, as @command{bwrap} arguments.
+
+Everything is mounted read-only first, and the grants go over it: the writable
+ones before the read-only ones, because a later mount hides an earlier one - the
+other order leaves @code{$HOME/Documents} writable under a writable home, which
+is what the page promises it is not.  @file{/dev}, @file{/proc} and @file{/tmp}
+are the three a program needs to start at all, and @file{/tmp} is a tmpfs so two
+sandboxes cannot read each other's scratch files.
+
+@example
+(sandbox-mounts (sandbox-profile 'browser #:command \"chromium\"))
+@end example"
+  (let ((read-only (map (lambda (path)
+                          (list "--ro-bind"
+                                (sandbox-expand-home path)
+                                (sandbox-expand-home path)))
+                        (sandbox-profile-read-only profile)))
+        (read-write (map (lambda (path)
+                           (list "--bind"
+                                 (sandbox-expand-home path)
+                                 (sandbox-expand-home path)))
+                         (sandbox-profile-read-write profile))))
+    (append (list "--ro-bind" "/" "/"
+                  "--dev-bind" "/dev" "/dev"
+                  "--proc" "/proc"
+                  "--tmpfs" "/tmp")
+            (apply append read-write)
+            (apply append read-only)
+            (if (sandbox-profile-network? profile)
+              '()
+              (list "--unshare-net")))))
+
+(define* (sandbox-argv profile args #:key (backend (sandbox-backend)))
+  "Return the command that runs @var{profile} on @var{args}, inside its boundary.
+
+The backend is the last thing to run, so nothing of this tree is left behind the
+program: @var{args} are the program's own, after its name.
+
+@example
+(sandbox-argv (sandbox-profile 'browser #:command \"chromium\")
+              '(\"--incognito\"))
+@end example"
+  (cons backend
+        (append (sandbox-mounts profile)
+                (list (sandbox-profile-command profile))
+                args)))
+
+;; ===========================================
+;; The program
+;; ===========================================
+
+(define (sandbox-usage)
+  "Return the program's usage text, as the lines to print."
+  (list "usage: heks-sandbox PROFILE"
+        "       heks-sandbox --list"))
+
+(define* (sandbox-main args #:key (profiles (sandbox-profiles))
+                       (backend (sandbox-backend))
+                       (port (sandbox-port))
+                       (error-port (current-error-port)))
+  "Answer the runner's questions and exit.
+
+@var{args} is @code{(command-line)}.  No argument is how a person asks what the
+program does; @option{--list} is how a page and a person ask which profiles this
+machine declared; anything else is the name of one, followed by the program's own
+arguments.
+
+@var{profiles} and @var{backend} are rendered into the launcher, because the
+program that runs on the machine cannot read this module's settings.
+
+A profile whose program is not installed is refused instead of started
+half-sandboxed, and an unknown profile is a usage error: neither leaves the
+backend running behind a program nobody asked for.
+
+@example
+(sandbox-main '(\"heks-sandbox\" \"browser\"))
+@end example"
+  (cond
+    [(null? (cdr args))
+     (for-each (lambda (line) (format error-port "~a~%" line))
+               (sandbox-usage))
+     (exit 2)]
+    [(string=? "--list" (cadr args))
+     (for-each (lambda (profile)
+                 (format port "~a~%" (sandbox-profile-name profile)))
+               profiles)
+     (exit 0)]
+    [else
+      (let ((profile (sandbox-profile-named profiles (cadr args))))
+        (unless profile
+          (format error-port "heks-sandbox: no profile named ~a~%" (cadr args))
+          (exit 2))
+        (let ((program (sandbox-profile-command profile)))
+          (unless (command-on-path? program)
+            (format error-port "heks-sandbox: ~a is not installed~%" program)
+            (exit 1)))
+        (exit (command-run (sandbox-argv profile (cddr args) #:backend backend))))]))
 
 (define (sandbox-config profiles)
-  "Return the @file{heks-sandbox} runner, as text, for @var{profiles}.
+  "Return @file{heks-sandbox}: the launcher of the runner for @var{profiles}.
 
-The program reads its argument, finds the profile by name, and execs the backend
-with the mounts that profile declares: the whole filesystem read-only, a
-read-only grant as @code{--ro-bind}, a read-write grant as @code{--bind}, and
-@code{--unshare-net} where the profile says the program may not reach the
-network.
-
-What that boundary is, exactly: it is a boundary over *writes* and over the
-network.  The root is mounted read-only, so a path outside the grants is still
-readable - what it cannot be is written - and a profile that means to keep a
-program from reading a directory needs the directory left out of the mount
-namespace, which is a different, much more fragile runner.  The page says so
-where a person reads it.  A profile whose program is not installed is refused instead of started
-half-sandboxed, and the backend is the last thing to run, so nothing is left
-behind it.
+The program is @code{sandbox-main}'s - a profile found by name, and the backend
+started with that profile's mounts - and this is the file a machine runs.  The
+profiles travel in the launcher expression, because a program running from the
+payload cannot read this module's settings.
 
 @example
 (sandbox-config (list (sandbox-profile 'browser #:command \"chromium\")))
 @end example"
-  (format #f "#!/usr/bin/env bash
-# heks-sandbox - one program, in a sandbox, with the paths its profile grants.
-#
-# auto-generated file, DO NOT EDIT!
-#
-# Rendered by heks-linux from the profiles the machine declares in
-# $XDG_CONFIG_HOME/heks-linux/sandbox-settings.scm.  The whole filesystem is
-# mounted read-only, each grant is mounted over it with the reach the profile
-# names, and a program the profile says may not reach the network is started
-# with the network unshared.
-#
-# What this does not isolate: the compositor's socket and the display, so a
-# sandboxed window is still a window, and the session bus, so a sandboxed program
-# can still ask a service to do something.  See docs/sandbox.org.
-
-set -u
-
-backend=~a
-
-profiles=~a
-
-case \"${1:-}\" in
-'')
-    printf 'usage: heks-sandbox PROFILE\\n' >&2
-    printf '       heks-sandbox --list\\n' >&2
-    exit 2
-    ;;
---list)
-    for profile in $profiles; do
-        printf '%s\\n' \"$profile\"
-    done
-    exit 0
-    ;;
-esac
-
-name=\"$1\"
-shift
-
-case \"$name\" in
-~a*)
-    printf 'heks-sandbox: no profile named %s\\n' \"$name\" >&2
-    exit 2
-    ;;
-esac
-
-if ! command -v \"$command\" >/dev/null 2>&1; then
-    printf 'heks-sandbox: %s is not installed\\n' \"$command\" >&2
-    exit 1
-fi
-
-# The boundary itself: everything is mounted read-only, and the grants are
-# mounted over it - a read-write one writable, a read-only one read-only.  /dev,
-# /proc and /tmp are the three a program needs to start at all, and /tmp is a
-# tmpfs so two sandboxes cannot read each other's scratch files.
-args=(--ro-bind / / --dev-bind /dev /dev --proc /proc --tmpfs /tmp)
-
-# The writable grants go on first and the read-only ones over them: a later
-# mount hides an earlier one, so a read-only grant inside a writable parent is
-# read-only only in this order.  The other way round leaves Documents writable
-# under a writable home, which is what the page promises it is not.
-if [ \"${#read_write[@]}\" -gt 0 ]; then
-    for path in \"${read_write[@]}\"; do
-        args+=(--bind \"$path\" \"$path\")
-    done
-fi
-
-if [ \"${#read_only[@]}\" -gt 0 ]; then
-    for path in \"${read_only[@]}\"; do
-        args+=(--ro-bind \"$path\" \"$path\")
-    done
-fi
-
-if [ \"$network\" = 'no' ]; then
-    args+=(--unshare-net)
-fi
-
-exec \"$backend\" \"${args[@]}\" \"$command\" \"$@\"
-"
-          (shell-single-quote "bwrap")
-          (shell-single-quote
-           (string-join (map (lambda (profile)
-                               (symbol->string (sandbox-profile-name profile)))
-                             profiles)
-                        " "))
-          (string-join (map sandbox-profile-arm profiles) "\n")))
+  (machine-launcher (sandbox-script-filename) "heks-linux sandbox"
+                    #:form (format #f
+                                   "(sandbox-main (command-line) #:profiles ~a)"
+                                   (sandbox-profiles-expression profiles))))
 
 (define (install-sandbox-config)
   "Render @file{heks-sandbox} into @code{sandbox-script-dir}, executable.

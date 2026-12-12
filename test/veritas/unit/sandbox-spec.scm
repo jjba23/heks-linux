@@ -1,17 +1,20 @@
 ;; heks-linux
 ;;
 ;; SPDX-License-Identifier: MIT
-;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
+;; Copyright ?? Josep Bigorra <jjbigorra@gmail.com>
 
 ;;; Commentary:
 ;;
 ;; Unit tests for (heks-linux sandbox), the one boundary this tree draws itself:
 ;; this program, with these paths, and nothing else.
 ;;
-;; The runner is a rendered shell script, so the spec runs it.  A stub `bwrap'
-;; sits in front of it on @env{PATH} and records its own arguments, and the
-;; assertions read the argument vector it was handed: one @code{--ro-bind} per
-;; read-only grant, one @code{--bind} per read-write one, and
+;; The runner was a rendered shell script, and the cases ran it.  It is a program
+;; of the module now - a profile found by name, an argument vector, a dispatch -
+;; so a case asks the argv directly and runs the program for the part a function
+;; cannot answer: which profile a name selects and what a machine without the
+;; program does.  A stub `bwrap' sits in front of it on @env{PATH} and records its
+;; own arguments, and the assertions read the argument vector it was handed: one
+;; @code{--ro-bind} per read-only grant, one @code{--bind} per read-write one, and
 ;; @code{--unshare-net} only where the profile says the program may not reach the
 ;; network.
 ;;
@@ -51,17 +54,21 @@
                            #:network? #f)]))
 
 (define (runner-on machine)
-  "Render the runner onto @var{machine}, with its own home for the grants.
+  "Render the runner onto @var{machine}.
 
-A grant is written against a home at render time - @code{$HOME/Documents}
-becomes an absolute path - so the home it is rendered against and the one the
-runner is executed with have to be the same one, which is what
-@code{sandbox-home} is for."
-  (parameterize ((sandbox-home (machine-home machine)))
-    (render-script! machine "heks-sandbox"
-                    (sandbox-config (list (profile "browser")
-                                          (profile "offline")
-                                          (profile "absent"))))))
+The profiles travel with it, the way the launcher carries them, and the grants
+stay written the way a person writes them: the program that runs on the machine
+expands @code{$HOME} against its own, which is the home the boundary is drawn on."
+  (render-script! machine "heks-sandbox"
+                  (format #f "exec guile --no-auto-compile -L ~a -c ~s \"$@\""
+                          (source-tree "heks-linux/sandbox")
+                          (format #f
+                                  "(use-modules (heks-linux sandbox)) ~
+((@ (heks-linux sandbox) sandbox-main) (command-line) #:profiles ~a)"
+                                  (sandbox-profiles-expression
+                                   (list (profile "browser")
+                                         (profile "offline")
+                                         (profile "absent")))))))
 
 (define* (run-status machine arguments #:key (stubs? #t))
   "Run the runner on @var{machine} with @var{arguments} and answer its status."
@@ -71,6 +78,19 @@ runner is executed with have to be the same one, which is what
                                             ("chromium" "exit 0"))
                                           '(("bwrap" "exit 0"))))))
     (car run-built)))
+
+(define (printed output)
+  "Return the lines @var{output} holds that a person typed nothing for.
+
+The suite merges a program's standard error into its output, and a module logs
+while it loads, so a case about the program's own list drops the log lines and
+the interpreter's warning about the locale.
+  "
+  (remove (lambda (line)
+            (or (string-null? line)
+              (string-prefix? "guile:" line)
+              (string-prefix? "[" line)))
+          (string-split output #\newline)))
 
 (define (backend-args machine)
   "Return the argument vector @var{machine}'s stub backend was handed."
@@ -105,8 +125,7 @@ handed over together."
           #:got (car run)
           #:name "Listing is not an error")
         (assert-equal #:expect '("absent" "browser" "offline")
-          #:got (sort (remove string-null? (string-split (cdr run) #\newline))
-                      string<?)
+          #:got (sort (printed (cdr run)) string<?)
           #:name "Every declared profile is named")
         (assert-equal #:expect '()
           #:got (machine-calls machine)
