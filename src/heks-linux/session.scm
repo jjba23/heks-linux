@@ -1,7 +1,7 @@
 ;; heks-linux
 ;;
 ;; SPDX-License-Identifier: MIT
-;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
+;; Copyright ?? Josep Bigorra <jjbigorra@gmail.com>
 
 ;;; Commentary:
 ;;
@@ -54,6 +54,8 @@
             session-path-dir
             session-path-conf
             install-session-config
+            session-start-command
+            session-autostart-main
             desktop-restart-command
             emacs-daemon-restart-command))
 
@@ -350,7 +352,7 @@ distribution onto."
 
 Waybar carries both distributions and its configuration is rendered from the
 same palette: a bar is what a session opens its windows from, so the fallback is
-a bar rather than nothing.  It runs only when Bálkr is missing, so a machine
+a bar rather than nothing.  It runs only when B??lkr is missing, so a machine
 with both does not draw two bars."
   "sh -c 'command -v balkr >/dev/null 2>&1 || exec waybar'")
 
@@ -486,7 +488,7 @@ presence check looks at its first word."
          (session-polkit-startup))
    (map session-installed-command
         (cons bar (cdr (session-desktop-commands))))
-   ;; A machine without Bálkr still gets a bar; one with it draws nothing here.
+   ;; A machine without B??lkr still gets a bar; one with it draws nothing here.
    (list (session-shell-fallback-command))
    (if dock? (list (session-dock-command)) '())
    ;; The clipboard history: cliphist when hittir is there to read it, clipman
@@ -582,7 +584,7 @@ The other three are hittir's companion lookup: its session menu, its
 notification toggle and its night-light toggle resolve the program they need as
 @code{$HASP_BIN}, @code{$CHIME_BIN} and @code{$DUSK_BIN}.  Those variables still
 carry the collection's older program names, so the session points them at the
-programs that do the work now - loka, Gná and kveld.  They are exported on both
+programs that do the work now - loka, Gn?? and kveld.  They are exported on both
 init systems, because they are the desktop's contract rather than a manager's."
   (append
    (if (eq? 'session (user-service-manager))
@@ -591,5 +593,64 @@ init systems, because they are the desktop's contract rather than a manager's."
    (list (cons "HASP_BIN" "loka")
          (cons "CHIME_BIN" "gna")
          (cons "DUSK_BIN" "kveld"))))
+
+;; ===========================================
+;; Starting the session's programs
+;; ===========================================
+
+;; The programs a session starts are lines of shell - a command, its arguments,
+;; and the occasional `|| true' - so each one is handed to a shell of its own,
+;; which is what the rendered autostart script's `&' did.
+(define (session-start-command command)
+  "Start @var{command} as a child of this process and return its pid.
+
+The child is a @command{sh} running @var{command}, and it inherits this process's
+standard streams: a session's programs write where the session writes, which is
+the compositor's log.  A shell that cannot start answers 127 rather than leaving
+a child that never ran.
+
+@example
+(session-start-command \"balkr\")
+@end example"
+  (force-output)
+  (let ((pid (primitive-fork)))
+    (if (zero? pid)
+      (begin
+        (catch #t
+               (lambda () (execlp "sh" "sh" "-c" command))
+               (lambda arguments (exit 127)))
+        (exit 127))
+      pid)))
+
+(define* (session-autostart-main args #:key
+                                 (commands (session-startup-programs))
+                                 (port (current-output-port)))
+  "Start every command of @var{commands}, then wait for them, and exit 0.
+
+@var{args} is @code{(command-line)} and is not read.
+
+The wait is the program's reason to exist.  A compositor runs its autostart again
+on every reconfigure, and a session with one autostart process that lives as long
+as the programs it started is a session that does not start its bar twice.  The
+wait is on each child in turn, which is what a shell's @code{wait} does: it
+returns when the last of them is gone.
+
+@var{commands} travels in the launcher, because the list is built from this
+module's settings and from the compositor's own bar command.
+
+@example
+(session-autostart-main '(\"autostart\"))
+@end example"
+  (let ((pids (map session-start-command commands)))
+    (for-each (lambda (pid)
+                ;; A child somebody else already collected - a compositor that
+                ;; reaped it, a signal - is not an error here: the question is
+                ;; whether the rest are still running.
+                (catch #t
+                       (lambda () (waitpid pid))
+                       (lambda arguments #f)))
+              pids)
+    (when port (force-output port))
+    (exit 0)))
 
 ;;; session.scm ends here
