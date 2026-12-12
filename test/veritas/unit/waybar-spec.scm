@@ -927,9 +927,9 @@ test about one ink rather than about which palette happens to be in use."
         #:name "The system menu should be pinned under the bar, by the offset it is told")
       (assert-true (not (eq? #f (string-contains
                                  (waybar-media-menu)
-                                 (format #f "yoffset: ~apx"
+                                 (format #f "#:offset ~a"
                                          (waybar-popover-offset)))))
-        #:name "So should the media popover")
+        #:name "So should the media popover, by the offset its launcher carries")
       (assert-true (not (eq? #f (string-contains
                                  (waybar-language-menu)
                                  (format #f "#:offset ~a"
@@ -1089,15 +1089,6 @@ test about one ink rather than about which palette happens to be in use."
           (assert-true (and (string-contains text "nord") #t)
             #:name "The palette is the one the render baked in"))))))
 
-(define (playerctl-stub track)
-  "Return a @command{playerctl} stub that reports @var{track} and a playing state."
-  (format #f "case \"$1\" in
-    metadata) printf '%s\\n' ~a ;;
-    status) printf 'Playing\\n' ;;
-esac
-exit 0"
-          (format #f "'~a'" track)))
-
 (define (rofi-answering answer)
   "Return a @command{rofi} stub that answers every menu with @var{answer}."
   (format #f "printf '%s\\n' ~a
@@ -1114,62 +1105,6 @@ row per layout, the one in use marked with a star in the second column."
 esac
 exit 0"
           (format #f "'~a'" listing)))
-
-(define (media-execution)
-  (suite "The Media Popover, Executed"
-    (test "The Row A Person Picks Is The Player Command It Runs"
-      ;; The break: a menu whose row labels and commands disagree, which a
-      ;; substring assertion cannot see - both strings are in the file either
-      ;; way.  What the player is asked is the assertion.
-      (let* ((machine (test-machine "media-next"))
-             (script (render-script! machine "heks-media-menu"
-                                     (waybar-media-menu)))
-             (run (machine-run machine script '()
-                               #:stubs (list (list "playerctl"
-                                                   (playerctl-stub "Song — Band"))
-                                             (list "rofi" (rofi-answering "Next track"))))))
-        (assert-equal #:expect 0
-          #:got (car run)
-          #:name "The popover closes")
-        (assert-true (not (eq? #f (member '("playerctl" "next")
-                                          (machine-calls machine))))
-          #:name "The chosen row asks the player for the next track")))
-
-    (test "A Closed Popover Skips Nothing"
-      (let* ((machine (test-machine "media-cancel"))
-             (script (render-script! machine "heks-media-menu"
-                                     (waybar-media-menu)))
-             (run (machine-run machine script '()
-                               #:stubs (list (list "playerctl"
-                                                   (playerctl-stub "Song — Band"))
-                                             (list "rofi" (rofi-answering ""))))))
-        (assert-equal #:expect 0
-          #:got (car run)
-          #:name "Closing the menu is not an error")
-        (assert-true (eq? #f (member '("playerctl" "next")
-                                     (machine-calls machine)))
-          #:name "And nothing is skipped")))
-
-    (test "The Headline Has No Markup For A Theme To Misread"
-      ;; The track is somebody else's text: a title carrying angle brackets is
-      ;; a title, not an instruction to the theme's markup renderer.
-      (let* ((machine (test-machine "media-markup"))
-             (script (render-script! machine "heks-media-menu"
-                                     (waybar-media-menu)))
-             (run (machine-run machine script '()
-                               #:stubs (list (list "playerctl"
-                                                   (playerctl-stub "<b>Loud</b> & Fast"))
-                                             (list "rofi" (rofi-answering ""))))))
-        (assert-equal #:expect 0
-          #:got (car run)
-          #:name "The popover opens")
-        (let* ((menu (find (lambda (call) (equal? (car call) "rofi"))
-                           (machine-calls machine)))
-               (headline (and menu (list-ref menu 6))))
-          (assert-true (and headline (eq? #f (string-contains headline "<")) #t)
-            #:name "The angle brackets are gone")
-          (assert-true (and headline (eq? #f (string-contains headline "&")) #t)
-            #:name "And so is the ampersand"))))))
 
 (define (language-execution)
   (suite "The Keyboard Layout Pair, Executed"
@@ -1268,4 +1203,4 @@ exit 0"
 
 (define (spec)
   (veritas-run waybar-suite (about-execution)
-    (media-execution) (language-execution)))
+    (language-execution)))

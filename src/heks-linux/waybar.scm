@@ -11,6 +11,7 @@
   #:use-module (heks-linux palette)
   #:use-module (heks-linux palette-picker)
   #:use-module (heks-linux system-menu)
+  #:use-module (heks-linux media-menu)
   #:use-module (heks-linux user-settings)
   #:use-module (heks-linux prelude)
   #:use-module (json)
@@ -929,49 +930,15 @@ launcher would otherwise swallow the click."
                                      (waybar-password-program))))))
 
 (define* (waybar-media-menu)
-  "Render the media popover as a Bash script.
+  "Return @file{heks-media-menu}: the transport controls behind the music glyph.
 
-It is a Rofi dmenu menu rather than a GTK menu, so it wears the same glass as the
-launcher, shows the track and the player state above the list, and can be driven
-from the keyboard.  Every action goes through @command{playerctl}, which is what
-the bar's glyph watches."
-  (format #f (string-append "#!/usr/bin/env bash
-# ====== Heks-Linux media popover ======
-#
-# auto-generated file, DO NOT EDIT!
-#
-# The transport controls behind the bar's music glyph.
-
-set -u
-
-track=$(playerctl metadata --format '{{title}} — {{artist}}' 2>/dev/null || true)
-status=$(playerctl status 2>/dev/null || true)
-[ -n \"$track\" ] || track='Nothing playing'
-[ -n \"$status\" ] || status='Stopped'
-# Plain text, not pango markup: whether mesg markup renders depends on the theme,
-# and a sentence reads the same either way.  The angle brackets are stripped in
-# case the theme in use does parse it.
-headline=$(printf '%s · %s' \"$status\" \"$track\" | sed -e 's/[<>&]//g')
-
-choice=$(printf '%s\\n' 'Play / Pause' 'Next track' 'Previous track' 'Stop' 'Open RMPC' \\
-    | rofi -dmenu -i -no-custom -theme-str 'entry { enabled: false; } "
-                            "mode-switcher { enabled: false; } "
-                            "inputbar { enabled: false; }' -p 'Media' \\
-        -mesg \"$headline\" \\
-        -theme-str 'window { width: 24%; location: north; yoffset: ~apx; }' \\
-        -theme-str 'listview { lines: 5; dynamic: false; }' \\
-        -theme-str 'inputbar { children: [ button-light-close, prompt, entry ]; }')
-
-case \"$choice\" in
-    'Play / Pause') playerctl play-pause ;;
-    'Next track') playerctl next ;;
-    'Previous track') playerctl previous ;;
-    'Stop') playerctl stop ;;
-    'Open RMPC') exec kitty rmpc ;;
-    *) exit 0 ;;
-esac
-")
-          (waybar-popover-offset)))
+The program is @code{(heks-linux media-menu)}'s - five rows, the headline, and a
+Rofi argv a case can read - and this is the launcher that finds the tree it lives
+in.  The offset the window is pinned at travels in the launcher, because the
+bar's height is this module's arithmetic."
+  (machine-launcher "heks-media-menu" "heks-linux media-menu"
+                    #:form (format #f "(media-menu-main (command-line) #:offset ~a)"
+                                   (waybar-popover-offset))))
 
 (define (waybar-language-label)
   "Return @file{heks-language-label}: the two letters of the layout in use.
