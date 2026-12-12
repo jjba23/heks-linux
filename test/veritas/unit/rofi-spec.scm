@@ -1,7 +1,7 @@
 ;; heks-linux
 ;;
 ;; SPDX-License-Identifier: MIT
-;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
+;; Copyright ?? Josep Bigorra <jjbigorra@gmail.com>
 
 ;;; Commentary:
 ;;
@@ -333,122 +333,21 @@
         #:name "And it is a program a script mode can start"))
 
     (test "Theme Picker Script"
+      ;; The picker is one program serving two menus: the bar's glyph opens it
+      ;; through hittir, Rofi opens it through its own script mode, and both
+      ;; reach the same rows and the same switch.  What those rows are and what
+      ;; the switch does is `(heks-linux palette-picker)`'s own case; what is
+      ;; worth asserting here is the wiring.
+      (assert-true (string-occurs? (make-rofi-theme-menu-script)
+                                   "heks-linux palette-picker")
+        #:name "The file Rofi runs is the launcher for the picker")
       (assert-true (string-occurs? (make-rofi-theme-menu-script)
                                    "#!/usr/bin/env bash")
-        #:name "The theme picker must be a Bash script")
-      (assert-true (string-occurs? (make-rofi-theme-menu-script)
-                                   "maak install-theme")
+        #:name "And it is a program a script mode can start")
+      (assert-true (not (string-occurs? (make-rofi-theme-menu-script)
+                                        "maak install-theme"))
         #:name
-        "Choosing a palette must re-render the palette-dependent configs")
-      (assert-true (string-occurs? (make-rofi-theme-menu-script)
-                                   "local-settings.scm")
-        #:name
-        "Choosing a palette must persist itself as a local override"))
-
-    (test "Theme Picker Offers Every Palette With A Swatch"
-      ;; One row per palette plus the `*' fallback that keeps an
-      ;; unknown name from rendering an empty swatch.
-      (assert-equal #:expect (1+ (length (palette-names)))
-        #:got
-        (length (filter (lambda (line)
-                          (string-occurs? line
-                                          "printf '%s %s %s %s'"))
-                        (string-split
-                         (make-rofi-theme-menu-script)
-                         #\newline)))
-        #:name
-        "Every registered palette should get a swatch table row")
-      (assert-true (every (lambda (p)
-                            (string-occurs? (make-rofi-theme-menu-script)
-                                            (format #f "\"~a\"" p)))
-                          (palette-names))
-        #:name "Every registered palette should be listed")
-      (assert-true (string-occurs? (make-rofi-theme-menu-script)
-                                   (format #f
-                                           "~a) printf '%s %s %s %s' '~a' '~a' '~a' '~a'"
-                                           'heavy-metal
-                                           (get-color 'heavy-metal
-                                                      'background)
-                                           (get-color 'heavy-metal
-                                                      'primary)
-                                           (get-color 'heavy-metal
-                                                      'background-l)
-                                           (get-color 'heavy-metal
-                                                      'text)))
-        #:name
-        "A swatch should be painted from the palette's own colours"))
-
-    (test "Theme Picker Wears The Right Emacs Theme"
-      (assert-true (string-occurs?
-                    (make-rofi-theme-menu-script)
-                    "heavy-metal) printf '%s' 'ef-tritanopia-dark'")
-        #:name
-        "A palette should carry the Emacs theme it wears, not a rename of its own name")
-      (assert-true (string-occurs? (make-rofi-theme-menu-script)
-                                   "emacsclient --eval")
-        #:name
-        "The running Emacs should be told about the theme instead of waiting for a restart"))
-
-    (test "Theme Picker Caches Its Swatches"
-      (assert-true (string-occurs? (make-rofi-theme-menu-script)
-                                   "SWATCH_DIR=")
-        #:name
-        "The swatches should be cached outside the config")
-      (assert-true (string-occurs? (make-rofi-theme-menu-script)
-                                   "SWATCH_SIG=")
-        #:name
-        "A palette change should invalidate the cached swatches exactly once")
-      (assert-true (string-occurs? (make-rofi-theme-menu-script)
-                                   "magick")
-        #:name "ImageMagick should draw the swatches"))
-
-    (test "Theme Picker Knows Which Palette Is Running"
-      (assert-true (string-occurs? (make-rofi-theme-menu-script)
-                                   (format #f "CURRENT=\"~a\""
-                                           (heks-linux-palette)))
-        #:name
-        "The picker should know which palette is currently active"))
-
-    (test "Theme Picker Reports Its Progress"
-      ;; A switch takes seconds; silence for seconds reads as a hang.
-      (assert-true (stages-in-order? (make-rofi-theme-menu-script)
-                                     '("progress settings"
-                                       "progress rendering"
-                                       "progress wallpaper"
-                                       "progress emacs"
-                                       "progress done"))
-        #:name
-        "The picker should write its stages in the order it does them")
-      (assert-true (string-occurs? (make-rofi-theme-menu-script)
-                                   "progress failed")
-        #:name "A switch that fails should say so")
-      (assert-true (string-occurs? (make-rofi-theme-menu-script)
-                                   "heks-theme-progress")
-        #:name
-        "The stage should be written where the gallery page reads it")
-
-      ;; One notification, edited as the work happens: two
-      ;; notifications for one switch is a stack to clear afterwards.
-      (assert-true (string-occurs? (make-rofi-theme-menu-script)
-                                   "fyi -p")
-        #:name
-        "The picker should keep the id of the notification it opened")
-      (assert-true (string-occurs? (make-rofi-theme-menu-script)
-                                   "fyi -r")
-        #:name
-        "The picker should edit that notification rather than add another")
-      ;; fyi prints "id=33", not "33": handing that straight to -r is
-      ;; rejected as an invalid id.
-      (assert-true (string-occurs? (make-rofi-theme-menu-script)
-                                   "${NOTIFICATION#id=}")
-        #:name
-        "The id prefix fyi prints should be stripped before reuse")
-      (assert-true (string-occurs? (make-rofi-theme-menu-script)
-                                   "-i applications-graphics-symbolic")
-        #:name "A palette switch should carry the palette icon")
-      (assert-true (string-occurs? (make-rofi-theme-menu-script)
-                                   "-i dialog-error-symbolic")
-        #:name "A failed switch should carry the error icon"))))
+        "The renderer no longer carries a second copy of the switch"))))
 
 (define (power-menu-execution)
   (suite "The Power Menu, Executed"
