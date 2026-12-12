@@ -11,6 +11,19 @@ line here; the commit that made it has the reason.
   :CUSTOM_ID: unreleased
   :END:
 
+** The bar's media popover is a table, and its headline is a function
+
+The transport controls behind the music glyph were a rendered script: two
+`playerctl` calls for the headline, a `sed` that took the markup characters out of
+it, a `printf` of five rows into Rofi, and a `case` that ran the chosen one.  They
+are `(heks-linux media-menu)` now - a row is `(label argv)`, the headline is a
+function, and the window is an argv a case reads - and `heks-media-menu` is a
+launcher with the bar's own offset travelling in it.
+
+A menu whose labels and commands disagree reads the same in a file, so what the
+player was asked is the assertion now; and the track, which is somebody else's
+text, cannot reach a theme's markup renderer with an angle bracket in it.
+
 ** The two dconf writers are a program, and a setting is a pair
 
 The keys `maak install-theme` applies between its GTK and its desktop passes were

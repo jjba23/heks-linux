@@ -906,8 +906,8 @@ module in ~src/heks-linux/~ - the same place, and the same rules, as everything
 else - and the file that is run is a launcher that finds the tree and calls it.
 ~heks-live-gui~, ~heks-render~, ~heks-power~, ~heks-session-menu~,
 ~heks-rofi-power-menu~, ~heks-language-label~, ~heks-language-menu~,
-~heks-system-menu~, ~heks-snapshot~ and the two dconf writers are the ones that
-have moved so far:
+~heks-system-menu~, ~heks-media-menu~, ~heks-snapshot~ and the two dconf
+writers are the ones that have moved so far:
 
 #+begin_src scheme
 #!/usr/bin/env -S guile --no-auto-compile -L /usr/local/lib/heks-linux/src -s
