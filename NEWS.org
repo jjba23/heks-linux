@@ -11,6 +11,44 @@ line here; the commit that made it has the reason.
   :CUSTOM_ID: unreleased
   :END:
 
+** Seven one-off programs are Scheme, and their tables are data
+
+The issue that asked for it listed them as "the one-off programs still rendered as
+shell": each was a script this tree wrote for one job, and each had its table -
+rows, verbs, stages, grants - inside the text of the script, where only a
+substring test could reach it.
+
+- `heks-agent` is `(heks-linux agents)`: a row is `agent-menu-line`, a chat is
+  started with `agent-start-argv` - the terminal the machine configured, and the
+  work tree `--workspace` for a record that belongs to one.
+- `heks-sandbox` is `(heks-linux sandbox)`: `sandbox-mounts` is the boundary as
+  `bwrap` arguments, and the profiles travel in the launcher as the records that
+  made them, so `$HOME` is expanded against the machine the boundary is drawn on.
+- `heks-deb` is `(heks-linux distrobox)`: every verb is an argument vector, a box
+  that is already there is not assembled again, and the doctor's findings are
+  lines rather than a `printf` per check.
+- The LabWC autostart is `(heks-linux session)`'s `session-autostart-main`: it
+  starts each command, waits for them, and keeps one autostart process for as long
+  as the session lives - the list is `labwc-autostart-commands`.
+- `heks-window-notify` is `(heks-linux window-notify)`: the compositor's event
+  stream is read as JSON, a window is announced once, and a line the reader cannot
+  parse says nothing instead of announcing something wrong.
+- `heks-about` is `(heks-linux about)`: the memory, the uptime and the space on
+  the root filesystem are functions, and the window is the dialog, the
+  notification or the fields on standard output - whichever the machine has.  It
+  reads the palette from the machine's own settings, so a window opened after a
+  switch says what the desktop is wearing.
+- `heks-theme-menu` and `heks-rofi-theme-menu` are one program now,
+  `(heks-linux palette-picker)`: the same rows and the same switch behind both
+  menus, with `WHELK_RETV` and `ROFI_RETV` asked of one `theme-menu-main`.  The
+  override file is rewritten by `theme-setting-lines`, which is a function a case
+  can read, and a failed render answers non-zero where the old script left the bad
+  news to a notification.
+
+`heks-capture` is the one still rendered as shell: twelve verbs and about a
+thousand lines, and the verbs that record are state machines over a recorder's pid
+and a finish lock.  It is the next one, and it is a session of its own.
+
 ** The music player's two hooks are programs too
 
 rmpc runs a program at every track boundary, with @env{ARTIST} and @env{TITLE} in

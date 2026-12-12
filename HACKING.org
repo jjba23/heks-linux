@@ -199,11 +199,11 @@ package list.
   that list, rotates it on the interval this module writes down, and answers
   ~next~, ~random~, ~set PATH~ and ~pick~ itself - so the only thing to change
   here is the taste: which pictures a palette wears.
-- *The palette picker* → ~src/heks-linux/palette-picker.scm~ renders
-  =~/.local/bin/heks-theme-menu=, a table of swatches and the switch behind them,
-  which hittir draws as a menu.  A palette card - a background, an accent, a
-  sentence and a keycap - is a row of that table, so a new palette appears in the
-  menu when it appears in the registry.
+- *The palette picker* → ~src/heks-linux/palette-picker.scm~ owns the swatches and
+  the switch, and the two menus over them - hittir's =~/.local/bin/heks-theme-menu=
+  and Rofi's =heks-rofi-theme-menu= - are launchers for that one program.  A
+  palette appears in both when it appears in the registry, and a change to the
+  switch reaches both because there is one switch.
 - *A new Launcher entry, bar row or panel* → a row in ~balkr-rows~ in
   ~src/heks-linux/balkr.scm~, which is the list the bar's right half is made of,
   or in ~balkr-overflow-rows~, the shelf behind the chevron at the end of it:
@@ -906,8 +906,10 @@ module in ~src/heks-linux/~ - the same place, and the same rules, as everything
 else - and the file that is run is a launcher that finds the tree and calls it.
 ~heks-live-gui~, ~heks-render~, ~heks-power~, ~heks-session-menu~,
 ~heks-rofi-power-menu~, ~heks-language-label~, ~heks-language-menu~,
-~heks-system-menu~, ~heks-media-menu~, ~heks-snapshot~, the two dconf writers and
-the music player's two hooks are the ones that have moved so far:
+~heks-system-menu~, ~heks-media-menu~, ~heks-snapshot~, ~heks-about~,
+~heks-agent~, ~heks-sandbox~, ~heks-deb~, ~heks-window-notify~,
+~heks-theme-menu~, ~heks-rofi-theme-menu~, the LabWC autostart, the two dconf
+writers and the music player's two hooks are the ones that have moved so far:
 
 #+begin_src scheme
 #!/usr/bin/env -S guile --no-auto-compile -L /usr/local/lib/heks-linux/src -s
