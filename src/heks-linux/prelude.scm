@@ -15,6 +15,7 @@
   #:use-module (ice-9 textual-ports)
   #:use-module (scriba scriba)
   #:use-module (scriba auto)
+  #:use-module (heks-linux command)
   #:use-module (heks-linux profile)
   #:use-module (heks-linux validation)
   #:export (G_ setup-i18n text-domain locale-directory
@@ -151,13 +152,14 @@ written, because a translation is not worth failing a render over."
   (make-parameter "msgfmt"))
 
 (define (on-path? program)
-  "Return @code{#t} when @var{program} is an executable on @env{PATH}."
-  (let ((path (getenv "PATH")))
-    (and path
-      (any (lambda (directory)
-             (let ((candidate (format #f "~a/~a" directory program)))
-               (and (file-exists? candidate) (access? candidate X_OK))))
-           (string-split path #\:)))))
+  "Return @code{#t} when @var{program} is an executable on @env{PATH}.
+
+The question is @code{(heks-linux command)}'s: a renderer that asks whether
+@command{msgfmt} is there and a wizard that asks whether @command{dialog} is are
+asking the same thing about the same @env{PATH}, and one answer is the one that
+stays true.
+  "
+  (command-on-path? program))
 
 (define (shipped-catalogue language target)
   "Copy the catalogue the medium installed for @var{language} to @var{target}.

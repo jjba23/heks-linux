@@ -5,861 +5,958 @@
 
 ;;; Commentary:
 ;;
-;; Unit tests for (heks-linux capture).  The module's product is a shell
-;; program, so these tests run it: each case renders the script into a scratch
-;; directory, puts stub tools on PATH that record their own argv, and then
-;; asserts on what the program actually did - which flags the recorder was
-;; given, which filter the encoder saw, whether a cancelled selection captured
-;; anything at all.
+;; Unit tests for (heks-linux capture): the one program this desktop takes the
+;; screen's pixels with.
 ;;
-;; That is the only honest way to test this surface.  A test that asserts a
-;; substring of the generated text passes while the program is broken; these
-;; fail when a flag moves, when the toggling stops matching, or when a fallback
-;; stops being reachable.
+;; The program was about a thousand lines of rendered shell, and these cases ran
+;; the generated text against stubs.  It is a module now, so half of what was
+;; asserted by running a script is a function asked directly - the geometry
+;; H.264 can take, the flags each recorder is given, the filter a preset encodes
+;; with, the frame rate a duration means - and the other half runs the program
+;; for the part a function cannot answer: which program is started with which
+;; arguments, what lands on disk, and whether a toggle stops what it began.
 ;;
-;; Nothing here touches the real desktop: the directories are scratch paths,
-;; the compositor and the encoders are stubs, and the clipboard is a file.
+;; A stub per tool writes its own argv down, and an assertion reads the argument
+;; vector it was handed rather than the text of a script: a flag that moves is a
+;; red case instead of a passing substring.  Nothing here touches the real
+;; desktop - the directories are a scratch tree, the compositor and the encoders
+;; are stubs, and the clipboard is a file.
 
 ;;; Code:
 
 (define-module (veritas unit capture-spec)
   #:use-module (veritas veritas)
+  #:use-module (veritas support)
   #:use-module (heks-linux capture)
   #:use-module (heks-linux prelude)
   #:use-module (ice-9 format)
-  #:use-module (ice-9 rdelim)
+  #:use-module (ice-9 ftw)
+  #:use-module (ice-9 textual-ports)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-11)
   #:use-module (srfi srfi-13)
   #:export (spec))
 
-;; --- scratch space ------------------------------------------------------
+;; --- the scratch machine ------------------------------------------------
 
-(define (block . lines)
-  "Return LINES as one text, one per line, ending in a newline."
-  (string-append (string-join lines "\n") "\n"))
+;; Every machine a case rendered onto.  A recording a case left running would
+;; outlive the suite, so the spec stops them all however the run ends - and
+;; `veritas-run' exits on the first erroring case, so a sweep written after it
+;; would never run on exactly the runs that left the most behind.
+(define visited-machines '())
 
-(define spec-root-counter 0)
+(define (scratch name)
+  "Return a machine called NAME with the three picture directories ready."
+  (let ((machine (test-machine name)))
+    (for-each (lambda (directory)
+                (ensure-directory-tree! (machine-path machine directory)))
+              '("shots" "gifs" "videos"))
+    (set! visited-machines (cons machine visited-machines))
+    machine))
 
-(define (scratch-root name)
-  "Return a fresh scratch directory for a test called NAME.
+(define (shots machine)
+  (machine-path machine "shots"))
 
-The counter is not decoration: the suites run as concurrent tasks, and two
-tests that asked for the same name would render into one directory - one
-test's stubs overwritten by another's, with failures that move between runs."
-  (set! spec-root-counter (+ spec-root-counter 1))
-  (format #f "/tmp/heks-capture-spec-~a/~a-~a" (getpid) name spec-root-counter))
+(define (gifs machine)
+  (machine-path machine "gifs"))
+
+(define (videos machine)
+  (machine-path machine "videos"))
+
+(define (state-file machine mode suffix)
+  "Return the path MODE is tracked at in MACHINE's runtime directory."
+  (format #f "~a/heks-capture/~a~a" (machine-path machine "run") mode suffix))
+
+(define (read-file path)
+  "Return PATH's text, or the empty string when it is not there."
+  (if (file-exists? path)
+    (call-with-input-file path get-string-all)
+    ""))
 
 (define (write-file! path text)
+  "Write TEXT into PATH, making its directory when it is not there."
   (ensure-directory-tree! (dirname path))
   (call-with-output-file path
                          (lambda (port)
-                           (display text port))))
+                           (display text port)))
+  path)
 
-(define (read-file path)
-  "Return PATH's text, or the empty string when it is not there.
-
-Read a character at a time: these are the stubs' logs, and the ports module is
-not worth an import for files this small."
-  (if (file-exists? path)
-    (call-with-input-file path
-                          (lambda (port)
-                            (let loop ((chars '()))
-                              (let ((c (read-char port)))
-                                (if (eof-object? c)
-                                  (list->string (reverse chars))
-                                  (loop (cons c chars)))))))
-    ""))
-
-(define (contains? text fragment)
+(define (holds? text fragment)
   "Whether FRAGMENT appears in TEXT, as a boolean."
   (if (string-contains text fragment) #t #f))
 
-(define (stub! root name text)
-  "Write an executable stub called NAME into ROOT/bin and return its path.
+(define (files machine directory suffix)
+  "Return the files MACHINE has in DIRECTORY whose names end in SUFFIX."
+  (let ((path (machine-path machine directory)))
+    (if (file-exists? path)
+      (filter (lambda (name) (string-suffix? suffix name))
+              (scandir path (lambda (name) (not (member name '("." ".."))))))
+      '())))
 
-The mode is set with @code{chmod} rather than by running @command{chmod}: a stub
-is written a few hundred times per run, and @code{system*} under the runner's
-output capture leaks a descriptor each time it is called - enough of them and
-the run hits the container's limit and every file after it fails."
-  (let ((path (format #f "~a/bin/~a" root name)))
-    (write-file! path text)
-    (chmod path #o755)
-    path))
+(define (called-with? calls . words)
+  "Return the first call in CALLS that begins with WORDS, or @code{#f}.
 
-;; Every root a test rendered into.  Recordings left running would keep the
-;; container's ports open after the last assertion, so the spec stops them all
-;; before it answers.
-;;
-;; A variable and not a parameter: veritas runs each test in a fiber of its own,
-;; and a parameter set inside one is read back in that fiber alone.  As a
-;; parameter this list was still empty when the sweep ran, so the sweep never
-;; killed a recorder and a hundred and fifty of them were left running.
-(define visited-roots '())
+A call is the argument vector a stub recorded, so a prefix is the whole of what a
+case usually means: `grim -g 0,0 200x100' says nothing about where grim wrote the
+picture."
+  (if (find (lambda (call)
+              (and (>= (length call) (length words))
+                (equal? (take call (length words)) words)))
+            calls)
+    #t
+    #f))
 
-(define (sh-ok? command)
-  "Whether COMMAND, run by a shell, exits 0."
-  (eqv? 0 (status:exit-val (system* (find-bash) "-c" command))))
+(define (member-of? word list)
+  "Whether WORD is one of LIST's elements, as a boolean."
+  (if (member word list) #t #f))
 
-;; --- stubs --------------------------------------------------------------
+(define (called? calls name)
+  "Whether CALLS holds a call to NAME at all."
+  (if (any (lambda (call) (and (pair? call) (string=? (car call) name))) calls)
+    #t
+    #f))
 
-(define (find-bash)
-  "Return the bash this environment can actually run.
+(define (argument? calls word)
+  "Whether any recorded call was handed WORD as one of its arguments."
+  (if (any (lambda (call) (member word call)) calls) #t #f))
 
-The pinned shell is a Guix container: `/usr/bin/env` is not there, so a stub
-whose shebang names it cannot start.  Find bash on PATH and spell it out."
-  (let loop ((dirs (string-split (or (getenv "PATH") "") #\:)))
-    (cond [(null? dirs) "bash"]
-          [(file-exists? (string-append (car dirs) "/bash"))
-           (string-append (car dirs) "/bash")]
-          [else (loop (cdr dirs))])))
+(define (printed output)
+  "Return the lines OUTPUT holds that a person typed nothing for.
 
-(define (stub-header)
-  (format #f "#!~a" (find-bash)))
+The runner merges a program's standard error into its output, and a module logs
+while it loads, so a case about what the program answered drops the log lines and
+the interpreter's own warning."
+  (remove (lambda (line)
+            (or (string-null? line)
+              (string-prefix? "guile:" line)
+              (string-prefix? "[" line)))
+          (string-split output #\newline)))
 
-(define (logger name)
-  (block (stub-header)
-         (format #f "echo \"~a $*\" >> \"$LOG\"" name)))
+;; --- the program the cases run ------------------------------------------
 
-(define (grim-stub)
-  (block (stub-header)
-         "echo \"grim $*\" >> \"$LOG\""
-         "out=\"\""
-         "for a in \"$@\"; do out=\"$a\"; done"
-         "if [ \"$out\" = \"-\" ]; then printf 'PNG'; else printf 'PNG' > \"$out\"; fi"
-         "exit 0"))
+(define (stub name . lines)
+  "Return a @code{(NAME BODY)} stub for @code{machine-run}."
+  (list name (string-join lines "\n")))
 
-;; A recorder has to stay alive until SIGINT and then leave a non-empty file
-;; behind, because that is the contract every caller depends on: the toggle's
-;; second press finds a process to signal, and the encoder finds something to
-;; read.
-(define (recorder-stub name)
-  (block (stub-header)
-         (format #f "echo \"~a $*\" >> \"$LOG\"" name)
-         "echo $$ >> \"$LOG.pids\""
-         "file=\"\""
-         "prev=\"\""
-         "for a in \"$@\"; do"
-         "    if [ \"$prev\" = \"-f\" ]; then file=\"$a\"; fi"
-         "    prev=\"$a\""
-         "done"
-         ;; A shell started in the background of a non-interactive script has
-         ;; SIGINT ignored, which a real recorder (a program with its own signal
-         ;; handlers) does not.  The stub therefore leaves its bytes behind at
-         ;; once and ends on the TERM that the script sends when INT does not
-         ;; land, so the toggle is exercised the same way either way.
-         "[ -n \"$file\" ] && [ -z \"${EMPTY_RECORDING:-}\" ] && printf bytes > \"$file\""
-         "trap 'exit 0' INT TERM"
-         ;; The sweep at the end of the spec is not a guarantee: the runner
-         ;; exits on the first erroring test, and every recording a test left
-         ;; running then outlived the run - a hundred and fifty of these stubs
-         ;; were still waking up every fifty milliseconds the morning after.  So
-         ;; the stub owns a deadline: longer than any test needs a recorder, and
-         ;; short enough that a run killed outright cannot leave one behind.
-         ;;
-         ;; The deadline is measured in milliseconds off the real clock, not with
-         ;; `$SECONDS': that is the wall clock's whole seconds, so its first tick
-         ;; lands anywhere inside the first second and a lifetime of 1 could be
-         ;; a few milliseconds.  The program checks 0.4s after it started the
-         ;; recorder that the recorder is still there, and the short lifetime was
-         ;; read as a recorder that died at once.
-         "deadline=$(( $(date +%s%N) / 1000000 + ${HEKS_RECORDER_STUB_LIFETIME:-60} * 1000 ))"
-         "while [ $(( $(date +%s%N) / 1000000 )) -lt \"$deadline\" ]; do sleep 0.05; done"))
+(define (program machine)
+  "Render heks-capture onto MACHINE, carrying the machine's own settings.
 
-(define (ffmpeg-stub)
-  (block (stub-header)
-         "echo \"ffmpeg $*\" >> \"$LOG\""
-         "last=\"\""
-         "for a in \"$@\"; do last=\"$a\"; done"
-         "if [ \"$last\" = \"-\" ]; then"
-         "    printf 'YUV4MPEG2\\n'"
-         "else"
-         "    printf bytes > \"$last\""
-         "fi"
-         "exit 0"))
+The settings travel the way an installation carries them - the module's own list,
+rendered into the launcher expression - so a case runs the program a machine runs
+and not a copy of its arguments."
+  (let ((settings (parameterize ((capture-screenshots-dir (shots machine))
+                                 (capture-gifs-dir (gifs machine))
+                                 (capture-videos-dir (videos machine)))
+                    (capture-settings))))
+    (render-script! machine "heks-capture"
+                    (format #f "exec guile --no-auto-compile -L ~a -c ~s \"$@\""
+                            (source-tree "heks-linux/capture")
+                            (format #f
+                                    "(use-modules (heks-linux capture)) ~
+((@ (heks-linux capture) capture-main) (command-line) #:settings ~a)"
+                                    (capture-settings-expression settings))))))
 
-(define (gifski-stub)
-  (block (stub-header)
-         "echo \"gifski $*\" >> \"$LOG\""
-         ;; The real gifski draws a frame counter on stdout when it is not
-         ;; talking to a terminal, which is what gif-from has to keep off its
-         ;; own answer.  Only the test that is about that turns it on.
-         "[ -n \"${GIFSKI_CHATTER:-}\" ] && echo 'Frame 1 / 1'"
-         "out=\"\""
-         "prev=\"\""
-         "for a in \"$@\"; do"
-         "    if [ \"$prev\" = \"-o\" ]; then out=\"$a\"; fi"
-         "    prev=\"$a\""
-         "done"
-         "cat > /dev/null"
-         "[ -n \"$out\" ] && printf gifbytes > \"$out\""
-         "exit 0"))
+;; --- the tools it drives ------------------------------------------------
 
-(define (gifsicle-stub)
-  (block (stub-header)
-         "echo \"gifsicle $*\" >> \"$LOG\""
-         "out=\"\""
-         "prev=\"\""
-         "for a in \"$@\"; do"
-         "    if [ \"$prev\" = \"-o\" ]; then out=\"$a\"; fi"
-         "    prev=\"$a\""
-         "done"
-         "[ -n \"$out\" ] && printf optbytes > \"$out\""
-         "exit 0"))
+;; A recorder has to stay alive until a signal reaches it and then leave a
+;; non-empty file behind, because that is the contract every caller depends on:
+;; the toggle's second press finds a process to signal, and the encoder finds
+;; something to read.  It is a child of the program rather than a shell's
+;; background job, so the SIGINT the program sends is the one a real recorder
+;; gets - the stub traps it and leaves, which is what a real one does too.
+(define (recorder-body)
+  (string-join
+   '("echo $$ >> \"$HEKS_SPEC_LOG.pids\""
+     "trap 'exit 0' INT TERM"
+     "file=\"\"; prev=\"\""
+     "for a in \"$@\"; do"
+     "    if [ \"$prev\" = \"-f\" ]; then file=\"$a\"; fi"
+     "    prev=\"$a\""
+     "done"
+     "[ -n \"$file\" ] && [ -z \"${EMPTY_RECORDING:-}\" ] && printf bytes > \"$file\""
+     ;; A deadline, so a run killed outright cannot leave one behind.
+     "deadline=$(( $(date +%s%N) / 1000000 + ${HEKS_RECORDER_LIFETIME:-60} * 1000 ))"
+     "while [ $(( $(date +%s%N) / 1000000 )) -lt \"$deadline\" ]; do sleep 0.05; done")
+   "\n"))
 
-(define (satty-stub)
-  (block (stub-header)
-         "echo \"satty $*\" >> \"$LOG\""
-         "out=\"\""
-         "prev=\"\""
-         "for a in \"$@\"; do"
-         "    if [ \"$prev\" = \"--output-filename\" ]; then out=\"$a\"; fi"
-         "    prev=\"$a\""
-         "done"
-         "[ -n \"$out\" ] && printf annotated > \"$out\""
-         "exit 0"))
+;; grim writes a PNG to the file it was given, or down its standard output when
+;; the file it was given is `-'.  The options that take a value are stepped over:
+;; `-o eDP-1' is the name of an output, not a place to write a picture.
+(define (grim-body)
+  (string-join
+   '("file=\"\"; stdout=0; prev=\"\""
+     "for a in \"$@\"; do"
+     "    case \"$prev\" in"
+     "        -o|-g) ;;"
+     "        *) case \"$a\" in -) stdout=1 ;; -*) ;; *) file=\"$a\" ;; esac ;;"
+     "    esac"
+     "    prev=\"$a\""
+     "done"
+     "if [ \"$stdout\" = 1 ]; then"
+     "    printf PNG"
+     "elif [ -n \"$file\" ]; then"
+     "    printf PNG > \"$file\""
+     "fi")
+   "\n"))
 
-;; --- rendering the program ----------------------------------------------
+(define* (capture-stubs machine #:key (gifski? #t) (gifsicle? #t)
+                        (gpu-recorder? #t) (satty? #t) (niri? #t)
+                        (slurp "0,0 200x100"))
+  "Return the stubs a case runs heks-capture against on MACHINE."
+  (append
+   (list
+    (stub "fyi")
+    (stub "wl-copy" "cat > /dev/null")
+    (stub "slurp" (format #f "printf '%s\\n' '~a'" slurp))
+    (stub "grim" (grim-body))
+    (stub "niri"
+          (if niri?
+            (string-join
+             (list "case \"$*\" in"
+                   "    *focused-output*) printf '%s\\n' '{\"name\":\"eDP-1\"}' ;;"
+                   (format #f "    *screenshot-window*) printf PNG > '~a/screen-niri.png' ;;"
+                           (shots machine))
+                   "esac"
+                   "exit 0")
+             "\n")
+            "exit 1"))
+    (stub "ffmpeg"
+          "last=\"\""
+          "for a in \"$@\"; do last=\"$a\"; done"
+          "if [ \"$last\" = \"-\" ]; then"
+          "    printf 'YUV4MPEG2\\n'"
+          "else"
+          "    printf bytes > \"$last\""
+          "fi")
+    (stub "ffprobe" "printf '1.000000\\n'")
+    (stub "swappy"
+          "out=\"\"; prev=\"\""
+          "for a in \"$@\"; do"
+          "    if [ \"$prev\" = \"--output\" ]; then out=\"$a\"; fi"
+          "    prev=\"$a\""
+          "done"
+          "[ -n \"$out\" ] && printf edited > \"$out\"")
+    (stub "gimp")
+    (stub "magick"
+          "last=\"\""
+          "for a in \"$@\"; do last=\"$a\"; done"
+          "printf scaled > \"$last\"")
+    (stub "zenity"
+          "if [ -n \"${DIALOG_ANSWERS:-}\" ] && [ -s \"$DIALOG_ANSWERS\" ]; then"
+          "    head -n 1 \"$DIALOG_ANSWERS\""
+          "    sed -i '1d' \"$DIALOG_ANSWERS\""
+          "    exit 0"
+          "fi"
+          "exit 1"))
+   (if satty?
+     (list (stub "satty"
+                 "out=\"\"; prev=\"\""
+                 "for a in \"$@\"; do"
+                 "    if [ \"$prev\" = \"--output-filename\" ]; then out=\"$a\"; fi"
+                 "    prev=\"$a\""
+                 "done"
+                 "[ -n \"$out\" ] && printf annotated > \"$out\""))
+     '())
+   (if gifski?
+     (list (stub "gifski"
+                 "out=\"\"; prev=\"\""
+                 "for a in \"$@\"; do"
+                 "    if [ \"$prev\" = \"-o\" ]; then out=\"$a\"; fi"
+                 "    prev=\"$a\""
+                 "done"
+                 "cat > /dev/null"
+                 "[ -n \"$out\" ] && printf gifbytes > \"$out\""))
+     '())
+   (if gifsicle?
+     (list (stub "gifsicle"
+                 "out=\"\"; prev=\"\""
+                 "for a in \"$@\"; do"
+                 "    if [ \"$prev\" = \"-o\" ]; then out=\"$a\"; fi"
+                 "    prev=\"$a\""
+                 "done"
+                 "[ -n \"$out\" ] && printf optbytes > \"$out\""))
+     '())
+   (if gpu-recorder?
+     (list (stub "wl-screenrec" (recorder-body)))
+     '())
+   (list (stub "wf-recorder" (recorder-body)))))
 
-(define* (render! root #:key (gifski? #t) (gpu-recorder? #t) (satty? #t) (niri? #t)
-                  (slurp "0,0 200x100"))
-  "Render the capture script into ROOT's bin, with stubs for every tool.
+(define* (run machine arguments #:key (gifski? #t) (gifsicle? #t)
+              (gpu-recorder? #t) (satty? #t) (niri? #t)
+              (slurp "0,0 200x100") (env '()) (without '()))
+  "Run heks-capture on MACHINE with ARGUMENTS.
 
-The directories are passed through the module's parameters, so the script is
-written the way a real installation writes it - absolute paths, no tilde - and
-the tests never go near the user's own pictures."
-  (let* ((bin (format #f "~a/bin" root))
-         (shots (format #f "~a/shots" root))
-         (videos (format #f "~a/videos" root))
-         (gifs (format #f "~a/gifs" root)))
-    (ensure-directory-tree! bin)
-    (for-each (lambda (dir) (ensure-directory-tree! dir))
-              (list shots videos gifs (format #f "~a/run" root)))
-    (stub! root "fyi" (logger "fyi"))
-    (stub! root "wl-copy"
-           (block (stub-header)
-                  "echo \"wl-copy $*\" >> \"$LOG\""
-                  "cat > /dev/null"))
-    (stub! root "slurp" (block (stub-header)
-                               "echo \"slurp $*\" >> \"$LOG\""
-                               (format #f "printf '%s\\n' '~a'" slurp)))
-    (stub! root "grim" (grim-stub))
-    ;; niri's window screenshot is its own file: the stub writes one, which is
-    ;; what the real compositor does at the path its configuration names.  A run
-    ;; without it is the stacking session: the compositor is there and answers
-    ;; nothing - which is what `niri msg' does with no niri running, and what a
-    ;; labwc session has no IPC to do at all.  The stub fails rather than being
-    ;; absent, because this machine's own niri is on the host PATH.
-    (stub! root "niri"
-           (if niri?
-             (block (stub-header)
-                    "echo \"niri $*\" >> \"$LOG\""
-                    "case \"$*\" in"
-                    "    *focused-output*) printf '%s\\n' '{\"name\":\"eDP-1\"}' ;;"
-                    (format #f "    *screenshot-window*) printf PNG > '~a/screen-niri.png' ;;"
-                            shots)
-                    "esac"
-                    "exit 0")
-             (block (stub-header)
-                    "echo \"niri $*\" >> \"$LOG\""
-                    "exit 1")))
-    (when satty?
-      (stub! root "satty" (satty-stub)))
-    (stub! root "swappy" (block (stub-header)
-                                "echo \"swappy $*\" >> \"$LOG\""
-                                "out=\"\""
-                                "prev=\"\""
-                                "for a in \"$@\"; do"
-                                "    if [ \"$prev\" = \"--output\" ]; then out=\"$a\"; fi"
-                                "    prev=\"$a\""
-                                "done"
-                                "[ -n \"$out\" ] && printf edited > \"$out\""
-                                "exit 0"))
-    (stub! root "gimp" (logger "gimp"))
-    (stub! root "magick" (block (stub-header)
-                                "echo \"magick $*\" >> \"$LOG\""
-                                "last=\"\""
-                                "for a in \"$@\"; do last=\"$a\"; done"
-                                "printf scaled > \"$last\""
-                                "exit 0"))
-    (stub! root "zenity"
-           (block (stub-header)
-                  "echo \"zenity $*\" >> \"$LOG\""
-                  "for a in \"$@\"; do printf 'argv:%s\\n' \"$a\" >> \"$LOG\"; done"
-                  "if [ -n \"${DIALOG_ANSWERS:-}\" ] && [ -s \"$DIALOG_ANSWERS\" ]; then"
-                  "    head -n 1 \"$DIALOG_ANSWERS\""
-                  "    sed -i '1d' \"$DIALOG_ANSWERS\""
-                  "    exit 0"
-                  "fi"
-                  "exit 1"))
-    (stub! root "ffmpeg" (ffmpeg-stub))
-    ;; The stubs cannot build a real container, so ffprobe answers with a
-    ;; duration for the tests that expect success.
-    (stub! root "ffprobe"
-           (block (stub-header)
-                  "echo \"ffprobe $*\" >> \"$LOG\""
-                  "printf '1.000000\\n'"))
-    (stub! root "gifsicle" (gifsicle-stub))
-    (stub! root "wf-recorder" (recorder-stub "wf-recorder"))
-    (when gpu-recorder?
-      (stub! root "wl-screenrec" (recorder-stub "wl-screenrec")))
-    (when gifski?
-      (stub! root "gifski" (gifski-stub)))
-    (set! visited-roots (cons root visited-roots))
-    (parameterize ((capture-script-dir bin)
-                   (capture-screenshots-dir shots)
-                   (capture-videos-dir videos)
-                   (capture-gifs-dir gifs))
-      (install-capture-config))
-    root))
+Answers @code{(@var{status} @var{calls} @var{output})}: the exit status, the calls
+the stubs recorded, and everything the program printed."
+  (let ((result (machine-run machine (program machine) arguments
+                             #:stubs (capture-stubs machine
+                                                    #:gifski? gifski?
+                                                    #:gifsicle? gifsicle?
+                                                    #:gpu-recorder? gpu-recorder?
+                                                    #:satty? satty?
+                                                    #:niri? niri?
+                                                    #:slurp slurp)
+                             #:env env
+                             #:without without)))
+    (values (car result) (machine-calls machine) (cdr result))))
 
-(define* (run! root args #:key (env '()) (without '()) (capture-output? #f))
-  "Run the rendered script in ROOT with ARGS and extra ENV pairs.
+;; --- the geometry a recorder can encode ---------------------------------
 
-PATH carries ROOT's bin first and then the caller's, less every directory that
-holds a tool named in WITHOUT: a stub is the only copy of a tool a test can
-count on, and the machine running the suite has its own satty, swappy and
-gifsicle on PATH.  Answers the exit status and everything the stubs logged;
-with CAPTURE-OUTPUT? the program's own output is kept in @file{ROOT/output.log}."
-  (let* ((script (format #f "~a/bin/heks-capture" root))
-         (log (format #f "~a/calls.log" root))
-         (runtime (format #f "~a/run" root))
-         (path (string-join
-                (cons (format #f "~a/bin" root)
-                      (remove (lambda (dir)
-                                (any (lambda (tool)
-                                       (file-exists? (format #f "~a/~a" dir tool)))
-                                     without))
-                              (string-split (or (getenv "PATH") "") #\:)))
-                ":"))
-         (output (format #f "~a/output.log" root)))
-    (ensure-directory-tree! runtime)
-    (let ((run (lambda ()
-                 (apply system*
-                        (append (list "env"
-                                      (format #f "PATH=~a" path)
-                                      (format #f "LOG=~a" log)
-                                      (format #f "XDG_RUNTIME_DIR=~a" runtime))
-                                env
-                                (list (find-bash) script)
-                                args)))))
-      (let ((status
-             (status:exit-val
-              (if capture-output?
-                (call-with-output-file output
-                                       (lambda (port)
-                                         (parameterize ((current-output-port port))
-                                           (run))))
-                (run)))))
-        (values status (read-file log))))))
+(define (geometry-suite)
+  (suite "The geometry a recorder can encode"
+    (test "An Odd Region Is Rounded Down To What H.264 Takes"
+      ;; A 101-pixel-wide region makes the encoder fail with a message about
+      ;; alignment rather than about the region somebody selected.
+      (assert-equal #:expect "10,10 100x98"
+        #:got (capture-even-geometry "10,10 101x99")
+        #:name "the position is kept and the size is made even")
+      (assert-equal #:expect "100x98"
+        #:got (capture-even-geometry "101x99")
+        #:name "a size with no position is still a region")
+      (assert-equal #:expect "0,0 2x2"
+        #:got (capture-even-geometry "0,0 2x2")
+        #:name "an even region is left alone"))
+    (test "A Region Too Small To Encode Is Refused"
+      (assert-equal #:expect #f #:got (capture-even-geometry "0,0 1x1")
+        #:name "one pixel is not a picture")
+      (assert-equal #:expect #f #:got (capture-even-geometry "garbage")
+        #:name "and neither is nothing at all")
+      (assert-equal #:expect #f #:got (capture-even-geometry "")
+        #:name "an empty selection is not a region"))))
 
-(define (state-file root name)
-  (format #f "~a/run/heks-capture/~a" root name))
+;; --- the filters --------------------------------------------------------
 
-(define (script-path root)
-  (format #f "~a/bin/heks-capture" root))
+(define (filter-suite)
+  (suite "The filters"
+    (test "A Crop Is Rewritten For The Encoder That Takes It"
+      ;; gifsicle writes a crop as X,Y+WxH and ffmpeg wants crop=W:H:X:Y: an edit
+      ;; that can be done either way is one word's difference in the two command
+      ;; lines, and a crop that is not four numbers is refused.
+      (assert-equal #:expect "crop=100:50:10:20"
+        #:got (capture-crop-filter "10,20+100x50")
+        #:name "the four numbers change places")
+      (assert-equal #:expect #f #:got (capture-crop-filter "10,20")
+        #:name "a crop ffmpeg could not parse is refused"))
+    (test "A GIF Edit Is A Chain Of Filters"
+      (assert-equal #:expect "fps=20"
+        #:got (capture-gif-edit-chain '())
+        #:name "an edit with nothing to do still sets the frame rate")
+      (assert-equal #:expect "fps=20,crop=100:50:10:20,setpts=PTS/2"
+        #:got (capture-gif-edit-chain '(("--speed" . "2")
+                                        ("--crop" . "10,20+100x50")))
+        #:name "a crop comes before a speed change")
+      (assert-equal
+        #:expect "fps=20,hue=h=90:s=1.4,eq=brightness=0.1:contrast=1.1,reverse"
+        #:got (capture-gif-edit-chain '(("--hue" . "90")
+                                        ("--saturation" . "1.4")
+                                        ("--brightness" . "0.1")
+                                        ("--contrast" . "1.1")
+                                        ("--reverse" . #t)))
+        #:name "hue, brightness and reverse all reach the chain")
+      (assert-equal #:expect "fps=12,scale=640:-1:flags=lanczos"
+        #:got (capture-gif-edit-chain '(("--fps" . "12") ("--width" . "640")))
+        #:name "a width scales with the scaler text needs"))))
 
-;; --- the suites ---------------------------------------------------------
+(define (duration-suite)
+  (suite "What a recording is"
+    (test "A Duration Under A Tenth Of A Second Is A Header"
+      ;; A SIGTERM during the trailer flush leaves a 48-byte header that passes a
+      ;; size test; ffprobe reports it as a duration under a tenth of a second.
+      (assert-true (capture-duration-playable? "1.000000")
+        #:name "a second of video is a recording")
+      (assert-true (capture-duration-playable? "0.500000")
+        #:name "and so is half of one")
+      (assert-true (not (capture-duration-playable? "0.083333"))
+        #:name "a trailer on its own is not")
+      (assert-true (not (capture-duration-playable? "N/A"))
+        #:name "and neither is a duration ffprobe could not read"))))
+
+;; --- the recorders ------------------------------------------------------
+
+(define (recorder-suite)
+  (suite "The recorders"
+    (test "The GPU Recorder Is Taken When It Is There"
+      (assert-equal #:expect 'wl-screenrec #:got (capture-recorder "auto" #t)
+        #:name "auto takes the GPU path")
+      (assert-equal #:expect 'wf-recorder #:got (capture-recorder "auto" #f)
+        #:name "and falls back when it is not installed")
+      (assert-equal #:expect 'wf-recorder #:got (capture-recorder "wf-recorder" #t)
+        #:name "the fallback can be asked for by name")
+      (assert-equal #:expect #f #:got (capture-recorder "nonsense" #t)
+        #:name "a name nobody knows is refused rather than guessed at"))
+    (test "Each Recorder Is Told What It Needs"
+      (assert-equal #:expect '("--codec" "avc" "--framerate" "60")
+        #:got (capture-video-flags #:recorder 'wl-screenrec)
+        #:name "wl-screenrec takes the codec and the frame rate")
+      (let ((flags (capture-video-flags #:recorder 'wf-recorder)))
+        (assert-true (member-of? "-c" flags)
+          #:name "wf-recorder is told the encoder")
+        (assert-true (member-of? "libx264" flags)
+          #:name "by the name ffmpeg knows it by")
+        (assert-true (member-of? "profile=main" flags)
+          #:name "and the profile the system's decoder needs"))
+      (assert-true
+        (not (member-of? "profile=main"
+                         (capture-video-flags #:recorder 'wf-recorder
+                                              #:codec 'hevc)))
+        #:name "HEVC gets no H.264 profile it would reject"))
+    (test "A Recording Says Where It Records"
+      (let ((region (capture-recorder-argv #:file "/tmp/a.mp4"
+                                           #:geometry "0,0 10x10"))
+            (output (capture-recorder-argv #:file "/tmp/a.mp4"
+                                           #:output "eDP-1"))
+            (whole (capture-recorder-argv #:file "/tmp/a.mp4")))
+        (assert-equal #:expect '("-g" "0,0 10x10") #:got (take-right region 2)
+          #:name "a region is a geometry")
+        (assert-equal #:expect '("-o" "eDP-1") #:got (take-right output 2)
+          #:name "a screen is an output")
+        (assert-true (not (argument? (list whole) "-g"))
+          #:name "and no screen at all is every screen")))))
+
+;; --- the encoders -------------------------------------------------------
+
+(define (encoder-suite)
+  (suite "The encoders"
+    (test "The Two Presets Are Two Settings"
+      (assert-equal #:expect 12 #:got (assoc-ref (capture-gif-preset 'low) 'fps)
+        #:name "the small preset cuts the frame rate")
+      (assert-equal #:expect "fps=12,scale=640:-1:flags=lanczos"
+        #:got (assoc-ref (capture-gif-preset 'low) 'filter)
+        #:name "and the width")
+      (assert-equal #:expect 0 #:got (assoc-ref (capture-gif-preset 'high) 'lossy)
+        #:name "the full preset loses nothing")
+      (assert-equal #:expect 80 #:got (assoc-ref (capture-gif-preset 'low) 'lossy)
+        #:name "the small one lets gifsicle throw detail away"))
+    (test "gifski Is Told Not To Shrink The Frames"
+      ;; gifski halves anything wider than about 800x600 unless it is told a
+      ;; ceiling, which is how a full-size GIF of a 2256-pixel desktop arrived
+      ;; 640 pixels wide.
+      (let ((argv (capture-gifski-argv "/tmp/a.gif")))
+        (assert-true (member-of? "--width" argv)
+          #:name "the ceiling is named")
+        (assert-true (member-of? "16384" argv)
+          #:name "and it is above every desktop")
+        (assert-equal #:expect '("-o" "/tmp/a.gif" "-") #:got (take-right argv 3)
+          #:name "gifski reads y4m on its stdin and writes the file")))))
+
+;; --- the program itself -------------------------------------------------
 
 (define (program-suite)
-  (suite "The Program"
-    (test "The Script Is Written As An Executable Program"
-      (let* ((root (render! (scratch-root "program")))
-             (script (script-path root))
-             (text (read-file script)))
-        (assert-true (file-exists? script)
-          #:name "the program is written")
-        (assert-true (contains? text "#!")
-          #:name "it starts with a shell's shebang")
-        (assert-true (sh-ok? (format #f "test -x '~a'" script))
-          #:name "it is executable")
-        (assert-true (contains? text (format #f "SHOTS=\"~a/shots\"" root))
-          #:name "the screenshots directory is absolute, not a tilde")
-        (assert-true (not (contains? text "\"~/"))
-          #:name "no directory is left for the shell to expand")))
+  (suite "The program"
+    (test "The Launcher Finds An Interpreter And Carries The Settings"
+      (let ((text (parameterize ((capture-screenshots-dir "/tmp/shots"))
+                    (capture-script))))
+        (assert-true (string-prefix? "#!/usr/bin/env bash" text)
+          #:name "it is the launcher every other program of this tree wears")
+        (assert-true (holds? text "heks-linux capture")
+          #:name "it names the module it runs")
+        (assert-true
+          (holds? text "screenshots-dir . \\\"/tmp/shots\\\"")
+          #:name "and carries the settings this machine was rendered with")))
+    (test "A Setting The Launcher Does Not Carry Keeps Its Default"
+      ;; A launcher written by an older renderer has fewer keys than this module
+      ;; reads, and a machine that runs it should not fail on the difference.
+      (assert-equal #:expect 60 #:got (capture-setting '() 'video-fps 60)
+        #:name "a missing key is the default")
+      (assert-equal #:expect 30 #:got (capture-setting '((video-fps . 30))
+                                                       'video-fps 60)
+        #:name "and a key that travelled is what travelled"))
     (test "An Unknown Verb Is A Usage Error"
-      (let* ((root (render! (scratch-root "unknown"))))
-        (let-values (((status _) (run! root '("nonsense"))))
+      (let ((machine (scratch "program-unknown")))
+        (let-values (((status _ output) (run machine '("nonsense"))))
           (assert-equal #:expect 2 #:got status
-            #:name "an unknown verb exits 2"))))))
+            #:name "an unknown verb exits 2")
+          (assert-true (holds? output "heks-capture shot")
+            #:name "and is told what the verbs are"))))
+    (test "A Command Line Is Read As Options And Words"
+      (assert-equal #:expect '(("region") ("--geometry" . "0,0 10x10"))
+        #:got (capture-arguments "shot" '("region" "--geometry" "0,0 10x10")
+                                 #:valued '("--geometry"))
+        #:name "an option that takes a value takes the next word")
+      (assert-equal #:expect '(("region") ("--low" . #t))
+        #:got (capture-arguments "gif" '("region" "--low") #:flags '("--low"))
+        #:name "and a flag takes none"))))
+
+;; --- screenshots --------------------------------------------------------
 
 (define (screenshot-suite)
   (suite "Screenshots"
     (test "An Output Is Captured By Grim And Copied"
-      (let* ((root (render! (scratch-root "shot-output")))
-             (shots (format #f "~a/shots" root)))
-        (let-values (((status log) (run! root '("shot" "output"))))
+      (let ((machine (scratch "shot-output")))
+        (let-values (((status calls _) (run machine '("shot" "output"))))
           (assert-equal #:expect 0 #:got status
             #:name "the shot succeeds")
-          (assert-true (contains? log "grim -o eDP-1")
+          (assert-true (called-with? calls "grim" "-o" "eDP-1")
             #:name "grim is given the focused output")
-          (assert-true
-            (sh-ok? (format #f
-                            "test -n \"$(ls -A ~a/*.png 2>/dev/null | head -n 1)\""
-                            shots))
-            #:name "a PNG lands in the screenshots directory")
-          (assert-true (contains? log "wl-copy --type image/png")
-            #:name "the picture is copied to the clipboard"))))
-    (test "A Region Comes From Slurp, Or Nothing Happens"
-      (let* ((root (render! (scratch-root "shot-region"))))
-        (let-values (((status log) (run! root '("shot" "region"))))
+          (assert-true (called-with? calls "wl-copy" "--type" "image/png")
+            #:name "the picture is copied to the clipboard")
+          (assert-true (called-with? calls "fyi" "-i" "camera-photo-symbolic"
+                                     "-u" "normal" "-a" "Capture"
+                                     "Screenshot saved")
+            #:name "and the person is told where it went")
+          (assert-equal #:expect 1 #:got (length (files machine "shots" ".png"))
+            #:name "a PNG lands in the screenshots directory"))))
+    (test "A Region Is What Slurp Answered"
+      (let ((machine (scratch "shot-region")))
+        (let-values (((status calls _) (run machine '("shot" "region")
+                                            #:slurp "0,0 200x100")))
           (assert-equal #:expect 0 #:got status
             #:name "the shot succeeds")
-          (assert-true (contains? log "grim -g 0,0 200x100")
-            #:name "the geometry slurp answered is what grim is given")))
-      (let* ((root (render! (scratch-root "shot-cancelled") #:slurp "")))
-        (let-values (((status log) (run! root '("shot" "region"))))
+          (assert-true (called-with? calls "grim" "-g" "0,0 200x100")
+            #:name "the geometry slurp answered is what grim is given"))))
+    (test "A Cancelled Selection Captures Nothing"
+      ;; Escape in slurp is not a failure: the key was pressed and the selection
+      ;; was abandoned, which is an answer and not an error.
+      (let ((machine (scratch "shot-cancelled")))
+        (let-values (((status calls _) (run machine '("shot" "region")
+                                            #:slurp "")))
           (assert-equal #:expect 0 #:got status
             #:name "a cancelled selection is not an error")
-          (assert-true (not (contains? log "grim -g"))
-            #:name "a cancelled selection captures nothing"))))
+          (assert-true (not (called? calls "grim"))
+            #:name "nothing is captured")
+          (assert-true (called-with? calls "fyi" "-i" "camera-photo-symbolic"
+                                     "-u" "low" "-a" "Capture" "Capture"
+                                     "nothing selected")
+            #:name "and the key says so"))))
     (test "A Clipboard-Only Shot Writes No File"
-      (let* ((root (render! (scratch-root "shot-clipboard"))))
-        (let-values (((status log) (run! root
-                                         '("shot" "region" "--clipboard"))))
+      (let ((machine (scratch "shot-clipboard")))
+        (let-values (((status calls _)
+                      (run machine '("shot" "region" "--clipboard"))))
           (assert-equal #:expect 0 #:got status
             #:name "the shot succeeds")
-          (assert-true (sh-ok? (format #f "test -z \"$(ls ~a/shots/*.png 2>/dev/null)\""
-                                       root))
-            #:name "nothing is written to the screenshots directory")
-          (assert-true (contains? log "grim -g 0,0 200x100 -")
-            #:name "grim writes to stdout instead"))))
+          (assert-true (called-with? calls "grim" "-g" "0,0 200x100" "-")
+            #:name "grim writes down its standard output instead")
+          (assert-equal #:expect '() #:got (files machine "shots" ".png")
+            #:name "nothing is written to the screenshots directory"))))
     (test "A Compositor With No IPC Still Captures"
-      ;; `heks-capture' asked niri which output was focused, which is a question
-      ;; only niri answers: under LabWC the same key died with "niri is not
-      ;; running" and the screenshot the person asked for never happened.  grim
-      ;; and the recorders take no output at all when they are given none, and
-      ;; that is every screen the machine has.
-      (let* ((root (render! (scratch-root "shot-no-niri") #:niri? #f)))
-        (let-values (((status log) (run! root '("shot" "output"))))
+      ;; niri answers no question under LabWC, and grim takes every screen when
+      ;; it is given no output - which is the picture somebody meant.
+      (let ((machine (scratch "shot-no-niri")))
+        (let-values (((status calls _) (run machine '("shot" "output")
+                                            #:niri? #f)))
           (assert-equal #:expect 0 #:got status
-            #:name "the shot succeeds without niri")
-          (assert-true (contains? log "grim ")
+            #:name "the shot succeeds without a compositor to ask")
+          (assert-true (called? calls "grim")
             #:name "and grim takes the whole screen")
-          (assert-true (not (contains? log "grim -o"))
+          (assert-true (not (argument? calls "-o"))
             #:name "with no empty -o handed to it"))))
     (test "A Window Is Captured By The Compositor"
-      (let* ((root (render! (scratch-root "shot-window"))))
-        (let-values (((status log) (run! root '("shot" "window"))))
+      (let ((machine (scratch "shot-window")))
+        (let-values (((status calls _) (run machine '("shot" "window"))))
           (assert-equal #:expect 0 #:got status
             #:name "the shot succeeds")
-          (assert-true (contains? log "niri msg action screenshot-window")
+          (assert-true (called-with? calls "niri" "msg" "action"
+                                     "screenshot-window")
             #:name "niri's own action takes the picture")
-          (assert-true (contains? log "wl-copy --type image/png")
-            #:name "the file niri wrote is copied"))))
-    (test "Annotation Runs Only When Asked For"
-      (let* ((root (render! (scratch-root "shot-annotate")))
-             (log (format #f "~a/calls.log" root)))
-        (run! root '("shot" "output"))
-        (assert-true (not (contains? (read-file log) "satty"))
+          (assert-true (not (called? calls "grim"))
+            #:name "grim is not asked for a window it cannot see")
+          (assert-true (called-with? calls "wl-copy" "--type" "image/png")
+            #:name "the file niri wrote is the one that is copied"))))
+    (test "Annotation Runs Only When It Is Asked For"
+      (let ((machine (scratch "shot-annotate")))
+        (run machine '("shot" "output"))
+        (assert-true (not (called? (machine-calls machine) "satty"))
           #:name "a plain screenshot does not open an editor")
-        (run! root '("shot" "output" "--annotate"))
-        (assert-true (contains? (read-file log) "satty --filename")
-          #:name "--annotate hands the picture to satty")))))
+        (let-values (((status calls _)
+                      (run machine '("shot" "output" "--annotate"))))
+          (assert-equal #:expect 0 #:got status
+            #:name "an annotated one succeeds")
+          (assert-true (called-with? calls "satty" "--filename")
+            #:name "--annotate hands the picture to the annotator"))))))
+
+;; --- video --------------------------------------------------------------
 
 (define (video-suite)
   (suite "Video"
-    (test "An Empty Recording Is Refused"
-      ;; A 48-byte mp4 is what a SIGTERM during the trailer flush leaves.
-      (let* ((root (render! (scratch-root "video-empty"))))
-        (run! root '("video" "output") #:env '("EMPTY_RECORDING=1"))
-        (let-values (((status _) (run! root '("video" "output")
-                                       #:env '("EMPTY_RECORDING=1"))))
-          (assert-equal #:expect 1 #:got status
-            #:name "a recording with no data is a failure")
-          (assert-true (not (contains? (read-file (format #f "~a/calls.log" root))
-                                       "Recording saved"))
-            #:name "the user is not told an empty file was saved")
-          ;; The title goes through gettext, so it is the icon, the urgency and
-          ;; the group that say a failure was announced: a machine reading its
-          ;; desktop in Dutch renders `Vastleggen mislukt' where this line used
-          ;; to spell the English sentence, and the test failed on a machine
-          ;; with the catalogue installed.
-          (assert-true (contains? (read-file (format #f "~a/calls.log" root))
-                                  "fyi -i dialog-error-symbolic -u critical -a Capture")
-            #:name "a failure is announced with the error icon"))))
-    (test "The GPU Recorder Is Used When It Exists"
-      (let* ((root (render! (scratch-root "video-gpu"))))
-        (let-values (((status log) (run! root '("video" "output"))))
+    (test "The GPU Recorder Records The Focused Output"
+      (let ((machine (scratch "video-gpu")))
+        (let-values (((status calls _) (run machine '("video" "output"))))
           (assert-equal #:expect 0 #:got status
             #:name "the recording starts")
-          (assert-true (contains? log "wl-screenrec")
+          (assert-true (called-with? calls "wl-screenrec" "-f")
             #:name "wl-screenrec is the recorder")
-          (assert-true (contains? log "--codec avc")
+          (assert-true (argument? calls "avc")
             #:name "the codec is named the way wl-screenrec spells it")
-          (assert-true (contains? log "-o eDP-1")
+          (assert-true (argument? calls "60")
+            #:name "and the frame rate the launcher configured")
+          (assert-true (argument? calls "eDP-1")
             #:name "the focused output is what gets recorded"))
-        (let ((file (read-file (state-file root "video-output.file"))))
-          (let-values (((status _) (run! root '("video" "output"))))
+        (let ((file (read-file (state-file machine "video-output" ".file"))))
+          (let-values (((status calls _) (run machine '("video" "output"))))
             (assert-equal #:expect 0 #:got status
               #:name "the second press stops the recording")
-            (assert-true (sh-ok? (format #f "test -s '~a'" file))
-              #:name "the recording is a non-empty file"))
-          (assert-true (not (file-exists? (state-file root "video-output.pid")))
-            #:name "the pid file is gone once it stopped")
+            (assert-true (called-with? calls "fyi" "-i" "media-record-symbolic"
+                                       "-u" "normal" "-a" "Capture"
+                                       "Recording saved")
+              #:name "the person is told where it went")
+            (assert-true (called? calls "wl-copy")
+              #:name "and the path is on the clipboard"))
+          (assert-true (and (> (string-length file) 0)
+                         (> (stat:size (stat file)) 0))
+            #:name "the recording is a non-empty file")
           (assert-true
-            (contains? (read-file (format #f "~a/calls.log" root))
-                       "fyi -i media-record-symbolic -u normal -a Capture Recording saved")
-            #:name "the user is told where it went"))))
+            (not (file-exists? (state-file machine "video-output" ".pid")))
+            #:name "the pid file is gone once it stopped"))))
     (test "wf-recorder Is The Fallback"
-      (let* ((root (render! (scratch-root "video-forced-wf"))))
-        (let-values (((status log)
-                      (run! root '("video" "output")
-                            #:env '("CAPTURE_RECORDER=wf-recorder"))))
+      (let ((machine (scratch "video-wf")))
+        (let-values (((status calls _)
+                      (run machine '("video" "output")
+                           #:env '("CAPTURE_RECORDER=wf-recorder"))))
           (assert-equal #:expect 0 #:got status
             #:name "the recording starts")
-          (assert-true (contains? log "wf-recorder")
-            #:name "CAPTURE_RECORDER=wf-recorder forces the fallback")
-          (assert-true (contains? log "-c libx264")
+          (assert-true (called-with? calls "wf-recorder" "-f")
+            #:name "CAPTURE_RECORDER names the recorder")
+          (assert-true (argument? calls "libx264")
             #:name "it is told the encoder explicitly")
-          (assert-true (contains? log "profile=main")
-            #:name "the profile the system's decoder needs is kept"))))
+          (assert-true (argument? calls "profile=main")
+            #:name "and the profile the system's decoder needs"))))
     (test "A Region Recording Is Rounded To Even Pixels"
-      (let* ((root (render! (scratch-root "video-region"))))
-        (let-values (((status log)
-                      (run! root '("video" "region")
-                            #:env '("CAPTURE_GEOMETRY=10,10 101x99"))))
+      (let ((machine (scratch "video-region")))
+        (let-values (((status calls _)
+                      (run machine '("video" "region")
+                           #:env '("CAPTURE_GEOMETRY=10,10 101x99"))))
           (assert-equal #:expect 0 #:got status
             #:name "the recording starts")
-          (assert-true (contains? log "-g 10,10 100x98")
-            #:name "an odd region is cut to what H.264 can encode")
-          (assert-true (not (contains? log "-d"))
-            #:name "slurp is asked for the position too, not only the size"))))
-    (test "A Recorder Nobody Stopped Ends By Itself"
-      ;; The sweep at the end of this file is not a guarantee - the runner exits
-      ;; on the first erroring test - so the stub owns a deadline, and this is
-      ;; the test that would fail if it lost it.  The wait is a window and not a
-      ;; sleep: the stub counts its own seconds from the moment it is scheduled,
-      ;; and a machine loaded by the rest of the suite schedules it late.
-      (let* ((root (render! (scratch-root "stub-deadline"))))
-        (let-values (((status _) (run! root '("video" "output")
-                                       #:env '("HEKS_RECORDER_STUB_LIFETIME=1"))))
-          (assert-equal #:expect 0 #:got status
-            #:name "the recording starts"))
-        ;; The pid comes from the recorder's own log, not from the program's pid
-        ;; file: the program removes that file when it refuses a recorder, and an
-        ;; empty read made the assertion below true for the wrong reason - the
-        ;; runs that failed to start a recording at all were the ones it passed.
-        (let ((pid (string-trim-both
-                    (read-file (format #f "~a/calls.log.pids" root)))))
-          (assert-true (and (string->number pid) #t)
-            #:name "the recorder started and logged its own pid")
-          (assert-true
-            (let loop ((tries 0))
-              (cond [(not (sh-ok? (format #f "kill -0 ~a 2>/dev/null" pid))) #t]
-                    [(>= tries 10) #f]
-                    [else (sleep 1) (loop (+ tries 1))]))
-            #:name "the recorder gives up instead of running for ever"))))
-    (test "A Window Recording Is Refused With A Reason"
-      (let* ((root (render! (scratch-root "video-window"))))
-        (let-values (((status _) (run! root '("video" "window"))))
+          (assert-true (argument? calls "10,10 100x98")
+            #:name "an odd region is cut to what H.264 can encode"))))
+    (test "A Window Is Refused With A Reason"
+      (let ((machine (scratch "video-window")))
+        (let-values (((status _ output) (run machine '("video" "window"))))
           (assert-equal #:expect 1 #:got status
             #:name "there is nothing to record a window with")
-          (assert-true (contains? (read-file (format #f "~a/calls.log" root))
-                                  "portal recorder such as OBS")
-            #:name "the refusal names the tool that could do it"))))))
+          (assert-true (holds? output "portal recorder such as OBS")
+            #:name "the refusal names the tool that could do it"))))
+    (test "The Timer Stops A Recording Nobody Stopped"
+      ;; `--seconds' leaves a child behind: the program returns, and the
+      ;; recording it started ends when the child comes round.
+      (let ((machine (scratch "video-timer")))
+        (let-values (((status _ _)
+                      (run machine '("video" "output" "--seconds" "1"))))
+          (assert-equal #:expect 0 #:got status
+            #:name "the recording starts and the program returns"))
+        (assert-true
+          (let wait ((tries 0))
+            (cond
+              [(not (file-exists? (state-file machine "video-output" ".pid"))) #t]
+              [(>= tries 100) #f]
+              [else (usleep 100000) (wait (+ tries 1))]))
+          #:name "and the timer stopped it without a keypress")))))
+
+;; --- GIFs ---------------------------------------------------------------
 
 (define (gif-suite)
   (suite "GIFs"
     (test "A High-Quality GIF Goes Through gifski"
-      (let* ((root (render! (scratch-root "gif-high"))))
-        (let-values (((status _) (run! root '("gif" "output"))))
+      (let ((machine (scratch "gif-high")))
+        (let-values (((status _ _) (run machine '("gif" "output"))))
           (assert-equal #:expect 0 #:got status
             #:name "the recording starts"))
-        (let-values (((status log) (run! root '("gif" "output"))))
+        (let-values (((status calls _) (run machine '("gif" "output"))))
           (assert-equal #:expect 0 #:got status
             #:name "the second press converts it")
-          (assert-true (contains? log "fps=20")
+          (assert-true (argument? calls "fps=20")
             #:name "twenty frames a second")
-          (assert-true (contains? log "gifski --fps 20 --quality 90")
+          (assert-true (called-with? calls "gifski" "--fps" "20"
+                                     "--quality" "90")
             #:name "gifski is given the frame rate and the quality")
-          ;; gifski shrinks to 800x600 unless it is told a ceiling, which is
-          ;; how a full-size GIF of a 2256-pixel desktop came out 640 wide.
-          (assert-true (contains? log "--width 16384")
-            #:name "the encoder is told not to shrink the frames")
-          (assert-true
-            (sh-ok? (format #f
-                            "test -n \"$(ls -A ~a/gifs/*.gif 2>/dev/null | head -n 1)\""
-                            root))
+          (assert-true (argument? calls "16384")
+            #:name "and is told not to shrink the frames")
+          (assert-equal #:expect 1 #:got (length (files machine "gifs" ".gif"))
             #:name "a GIF lands in the GIFs directory")
-          (assert-true (contains? log "wl-copy --type image/gif")
-            #:name "the GIF is copied to the clipboard"))))
+          (assert-true (called-with? calls "wl-copy" "--type" "image/gif")
+            #:name "and is copied to the clipboard"))))
     (test "The Low Preset Cuts The Size"
-      (let* ((root (render! (scratch-root "gif-low")))
-             (source (format #f "~a/sample.mp4" root)))
-        (write-file! source "bytes")
-        (let-values (((status log) (run! root (list "gif-from" source "--low"))))
-          (assert-equal #:expect 0 #:got status
-            #:name "the conversion succeeds")
-          (assert-true (contains? log "fps=12,scale=640:-1:flags=lanczos")
-            #:name "twelve frames a second at six hundred and forty pixels wide")
-          (assert-true (contains? log "--lossy=80")
-            #:name "gifsicle is allowed to lose what nobody will see")
-          (assert-true
-            (sh-ok? (format #f
-                            "test -n \"$(ls -A ~a/gifs/*.gif 2>/dev/null | head -n 1)\""
-                            root))
-            #:name "a GIF is written"))))
+      (let ((machine (scratch "gif-low")))
+        (let ((source (write-file! (machine-path machine "sample.mp4")
+                                   "bytes")))
+          (let-values (((status calls _)
+                        (run machine (list "gif-from" source "--low"))))
+            (assert-equal #:expect 0 #:got status
+              #:name "the conversion succeeds")
+            (assert-true
+              (argument? calls "fps=12,scale=640:-1:flags=lanczos")
+              #:name "twelve frames a second, six hundred and forty wide")
+            (assert-true (argument? calls "--lossy=80")
+              #:name "gifsicle is allowed to lose what nobody will see")
+            (assert-equal #:expect 1 #:got (length (files machine "gifs" ".gif"))
+              #:name "a GIF is written")))))
     (test "Without gifski The Palette Path Runs"
-      (let* ((root (render! (scratch-root "gif-fallback") #:gifski? #f))
-             (source (format #f "~a/sample.mp4" root)))
-        (write-file! source "bytes")
-        ;; The encoder is asked for explicitly: this machine has gifski
-        ;; installed, so leaving it to auto would take the gifski path and the
-        ;; fallback this test is about would never run.
-        (let-values (((status log)
-                      (run! root (list "gif-from" source "--low")
-                            #:env '("CAPTURE_GIF_ENCODER=ffmpeg"))))
-          (assert-equal #:expect 0 #:got status
-            #:name "the conversion succeeds")
-          (assert-true (contains? log "palettegen=max_colors=128:stats_mode=diff")
-            #:name "the small palette is built from the recording")
-          (assert-true (contains? log "paletteuse=dither=sierra2_4a")
-            #:name "the frames are mapped through it"))))
+      (let ((machine (scratch "gif-fallback")))
+        (let ((source (write-file! (machine-path machine "sample.mp4")
+                                   "bytes")))
+          (let-values (((status calls _)
+                        (run machine (list "gif-from" source "--low")
+                             #:gifski? #f #:without '("gifski")
+                             #:env '("CAPTURE_GIF_ENCODER=ffmpeg"))))
+            (assert-equal #:expect 0 #:got status
+              #:name "the conversion succeeds")
+            (assert-true
+              (argument? calls
+                         (string-append
+                          "fps=12,scale=640:-1:flags=lanczos,"
+                          "palettegen=max_colors=128:stats_mode=diff"))
+              #:name "the small palette is built from the recording")
+            (assert-true
+              (argument? calls
+                         (string-append
+                          "fps=12,scale=640:-1:flags=lanczos[x];[x][1:v]"
+                          "paletteuse=dither=sierra2_4a:diff_mode=rectangle"))
+              #:name "and the frames are mapped through it")))))
     (test "gif-from Answers With The Path Alone"
       ;; gif-from's caller reads its stdout to learn where the GIF went, so a
-      ;; frame counter mixed into that answer is a path that does not exist.
-      (let* ((root (render! (scratch-root "gif-from-stdout")))
-             (source (format #f "~a/sample.mp4" root))
-             (printed (format #f "~a/printed.txt" root)))
-        (write-file! source "bytes")
-        ;; The shebang is /usr/bin/env bash and the test container may have no
-        ;; bash on PATH, so the interpreter is named the way run! names it.
-        (assert-true
-          (sh-ok? (format #f
-                          (string-append "PATH='~a/bin':\"$PATH\" GIFSKI_CHATTER=1"
-                                         " '~a' '~a' gif-from '~a' > '~a' 2>/dev/null")
-                          root (find-bash) (script-path root) source printed))
-          #:name "the conversion succeeds")
-        (let ((answer (string-trim-both (read-file printed))))
-          (assert-equal #:expect 0 #:got (string-count answer #\newline)
-            #:name "the answer is one line")
-          (assert-true (string-suffix? ".gif" answer)
-            #:name "the line is the path of a GIF")
-          (assert-true (file-exists? answer)
-            #:name "the path names the GIF that was written"))))
+      ;; frame counter or a log line mixed into that answer is a path that does
+      ;; not exist.
+      (let ((machine (scratch "gif-from-answer")))
+        (let ((source (write-file! (machine-path machine "sample.mp4")
+                                   "bytes")))
+          (let-values (((status _ output) (run machine (list "gif-from" source))))
+            (assert-equal #:expect 0 #:got status
+              #:name "the conversion succeeds")
+            (let ((answer (last (printed output))))
+              (assert-true (and answer (string-suffix? ".gif" answer))
+                #:name "the answer is the path of a GIF")
+              (assert-true (and answer (file-exists? answer))
+                #:name "and the path names the GIF that was written"))))))
     (test "A Recording Without Content Is Not Encoded"
-      (let* ((root (render! (scratch-root "gif-empty")))
-             (source (format #f "~a/empty.mp4" root)))
-        (write-file! source "")
-        (let-values (((status log) (run! root (list "gif-from" source))))
-          (assert-equal #:expect 1 #:got status
-            #:name "an empty recording fails")
-          (assert-true (not (contains? log "gifski"))
-            #:name "no encoder is started for nothing"))))))
+      (let ((machine (scratch "gif-empty")))
+        (let ((source (write-file! (machine-path machine "empty.mp4") "")))
+          (let-values (((status calls _) (run machine (list "gif-from" source))))
+            (assert-equal #:expect 1 #:got status
+              #:name "an empty recording fails")
+            (assert-true (not (called? calls "gifski"))
+              #:name "no encoder is started for nothing")))))))
 
-(define (toggling-suite)
+;; --- toggles ------------------------------------------------------------
+
+(define (toggle-suite)
   (suite "Toggles"
     (test "Status Reports What Is Recording"
-      (let* ((root (render! (scratch-root "status"))))
-        (run! root '("gif" "output"))
-        (let-values (((status _) (run! root '("status"))))
+      (let ((machine (scratch "toggle-status")))
+        (run machine '("gif" "output"))
+        (let-values (((status _ output) (run machine '("status"))))
           (assert-equal #:expect 0 #:got status
-            #:name "status exits successfully"))
-        (assert-true (file-exists? (state-file root "gif-high-output.pid"))
-          #:name "the GIF recording is on record")))
+            #:name "status exits successfully")
+          (assert-true (holds? output "gif-high-output")
+            #:name "the GIF recording is named"))
+        (assert-true (file-exists? (state-file machine "gif-high-output" ".pid"))
+          #:name "and is on record where the next press looks")))
     (test "Stop Stops Everything That Started"
-      (let* ((root (render! (scratch-root "stop"))))
-        (run! root '("video" "output"))
-        (run! root '("gif" "output" "--low"))
-        (let-values (((status _) (run! root '("stop"))))
+      (let ((machine (scratch "toggle-stop")))
+        (run machine '("video" "output"))
+        (run machine '("gif" "output" "--low"))
+        (let-values (((status _ _) (run machine '("stop"))))
           (assert-equal #:expect 0 #:got status
             #:name "stop exits successfully")
-          (assert-true (not (file-exists? (state-file root "video-output.pid")))
+          (assert-true
+            (not (file-exists? (state-file machine "video-output" ".pid")))
             #:name "the video recording is stopped")
-          (assert-true (not (file-exists? (state-file root "gif-low-output.pid")))
+          (assert-true
+            (not (file-exists? (state-file machine "gif-low-output" ".pid")))
             #:name "the low GIF recording is stopped"))))
     (test "Two Qualities Are Two Recordings"
-      (let* ((root (render! (scratch-root "two-presets"))))
-        (run! root '("gif" "output" "--low"))
-        (let-values (((status _) (run! root '("gif" "output"))))
+      ;; Pressing the low key twice must stop the low recording, and the high
+      ;; one must not notice.
+      (let ((machine (scratch "toggle-presets")))
+        (run machine '("gif" "output" "--low"))
+        (let-values (((status _ _) (run machine '("gif" "output"))))
           (assert-equal #:expect 0 #:got status
             #:name "the high recording starts while the low one runs")
-          (assert-true (file-exists? (state-file root "gif-low-output.pid"))
+          (assert-true
+            (file-exists? (state-file machine "gif-low-output" ".pid"))
             #:name "the low recording is untouched")
-          (assert-true (file-exists? (state-file root "gif-high-output.pid"))
+          (assert-true
+            (file-exists? (state-file machine "gif-high-output" ".pid"))
             #:name "and the high one is its own recording"))))))
+
+;; --- editing ------------------------------------------------------------
 
 (define (editing-suite)
   (suite "Editing"
     (test "A GIF Is Cropped And Resized Without Re-encoding"
-      (let* ((root (render! (scratch-root "gif-edit-structural")))
-             (source (format #f "~a/sample.gif" root)))
-        (write-file! source "gif")
-        (let-values (((status log)
-                      (run! root (list "gif-edit" source
+      (let ((machine (scratch "edit-structural")))
+        (let ((source (write-file! (machine-path machine "sample.gif") "gif")))
+          (let-values (((status calls _)
+                        (run machine (list "gif-edit" source
+                                           "--crop" "10,10+100x100"
+                                           "--width" "320"
+                                           "--colors" "64"
+                                           "--lossy" "80"))))
+            (assert-equal #:expect 0 #:got status
+              #:name "the edit succeeds")
+            (assert-true (called-with? calls "gifsicle" "-O3" "--careful"
                                        "--crop" "10,10+100x100"
-                                       "--width" "320"
-                                       "--colors" "64"
-                                       "--lossy" "80"))))
-          (assert-equal #:expect 0 #:got status
-            #:name "the edit succeeds")
-          (assert-true
-            (contains? log
-                       (string-append "gifsicle -O3 --careful --crop 10,10+100x100"
-                                      " --resize-width 320 --colors 64 --lossy=80"))
-            #:name "gifsicle is given the crop, the width, the palette and the loss")
-          (assert-true (not (contains? log "ffmpeg"))
-            #:name "no frame is decoded for a structural edit")
-          (assert-true (sh-ok? (format #f "test -s ~a-edit.gif" (string-drop-right source 4)))
-            #:name "the edited GIF is a new file beside the original"))))
+                                       "--resize-width" "320"
+                                       "--colors" "64" "--lossy=80")
+              #:name "gifsicle is given the crop, the width, the palette and the loss")
+            (assert-true (not (called? calls "ffmpeg"))
+              #:name "no frame is decoded for a structural edit")
+            (assert-true
+              (file-exists?
+               (format #f "~a-edit.gif" (string-drop-right source 4)))
+              #:name "the edited GIF is a new file beside the original")))))
     (test "Speed And Hue Go Through ffmpeg"
-      (let* ((root (render! (scratch-root "gif-edit-pixels")))
-             (source (format #f "~a/sample.gif" root)))
-        (write-file! source "gif")
-        (let-values (((status log) (run! root (list "gif-edit" source "--speed" "2"))))
-          (assert-equal #:expect 0 #:got status
-            #:name "the edit succeeds")
-          (assert-true (contains? log "setpts=PTS/2")
-            #:name "the speed filter doubles the pace")
-          (assert-true (contains? log "gifski --fps 20 --quality 90")
-            #:name "the result is encoded at a GIF frame rate")))
-      (let* ((root (render! (scratch-root "gif-edit-hue")))
-             (source (format #f "~a/sample.gif" root)))
-        (write-file! source "gif")
-        (let-values (((status log)
-                      (run! root (list "gif-edit" source "--hue" "90" "--saturation" "1.4"))))
-          (assert-equal #:expect 0 #:got status
-            #:name "the edit succeeds")
-          (assert-true (contains? log "hue=h=90:s=1.4")
-            #:name "hue and saturation reach the filter"))))
+      (let ((machine (scratch "edit-pixels")))
+        (let ((source (write-file! (machine-path machine "sample.gif") "gif")))
+          (let-values (((status calls _)
+                        (run machine (list "gif-edit" source "--speed" "2"))))
+            (assert-equal #:expect 0 #:got status
+              #:name "the edit succeeds")
+            (assert-true (argument? calls "fps=20,setpts=PTS/2")
+              #:name "the speed filter doubles the pace"))
+          (let-values (((status calls _)
+                        (run machine (list "gif-edit" source
+                                           "--hue" "90" "--saturation" "1.4"))))
+            (assert-equal #:expect 0 #:got status
+              #:name "the hue edit succeeds")
+            (assert-true (argument? calls "fps=20,hue=h=90:s=1.4")
+              #:name "hue and saturation reach the filter")))))
     (test "A Second Edit Keeps The First"
-      (let* ((root (render! (scratch-root "gif-edit-twice")))
-             (source (format #f "~a/sample.gif" root)))
-        (write-file! source "gif")
-        (run! root (list "gif-edit" source "--colors" "32"))
-        (let-values (((status _) (run! root (list "gif-edit" source "--colors" "16"))))
-          (assert-equal #:expect 0 #:got status
-            #:name "both edits succeed")
-          (assert-true (file-exists? (format #f "~a-edit.gif" (string-drop-right source 4)))
-            #:name "the first edit is still there")
-          (assert-true (file-exists? (format #f "~a-edit-2.gif" (string-drop-right source 4)))
-            #:name "the second edit gets a name of its own"))))
+      (let ((machine (scratch "edit-twice")))
+        (let ((source (write-file! (machine-path machine "sample.gif") "gif")))
+          (run machine (list "gif-edit" source "--colors" "32"))
+          (let-values (((status _ _)
+                        (run machine (list "gif-edit" source "--colors" "16"))))
+            (assert-equal #:expect 0 #:got status
+              #:name "both edits succeed")
+            (assert-true
+              (file-exists?
+               (format #f "~a-edit.gif" (string-drop-right source 4)))
+              #:name "the first edit is still there")
+            (assert-true
+              (file-exists?
+               (format #f "~a-edit-2.gif" (string-drop-right source 4)))
+              #:name "and the second gets a name of its own")))))
     (test "A GIF Is Cut By Time"
-      (let* ((root (render! (scratch-root "gif-edit-cut")))
-             (source (format #f "~a/sample.gif" root)))
-        (write-file! source "gif")
-        (let-values (((status log)
-                      (run! root (list "gif-edit" source "--start" "1" "--duration" "2"))))
-          (assert-equal #:expect 0 #:got status
-            #:name "the edit succeeds")
-          (assert-true (contains? log "-ss 1 -t 2")
-            #:name "the cut is handed to ffmpeg as a start and a length"))))
+      (let ((machine (scratch "edit-cut")))
+        (let ((source (write-file! (machine-path machine "sample.gif") "gif")))
+          (let-values (((status calls _)
+                        (run machine (list "gif-edit" source
+                                           "--start" "1" "--duration" "2"))))
+            (assert-equal #:expect 0 #:got status
+              #:name "the edit succeeds")
+            (assert-true (called-with? calls "ffmpeg" "-nostdin" "-loglevel"
+                                       "error" "-ss" "1" "-t" "2")
+              #:name "the cut is a start and a length before the input")))))
     (test "A Screenshot Is Annotated Into A New File"
-      (let* ((root (render! (scratch-root "annotate")))
-             (shots (format #f "~a/shots" root))
-             (shot (format #f "~a/screen-test.png" shots)))
-        (write-file! shot "png")
-        (let-values (((status log) (run! root (list "annotate" shot))))
+      (let* ((machine (scratch "annotate"))
+             (shot (write-file! (machine-path machine "shots/screen-test.png")
+                                "png")))
+        (let-values (((status calls _) (run machine (list "annotate" shot))))
           (assert-equal #:expect 0 #:got status
             #:name "the editor runs and returns")
           (assert-true
-            (contains? log
-                       (format #f "satty --filename ~a --output-filename ~a"
-                               shot
-                               (format #f "~a-annotated.png" (string-drop-right shot 4))))
+            (called-with? calls "satty" "--filename" shot
+                          "--output-filename"
+                          (format #f "~a-annotated.png"
+                                  (string-drop-right shot 4)))
             #:name "satty is given the file and where to write")
-          (assert-true (contains? log "wl-copy --type image/png")
+          (assert-true (called-with? calls "wl-copy" "--type" "image/png")
             #:name "the annotation is copied to the clipboard")
-          (assert-true (file-exists? shot)
+          (assert-equal #:expect "png" #:got (read-file shot)
             #:name "the original screenshot is untouched"))))
     (test "Without satty swappy Is Used"
-      (let* ((root (render! (scratch-root "annotate-swappy") #:satty? #f))
-             (shot (format #f "~a/shots/screen-test.png" root)))
-        (write-file! shot "png")
-        (let-values (((status log) (run! root (list "annotate" shot)
-                                         #:without '("satty"))))
-          (assert-equal #:expect 0 #:got status
-            #:name "the fallback editor runs")
-          (assert-true (contains? log "swappy --file")
-            #:name "swappy is asked for the same file"))))
+      (let ((machine (scratch "annotate-swappy")))
+        (let ((shot (write-file! (machine-path machine "shots/screen-test.png")
+                                 "png")))
+          (let-values (((status calls _)
+                        (run machine (list "annotate" shot)
+                             #:satty? #f #:without '("satty"))))
+            (assert-equal #:expect 0 #:got status
+              #:name "the fallback editor runs")
+            (assert-true (called-with? calls "swappy" "--file")
+              #:name "swappy is asked for the same file")))))
     (test "The Doctor Names What Is Missing"
-      (let* ((root (render! (scratch-root "doctor")))
-             (gifsicle (format #f "~a/bin/gifsicle" root))
-             (output (format #f "~a/output.log" root)))
-        ;; The doctor answers on stdout, and the stubs' log holds no part of
-        ;; it: the messages are printed, not handed to a notifier.
-        (let-values (((status _) (run! root '("doctor") #:capture-output? #t)))
+      ;; The doctor answers on standard output, and no notifier is part of it: a
+      ;; machine being told what to install is being told, not announced.
+      (let ((machine (scratch "doctor")))
+        (let-values (((status calls output) (run machine '("doctor"))))
           (assert-equal #:expect 0 #:got status
             #:name "a complete machine passes")
-          (assert-true (contains? (read-file output)
-                                  (G_ "every capture tool is installed"))
-            #:name "and is told so"))
-        (delete-file gifsicle)
-        (let-values (((status _) (run! root '("doctor") #:capture-output? #t
-                                       #:without '("gifsicle"))))
+          (assert-true (holds? output (G_ "every capture tool is installed"))
+            #:name "and is told so")
+          (assert-true (not (called? calls "fyi"))
+            #:name "a printed answer is not a notification"))
+        (let-values (((status _ output)
+                      (run (scratch "doctor-gap") '("doctor")
+                           #:gifsicle? #f #:without '("gifsicle"))))
           (assert-equal #:expect 1 #:got status
             #:name "a gap is a failure")
-          (assert-true (contains? (read-file output) "gifsicle")
+          (assert-true (holds? output "missing: gifsicle")
             #:name "the missing tool is named")
-          (assert-true (contains? (read-file output) "maak install-zypper")
+          (assert-true (holds? output "maak install-zypper")
             #:name "and where to install it from"))))
     (test "The Capture Menu Asks What And How Much"
-      (let* ((root (render! (scratch-root "choose")))
-             (answers (format #f "~a/answers" root)))
-        (write-file! answers "Screenshot\nRegion\n")
-        (let-values (((status log)
-                      (run! root '("choose")
-                            #:env (list (format #f "DIALOG_ANSWERS=~a" answers)))))
+      (let* ((machine (scratch "choose"))
+             (answers (write-file! (machine-path machine "answers")
+                                   "Screenshot\nRegion\n")))
+        (let-values (((status calls _)
+                      (run machine '("choose")
+                           #:env (list (format #f "DIALOG_ANSWERS=~a"
+                                               answers)))))
           (assert-equal #:expect 0 #:got status
             #:name "the two questions are answered")
-          (assert-true (contains? log "zenity --list")
+          (assert-true (called-with? calls "zenity" "--list" "--hide-header")
             #:name "a dialog asks the question")
-          (assert-true (contains? log "--text=Capture")
+          (assert-true (argument? calls "--text=Capture")
             #:name "it asks what to take")
-          (assert-true (contains? log "--text=How much?")
+          (assert-true (argument? calls "--text=How much?")
             #:name "and how much of the screen")
-          (assert-true (contains? log "--hide-header")
-            #:name "the list has no header row")
-          (assert-true (contains? log "grim -g 0,0 200x100")
+          (assert-true (called-with? calls "grim" "-g" "0,0 200x100")
             #:name "the region it selected is what gets captured"))))
-    (test "The Capture Menu Can Be Dismissed"
-      (let* ((root (render! (scratch-root "choose-cancel"))))
-        (let-values (((status log) (run! root '("choose"))))
+    (test "A Dismissed Menu Is Not An Error"
+      (let ((machine (scratch "choose-cancel")))
+        (let-values (((status calls _) (run machine '("choose"))))
           (assert-equal #:expect 0 #:got status
             #:name "a dismissed menu is not an error")
-          (assert-true (not (contains? log "grim"))
+          (assert-true (not (called? calls "grim"))
             #:name "and nothing was captured"))))
     (test "The Studio Menu Cancels Quietly"
-      (let* ((root (render! (scratch-root "studio"))))
-        (let-values (((status log) (run! root '("studio"))))
+      (let ((machine (scratch "studio")))
+        (let-values (((status calls _) (run machine '("studio"))))
           (assert-equal #:expect 0 #:got status
             #:name "dismissing the menu is not an error")
-          (assert-true (contains? log "zenity --list")
+          (assert-true (called-with? calls "zenity" "--list")
             #:name "the dialog asked the question"))))))
 
-(define (stop-stub-recorders root)
-  "Kill the recorders a test started in ROOT.
+;; --- reaping what the cases started -------------------------------------
 
-The stubs run as background commands of a non-interactive shell, so their
-SIGINT is ignored and the script's fallback SIGTERM only lands after the
-flush timeout.  The suites would spend that timeout per root and leave the
-stubs alive, so the stub logs its pid and the cleanup ends it directly."
-  (for-each (lambda (pid)
-              (and (string->number pid)
-                (system* "kill" "-TERM" pid)))
-            (string-split (read-file (format #f "~a/calls.log.pids" root))
-                          #\newline)))
+(define (stop-stub-recorders machine)
+  "Kill the recorders a case started on MACHINE.
+
+A recording a case left running would outlive the suite, and the stub's own
+deadline is the second line of defence: this is the first."
+  (let ((pids (format #f "~a.pids" (machine-log machine))))
+    (for-each (lambda (pid)
+                (and (string->number pid)
+                  (catch #t
+                         (lambda () (kill (string->number pid) SIGTERM))
+                         (lambda arguments #f))))
+              (string-split (read-file pids) #\newline))))
 
 (define (spec)
   "Run the suites, and reap the recorders they started however the run ends.
 
-@code{veritas-run} calls @code{exit} on the first erroring test, so a sweep
-written after it never ran on exactly the runs that left the most behind: the
-recordings a test never stopped stayed in the process table, and that was the
-suite loading the machine it ran on.  A @code{dynamic-wind} runs its cleanup on
-the way out of an @code{exit} too."
+@code{veritas-run} exits on the first erroring case, so the sweep has to run on
+the way out of an @code{exit} too - which is what @code{dynamic-wind} is for."
   (dynamic-wind
     (lambda () #t)
     (lambda ()
-      (veritas-run (program-suite)
+      (veritas-run (geometry-suite)
+        (filter-suite)
+        (duration-suite)
+        (recorder-suite)
+        (encoder-suite)
+        (program-suite)
         (screenshot-suite)
         (video-suite)
         (gif-suite)
-        (editing-suite)
-        (toggling-suite)))
+        (toggle-suite)
+        (editing-suite)))
     (lambda ()
-      (for-each (lambda (root)
-                  (stop-stub-recorders root)
-                  (run! root '("stop")))
-                visited-roots))))
+      (for-each (lambda (machine)
+                  (stop-stub-recorders machine)
+                  (catch #t
+                         (lambda ()
+                           (machine-run machine (program machine) '("stop")))
+                         (lambda arguments #f)))
+                visited-machines))))

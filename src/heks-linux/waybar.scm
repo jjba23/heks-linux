@@ -1,14 +1,17 @@
 ;; heks-linux
 ;;
 ;; SPDX-License-Identifier: MIT
-;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
+;; Copyright ?? Josep Bigorra <jjbigorra@gmail.com>
 
 (define-module (heks-linux waybar)
   #:declarative? #t
   #:use-module (heks-linux rofi)
   #:use-module (heks-linux wallpaper)
+  #:use-module (heks-linux launcher)
   #:use-module (heks-linux palette)
   #:use-module (heks-linux palette-picker)
+  #:use-module (heks-linux system-menu)
+  #:use-module (heks-linux media-menu)
   #:use-module (heks-linux user-settings)
   #:use-module (heks-linux prelude)
   #:use-module (json)
@@ -175,9 +178,9 @@ menus to whichever height was compiled in, which is the bug the spec pins."
 ;;   (waybar-system-menu-face "Font Awesome 6 Free Solid")
 ;;   (waybar-system-menu-label "\uf17c")             ; Font Awesome's penguin
 ;;   (waybar-system-menu-face "Font Awesome 6 Brands")
-;;   (waybar-system-menu-label "λ")                  ; the language this desktop is written in
+;;   (waybar-system-menu-label "??")                  ; the language this desktop is written in
 ;;   (waybar-system-menu-face "DejaVu Sans")
-;;   (waybar-system-menu-label "🐧\ufe0e")           ; the penguin as line art
+;;   (waybar-system-menu-label "????\ufe0e")           ; the penguin as line art
 ;;   (waybar-system-menu-face "DejaVu Sans")
 ;;   (waybar-system-menu-label "Heks")               ; the wordmark, in the text font
 ;;
@@ -504,13 +507,6 @@ left to the stylesheet.
 @var{glyph} is a private-use codepoint from Font Awesome 6 Free Solid."
   (format #f "<span font_family=\"~a\">~a</span>" waybar-icon-face glyph))
 
-;; The rule Rofi draws between two groups of rows in the system menu.  It is a
-;; row of its own, which is why it is a string and not a (label icon command)
-;; list: a rule that could be picked and launched is not a rule.  It is kept
-;; short on purpose - Rofi ellipsizes a row wider than its window, and a rule
-;; that ends in three dots is a row that looks like it was cut off.
-(define waybar-system-menu-rule "────────────────")
-
 (define (waybar-system-menu-relaunch command)
   "Return @var{command} as a menu action that opens a Rofi menu of its own.
 
@@ -520,250 +516,86 @@ without focus.  The wait is short enough not to be felt, and it happens in the
 detached session the row runs in, so the menu closes at once either way."
   (format #f "sleep 0.15; ~a" command))
 
+(define (waybar-system-menu-desktop)
+  "Return the four rows into the desktop, each @code{(label icon argv)}.
+
+These are the rows the menu knows about a machine rather than about a session:
+what this machine is, and the three programs that change it.  A row carries an
+argument vector and not a line of shell, because the menu hands it to
+@command{setsid} as arguments - a launcher somebody spelled with a space or a
+quote in it stays one argument.
+
+About, Search and Desktop Appearance are programs this tree installs beside the
+bar, so the About row names the file the bar's own click names.  Wallpaper is the
+engine's verb, and Search waits for the menu to close before it opens - which is
+a condition and a wait, so that one row is a shell line the way the power menu's
+lock row is."
+  (list (list "About This Heks" "help-about"
+              (list (format #f "~a/~a"
+                            (waybar-system-menu-dir)
+                            (waybar-about-filename))))
+        (list "Search" "system-search"
+              (list "sh" "-c"
+                    (waybar-system-menu-relaunch
+                     (rofi-relaunch-command (waybar-search-command)))))
+        (list "Desktop Appearance" "preferences-desktop-theme"
+              (palette-picker-argv))
+        (list "Wallpaper" "preferences-desktop-wallpaper"
+              '("skyla" "pick"))))
+
 (define (waybar-system-menu-entries)
   "Return the rows of the bar's system menu, top to bottom.
 
-Each row is @code{(label icon command)}, and @code{waybar-system-menu-rule} is a
-rule between two groups.  The shape is the one a system menu has: what this
-machine is, the ways into it, and then the ways out of the session.  The last
-group is @code{rofi-power-menu-entries} - the very rows Rofi's own power mode
-offers - instead of a second copy of the six commands, so the menu under the
-logo and the power menu on a right click cannot drift apart."
-  (append (list (list "About This Heks" "help-about"
-                      (waybar-about-filename))
-                waybar-system-menu-rule
-                (list "Search" "system-search"
-                      (waybar-system-menu-relaunch
-                       (rofi-relaunch-command (waybar-search-command))))
-                (list "Desktop Appearance" "preferences-desktop-theme"
-                      (palette-picker-command))
-                (list "Wallpaper" "preferences-desktop-wallpaper"
-                      "skyla pick")
-                waybar-system-menu-rule)
-          (rofi-power-menu-entries)))
-
-(define (waybar-system-menu-column row index)
-  "Return field @var{index} of @var{row}, or the empty string for a rule.
-
-A rule is a plain string, and nothing that reads a row should have to test for
-that first: the two places that render a row - the list and the action table -
-only differ in what they put in the fields, never in their shape."
-  (if (string? row) "" (list-ref row index)))
-
-(define (waybar-system-menu-quote command)
-  "Return @var{command} inside the single quotes the generated @code{case} uses.
-
-A single quote in the command is closed, escaped and reopened, because an action
-is a shell string and not a symbol: the launcher is a parameter, and a launcher
-somebody spelled with a quote in it should not break the menu it is listed in."
-  (format #f "'~a'"
-          (string-join (string-split command #\') "'\\''")))
-
-(define (waybar-system-menu-rows)
-  "Render the generated shell that prints the system menu's rows.
-
-A rule is printed with @code{nonselectable} set, so the keyboard cannot land on
-it and a stray Return cannot launch it."
-  (string-join (map (lambda (row)
-                      (if (string? row)
-                        (format #f
-                                "    printf '~a\\0nonselectable\\x1ftrue\\n'\n"
-                                row)
-                        (format #f "    printf '~a\\0icon\\x1f~a\\n'\n"
-                                (waybar-system-menu-column row 0)
-                                (waybar-system-menu-column row 1))))
-                    (waybar-system-menu-entries))
-               ""))
-
-(define (waybar-system-menu-actions)
-  "Render the generated shell @code{case} that runs the chosen row."
-  (string-join (map (lambda (row)
-                      (if (string? row)
-                        ""
-                        (format #f "      \"~a\") run ~a ;;\n"
-                                (waybar-system-menu-column row 0)
-                                (waybar-system-menu-quote
-                                 (waybar-system-menu-column row 2)))))
-                    (waybar-system-menu-entries))
-               ""))
+Each row is @code{(label icon argv)} and a rule between two groups is a plain
+string.  The shape is @code{(heks-linux system-menu)}'s - it puts the rules where
+a system menu has them and appends the ways out of the session, which are
+@code{(power-menu-rows)}: the very rows Rofi's own power mode offers, so the menu
+under the logo and the power menu on a right click cannot drift apart."
+  (system-menu-rows (waybar-system-menu-desktop)))
 
 (define (waybar-system-menu)
-  "Render the bar's system menu as a Bash script.
+  "Return @file{heks-system-menu}: the menu under the logo at the far left.
 
-It is a Rofi script-mode menu, like the power menu and the palette picker: it
-wears the same glass as the launcher, it can be driven from the keyboard, and it
-needs nothing of GTK's menu widgets.  Rofi calls it with @code{ROFI_RETV} unset
-to list the rows, and with @code{ROFI_RETV} set to 1 and the chosen row in the
-first argument to run that row's action.
+The program is @code{(heks-linux system-menu)}'s - a table, Rofi's encoding of it,
+and a dispatch that detaches the row it runs - and this is the launcher that finds
+the tree it lives in.  Rofi calls the file twice: once with @env{ROFI_RETV} unset
+to open the menu with this program as its script-mode module, and once with the
+chosen row's label to run it.
 
-Called with no @code{ROFI_RETV} at all it is the bar that is calling, so the
-script opens Rofi with itself as a script-mode module - @code{-modi} hands Rofi
-the file.  One generated file is therefore both the rows and the way to reach
-them, and @file{config.rasi} needs no entry per menu the bar owns.  The window
-is pinned under the logo at the top left and is exactly as tall as its list,
-which is what a menu dropping from a menu bar does.
-
-Every action is detached, and that is not tidiness: Rofi reads this script's
-standard output as its list of rows, so a program still writing into that pipe
-when the menu closes dies of SIGPIPE instead of opening."
-  (format #f (string-append "#!/usr/bin/env bash
-# ====== Heks-Linux system menu ======
-#
-# auto-generated file, DO NOT EDIT!
-#
-# The row behind the logo at the far left of the bar: what the reference keeps
-# under its mark, this desktop keeps under the lambda.
-
-# Every action below is a string the inner shell reads, so a dollar sign in one
-# is meant for it and not for this file.
-# shellcheck disable=SC2016
-
-set -u
-
-run() {
-    setsid bash -c \"$1\" >/dev/null 2>&1 &
-}
-
-if [ -z \"${ROFI_RETV:-}\" ]; then
-    # Not Rofi calling: open the menu, handing Rofi this very file as a
-    # script-mode module.  A relative invocation - the bar names the script
-    # rather than its path - is resolved first, because Rofi would look for it
-    # on a path of its own rather than the one this shell is holding.
-    self=$0
-    [ \"${self#/}\" != \"$self\" ] || self=$(command -v -- \"$self\" || printf '%s' \"$self\")
-    # The window is pinned under the mark, exactly as tall as its rows; the
-    # rows themselves are a menu's rows, not the launcher's - the launcher's
-    # 40px logos would make a fourteen-row menu taller than most screens, and a
-    # menu that drops from a menu bar is read, not browsed.  Its top edge is the
-    # bar's bottom edge plus the four pixels a menu's shadow needs, which is
-    # `waybar-popover-offset' and not a number written out here.
-    #
-    # The pointer does not move the selection here.  Rofi's own navigation never
-    # skips a `nonselectable' row - it only refuses to run it - so a rule would
-    # still be highlighted under the cursor and swallow the click.  A click
-    # still accepts the row it lands on, so one click is still one choice.
-    exec rofi -replace -show Heks -modi \"Heks:$self\" -no-hover-select \\
-        -theme-str 'window { location: north west; anchor: north west; "
-                            "xoffset: 12px; yoffset: ~apx; width: 26%; } "
-                            "entry { enabled: false; } mode-switcher { enabled: false; } "
-                            "inputbar { enabled: false; }' \\
-        -theme-str 'listview { lines: ~a; dynamic: false; }' \\
-        -theme-str 'element { padding: 4px 10px; }' \\
-        -theme-str 'element-icon { size: 22px; }'
-fi
-
-case \"${ROFI_RETV:-0}\" in
-  0)
-~a    ;;
-  1)
-    case \"$1\" in
-~a    esac
-    ;;
-esac
-")
-          (waybar-popover-offset)
-          (length (waybar-system-menu-entries))
-          (waybar-system-menu-rows)
-          (waybar-system-menu-actions)))
+Three things are rendered into the launcher, because the program that runs on the
+machine cannot read them for itself: its own path, which Rofi is handed as the
+mode; the bar's height, which is where the window is pinned; and the four rows
+into the desktop, which name this module's settings and the palette picker's."
+  (let ((self (format #f "~a/~a"
+                      (waybar-system-menu-dir)
+                      (waybar-system-menu-filename))))
+    (machine-launcher "heks-system-menu" "heks-linux system-menu"
+                      #:form (format #f
+                                     "(system-menu-main (command-line) #:self ~s ~
+#:offset ~a #:desktop '~s)"
+                                     self
+                                     (waybar-popover-offset)
+                                     (waybar-system-menu-desktop)))))
 
 (define (waybar-about)
-  "Render the About This Heks window as a Bash script.
+  "Return @file{heks-about}: the launcher of the About This Heks window.
 
 The system menu's first row answers the question every desktop's first row
-answers - what am I running - and it is a small GTK dialog rather than a second
-Rofi menu: the row that opens it is itself a row of a Rofi menu, and two menus
-at once would race for the keyboard grab.  On a machine with no zenity the same
-fields go to the notification daemon, so the row is never a click that does
-nothing.
+answers - what am I running - and the window is @code{(heks-linux about)}'s: a GTK
+dialog when the machine has one, the notification daemon when it does not, and the
+fields on standard output when it has neither, so the row is never a click that
+does nothing.
 
 The layout is the reference's About dialog: the machine's name and the system it
 runs at the top, then one line per fact with the label bold and the value beside
 it - including a startup disk, which the reference names as a disk and this
 machine reports as the space left on the root filesystem.
 
-The palette is baked in at render time, the way the palette picker's current
-name is, so the window says which palette the desktop is wearing without having
-to find and parse the settings file at click time."
-  (format #f (string-append "#!/usr/bin/env bash
-# ====== Heks-Linux About This Heks ======
-#
-# auto-generated file, DO NOT EDIT!
-#
-# What the first row of the system menu opens: the machine, in the words the
-# machine uses for itself.
-
-set -u
-
-os='GNU/Linux'
-if [ -r /etc/os-release ]; then
-    # Sourcing is how os-release is meant to be read: every field it defines is
-    # a variable afterwards, and the file is written for exactly this.  The
-    # directive is for shellcheck, which cannot follow a distribution file.
-    # shellcheck source=/dev/null
-    . /etc/os-release
-    os=\"${PRETTY_NAME:-${NAME:-$os}}\"
-fi
-
-host=$(uname -n)
-kernel=$(uname -sr)
-cpu=$(awk -F': ' '/^model name/ { print $2; exit }' /proc/cpuinfo 2>/dev/null)
-[ -n \"${cpu:-}\" ] || cpu=$(uname -m)
-memory=$(awk '/^MemTotal:/ { total = $2 } /^MemAvailable:/ { free = $2 }
-              END { if (total > 0)
-                        printf \"%.1f GiB of %.1f GiB\", (total - free) / 1048576, "
-                            "total / 1048576 }' \\
-        /proc/meminfo 2>/dev/null)
-# Not `uptime -p': the procps of some distributions has never learned the flag,
-# and a field that reads unknown on the machine it is describing is worse than
-# no field at all.  /proc/uptime is a number of seconds everywhere.
-uptime=$(awk '{ d = int($1 / 86400); h = int(($1 % 86400) / 3600); m = int(($1 % 3600) / 60)
-                if (d > 0) printf \"%d days, \", d
-                if (d > 0 || h > 0) printf \"%d hours, \", h
-                printf \"%d minutes\", m }' /proc/uptime 2>/dev/null)
-compositor=$(niri --version 2>/dev/null | head -n 1)
-# The About window's Startup Disk: the reference names a disk, and this machine
-# reports the space left on the root filesystem.
-startup=$(df -h / 2>/dev/null | awk 'NR == 2 { printf \"%s free of %s\", $4, $2 }')
-
-[ -n \"${memory:-}\" ] || memory='unknown'
-[ -n \"${uptime:-}\" ] || uptime='unknown'
-[ -n \"${compositor:-}\" ] || compositor='niri'
-[ -n \"${startup:-}\" ] || startup='unknown'
-
-# The reference's About dialog puts the label and the value on one line - the
-# label bold, the value in the same face and size as everything else - and that
-# is the whole difference between a dialog that reads and a table of fields.
-row() {
-    printf '<b>%s</b>  %s\\n' \"$1\" \"$2\"
-}
-
-body=$(printf '%s\\n' \\
-    \"$(row 'Processor' \"$cpu\")\" \\
-    \"$(row 'Memory' \"$memory\")\" \\
-    \"$(row 'Startup Disk' \"$startup\")\" \\
-    \"$(row 'Kernel' \"$kernel\")\" \\
-    \"$(row 'Compositor' \"$compositor\")\" \\
-    \"$(row 'Palette' '~a')\" \\
-    \"$(row 'Uptime' \"$uptime\")\")
-
-text=\"<span size='x-large'><b>Heks GNU/Linux</b></span>
-<span size='small'>$os — ${USER:-$(id -un)}@$host</span>
-
-$body\"
-
-if command -v zenity >/dev/null 2>&1; then
-    setsid zenity --info --title='About This Heks' --width=420 --no-wrap \\
-        --text=\"$text\" >/dev/null 2>&1 &
-elif command -v fyi >/dev/null 2>&1; then
-    # No GTK dialog on this machine: the fields still have to reach somebody,
-    # so the notification daemon gets them with the markup stripped.
-    fyi -i applications-system-symbolic -a 'Heks Linux' 'About This Heks' \\
-        \"$(printf '%s' \"$body\" | sed -e 's/<[^>]*>//g')\" >/dev/null 2>&1
-else
-    printf '%s\\n' \"$body\" | sed -e 's/<[^>]*>//g'
-fi
-")
-          (heks-linux-palette)))
+The palette is not baked in any more.  The program reads it from the machine's own
+settings on the way past, which is the same file the render reads - so a window
+opened after a palette switch says what the desktop is wearing, and a machine that
+moved its settings keeps a window that still finds them."
+  (machine-launcher (waybar-about-filename) "heks-linux about"))
 
 (define (waybar-mark-characters text)
   "Return the visible characters of @var{text}, without its variation selectors.
@@ -797,7 +629,7 @@ bar's own font.  The rule is what keeps both halves honest:
   mark's face instead of the bar's - \"Heks\" in DejaVu Sans beside a title in
   the bar's own face is two different typefaces in one row.
 
-One character is the whole test: @code{🐮\\ufe0e}, @code{λ} and @code{\\uf8ff}
+One character is the whole test: @code{????\\ufe0e}, @code{??} and @code{\\uf8ff}
 are marks; @code{Heks} is a word.  A machine that wants a multi-glyph mark puts it
 in @code{waybar-extra-css} instead, where the row's own rules are."
   (let ((label (waybar-system-menu-label)))
@@ -818,8 +650,8 @@ the tooltip says both."
   `(custom/heks-system-menu (format unquote (waybar-system-menu-mark))
                             (tooltip-format unquote
                                             (string-append
-                                             "Heks GNU/Linux — the machine's own menu\n"
-                                             "Click: open it · Right-click: the session menu"))
+                                             "Heks GNU/Linux ??? the machine's own menu\n"
+                                             "Click: open it ?? Right-click: the session menu"))
                             (on-click unquote
                                       (rofi-relaunch-command
                                        (waybar-system-menu-filename)))
@@ -850,7 +682,7 @@ off - verified on this machine, which has Arial installed."
                        (tooltip-format unquote
                                        (string-append
                                         "Search applications\nClick: the launcher "
-                                        "· Right-click: switch windows"))
+                                        "?? Right-click: switch windows"))
                        (on-click unquote
                                  (rofi-relaunch-command
                                   (waybar-search-command)))
@@ -871,9 +703,9 @@ could plausibly open a camera app and this one does not."
   `(custom/heks-capture (format unquote (waybar-icon "\uf030"))
                         (tooltip-format unquote
                                         (string-append
-                                         "Capture — screenshot, GIF or video\n"
+                                         "Capture ??? screenshot, GIF or video\n"
                                          "Click: choose what to take "
-                                         "· Right-click: edit the last capture"))
+                                         "?? Right-click: edit the last capture"))
                         (on-click . "heks-capture choose")
                         (on-click-right . "heks-capture studio")))
 
@@ -905,7 +737,7 @@ one thing on this desktop that can be changed without being chosen."
                           (tooltip-format unquote
                                           (string-append
                                            "Wallpaper: the collection as a grid\n"
-                                           "Click: the picker · Right-click: shuffle"))
+                                           "Click: the picker ?? Right-click: shuffle"))
                           (on-click unquote "skyla pick")
                           (on-click-right unquote
                                           (format #f "~a random"
@@ -923,7 +755,7 @@ the mode is on, so the tooltip has only one thing to say."
                             (format #f "<span font_family=\"~a\">{}</span>" waybar-icon-face))
                     (tooltip . #t)
                     (tooltip-format unquote
-                                    (string-append "Do not disturb is on — "
+                                    (string-append "Do not disturb is on ??? "
                                                    "click to let notifications through"))
                     (interval . 3)
                     ;; A slashed bell, in the bar's own alphabet: "DND" was the
@@ -948,14 +780,14 @@ names the track and both."
                  (interval . 2)
                  (exec unquote
                        (string-append "playerctl metadata --format "
-                                      "'{{title}} — {{artist}}' 2>/dev/null || "
+                                      "'{{title}} ??? {{artist}}' 2>/dev/null || "
                                       "echo 'Nothing playing'"))
                  (max-length . 40)
                  (tooltip . #t)
                  (tooltip-format unquote
                                  (string-append
-                                  "{text}\nClick: transport controls · "
-                                  "Right: play or pause · Middle: next track"))
+                                  "{text}\nClick: transport controls ?? "
+                                  "Right: play or pause ?? Middle: next track"))
                  (on-click unquote (rofi-relaunch-command "heks-media-menu"))
                  (on-click-right . "playerctl play-pause")
                  (on-click-middle . "playerctl next")))
@@ -1019,173 +851,43 @@ launcher would otherwise swallow the click."
                                      (waybar-password-program))))))
 
 (define* (waybar-media-menu)
-  "Render the media popover as a Bash script.
+  "Return @file{heks-media-menu}: the transport controls behind the music glyph.
 
-It is a Rofi dmenu menu rather than a GTK menu, so it wears the same glass as the
-launcher, shows the track and the player state above the list, and can be driven
-from the keyboard.  Every action goes through @command{playerctl}, which is what
-the bar's glyph watches."
-  (format #f (string-append "#!/usr/bin/env bash
-# ====== Heks-Linux media popover ======
-#
-# auto-generated file, DO NOT EDIT!
-#
-# The transport controls behind the bar's music glyph.
-
-set -u
-
-track=$(playerctl metadata --format '{{title}} — {{artist}}' 2>/dev/null || true)
-status=$(playerctl status 2>/dev/null || true)
-[ -n \"$track\" ] || track='Nothing playing'
-[ -n \"$status\" ] || status='Stopped'
-# Plain text, not pango markup: whether mesg markup renders depends on the theme,
-# and a sentence reads the same either way.  The angle brackets are stripped in
-# case the theme in use does parse it.
-headline=$(printf '%s · %s' \"$status\" \"$track\" | sed -e 's/[<>&]//g')
-
-choice=$(printf '%s\\n' 'Play / Pause' 'Next track' 'Previous track' 'Stop' 'Open RMPC' \\
-    | rofi -dmenu -i -no-custom -theme-str 'entry { enabled: false; } "
-                            "mode-switcher { enabled: false; } "
-                            "inputbar { enabled: false; }' -p 'Media' \\
-        -mesg \"$headline\" \\
-        -theme-str 'window { width: 24%; location: north; yoffset: ~apx; }' \\
-        -theme-str 'listview { lines: 5; dynamic: false; }' \\
-        -theme-str 'inputbar { children: [ button-light-close, prompt, entry ]; }')
-
-case \"$choice\" in
-    'Play / Pause') playerctl play-pause ;;
-    'Next track') playerctl next ;;
-    'Previous track') playerctl previous ;;
-    'Stop') playerctl stop ;;
-    'Open RMPC') exec kitty rmpc ;;
-    *) exit 0 ;;
-esac
-")
-          (waybar-popover-offset)))
+The program is @code{(heks-linux media-menu)}'s - five rows, the headline, and a
+Rofi argv a case can read - and this is the launcher that finds the tree it lives
+in.  The offset the window is pinned at travels in the launcher, because the
+bar's height is this module's arithmetic."
+  (machine-launcher "heks-media-menu" "heks-linux media-menu"
+                    #:form (format #f "(media-menu-main (command-line) #:offset ~a)"
+                                   (waybar-popover-offset))))
 
 (define (waybar-language-label)
-  "Render the script that prints the bar's keyboard-layout label.
+  "Return @file{heks-language-label}: the two letters of the layout in use.
 
-It prints the XKB code of the layout in use, in capitals - \"US\", \"NL\" - which
-is what a menu bar does with a locale: two letters, not a sentence.  The codes
-are baked in from @code{heks-linux-keyboard-layout}, in the same order niri
-numbers its layouts, because the display name niri reports (\"English (US)\") is
-not something the bar has room for."
-  (format #f "#!/usr/bin/env bash
-# ====== Heks-Linux keyboard-layout label ======
-#
-# auto-generated file, DO NOT EDIT!
-#
-# The bar's language item: the XKB code of the layout in use.
+The program is @code{(heks-linux layout-menu)}'s - it reads
+@command{niri msg keyboard-layouts} and prints the code the desktop was configured
+with for the layout in use, which is what a menu bar does with a locale: two
+letters, not a sentence.
 
-set -u
-
-# The layouts this desktop is configured with, in niri's order.
-CODES=(~a)
-
-idx=$(niri msg keyboard-layouts 2>/dev/null | awk '/^ \\*/ {print $2+0}')
-[ -n \"${idx:-}\" ] || exit 0
-
-code=\"${CODES[$idx]:-}\"
-if [ -n \"$code\" ]; then
-    printf '%s' \"${code^^}\"
-    exit 0
-fi
-
-# A layout this list does not know about - somebody edited niri by hand:
-# show its name rather than nothing at all.
-niri msg keyboard-layouts 2>/dev/null | sed -n 's/^ *\\* *[0-9][0-9]* //p'
-"
-          (string-join (map (lambda (code)
-                              (format #f "\"~a\"" code))
-                            (string-split (heks-linux-keyboard-layout) #\,))
-                       " ")))
+The codes travel in the launcher because the module that runs on the machine cannot
+read this one's settings: they are @code{heks-linux-keyboard-layout}'s, split and in
+the compositor's order, rendered where the setting is."
+  (machine-launcher "heks-language-label" "heks-linux layout-menu"
+                    #:form (format #f "(layout-label-main (command-line) #:codes '~s)"
+                                   (string-split (heks-linux-keyboard-layout) #\,))))
 
 (define (waybar-language-menu)
-  "Render the keyboard-layout menu behind the bar's language item.
+  "Return @file{heks-language-menu}: the menu behind the bar's language item.
 
-A Rofi list of the layouts niri knows, the one in use marked, and a choice that
-cycles to it: niri can only step a layout at a time, so a menu entry is \"press
-next until it is the one I picked\".  The clever half is choosing the shorter
-direction, so picking the last layout does not walk through the whole list.  The
-window is only as tall as the list, because a desktop usually has two layouts
-and a four row dialog around one of them is three empty rows.
+The program is @code{(heks-linux layout-menu)}'s: a Rofi list of the layouts the
+compositor knows, the one in use marked, and a choice that walks to it - because
+niri can only step a layout at a time, and the module picks the shorter way round.
 
-After switching it pokes waybar with @code{SIGRTMIN+8}, which is the signal the
-bar's language item watches, so the label changes at once instead of waiting for
-the next refresh."
-  (format #f (string-append "#!/usr/bin/env bash
-# ====== Heks-Linux keyboard-layout menu ======
-#
-# auto-generated file, DO NOT EDIT!
-#
-# The menu behind the bar's language item: pick a layout, and the desktop
-# switches to it.
-
-set -u
-
-listing=$(niri msg keyboard-layouts 2>/dev/null) || exit 0
-[ -n \"$listing\" ] || exit 0
-
-current=$(printf '%s\\n' \"$listing\" | awk '/^ \\*/ {print $2+0}')
-[ -n \"${current:-}\" ] || current=0
-
-# \" * 0 English (US)\" and \"   1 Dutch\" both become \"0<TAB>English (US)\".
-rows=$(printf '%s\\n' \"$listing\" | sed -e '1d' -e 's/^ *\\** *\\([0-9][0-9]*\\) */\\1\\t/')
-
-count=$(printf '%s\\n' \"$rows\" | grep -c .)
-[ \"$count\" -gt 0 ] || exit 0
-
-# A window exactly as tall as its list.  Four rows of theme around one layout is
-# a dialog with three empty rows in it, and most desktops have two layouts, not
-# four.
-lines=$(( count < 4 ? count : 4 ))
-
-menu=$(printf '%s\\n' \"$rows\" | while IFS=$(printf '\\t') read -r index name; do
-           if [ \"$index\" = \"$current\" ]; then
-               printf '✓ %s\\n' \"$name\"
-           else
-               printf '  %s\\n' \"$name\"
-           fi
-       done)
-
-choice=$(printf '%s\\n' \"$menu\" | rofi -dmenu -i -no-custom "
-                            "-theme-str 'entry { enabled: false; } "
-                            "mode-switcher { enabled: false; } "
-                            "inputbar { enabled: false; }' -p 'Keyboard layout' \\
-    -mesg \"Right-clicking the bar's language item steps back one layout.\" \\
-    -theme-str 'window { width: 22%; location: north; yoffset: ~apx; }' \\
-    -theme-str \"listview { lines: $lines; dynamic: false; }\" \\
-    -theme-str 'inputbar { children: [ button-light-close, prompt, entry ]; }')
-
-[ -n \"${choice:-}\" ] || exit 0
-
-# Put the mark back: what is left is the layout's name, which is how the row is
-# found again.
-name=${choice#✓ }
-name=${name#  }
-
-target=$(printf '%s\\n' \"$rows\" | awk -F\"$(printf '\\t')\" -v want=\"$name\" \\
-    '$2 == want { print $1 + 0; exit }')
-[ -n \"${target:-}\" ] || exit 0
-
-delta=$(( (target - current + count) % count ))
-step=next
-if [ \"$delta\" -gt $(( count / 2 )) ]; then
-    delta=$(( count - delta ))
-    step=prev
-fi
-
-i=0
-while [ \"$i\" -lt \"$delta\" ]; do
-    niri msg action switch-layout \"$step\" >/dev/null 2>&1
-    i=$((i + 1))
-done
-
-# The label is not a poll: it re-runs when waybar is poked.
-pkill -RTMIN+8 waybar 2>/dev/null || true
-")
-          (waybar-popover-offset)))
+The window is pinned under the bar by the offset the launcher carries, which is this
+module's own arithmetic: the bar's height plus the gap a menu's shadow needs."
+  (machine-launcher "heks-language-menu" "heks-linux layout-menu"
+                    #:form (format #f "(layout-menu-main (command-line) #:offset ~a)"
+                                   (waybar-popover-offset))))
 
 (define (waybar-language)
   "Return the keyboard-layout item: the layout in capitals, a menu behind it.
@@ -1205,7 +907,7 @@ long name and the two buttons are written down."
                          (tooltip-format unquote
                                          (string-append
                                           "Keyboard layout: {text}\nClick: choose a layout "
-                                          "· Right-click: previous layout"))
+                                          "?? Right-click: previous layout"))
                          (interval . "once")
                          (signal . 8)
                          (exec unquote
@@ -1267,7 +969,7 @@ headset is connected."
     (tooltip-format unquote
                     (string-append
                      "Output: {desc}\nVolume: {volume}%\n"
-                     "Click: mixer · Right: mute · Middle: mute the microphone · "
+                     "Click: mixer ?? Right: mute ?? Middle: mute the microphone ?? "
                      "Scroll: volume"))
     (on-click . "pavucontrol")
     (on-click-right . "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle")
@@ -1340,8 +1042,8 @@ nearly flat."
                                   (waybar-icon "\uf240")))
             (tooltip-format unquote
                             (string-append
-                             "{capacity}% — {timeTo}\n"
-                             "Power: {power} W · Health: {health}% · Cycles: {cycles}\n"
+                             "{capacity}% ??? {timeTo}\n"
+                             "Power: {power} W ?? Health: {health}% ?? Cycles: {cycles}\n"
                              "Click: session menu"))
             (on-click unquote
                       (rofi-relaunch-command
@@ -1364,7 +1066,7 @@ because the other reason to look at a clock is to write the time down."
           (tooltip-format unquote
                           (string-append
                            "<big>{:%Y %B}</big>\n<tt><small>{calendar}</small></tt>\n"
-                           "Click: calendar · Right-click: copy the time"))
+                           "Click: calendar ?? Right-click: copy the time"))
           (interval unquote
                     (waybar-clock-interval))))
 
@@ -1385,8 +1087,8 @@ needs to be discovered by trying it is a puzzle, not a control."
                                     (waybar-icon "\uf185")))
               (tooltip-format unquote
                               (string-append
-                               "Brightness: {percent}%\nClick: brighter · "
-                               "Right: full · Scroll: adjust"))
+                               "Brightness: {percent}%\nClick: brighter ?? "
+                               "Right: full ?? Scroll: adjust"))
               (on-click . "brightnessctl set 5%+")
               (on-click-right . "brightnessctl set 100%")
               (on-scroll-up . "brightnessctl set 5%+")
@@ -1467,7 +1169,7 @@ needs to be discovered by trying it is a puzzle, not a control."
      (numlock . #f)
      (capslock . #t)
      (format . "{icon}")
-     (format-icons (locked . "⇪")
+     (format-icons (locked . "???")
                    (unlocked . "")))
     (tray (spacing . 6))
     ,(waybar-clock)
@@ -1495,8 +1197,8 @@ needs to be discovered by trying it is a puzzle, not a control."
                             (string-append
                              "RAM: {used:.1f}G of {total:.1f}G ({percentage}%)\n"
                              "Available: {avail:.1f}G\n"
-                             "Swap: {swapState} — {swapUsed:.1f}G of {swapTotal:.1f}G "
-                             "({swapPercentage}%)\nClick: a monitor · Right: btop"))
+                             "Swap: {swapState} ??? {swapUsed:.1f}G of {swapTotal:.1f}G "
+                             "({swapPercentage}%)\nClick: a monitor ?? Right: btop"))
             (on-click . "gnome-system-monitor")
             (on-click-right unquote
                             (string-append "sh -c 'command -v kitty >/dev/null 2>&1 "

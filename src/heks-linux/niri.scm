@@ -1,7 +1,7 @@
 ;; heks-linux
 ;;
 ;; SPDX-License-Identifier: MIT
-;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
+;; Copyright ?? Josep Bigorra <jjbigorra@gmail.com>
 
 (define-module (heks-linux niri)
   #:declarative? #t
@@ -11,6 +11,7 @@
   #:use-module (heks-linux gna)
   #:use-module (heks-linux hittir)
   #:use-module (heks-linux keybindings)
+  #:use-module (heks-linux launcher)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux services)
   #:use-module (heks-linux session)
@@ -796,7 +797,7 @@ what its glass shows is the desktop it is covering."
              (dec 'geometry-corner-radius
                   (hittir-window-radius))
              (niri-glass-effect #:xray? #f))
-        ;; The notification centre and its toasts, in the two namespaces Gná
+        ;; The notification centre and its toasts, in the two namespaces Gn??
         ;; gives them.  They drop over a window, so `xray' is off: the window is
         ;; what their glass should show.
         (rul 'layer-rule
@@ -1027,67 +1028,15 @@ bindings, animations and rules ready for serialization."
                                      #:mono-font mono-font
                                      #:extra-startups extra-startups))))
 
-(define (script-text . lines)
-  "Return @var{lines} as one text, one per line, ending in a newline."
-  (string-append (string-join lines "\n") "\n"))
-
 (define (niri-window-notify-script)
-  "Return the whole @file{heks-window-notify} program as text.
+  "Return @file{heks-window-notify}: the launcher of the focus watcher.
 
-The program reads niri's event stream - one JSON object per line - and announces
-the windows that opened without taking the focus.
-@code{WindowOpenedOrChanged} is a window opening or being renamed, and the window
-object it carries holds @code{is_focused}, which is the whole question, along
-with the title and the application id a notification shows; no second query is
-needed.  Window ids are not reused within a session, so an id is announced once:
-a rename fires the same event again and is not a second window arriving.
-
-The three values are read with bash's own @code{=~} rather than with a JSON
-parser: the program forks nothing to parse an event, and the only other programs
-it needs are the two it is about - @code{niri} and @code{fyi}.  It is safe for
-the same reason it is simple: the program reads one event stream from the
-compositor, so the fields it looks for are the ones niri writes, and the
-window's own @code{title} is never parsed out of a nested object.  The patterns
-allow spaces after the colons, because how niri spaces its JSON is not part of
-what it promises to keep stable, and a notification that silently stopped
-appearing would be a worse bug than a looser pattern."
-  (script-text
-   "#!/usr/bin/env bash"
-   "# heks-window-notify - name the windows that arrive without taking the focus."
-   "#"
-   "# Started by the session, under a lock, and left alone after that: it reads"
-   "# the compositor's event stream and ends when the stream does."
-   "#"
-   "# The stream is one JSON object per line.  WindowOpenedOrChanged is a window"
-   "# opening or being renamed, and the window object in it carries is_focused -"
-   "# the whole question - plus the title and application id a notification shows."
-   "# Ids are not reused within a session, so a window is announced once: renaming"
-   "# it fires the same event again and is not a second window arriving."
-   "set -u"
-   ""
-   "declare -A announced"
-   ""
-   "niri msg --json event-stream | while IFS= read -r event; do"
-   "    case \"$event\" in"
-   "        *'\"WindowOpenedOrChanged\"'*) ;;"
-   "        *) continue ;;"
-   "    esac"
-   "    id=\"\" focused=\"\" title=\"\" app=\"\""
-   "    [[ $event =~ \\\"window\\\":[[:space:]]*\\{\\\"id\\\":[[:space:]]*([0-9]+) ]] \
-&& id=${BASH_REMATCH[1]}"
-   "    [[ $event =~ \\\"is_focused\\\":[[:space:]]*(true|false) ]] \
-&& focused=${BASH_REMATCH[1]}"
-   "    [ -n \"$id\" ] || continue"
-   "    [ -z \"${announced[$id]:-}\" ] || continue"
-   "    announced[$id]=1"
-   "    [ \"$focused\" = false ] || continue"
-   "    [[ $event =~ \\\"title\\\":[[:space:]]*\\\"(.*)\\\",[[:space:]]*\\\"app_id\\\" ]] \
-&& title=${BASH_REMATCH[1]}"
-   "    [[ $event =~ \\\"app_id\\\":[[:space:]]*\\\"([^\\\"]*)\\\" ]] \
-&& app=${BASH_REMATCH[1]}"
-   "    fyi -i applications-other-symbolic -a \"${app:-window}\" \
-\"${title:-A window opened}\" || true"
-   "done"))
+The program is @code{(heks-linux window-notify)}'s - the event stream read as
+JSON, the windows that arrived without the focus announced once each - and this
+is the file the session starts.  It is a program of its own because the stream is
+the compositor's: a stacking session has none to read.
+  "
+  (machine-launcher (niri-window-notify-filename) "heks-linux window-notify"))
 
 (define (install-niri-config)
   "Generate and serialize the target Heks Linux system active attributes

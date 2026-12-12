@@ -1534,25 +1534,39 @@ cannot render last release's `build-iso.sh'."
 (define (image-check)
   "Check the rendered build without building it.
 
-Every rendered script is parsed by the shell that will run it, which catches the
-mistake that costs a build: a template quoted one level wrong.  What it cannot
-say is whether Void has a package - only an install can - so the list is checked
-for its shape, not its contents.  No root."
+Every rendered shell script is parsed by the shell that will run it, which
+catches the mistake that costs a build: a template quoted one level wrong.  The
+programs that are not shell - the medium's window, its renderer, the bar's system
+menu and the snapshot program - are checked the way they fail instead: their
+modules are loaded from the payload the medium carries, which is what their
+launchers do at startup, so a missing dependency is a red check rather than a
+compositor that opens a window onto an error.  What neither can say is whether
+Void has a package - only an install can - so the list is checked for its shape,
+not its contents.  No root."
   (image-render)
   (for-each (lambda (script)
               (run (list "bash" "-n" (string-append image-description-dir "/" script))
                    #:verbose? #t))
             (list "config.sh" "build-rootfs.sh" "build-iso.sh"
-                  "root/usr/local/lib/heks-linux/heks-render"
-                  "root/usr/local/lib/heks-linux/heks-install"
                   "root/usr/local/lib/heks-linux/heks-setup"
-                  "root/usr/local/lib/heks-linux/heks-snapshot"
                   "root/etc/grub.d/40_custom"
                   "root/etc/sv/heks-snapshot/run"
                   "root/etc/sv/heks-snapshot/log/run"
-                  "live/usr/local/lib/heks-linux/heks-live-gui"
                   "live/etc/sv/heks-installer/run"
                   "live/etc/sv/heks-live-gui/run"))
+  ;; The programs that are Scheme are checked the way they fail instead: their
+  ;; modules are loaded from the payload the medium carries, which is what their
+  ;; launchers do at startup, so a missing dependency is a red check rather than a
+  ;; compositor that opens a window onto an error.  A launcher in a `bash -n' list
+  ;; is a check that fails on a file that is not shell at all.
+  (run (list "guile" "--no-auto-compile"
+             "-L" (format #f "~a/root/usr/local/lib/heks-linux/src" image-description-dir)
+             "-c" (string-append "(use-modules (heks-linux live-menu)"
+                                 " (heks-linux render)"
+                                 " (heks-linux system-menu)"
+                                 " (heks-linux snapshot)"
+                                 " (heks-linux installer))"))
+       #:verbose? #t)
   (unless (file-exists? (string-append image-description-dir "/packages.txt"))
     (error "the rendered build has no package list")))
 

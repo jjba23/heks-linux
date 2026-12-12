@@ -1,7 +1,7 @@
 ;; heks-linux
 ;;
 ;; SPDX-License-Identifier: MIT
-;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
+;; Copyright ?? Josep Bigorra <jjbigorra@gmail.com>
 
 ;;; Commentary:
 ;;
@@ -317,47 +317,49 @@ only telling when it is the block it was meant for."
       (assert-true (holds? (labwc-menu-xml) "<item label=")
         #:name "The menu offers entries"))
     (test "Autostart Starts The Bar Once"
-      (assert-true (holds? (labwc-autostart) "exec balkr")
-        #:name "The bar is started")
       (assert-equal #:expect 1
-        #:got (length (filter (lambda (line)
-                                (and (not (string-prefix? "#" line))
-                                  (holds? line "exec balkr")))
-                              (string-split (labwc-autostart) #\newline)))
-        #:name "A bar started twice is two bars")
-      ;; This session needs one bar for the desktop, not two: Bálkr keeps the
-      ;; window list here, so a dock beside it is a
-      ;; second place to click the same window.
+        #:got (length (filter (lambda (command) (holds? command "exec balkr"))
+                              (labwc-autostart-commands)))
+        #:name "The bar is started once: a bar started twice is two bars")
+      ;; This session needs one bar for the desktop, not two: B??lkr keeps the
+      ;; window list here, so a dock beside it is a second place to click the
+      ;; same window.
       (assert-equal #:expect 0
-        #:got (length (filter (lambda (line)
-                                (and (not (string-prefix? "#" line))
-                                  (holds? line "lambdock")))
-                              (string-split (labwc-autostart) #\newline)))
+        #:got (length (filter (lambda (command) (holds? command "lambdock"))
+                              (labwc-autostart-commands)))
         #:name "And the dock is not started here at all"))
     (test "Autostart Starts The Shared Desktop"
-      (assert-true (holds? (labwc-autostart) "dbus-update-activation-environment")
+      (assert-true (any (lambda (command)
+                          (holds? command "dbus-update-activation-environment"))
+                        (labwc-autostart-commands))
         #:name "The session hands D-Bus its environment, as Niri's does")
-      (assert-true (holds? (labwc-autostart) "WAYLAND_DISPLAY")
+      (assert-true (any (lambda (command) (holds? command "WAYLAND_DISPLAY"))
+                        (labwc-autostart-commands))
         #:name "Including the display a portal needs before it is asked for")
-      (assert-true (not (holds? (labwc-autostart) "lambdock"))
+      (assert-true (not (any (lambda (command) (holds? command "lambdock"))
+                             (labwc-autostart-commands)))
         #:name "And starts no dock: the bar is this session's window list")
-      (assert-true (holds? (labwc-autostart) "emacs --daemon")
+      (assert-true (any (lambda (command) (holds? command "emacs --daemon"))
+                        (labwc-autostart-commands))
         #:name "The editor daemon starts with this session too")
-      (assert-true (holds? (labwc-autostart) "podman system service")
+      (assert-true (any (lambda (command) (holds? command "podman system service"))
+                        (labwc-autostart-commands))
         #:name "So does the container service")
-      (assert-true (holds? (labwc-autostart) (heks-linux-password-command))
+      (assert-true (any (lambda (command)
+                          (holds? command (heks-linux-password-command)))
+                        (labwc-autostart-commands))
         #:name "So does the password manager")
-      (assert-true (holds? (labwc-autostart) (ssh-agent-session-command))
+      (assert-true (any (lambda (command)
+                          (holds? command (ssh-agent-session-command)))
+                        (labwc-autostart-commands))
         #:name "A session without a user manager starts the agent")
-      (assert-true (holds? (parameterize ((labwc-extra-startups '("my-program")))
-                             (labwc-autostart))
-                           "my-program &")
+      (assert-true (parameterize ((labwc-extra-startups (list "my-program")))
+                     (and (member "my-program" (labwc-autostart-commands)) #t))
         #:name "A machine can add its own startup")
       (assert-equal #:expect 0
-        #:got (length (filter (lambda (line)
-                                (and (not (string-prefix? "#" line))
-                                  (holds? line "heks-window-notify")))
-                              (string-split (labwc-autostart) #\newline)))
+        #:got (length (filter (lambda (command)
+                                (holds? command "heks-window-notify"))
+                              (labwc-autostart-commands)))
         #:name "Niri's event watcher stays with Niri"))
     (test "The Environment Names The Bar's Desktop"
       ;; The floating session wears the same bar as the tiling one; no

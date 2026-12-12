@@ -1,7 +1,7 @@
 ;; heks-linux
 ;;
 ;; SPDX-License-Identifier: MIT
-;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
+;; Copyright ?? Josep Bigorra <jjbigorra@gmail.com>
 
 ;;; Commentary:
 ;;
@@ -20,6 +20,7 @@
   #:use-module (heks-linux services)
   #:use-module (heks-linux ssh)
   #:use-module (heks-linux labwc)
+  #:use-module (ice-9 textual-ports)
   #:use-module (heks-linux user-settings)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-13)
@@ -500,8 +501,81 @@ done"
                       (cdr run))
           #:name "The command still ran with the session's own PATH")))))
 
+(define (autostart-driver machine commands)
+  "Return the program that starts @var{commands} on @var{machine}.
+
+The commands are rendered into the program the way the launcher renders them, so
+a case names programs of its own instead of the desktop's.
+  "
+  (render-script! machine "autostart"
+                  (format #f "exec guile --no-auto-compile -L ~a -c ~s \"$@\""
+                          (source-tree "heks-linux/session")
+                          (format #f
+                                  "(use-modules (heks-linux session)) ~
+((@ (heks-linux session) session-autostart-main) (command-line) ~
+#:commands '~s)"
+                                  commands))))
+
+(define* (argv-stub! machine name #:key (status 0))
+  "Write a stub called @var{name} that records its arguments, and answer the file.
+
+The log the shared stubs write is not readable here: the autostart starts its
+commands at once, so two of them append to that log at the same time and their
+words interleave.  A file per program is a question about one command's argv, and
+it has one writer.
+
+@var{status} is what the program answers, so a case can play a command that
+failed.
+  "
+  (let ((out (machine-path machine (format #f "argv-~a" name))))
+    (stub! machine name
+           (format #f "printf '%s\\n' \"$@\" > ~a
+exit ~a" out status))
+    out))
+
+(define (recorded-argv path)
+  "Return the arguments @var{path} recorded, one word per line."
+  (if (file-exists? path)
+    (remove string-null? (string-split (call-with-input-file path get-string-all)
+                                       #\newline))
+    '()))
+
+(define (the-autostart-running)
+  (suite "The Autostart, Executed"
+    (test "Every Command Starts, And The Program Waits For Them"
+      ;; The break: an autostart that returns at once, so the compositor's next
+      ;; reconfigure finds nothing running and starts a second bar.
+      (let* ((machine (test-machine "autostart"))
+             (script (autostart-driver machine (list "one --flag" "two")))
+             (one (argv-stub! machine "one"))
+             (two (argv-stub! machine "two"))
+             (run (machine-run machine script '())))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The autostart answers")
+        (assert-equal #:expect (list "--flag")
+          #:got (recorded-argv one)
+          #:name "The first command ran, with the arguments its line spells")
+        (assert-equal #:expect '()
+          #:got (recorded-argv two)
+          #:name "And the second ran, with none of its own")))
+
+    (test "A Command That Fails Does Not Stop The Rest"
+      (let* ((machine (test-machine "autostart-failure"))
+             (script (autostart-driver machine (list "one" "two")))
+             (one (argv-stub! machine "one" #:status 3))
+             (two (argv-stub! machine "two"))
+             (run (machine-run machine script '())))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The session is not the program that failed: it started")
+        (assert-equal #:expect 2
+          #:got (length (filter (lambda (path) (file-exists? path))
+                                (list one two)))
+          #:name "The command after the failing one still ran")))))
+
 (define (spec)
   ;; The session's shape follows the init system, so the suite pins the one the
   ;; target runs; see (veritas unit services-spec) for why.
   (parameterize ((init-system 'runit))
-    (veritas-run session-suite (the-wrapper-running))))
+    (veritas-run session-suite (the-wrapper-running) (the-autostart-running))))

@@ -180,6 +180,8 @@ package list.
   force quit and the ways out of the session.  The desktop's own views are bar
   rows and compositor keys rather than menu rows, so a second copy of their
   commands does not have to be kept in step.
+- *A program on the live medium* → a module under ~src/heks-linux/~ plus the
+  launcher rendered beside it, see [[#a-program-that-is-scheme][A program that is Scheme, not shell]].
 - *A new colour palette* → ~src/heks-linux/palette.scm~, see [[*Adding a palette][Adding a palette]].
 - *A surface whose config embeds palette colours* → its own module, plus an
   entry in ~theme-surfaces~ in ~maak.scm~. That list is what
@@ -197,11 +199,11 @@ package list.
   that list, rotates it on the interval this module writes down, and answers
   ~next~, ~random~, ~set PATH~ and ~pick~ itself - so the only thing to change
   here is the taste: which pictures a palette wears.
-- *The palette picker* → ~src/heks-linux/palette-picker.scm~ renders
-  =~/.local/bin/heks-theme-menu=, a table of swatches and the switch behind them,
-  which hittir draws as a menu.  A palette card - a background, an accent, a
-  sentence and a keycap - is a row of that table, so a new palette appears in the
-  menu when it appears in the registry.
+- *The palette picker* → ~src/heks-linux/palette-picker.scm~ owns the swatches and
+  the switch, and the two menus over them - hittir's =~/.local/bin/heks-theme-menu=
+  and Rofi's =heks-rofi-theme-menu= - are launchers for that one program.  A
+  palette appears in both when it appears in the registry, and a change to the
+  switch reaches both because there is one switch.
 - *A new Launcher entry, bar row or panel* → a row in ~balkr-rows~ in
   ~src/heks-linux/balkr.scm~, which is the list the bar's right half is made of,
   or in ~balkr-overflow-rows~, the shelf behind the chevron at the end of it:
@@ -419,32 +421,22 @@ they are what the real commands fail on:
 - mounting over a directory hides what was in it, so a mountpoint made before
   its parent is mounted is a path that is not there afterwards.
 
-The harness sources the rendered script - ~heks-install~ only enters through
-~main~ when it is executed, not when it is sourced - sets the answers a person
-would have typed, and calls ~work~.  What runs inside the new system is recorded
-and not run: those programs belong to the installed system, and there is none.
-
-To drive it by hand, render the script with every path under a scratch
-directory, then hand it to the harness:
-
-#+begin_src shell
-mkdir -p /tmp/heks
-guix time-machine --channels=channels.scm -- shell -m manifest.scm -- \
-  guile -L ./src -c '(use-modules (heks-linux installer) (ice-9 textual-ports))
-    (parameterize ((installer-target "/tmp/heks/target")
-                   (installer-log "/tmp/heks/heks-install.log")
-                   (installer-lock "/tmp/heks/heks-install.lock")
-                   (installer-payload-dir "/tmp/heks/payload"))
-      (call-with-output-file "/tmp/heks/heks-install.sh"
-        (lambda (port) (display (installer-script) port))))'
-printf '\n\n\n' > /tmp/heks/answers
-bash test/installer/fake-disk.sh /tmp/heks/heks-install.sh uefi /tmp/heks/scratch /tmp/heks/answers
-#+end_src
+The harness runs the real program, not a rendered script.
+~test/installer/fake-disk-lib.sh~ is the model - the commands a real install
+calls, as shell functions - and every call reaches it through one dispatcher on a
+~PATH~ of its own, because each call is a process and the model lives in files:
+the pending partitions, the stubbed devices, the stash a mount hides.  The spec
+writes a driver that hands the program the dispatcher as its ~installer-command~
+and ~installer-capture~, sets the answers a person would have typed, and calls
+~installer-work~.  One case drives ~main~ with those answers on the standard
+input instead, so the screens, the counts, the pickers and the passphrase are the
+program's too.  What runs inside the new system is recorded and not run: those
+programs belong to the installed system, and there is none.
 
 The run prints every mount, every unmount and every program it would have run
-inside the target, in order, and leaves /tmp/heks/target holding the system it
-wrote: =etc/fstab=, =etc/sudoers=, =etc/default/grub=.  Swap ~uefi~ for ~mbr~ for
-the other firmware.
+inside the target, in order, and leaves the target holding the system it wrote:
+=etc/fstab=, =etc/sudoers=, =etc/default/grub=.  The spec's ~install-cases~ is
+the list of runs; ~run-the-installs!~ is the one child that performs them.
 
 * Recording the demo GIF
 
@@ -724,12 +716,10 @@ distribution's repositories lives beside the code that needs it rather than here
 * Adding a translation
 
 The project's own prose - not the configuration it writes for programs that have
-no translations - is translatable in two places and one catalogue.  A surface the
-desktop renders is wrapped in ~G_~.  A screen the installer draws is wrapped in
-~$"..."~, which is bash's gettext: the template gets the text between the quotes
-*as the script writes it*, so a `\\n` the message draws with ~printf~ stays the
-two characters `\\n`, while a real line break stays a line break.  To add a
-language, copy a neighbour and translate it:
+no translations - is translatable in one place and one catalogue.  A surface the
+desktop renders is wrapped in ~G_~, and the installer's screens are wrapped in
+its own ~installer-G_~ because the module runs on a medium that may not carry
+~guile-scriba~.  To add a language, copy a neighbour and translate it:
 
 #+begin_src shell
 cp po/nl.po po/de.po
@@ -737,17 +727,15 @@ $EDITOR po/de.po
 maak test
 #+end_src
 
-Set ~Language: de~ in the header and keep every placeholder (~%s~, ~$variable~,
-~${...}~, a literal ~\\n~) your translation needs - the installer spec compares
-them entry by entry and fails on one that moved.  The catalogue is compiled to
+Set ~Language: de~ in the header and keep every placeholder the renderer's
+~format~ reads (~a~, ~s~) and any real newline.  The catalogue is compiled to
 ~$XDG_DATA_HOME/locale/de/LC_MESSAGES/heks-linux.mo~ by ~maak install-locale~;
 ~maak home-reconfigure~ installs it before rendering, and a render in that locale
 writes the translated prose.  A message with no entry is written as the English
-msgid, so a half-finished catalogue is usable - though the spec asks all eight to
-be finished, and names what is missing.
+msgid, so a half-finished catalogue is usable.
 
-New prose that a person reads belongs in ~G_~ or in ~$"..."~, and belongs in
-~po/heks-linux.pot~ too.  The Guile half of the template comes from
+New prose a renderer draws belongs in ~G_~, and belongs in ~po/heks-linux.pot~
+too.  The Guile half of the template comes from
 
 #+begin_src shell
 xgettext --language=Scheme --keyword=G_ --from-code=UTF-8 \
@@ -755,12 +743,13 @@ xgettext --language=Scheme --keyword=G_ --from-code=UTF-8 \
          -o po/heks-linux.pot src/heks-linux/*.scm
 #+end_src
 
-and the installer half is written by hand from the ~$"..."~ literals, because
-xgettext would read the script's escapes the way C does and the msgid bash
-actually looks up is the raw text.  Either way the installer spec is what keeps
-the template honest: it fails on a screen the template does not name and on a
-template entry no screen draws, so a forgotten msgid is a red test rather than a
-translation nobody could have written.
+The installer binds the medium's catalogue itself - @file{/usr/share/locale},
+because a medium has no home directory - and re-binds it after the language
+answer.  A prompt built from an answer keeps the catalogue's sentence and the
+placeholders a translator keeps (~$disk~, ~$answer~, ~%s~): ~installer-G-format~
+translates it first and fills the values afterwards, so a language that moves a
+word still gets the answer in the right one.  A new prompt is a new msgid, and
+it belongs in ~po/heks-linux.pot~ like any other sentence.
 
 * Coding conventions
 
@@ -893,6 +882,105 @@ Three rules go with it:
    container that has none of them: a stub is the only tool a case can count on,
    and the machine's own ~PATH~ is inherited behind the stubs.
 
+** A program that is Scheme, not shell
+:PROPERTIES:
+:CUSTOM_ID: a-program-that-is-scheme
+:END:
+
+The newer half of the answer is not to render shell at all.  A program this tree
+wants on the live medium, in the payload, or on the account's own `PATH` is a
+module in ~src/heks-linux/~ - the same place, and the same rules, as everything
+else - and the file that is run is a launcher that finds the tree and calls it.
+~heks-live-gui~, ~heks-render~, ~heks-power~, ~heks-session-menu~,
+~heks-rofi-power-menu~, ~heks-language-label~, ~heks-language-menu~,
+~heks-system-menu~, ~heks-media-menu~, ~heks-snapshot~, ~heks-about~,
+~heks-agent~, ~heks-sandbox~, ~heks-deb~, ~heks-window-notify~,
+~heks-theme-menu~, ~heks-rofi-theme-menu~, ~heks-capture~, ~heks-install~, the
+LabWC autostart, the two dconf writers and the music player's two hooks are the
+ones that have moved so far:
+
+#+begin_src scheme
+#!/usr/bin/env -S guile --no-auto-compile -L /usr/local/lib/heks-linux/src -s
+!#
+;; ====== Heks-Linux live menu ======
+(use-modules (heks-linux live-menu))
+
+(live-menu-main #:version "10.8.1"
+                #:theme "/usr/local/share/heks-linux/dialogrc")
+#+end_src
+
+The payload carries the modules for that reason: ~install-image-modules!~ copies
+~src/heks-linux/~ into ~root/usr/local/lib/heks-linux/src/~, because a medium has
+no checkout to read them from - the desktop's own tree is cloned into the
+account's home after the disk is written, and the network is not up before it.
+The Debian medium's description is a list of files rather than a tree, so it takes
+the same walk as ~(path . contents)~ pairs from ~image-module-files~.  ~maak
+image-check~ loads the module out of the rendered payload, which is what the
+launcher does at startup, so a missing dependency is a red check instead of a
+compositor opening a window onto an error.
+
+Two modules are what such a program reaches for, and both are deliberately free of
+this tree's own libraries: a medium that has ~guile~ but not the collection's
+libraries can still run them.
+
+- ~(heks-linux command)~ runs a program: ~(command-run '("parted" "-s" "/dev/vda"
+  "mklabel" "gpt"))~.  The list goes to ~system*~, so no shell reads it and a name
+  with a space in it stays one argument.  ~command-capture~ answers a probe's
+  output and silences its standard error, which is what a screen that is being
+  drawn needs.
+- ~(heks-linux dialog)~ draws a screen: ~(dialog-menu dialog title prompt rows)~
+  answers the tag that was taken, or ~#f~ when the person left.  A row is data -
+  ~("install" . "Erase a disk and install Heks GNU/Linux")~ - and whether the
+  screen is a box or a console question is a property of the handle, so a medium
+  without ~dialog~ runs the same code with a different answer to that one
+  question.
+
+The spec is a spec like any other, which is the point: ~live-menu-spec~ hands the
+menu a ~dialog~ that writes its own argv down, so a case asserts the rows that
+were offered and the program each one ran - not a substring of a script.
+
+** ~heks-power~ is a program too
+:PROPERTIES:
+:CUSTOM_ID: heks-power-is-a-program
+:END:
+
+The session's way out was a shell ~case~ of six ~|| exit 0~ lines: ask the session
+manager, then the init system's own client, then the two elevation commands
+without a prompt, and log out through the compositor when there is no session
+manager to ask.  The order was the order of the text, and the only test that could
+read it was a substring of the script - which cannot tell a program that stops at
+the first answer from one that asks all four and takes the first that works.
+
+It is ~(heks-linux power)~ now: ~(power-attempts "suspend")~ is a list,
+~power-succeeds?~ stops at the first one the machine accepts, and ~main~ exits
+with the status the menu cares about.  The spec runs it against stubs that record
+their argv, so "the session manager is asked first and nothing else is asked" is
+a fact about a run rather than about a string.
+
+Which launcher it wears is the interesting part, and there are two:
+
+- ~module-launcher~ finds the checkout named by ~heks-linux-clone-dir~, asks the
+  plain ~guile~ whether it can load the module, and falls back to the pinned
+  manifest shell.  It is what the ~heks-*~ commands wear: their whole purpose is
+  to work from a checkout.
+- ~machine-launcher~ looks in the payload first -
+  ~/usr/local/lib/heks-linux/src~, which the medium and every system installed
+  from it carry - and then in the checkout.  That is what ~heks-power~ wears:
+  ~heks-setup~ clones the tree after the disk is written, so a machine installed
+  offline has the payload and no checkout, and a power button that waited for the
+  clone is a power button that does not work when it matters.
+
+Both are shell, and for one reason: the launcher is the program that runs when
+nothing else works.  A machine whose ~guile~ is missing has to be able to say so,
+so the launcher may not itself be Scheme; its only job is to find an interpreter,
+and it hands over with ~exec~.
+
+A launcher's expression is ~(use-modules (MODULE)) ((@ (MODULE) main)
+(command-line))~, and the first half is not decoration: ~(@ ...)~ is an interface
+lookup, a module nobody loaded has no ~main~ to look up, and without it every
+~heks-*~ command answered ~Unbound variable: main~ instead of running.  The
+run-based case in ~tools-spec~ is what says so now.
+
 ** Module skeleton
 
 Every module looks the same, and it is worth keeping it that way:
@@ -990,7 +1078,7 @@ rather than by eye:
 #+begin_src shell
 niri validate -c /tmp/heks-scratch/config.kdl      # compositor config
 guile --no-auto-compile -c '(read (open-input-string (call-with-input-file "/tmp/heks-scratch/balkr/settings.scm" read)))'
-bash -n /tmp/heks-scratch/heks-session-menu        # every generated shell script
+bash -n /tmp/heks-scratch/heks-agent               # a launcher: the shell that finds an interpreter
 skyla --print-config --config /tmp/heks-scratch/skyla/settings.scm   # the engine reads the rendered settings
 git config --file /tmp/heks-scratch/.gitconfig -l   # git config syntax
 kitty +runpy 'from kitty.options.parse import parse_conf_item, create_result_dict
@@ -1023,10 +1111,12 @@ Know what each of those actually proves:
 
 ** Logs and telemetry
 
-Generated shell scripts deliberately log to ~/tmp~ (~~/tmp/heks-ffmpeg.log~,
-~~/tmp/heks-theme.log~, ~~/tmp/heks-wf-recorder.log~,
-~~/tmp/heks-theme.log~). When something silently does nothing, read those
-first - the scripts are written to be quiet on success.
+Generated shell scripts deliberately log to ~/tmp~ (=~/tmp/heks-theme.log=).
+When something silently does nothing, read those first - the scripts are written to
+be quiet on success.  The capture program's logs are not there: a recording writes
+into the runtime directory, =$XDG_RUNTIME_DIR/heks-capture/<mode>.log=, because a
+log that outlives the session it describes names a recorder that is no longer
+running.
 
 ** Per-machine overrides as a debugging tool
 

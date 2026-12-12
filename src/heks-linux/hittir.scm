@@ -23,6 +23,7 @@
   #:declarative? #t
   #:use-module (ice-9 pretty-print)
   #:use-module (heks-linux palette)
+  #:use-module (heks-linux launcher)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux user-settings)
   #:use-module (scriba scriba)
@@ -38,7 +39,7 @@
                           hittir-clipboard-command
                           hittir-session-menu-command
                           hittir-session-menu-dir hittir-session-menu-filename
-                          hittir-session-menu-script
+                          hittir-session-menu-program
                           install-session-menu
                           hittir-lock-command))
 
@@ -162,38 +163,23 @@ system - instead of a chain compiled into the launcher.  The file is written by
   (make-parameter (format #f "~a/.local/bin"
                           (or (getenv "HOME") "/tmp"))))
 
-(define (hittir-session-menu-script)
+(define (hittir-session-menu-program)
   "Return the menu program hittir's @code{--menu} mode runs.
 
 hittir runs the program and reads one row per line - a label, a tab, and the
-command that row runs - so the menu is a program and not a data file, and the
-rows can be spelled with the commands this machine actually has.  Restart and
-Shut Down are the two that matter: they are @command{heks-power}'s verbs, and
-that program is where the per-init-system answer lives."
-  "#!/bin/sh
-# ====== Heks-Linux: the session menu ======
-#
-# auto-generated file, DO NOT EDIT!
-#
-# One row per line: a label, a tab, and the command the row runs.  hittir runs
-# this program and shows what it prints.
+command that row runs - so the menu is a program and not a data file.  The rows
+are @code{(heks-linux session-menu)}'s, where the order and the verbs are a list,
+and this file is the launcher that finds the tree they live in.
 
-set -eu
-
-printf '%s\t%s\n' \\
-    'Lock Screen' 'hittir --lock' \\
-    'Log Out' 'heks-power logout' \\
-    'Suspend' 'heks-power suspend' \\
-    'Hibernate' 'heks-power hibernate' \\
-    'Restart' 'heks-power reboot' \\
-    'Shut Down' 'heks-power poweroff'
-")
+Restart and Shut Down are the two that matter: they are @command{heks-power}'s
+verbs, and that program is where the per-init-system answer lives."
+  (machine-launcher (hittir-session-menu-filename) "heks-linux session-menu"))
 
 (define (install-session-menu)
   "Write @file{heks-session-menu} to @code{hittir-session-menu-dir}, mode #o755."
   (install-config-file! #:name (hittir-session-menu-filename)
                         #:dir (hittir-session-menu-dir)
-                        #:contents (hittir-session-menu-script)
+                        #:contents (hittir-session-menu-program)
                         #:perms 493))
 
 (define (hittir-lock-command)

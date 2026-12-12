@@ -1,7 +1,7 @@
 ;; heks-linux
 ;;
 ;; SPDX-License-Identifier: MIT
-;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
+;; Copyright ?? Josep Bigorra <jjbigorra@gmail.com>
 
 ;;; Commentary:
 ;;
@@ -13,6 +13,7 @@
 
 (define-module (veritas unit niri-spec)
   #:use-module (veritas veritas)
+  #:use-module (veritas support)
   #:use-module (heks-linux niri)
   #:use-module (heks-linux palette)
   #:use-module (heks-linux prelude)
@@ -90,123 +91,14 @@
   "Whether FRAGMENT appears inside the rendered touchpad block, as a boolean."
   (not (eq? #f (string-contains (touchpad-block) fragment))))
 
-;; --- running the focus watcher ------------------------------------------
+;; --- the focus policy's other half -------------------------------------
 ;;
-;; The notification half of the focus policy is a shell program, so it is
-;; tested the way `heks-capture' is: rendered into a scratch directory, run
-;; against a stub `niri' that replays a recorded event stream, and judged by
-;; what the stub `fyi' was told.  An assertion on the script's text would pass
-;; with the program broken; this one fails when the event it reads, the field it
-;; tests or the window it skips changes.
-
-(define (block . lines)
-  "Return LINES as one text, one per line, ending in a newline."
-  (string-append (string-join lines "\n") "\n"))
-
-(define (find-bash)
-  "Return the bash this environment can actually run.
-
-`/usr/bin/env' is not where the hermetic container keeps it, so the rendered
-program is started by naming an interpreter rather than through its shebang."
-  (let loop ((dirs (string-split (or (getenv "PATH") "") #\:)))
-    (cond [(null? dirs) "bash"]
-          [(file-exists? (string-append (car dirs) "/bash"))
-           (string-append (car dirs) "/bash")]
-          [else (loop (cdr dirs))])))
-
-(define (write-file! path text)
-  (ensure-directory-tree! (dirname path))
-  (call-with-output-file path
-                         (lambda (port)
-                           (display text port))))
-
-(define (read-file path)
-  "Return PATH's text, or the empty string when it is not there."
-  (if (file-exists? path)
-    (call-with-input-file path
-                          (lambda (port)
-                            (let loop ((chars '()))
-                              (let ((c (read-char port)))
-                                (if (eof-object? c)
-                                  (list->string (reverse chars))
-                                  (loop (cons c chars)))))))
-    ""))
-
-(define (contains? text fragment)
-  "Whether FRAGMENT appears in TEXT, as a boolean."
-  (if (string-contains text fragment) #t #f))
-
-(define (count-lines text fragment)
-  "How many lines of TEXT contain FRAGMENT."
-  (let loop ((lines (string-split text #\newline))
-             (n 0))
-    (cond [(null? lines) n]
-          [(contains? (car lines) fragment) (loop (cdr lines) (1+ n))]
-          [else (loop (cdr lines) n)])))
-
-(define (stub! root name text)
-  "Write an executable stub called NAME into ROOT/bin and return its path."
-  (let ((path (format #f "~a/bin/~a" root name)))
-    (write-file! path text)
-    ;; `chmod' and not `system* "chmod"': the latter leaks a descriptor per call
-    ;; under the runner's output capture, and this spec writes many stubs.
-    (chmod path #o755)
-    path))
-
-(define (opened-event id title app-id focused?)
-  "Return the event stream line niri emits when window ID opens with TITLE.
-
-The window object is the one `niri msg --json event-stream' carries, trimmed to
-the fields the watcher reads - including `is_focused', which is the whole
-question: a window that maps focused was asked for, one that maps unfocused
-turned up."
-  (format #f
-          "{\"WindowOpenedOrChanged\":{\"window\":{\"id\":~a,\"title\":\"~a\",\
-\"app_id\":\"~a\",\"pid\":7,\"workspace_id\":1,\"is_focused\":~a,\
-\"is_floating\":false,\"is_urgent\":false}}}\n"
-          id title app-id focused?))
-
-(define (untitled-event id app-id)
-  "Return the event for a window that maps before its toolkit has named it.
-
-The same line, spaced the way a pretty printer writes JSON: how niri spaces its
-output is not part of what it promises to keep stable, and the watcher must not
-be the thing that depends on it."
-  (format #f
-          "{\"WindowOpenedOrChanged\": {\"window\": {\"id\": ~a, \"title\": null, \
-\"app_id\": \"~a\", \"pid\": 7, \"workspace_id\": 1, \"is_focused\": false, \
-\"is_floating\": false, \"is_urgent\": false}}}\n"
-          id app-id))
-
-(define (run-focus-watcher events)
-  "Run the rendered watcher over EVENTS and answer what `fyi' was told."
-  (let* ((root (format #f "/tmp/heks-niri-spec-~a/watcher" (getpid)))
-         (script (format #f "~a/bin/heks-window-notify" root))
-         (log (format #f "~a/calls.log" root))
-         (stream (format #f "~a/events.jsonl" root)))
-    (write-file! script (niri-window-notify-script))
-    (write-file! stream events)
-    ;; The log is read, not appended: a second run answers about itself.
-    (when (file-exists? log)
-      (delete-file log))
-    (stub! root "fyi"
-           (block (format #f "#!~a" (find-bash))
-                  "echo \"fyi $*\" >> \"$LOG\""
-                  "exit 0"))
-    ;; The compositor answers the one request the watcher makes, and nothing
-    ;; else: the stream ends when the recording does, which is what ends the run.
-    (stub! root "niri"
-           (block (format #f "#!~a" (find-bash))
-                  "echo \"niri $*\" >> \"$LOG\""
-                  "case \"$*\" in *event-stream*) cat \"$EVENTS\" ;; esac"
-                  "exit 0"))
-    (system* "env"
-             (format #f "PATH=~a/bin:~a" root (or (getenv "PATH") ""))
-             (format #f "LOG=~a" log)
-             (format #f "EVENTS=~a" stream)
-             (find-bash)
-             script)
-    (read-file log)))
+;; The focus policy's two halves are pinned here: the configuration that decides
+;; whether a new window takes the focus, and the line that starts the watcher when
+;; it does not.  The watcher itself is a program of its own module now - the event
+;; stream read as JSON - so its cases live in
+;; @file{test/veritas/unit/window-notify-spec.scm} and this file only asks whether
+;; the session starts it.
 
 (define niri-suite
   (suite "Niri Configuration Suite"
@@ -243,7 +135,7 @@ be the thing that depends on it."
         #:name "Do-not-disturb should be reachable from a binding"))
 
     (test "The Wallpaper Changes From A Binding"
-      ;; Skýla owns the background, rotates it on its own clock and keeps the
+      ;; Sk??la owns the background, rotates it on its own clock and keeps the
       ;; record of what is on screen, so a key that changes it runs the engine's
       ;; own verb.  The keybinding does not sit between the two: `skyla next'
       ;; writes the state file the running engine watches.
@@ -256,7 +148,7 @@ be the thing that depends on it."
                             "Show the next wallpaper picture"))
         #:name "On Super+Ctrl+B, where no other key reaches")
       (assert-true (not (niri-conf-occurs? "heks-wallpaper"))
-        #:name "And nothing names the front end Skýla's verbs replaced"))
+        #:name "And nothing names the front end Sk??la's verbs replaced"))
 
     (test "The Wallpaper Picker Needs No Window Rule"
       ;; Skyla's picker is an overlay layer surface anchored to nothing: the
@@ -499,7 +391,7 @@ be the thing that depends on it."
 
     (test "The Desktop's Panes Frost What They Cover"
       ;; A Wayland client cannot blur what is behind its own surface, so the
-      ;; glass Gná paints on its toasts and its notification centre, and the
+      ;; glass Gn?? paints on its toasts and its notification centre, and the
       ;; cards gagn draws, need the compositor's blur behind them - asked for by
       ;; the namespace each program gives its surface.  They all drop over a
       ;; window, so they are matched the way the launcher is: `xray' off,
@@ -513,7 +405,7 @@ be the thing that depends on it."
         (assert-true (niri-rule-occurs? notifications "xray false")
           #:name "A pane's glass should show the window it drops over")
         (assert-true (niri-rule-occurs? notifications "geometry-corner-radius 14")
-          #:name "and rounds the blur behind the corners Gná paints")
+          #:name "and rounds the blur behind the corners Gn?? paints")
         (assert-true (parameterize ((heks-linux-blur? #f))
                        (niri-rule-occurs? notifications "blur false"))
           #:name
@@ -523,7 +415,7 @@ be the thing that depends on it."
         #:name "The desktop cards should be matched by their namespace")
       (assert-true (niri-rule-occurs? "whelk-widget" "geometry-corner-radius 12")
         #:name "and round their blur at the card's own radius")
-      ;; The wallpaper surface is Skýla's, and it is the one that must
+      ;; The wallpaper surface is Sk??la's, and it is the one that must
       ;; never be blurred: the glass would have nothing left to show.
       (assert-equal #:expect #f
         #:got (niri-conf-occurs? "skyla-wallpaper")
@@ -832,36 +724,7 @@ ${XDG_RUNTIME_DIR:-/tmp/heks-linux-$USER}/lambdock-session.lock lambdock")
                      "spawn-sh-at-startup \"flock -n \
 ${XDG_RUNTIME_DIR:-/tmp/heks-linux-$USER}/heks-window-notify.lock")))
           #:name
-          "The watcher should start under a session lock, so a reload starts no second one")))
-
-    (test "A Window That Opens Behind You Is Announced"
-      ;; The watcher reads niri's event stream: a window that maps unfocused is
-      ;; announced, one that maps focused was asked for and is not.  A window's
-      ;; title changing fires the same event, so an id is announced once - and a
-      ;; window that maps before its toolkit names it is announced without one.
-      (let ((log (run-focus-watcher
-                  (string-append (opened-event 42 "Updater" "org.gnome.Software" "false")
-                                 (opened-event 43 "term" "kitty" "true")
-                                 (opened-event 42 "Updater - installing"
-                                               "org.gnome.Software" "false")
-                                 (untitled-event 44 "org.gnome.Nautilus")
-                                 "{\"WindowClosed\":{\"id\":43}}\n"))))
-        (assert-true (contains? log
-                                "fyi -i applications-other-symbolic -a \
-org.gnome.Software Updater")
-          #:name "A window that opened behind the focused one should be named")
-        (assert-true (contains? log
-                                "fyi -i applications-other-symbolic -a \
-org.gnome.Nautilus A window opened")
-          #:name
-          "A window with no title yet should still be announced, and spaced JSON read")
-        (assert-equal #:expect 2
-          #:got (count-lines log "fyi ")
-          #:name "Two windows opened behind you, so two announcements")
-        (assert-true (not (contains? log "kitty"))
-          #:name "A window that opened focused should not be announced")
-        (assert-true (not (contains? log "installing"))
-          #:name "A title change should not be announced as a new window")))))
+          "The watcher should start under a session lock, so a reload starts no second one")))))
 
 (define (spec)
   ;; Niri's startup list follows the init system; the suite pins the target's.

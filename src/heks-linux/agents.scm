@@ -1,7 +1,7 @@
 ;; heks-linux
 ;;
 ;; SPDX-License-Identifier: MIT
-;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
+;; Copyright ?? Josep Bigorra <jjbigorra@gmail.com>
 
 ;;; Commentary:
 ;;
@@ -35,11 +35,17 @@
 ;;
 ;; @heading The menu
 ;;
-;; @file{~/.local/bin/heks-agent} speaks the protocol the palette picker speaks:
-;; with @env{WHELK_RETV} unset it prints one entry per declared agent for hittir,
-;; and with @env{WHELK_RETV}=1 the accepted entry arrives as @code{$1} and is
-;; started.  One declared agent is started without a menu at all, the way a
-;; picker with one entry would be a menu that asks nothing.
+;; @code{agent-menu-main} speaks the protocol the palette picker speaks: with
+;; @env{WHELK_RETV} unset it prints one entry per declared agent for hittir, and
+;; with @env{WHELK_RETV}=1 the accepted entry arrives as the first argument and is
+;; started.  One declared agent is started without a menu at all, the way a picker
+;; with one entry would be a menu that asks nothing.
+;;
+;; It was a rendered Bash script: the table became a @code{printf} and two
+;; @code{case} blocks, and the only test that could ask what the menu offers read
+;; the text back.  The rows are @code{agent-menu-rows}'s now, and the record's
+;; answers are the functions beside it - so the table and the menu cannot drift
+;; apart, because there is one table.
 ;;
 ;; @heading The alternatives that lost
 ;;
@@ -53,6 +59,9 @@
 (define-module (heks-linux agents)
   #:declarative? #t
   #:use-module (heks-linux prelude)
+  #:use-module (heks-linux command)
+  #:use-module (heks-linux launcher)
+  #:use-module (ice-9 format)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-9)
   #:use-module (scriba scriba)
@@ -67,6 +76,15 @@
             ai-agent-workspace?
             ai-agents
             agent-declared?
+            agent-menu-line
+            agent-name-line
+            agent-menu-rows
+            agent-workspace-root
+            agent-start-argv
+            agent-absent-argv
+            agent-declaration-expression
+            agent-menu-main
+            agent-menu-port
             heks-agent-script
             heks-agent-terminal
             heks-agent-filename
@@ -147,161 +165,9 @@ machine that declares no agents writes no file for one.
 
 ;; --- The menu ---
 
-;; The menu is a table, not a program: the records are rendered into a
-;; `case' and a `printf', and the shell around them only knows the protocol.
-(define (agent-list-body)
-  "Return the shell that prints the declared agents, one per line.
-
-The line is the id, the label and the configuration file, tab-separated, because
-that is what a menu, a page and a person reading the output all want.  A machine
-that declares none gets the shell's own do-nothing command, not a @code{printf}
-with no arguments - bash would read the format and print one empty line."
-  (if (null? (ai-agents))
-    "\t:"
-    (format #f "\tprintf '%s\\t%s\\t%s\\n' \\\n~a"
-            (string-join
-             (map (lambda (agent)
-                    (format #f "\t\t~a ~a ~a"
-                            (shell-single-quote
-                             (symbol->string (ai-agent-name agent)))
-                            (shell-single-quote (ai-agent-label agent))
-                            (shell-single-quote (ai-agent-config-file agent))))
-                  (ai-agents))
-             " \\\n"))))
-
-(define (agent-command-rows)
-  "Return the shell @code{case} rows that name each agent's command."
-  (string-join (map (lambda (agent)
-                      (format #f "\t\t~a) printf '%s' ~a ;;"
-                              (symbol->string (ai-agent-name agent))
-                              (shell-single-quote (ai-agent-command agent))))
-                    (ai-agents))
-               "\n"))
-
-(define (agent-workspace-rows)
-  "Return the shell @code{case} rows that say which agents take a workspace."
-  (string-join (map (lambda (agent)
-                      (format #f "\t\t~a) return ~a ;;"
-                              (symbol->string (ai-agent-name agent))
-                              (if (ai-agent-workspace? agent) 0 1)))
-                    (ai-agents))
-               "\n"))
-
-(define (heks-agent-script)
-  "Return the whole @file{heks-agent} program as text.
-
-The protocol is the palette picker's, because hittir is what opens both: with
-@env{WHELK_RETV} unset the program prints one entry per agent as
-@code{id NUL display US label NUL icon US name}, and with @env{WHELK_RETV}=1 the
-accepted entry arrives as @code{$1} and is started - an empty @code{$1} being a
-menu somebody closed.  A single declared agent is started directly: a menu with
-one entry asks nothing.
-
-@example
-(heks-agent-script)
-@end example"
-  (format #f "#!/usr/bin/env bash
-
-# ====== Heks-Linux agent menu ======
-#
-# auto-generated file, DO NOT EDIT!
-#
-# The assistants this machine declares, one per line as id, label and the file
-# the agent reads.  hittir's menu protocol: no argument prints them, WHELK_RETV=1
-# hands the accepted entry back as $1 and starts it.
-
-set -u
-
-# The terminal a chat opens in.  It is a parameter rather than a name written
-# here so a machine can say which terminal it starts, and so a test can say
-# which one to look for without depending on what the machine has installed.
-terminal=~a
-
-agent_list() {
-~a
-}
-
-agent_command() {
-    case \"$1\" in
-~a
-        *) return 1 ;;
-    esac
-}
-
-agent_workspace() {
-    case \"$1\" in
-~a
-        *) return 1 ;;
-    esac
-}
-
-# The work tree root, which is the workspace a chat belongs to: started from a
-# subdirectory, the chat is the project's and not the subdirectory's - the flag
-# the `ai' wrapper passes by hand.
-workspace_root() {
-    git rev-parse --show-toplevel 2>/dev/null || pwd
-}
-
-# A chat is a terminal program and the key that opens it is not a terminal:
-# started bare, the client reads EOF and exits without drawing anything.  A
-# machine without the terminal still tries the program, which is what a
-# headless session gets.
-run_in_terminal() {
-    if command -v \"$terminal\" >/dev/null 2>&1; then
-        exec \"$terminal\" --class heks-agent -- \"$@\"
-    fi
-    exec \"$@\"
-}
-
-start_agent() {
-    local id=\"$1\" command
-    shift
-    command=$(agent_command \"$id\") || {
-        printf 'heks-agent: no agent called %s\\n' \"$id\" >&2
-        return 1
-    }
-    if agent_workspace \"$id\"; then
-        run_in_terminal \"$command\" --workspace \"$(workspace_root)\" \"$@\"
-    fi
-    run_in_terminal \"$command\" \"$@\"
-}
-
-case \"${1:-}\" in
-    --list)
-        agent_list
-        exit 0
-        ;;
-esac
-
-# Nothing declared: the key is still bound, and saying so is better than opening
-# a menu with no entries in it.
-if [ -z \"$(agent_list)\" ]; then
-    fyi -i dialog-information -a 'Heks Linux' \\
-        'No assistant is declared' \\
-        'This machine configures none, so nothing was opened.' 2>/dev/null || true
-    exit 1
-fi
-
-if [ \"${WHELK_RETV:-0}\" = 1 ]; then
-    case \"${1:-}\" in
-        '') exit 0 ;;
-        *) start_agent \"$@\" ;;
-    esac
-fi
-
-if [ \"$(agent_list | wc -l)\" -eq 1 ]; then
-    start_agent \"$(agent_list | cut -f1)\"
-fi
-
-agent_list | while IFS=$'\\t' read -r id label config; do
-    printf '%s\\0display\\x1f%s\\0icon\\x1futilities-terminal\\n' \"$id\" \"$label\"
-done
-"
-          (shell-single-quote (heks-agent-terminal))
-          (agent-list-body)
-          (agent-command-rows)
-          (agent-workspace-rows)))
-
+;; The terminal a chat opens in.  It is a parameter rather than a name written in
+;; the program, so a machine can say which terminal it starts and a case can say
+;; which one to look for without depending on what the machine has installed.
 (define heks-agent-terminal
   (make-parameter "kitty"))
 
@@ -310,6 +176,215 @@ done
 
 (define heks-agent-dir
   (make-parameter (format #f "~a/.local/bin" (or (getenv "HOME") "/tmp"))))
+
+;; The character that separates a row's own words from the keys a menu reads: NUL
+;; ends a field and 0x1f, the unit separator, ends a key.  Rofi's and hittir's
+;; menus are the same encoding, which is why this module and the system menu
+;; spell it and nothing else does.
+(define agent-field-separator (integer->char 0))
+(define agent-key-separator (integer->char 31))
+
+(define agent-menu-port
+  (make-parameter (current-output-port)))
+
+(define (agent-name-line agent)
+  "Return @var{agent} as the line @option{--list} prints: id, label and its file.
+
+The three fields are tab-separated, because that is what a menu, a page and a
+person reading the output all want.
+
+@example
+(agent-name-line (ai-agent 'eca #:label \"Chat with ECA\" #:command \"eca-cli\"))
+@result{} \"eca\\tChat with ECA\\t~/.config/eca/config.json\"
+@end example"
+  (format #f "~a\t~a\t~a"
+          (ai-agent-name agent)
+          (ai-agent-label agent)
+          (ai-agent-config-file agent)))
+
+(define (agent-menu-line agent)
+  "Return @var{agent} as the row a menu reads.
+
+The row is the agent's name, then @code{display} and its label, then @code{icon}
+and the terminal's icon, each key and value separated the way hittir's menu
+protocol separates them.
+
+@example
+(agent-menu-line (ai-agent 'eca #:label \"Chat with ECA\" #:command \"eca-cli\"))
+@end example"
+  (format #f "~a~cdisplay~c~a~cicon~cutilities-terminal"
+          (ai-agent-name agent)
+          agent-field-separator
+          agent-key-separator
+          (ai-agent-label agent)
+          agent-field-separator
+          agent-key-separator))
+
+(define* (agent-menu-rows #:key (agents (ai-agents)))
+  "Return the rows of the agent menu, one per declared agent.
+
+A machine that declares none has no rows, which is what makes the key say so
+instead of opening a menu with nothing in it.
+
+@example
+(agent-menu-rows)
+@end example"
+  (map agent-menu-line agents))
+
+(define (agent-workspace-root)
+  "Return the work tree root a chat belongs to.
+
+Started from a subdirectory, the chat is the project's and not the
+subdirectory's - the flag the shell's @command{ai} wrapper passed by hand.  A
+directory that is not in a work tree is its own answer.
+
+@example
+(agent-workspace-root)
+@result{} \"/home/me/Hacking/heks-linux\"
+@end example"
+  (or (command-output '("git" "rev-parse" "--show-toplevel"))
+    (getcwd)))
+
+(define* (agent-start-argv agent #:key (terminal (heks-agent-terminal)) root)
+  "Return the command that starts @var{agent}, as an argument vector.
+
+A chat is a terminal program and the key that opens it is not a terminal: started
+bare, the client reads EOF and exits without drawing anything.  So the terminal is
+asked for by name, and a machine without it still starts the program - which is
+what a headless session gets.  @var{root} is the work tree a chat that belongs to
+one is opened in, and it defaults to @code{agent-workspace-root}'s answer.
+
+@example
+(agent-start-argv (ai-agent 'eca #:command \"eca-cli\" #:workspace? #t))
+@result{} (\"kitty\" \"--class\" \"heks-agent\" \"--\" \"eca-cli\" \"--workspace\"
+             \"/home/me/Hacking/heks-linux\")
+@end example"
+  (let* ((command (if (ai-agent-workspace? agent)
+                    (list (ai-agent-command agent)
+                          "--workspace"
+                          (or root (agent-workspace-root)))
+                    (list (ai-agent-command agent)))))
+    (if (command-on-path? terminal)
+      (cons* terminal "--class" "heks-agent" "--" command)
+      command)))
+
+(define (agent-absent-argv)
+  "Return the notification that says this machine declares no assistant.
+
+The key is still bound on such a machine, and a sentence is better than a menu
+that opens with no entries in it.
+
+@example
+(agent-absent-argv)
+@result{} (\"fyi\" \"-i\" \"dialog-information\" \"-a\" \"Heks Linux\"
+             \"No assistant is declared\"
+             \"This machine configures none, so nothing was opened.\")
+@end example"
+  (list "fyi" "-i" "dialog-information" "-a" "Heks Linux"
+        "No assistant is declared"
+        "This machine configures none, so nothing was opened."))
+
+(define* (agent-start agent #:key (terminal (heks-agent-terminal)) root)
+  "Start @var{agent} and return its exit status."
+  (command-run (agent-start-argv agent #:terminal terminal #:root root)))
+
+(define* (agent-menu-main args #:key (agents (ai-agents))
+                          (terminal (heks-agent-terminal))
+                          (port (agent-menu-port)) root)
+  "Answer the three questions the agent menu is asked, and exit.
+
+@var{args} is @code{(command-line)}.
+
+- @option{--list}: print one line per declared agent, for a page or a person.
+- @env{WHELK_RETV} set to @code{1}: a row was taken, and its name is the first
+  argument - an empty name being a menu somebody closed;
+- otherwise the key was pressed: one declared agent is started without a menu,
+  because a menu with one entry asks nothing, and a machine that declares none
+  says so.
+
+@var{terminal} and @var{agents} are rendered into the launcher, because the
+program that runs on the machine cannot read this module's settings; @var{root}
+is the work tree a chat is opened in, which a case names instead of asking
+@command{git}.
+
+@example
+(agent-menu-main '(\"heks-agent\" \"--list\"))
+@end example"
+  (if (and (pair? (cdr args)) (string=? "--list" (cadr args)))
+    (begin
+      (for-each (lambda (agent)
+                  (format port "~a~%" (agent-name-line agent)))
+                agents)
+      (exit 0)))
+  (when (null? agents)
+    (when (command-on-path? "fyi")
+      (command-capture (agent-absent-argv)))
+    (exit 1))
+  (let ((name (and (pair? (cdr args)) (cadr args))))
+    (cond
+      [(string=? "1" (or (getenv "WHELK_RETV") "0"))
+       (if (or (not name) (string-null? name))
+         (exit 0)
+         (let ((agent (find (lambda (candidate)
+                              (string=? name
+                                        (symbol->string
+                                         (ai-agent-name candidate))))
+                            agents)))
+           (unless agent
+             (format (current-error-port) "heks-agent: no agent called ~a~%" name)
+             (exit 1))
+           (exit (agent-start agent #:terminal terminal #:root root))))]
+      [(null? (cdr agents))
+       (exit (agent-start (car agents) #:terminal terminal #:root root))]
+      [else
+        (for-each (lambda (row) (format port "~a~%" row))
+                  (agent-menu-rows #:agents agents))
+        (exit 0)])))
+
+(define (agent-declaration-expression agents)
+  "Return @var{agents} as the Scheme that declares them again in a launcher.
+
+The records are the renderer's, and the program that runs on the machine cannot
+read them, so they travel in the launcher expression as the calls that made them.
+A machine that declares none gets the empty list.
+
+@example
+(agent-declaration-expression (ai-agents))
+@end example"
+  (if (null? agents)
+    "'()"
+    (format #f "(list ~a)"
+            (string-join
+             (map (lambda (agent)
+                    (format #f
+                            "(ai-agent '~a #:label ~s #:command ~s ~
+#:config-file ~s~a)"
+                            (ai-agent-name agent)
+                            (ai-agent-label agent)
+                            (ai-agent-command agent)
+                            (ai-agent-config-file agent)
+                            (if (ai-agent-workspace? agent)
+                              " #:workspace? #t"
+                              "")))
+                  agents)
+             " "))))
+
+(define (heks-agent-script)
+  "Return @file{heks-agent}: the launcher of the agent menu.
+
+The program is @code{agent-menu-main}'s, and the table travels in the launcher
+expression: the terminal and the declared agents are settings of this module, and
+the program that runs on the machine cannot read them for itself.
+
+@example
+(heks-agent-script)
+@end example"
+  (machine-launcher (heks-agent-filename) "heks-linux agents"
+                    #:form (format #f
+                                   "(agent-menu-main (command-line) ~
+#:terminal ~s #:agents ~a)"
+                                   (heks-agent-terminal)
+                                   (agent-declaration-expression (ai-agents)))))
 
 (define (install-heks-agent-config)
   "Write the agent menu to @code{heks-agent-dir}.

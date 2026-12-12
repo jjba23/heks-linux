@@ -94,21 +94,24 @@ the copy.
 :CUSTOM_ID: languages
 :END:
 
-The prose this tree writes is translated in two places and one catalogue.  A
+The prose the surface writes is translated with `G_` and one catalogue.  A
 surface rendered on the machine goes through `G_` at render time - the welcome
-card, the session's notification, the bar's words.  The installer's own screens
-go through bash's `$"..."`, which *is* gettext: `TEXTDOMAIN=heks-linux`, no
-external command, and the string itself when nothing answers.  Both read
-`po/<language>.po`, and both fall back to the English, which is the msgid:
+card, the session's notification, the bar's words, the installer's screens - and
+reads `po/<language>.po`, falling back to the English, which is the msgid:
 
 - a language with no catalogue is a language in English, not a broken screen;
 - a line with no translation is that line in English, which is what a partial
   file is supposed to do;
-- a build of bash without gettext prints the string as it is written.
+- a build without gettext prints the string as it is written.
 
-The installer asks the language first, so every screen after it is drawn in the
-answer, and it exports `LANG`, `LC_MESSAGES` and `LANGUAGE` when the answer is
-taken.  The catalogues are compiled where the medium is rendered
+The installer asks the language first, because the answer is the machine's own
+language from its first boot, and it writes `LANG` to `/etc/locale.conf`.  It
+binds the medium's catalogue itself (it cannot carry this tree's libraries) and
+re-binds it after the answer, so every screen after that one is drawn in the
+language.  A prompt built from an answer is the catalogue's sentence with the
+placeholders a translator keeps (`$disk`, `$answer`, `%s`), which
+`installer-G-format` translates first and fills afterwards.
+The catalogues are compiled where the medium is rendered
 (`install-image-locales!`, with `msgfmt` from the development manifest) into
 `/usr/share/locale/<language>/LC_MESSAGES/heks-linux.mo`, in the payload both
 media copy - so the medium and the system installed from it read the same files.
@@ -131,34 +134,26 @@ The eight the medium carries today:
 | Japanese    | `po/ja.po`   | Every msgid the template names                  |
 | Chinese     | `po/zh.po`   | Every msgid the template names                  |
 
-That is every question, every menu line, every explanation under a question and
-every message the wizard draws, plus the welcome card and the capture program's
-one-liners.  What is *not* translated is the record: `log`, `step`, `phase` and
-`die` in the installer write English on purpose, because that text is what a bug
-report quotes and it names the commands that ran - `grub-install`, `mkfs.btrfs` -
-which are English anyway.
+That is the desktop's prose, the capture program's one-liners and the installer's
+screens.  The record is English on purpose: it is what a bug report quotes and it
+names the commands that ran - `grub-install`, `mkfs.btrfs` - which are English
+anyway.
 
-The one thing a translation must keep is the msgid's placeholders: `$variable`,
-`${...}`, `%s`, and a literal `\n` that `printf` will interpret.  The spec
-compares them, per entry, for all eight files, so a translation that drops a `%s`
-fails `maak test` rather than drawing a broken screen.
+The one thing a translation must keep is the msgid's placeholders - the `~a` and
+`~s` the renderer's `format` reads, and any real newline - and `msgfmt` refuses a
+file whose quoting is wrong.
 
 *** Adding a string
 
-A screen the installer draws is a `$"..."`; a string the desktop draws is a
-`(G_ "...")`.  Both are msgids, and the template has to name them:
+A string a surface draws is a `(G_ "...")` - in a renderer, or in the installer's
+own `installer-G_`.  It is a msgid, and the template has to name it:
 
-1. Write the string where it is drawn.  In the wizard that means `$"..."` around
-   the literal - and, where a prompt is built from several pieces, `printf` with
-   a translated format and the values passed to it, so a translator gets the
-   words and the script keeps the substitutions.
+1. Write the string where it is drawn, in `G_`, with the values passed to
+   `format` rather than spliced into the translated text.
 2. Add the msgid to `po/heks-linux.pot`.  The msgid is the text as the code
-   writes it: a real newline is a real newline, and a `\n` the message draws
-   (because `printf` reads it) stays the two characters `\n`.
-3. `maak test` names anything missing in either direction - a `$"..."` the
-   template does not carry, or a template entry no screen draws - and names every
-   msgid a catalogue leaves untranslated.  The installer spec is the list's
-   check, so the template cannot drift from the source the way it had.
+   writes it, a real newline included.
+3. `maak test` and the build name a catalogue that does not compile; a string no
+   catalogue carries is drawn in English.
 
 *** Adding a language
 
@@ -173,8 +168,7 @@ A screen the installer draws is a `$"..."`; a string the desktop draws is a
    `msgfmt -o /tmp/xx.mo po/xx.po`.  `msgfmt` refuses a file whose header or
    quoting is wrong, and that refusal is what fails the image build.
 4. Run `maak test`: the image spec asserts that every language `image-locales`
-   names has a compiled catalogue in the payload, and the installer spec asserts
-   that every language carries every msgid with its placeholders intact.
+   names has a compiled catalogue in the payload.
 
 A `po` file on its own is a patch somebody can review: send it with `po/` changed
 and the one line around `image-locales`, and the rest of the diff is nothing.

@@ -17,8 +17,8 @@ msgstr ""
 msgid "Capture failed"
 msgstr "Vastleggen mislukt"
 
-msgid "missing: %s"
-msgstr "ontbreekt: %s"
+msgid "missing: ~a"
+msgstr "ontbreekt: ~a"
 
 msgid "missing: a recorder (wl-screenrec or wf-recorder)"
 msgstr "ontbreekt: een opnameprogramma (wl-screenrec of wf-recorder)"

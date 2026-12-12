@@ -48,6 +48,7 @@
   #:use-module (heks-linux identity)
   #:use-module (heks-linux kitty)
   #:use-module (heks-linux labwc)
+  #:use-module (heks-linux launcher)
   #:use-module (heks-linux lambdock)
   #:use-module (heks-linux logging)
   #:use-module (heks-linux mako)
@@ -64,6 +65,7 @@
   #:use-module (heks-linux snapshots)
   #:use-module (heks-linux ssh)
   #:use-module (heks-linux user-settings)
+  #:use-module (heks-linux virtual-machine)
   #:use-module (heks-linux waybar)
   #:use-module (heks-linux balkr)
   #:use-module (heks-linux capture)
@@ -77,8 +79,9 @@
   #:use-module (heks-linux wallpaper)
   #:use-module (heks-linux welcome)
   #:use-module (ice-9 format)
+  #:use-module (ice-9 ftw)
+  #:use-module (ice-9 textual-ports)
   #:use-module (srfi srfi-1)
-  #:use-module (srfi srfi-13)
   #:export (image-name
             image-version
             image-artefact-version
@@ -98,8 +101,13 @@
             image-rootfs-script-filename
             image-iso-script-filename
             image-payload-dir
+            image-module-files
+            install-image-modules!
+            image-payload-path
             image-payload-script-filename
             image-installer-filename
+            image-installer-facts
+            image-installer-script
             image-setup-filename
             image-setup-script
             image-package-sets-manager
@@ -2149,55 +2157,12 @@ echo \"Heks GNU/Linux: $out\"
 
 The live medium has no rendered desktop until this runs; an installed system
 whose channel pin moved, whose home was lost or whose palette switch went wrong
-uses the same command."
-  (let ((user (image-user)))
-    (format #f "#!/bin/bash
-# ====== Heks-Linux re-render ======
-#
-# auto-generated file, DO NOT EDIT!
-
-set -euo pipefail
-
-if [ \"$(id -un)\" != root ]; then
-    echo \"heks-render renders another user's home: run it as root\" >&2
-    exit 1
-fi
-
-# The account is an argument because it is not always the one the image was
-# built for: heks-install renames that account to the name its person chose, and
-# the files in the home name the account that rendered them.  The image's own
-# account is the default, so the live medium needs no argument.
-user=\"${1:-~a}\"
-
-if ! id -u \"$user\" >/dev/null 2>&1; then
-    echo \"no such account: $user\" >&2
-    exit 1
-fi
-
-runuser -u \"$user\" -- bash -lc 'cd $HOME/Hacking/heks-linux && maak home-reconfigure'
-# ble.sh before the configuration that reads it: heks-bash renders a .bashrc with
-# a line that loads ~/.local/share/blesh, and the other order leaves every
-# session opening on a missing file.
-runuser -u \"$user\" -- bash -lc 'cd $HOME/Hacking/heks-bash && maak install-ble-sh'
-runuser -u \"$user\" -- bash -lc 'cd $HOME/Hacking/heks-bash && maak install-bash'
-runuser -u \"$user\" -- bash -lc 'cd $HOME/Hacking/heks-linux && maak install-icon-files'
-# The three faces the desktop is drawn in.  Void packages one of them and Debian
-# none, so the rest arrive from upstream into the account's own font directory -
-# which is why this runs in the render rather than in the package sets: the home
-# it writes to is the one the medium carries into the machine, so an installed
-# desktop has them before its first network.  Not fatal: a machine without a
-# connection is rendered in the distribution's default rather than not rendered.
-runuser -u \"$user\" -- bash -lc 'cd $HOME/Hacking/heks-linux && maak install-font-files' \\
-    || echo 'the fonts did not install: run maak install-font-files' >&2
-runuser -u \"$user\" -- bash -lc 'cd $HOME/Hacking/heks-linux && maak install-wallpaper-files'
-runuser -u \"$user\" -- bash -lc 'cd $HOME/Hacking/heks-emacs && maak install-emacs-config'
-# Not fatal: the store is where the development tooling comes from, and a
-# machine whose desktop is already rendered is not a machine to stop for it.
-runuser -u \"$user\" -- bash -lc 'cd $HOME/Hacking/heks-linux && maak install-nix-packages' \\
-    || echo 'the nix packages did not install: run maak install-nix-packages' >&2
-
-echo \"Heks GNU/Linux is rendered: log out and back in to see it.\"
-" user)))
+uses the same command.  What it does is @code{(heks-linux render)} - eight tasks
+in the order they have to happen, as data, with a case of their own in the spec -
+and this file is the launcher that puts the payload on Guile's load path.  The
+account is the first argument, because @command{heks-install} renames the image's
+own account to the name its person chose."
+  (payload-launcher "heks-linux render" #:form "(render-main)"))
 
 ;; ===========================================
 ;; Writing it
@@ -2316,57 +2281,108 @@ fi
 exec agetty --autologin anon -- tty2 38400
 ")
 
+(define (image-payload-path)
+  "Return the payload's directory on a running system, as a program sees it.
+
+@code{image-payload-dir} is where the build writes it - under the image's root,
+in a checkout - and this is the same place once the medium has booted.  The two
+are derived from @code{image-name} rather than written twice, because a launcher
+that names one and a file that lives at the other is a program that does not
+start.
+  "
+  (format #f "/usr/local/lib/~a" image-name))
+
 (define (image-live-gui-menu)
   "Return @file{heks-live-gui}: the medium's one window, as a menu.
 
 It is a terminal menu and not a desktop for the reason above: there is no
-rendered session on the medium to show.  Every choice that ends returns to the
-menu, because Cancel is how a person says \"not that one\" and a closed window
-would take the rest of the menu with it."
-  (format #f "#!/bin/sh
-# ====== Heks-Linux live menu ======
-#
-# auto-generated file, DO NOT EDIT!
+rendered session on the medium to show.  The menu itself is
+@code{(heks-linux live-menu)} - real Scheme, with a case of its own in the spec -
+and this file is the launcher that puts it on the medium's load path, so the
+program the compositor starts and the program the tests run are the same one.
+Every choice that ends returns to the menu, because Cancel is how a person says
+\"not that one\" and a closed window would take the rest of the menu with it."
+  (payload-launcher "heks-linux live-menu"
+                    #:form (format #f "(live-menu-main #:version \"~a\" #:theme \"~a/~a\")"
+                                   (image-version)
+                                   (image-share-dir)
+                                   (image-dialog-theme-filename))))
 
-set -eu
+;; ===========================================
+;; The modules a program on the medium loads
+;; ===========================================
 
-# The wizard's palette: green ink on a dark screen, warm title.  A medium that
-# somehow lacks the file draws dialog's own colours and opens all the same.
-if [ -r ~a/~a ]; then
-    DIALOGRC=~a/~a
-    export DIALOGRC
-fi
+;; Where the modules are rendered from.  It is a parameter because a case renders
+;; a payload into a scratch directory from somewhere other than the checkout.
+(define image-module-source-dir
+  (make-parameter "src"))
 
-while :; do
-    choice=$(dialog --stdout --title 'Heks GNU/Linux ~a' \\
-        --menu 'This medium installs the desktop. It does not carry it.
+(define (module-file-names source)
+  "Return every @file{.scm} file under @var{source}, as a path relative to it.
 
-Everything is here to put it on a disk - take your time.' \\
-        20 68 6 \\
-        install    'Erase a disk and install Heks GNU/Linux' \\
-        terminal   'A shell in the live system' \\
-        quickstart 'What this medium is, and what it asks' \\
-        poweroff   'Power the machine off' \\
-        exit       'Close this window') || exit 0
-    case \"$choice\" in
-        # A failed install must not look like a menu that redrew: the wizard
-        # says so on the console, and this window - which draws over it - says
-        # so too, and points at the record.
-        install) heks-install || \\
-            dialog --title 'Heks GNU/Linux' --msgbox 'The install stopped before it finished.
+The shape is the point: Guile resolves @code{(heks-linux image)} against
+@file{src/heks-linux/image.scm} and @code{(heks-linux packages xbps)} against
+@file{src/heks-linux/packages/xbps.scm}, so a copy that flattened them would load
+nothing.
+  "
+  (if (file-exists? source)
+    (append-map (lambda (entry)
+                  (let ((path (format #f "~a/~a" source entry)))
+                    (cond
+                      [(file-is-directory? path)
+                       (map (lambda (name) (format #f "~a/~a" entry name))
+                            (module-file-names path))]
+                      [(string-suffix? ".scm" entry) (list entry)]
+                      [else '()])))
+                (scandir source
+                         (lambda (name) (not (string-prefix? "." name)))))
+    '()))
 
-The whole record is /var/log/heks-install.log: read it with less, then run the
-install again.' 0 0 ;;
-        terminal) runuser -u anon -- bash -l || true ;;
-        quickstart) heks-help || true ;;
-        poweroff) poweroff ;;
-        *) exit 0 ;;
-    esac
-done
-"
-          (image-share-dir) (image-dialog-theme-filename)
-          (image-share-dir) (image-dialog-theme-filename)
-          (image-version)))
+(define (image-module-source)
+  "Return the directory this tree's modules are rendered from."
+  (format #f "~a/heks-linux" (image-module-source-dir)))
+
+(define* (image-module-files #:key (prefix "/usr/local/lib/heks-linux/src/heks-linux"))
+  "Return the project's modules as @code{(@var{path} . @var{contents})} pairs.
+
+@var{prefix} is where they land, as a caller sees it: the Void payload is written
+by copying a tree, and the Debian description is a list of files, so the pair
+form is what a caller that writes files one by one can take.
+
+@example
+(image-module-files #:prefix \"config/includes.chroot/usr/local/lib/heks-linux/src/heks-linux\")
+@end example"
+  (map (lambda (name)
+         (cons (format #f "~a/~a" prefix name)
+               (call-with-input-file (format #f "~a/~a" (image-module-source) name)
+                                     get-string-all)))
+       (module-file-names (image-module-source))))
+
+(define* (install-image-modules! dir)
+  "Copy the modules the medium's Guile programs load into @var{dir}'s payload.
+
+A program on the medium that is written in Scheme - @file{heks-live-gui} and
+@file{heks-render} today, @file{heks-install} next - is a launcher that puts the
+payload on its load path, so the modules have to travel with the payload.  The
+medium has no checkout to read them from: the desktop's own tree is cloned into
+the account's home after the disk is written, and the network is not up before
+it.
+
+The whole tree is copied rather than a list of the modules one program happens to
+import, because that list is a second copy of the import graph and it would be
+wrong the first time a module gained a dependency.
+
+@example
+(install-image-modules! \"/tmp/heks-image\")
+@end example"
+  (let* ((source (image-module-source))
+         (target (format #f "~a/~a/src/heks-linux" dir (image-payload-dir))))
+    (for-each (lambda (name)
+                (let ((to (format #f "~a/~a" target name)))
+                  (ensure-directory-tree! (dirname to))
+                  (copy-file (format #f "~a/~a" source name) to)))
+              (module-file-names source))
+    target))
 
 (define (image-quickstart)
   "Return the quickstart the medium carries for whoever drops to a shell.
@@ -3363,13 +3379,47 @@ log 'reboot to start the session the login prompt offers'
             (image-rendered-verify-lines)
             (image-firstboot-service-path))))
 
+(define (image-installer-facts)
+  "Return the facts @file{heks-install}'s launcher carries to the installer.
+
+The installer runs on a medium that may not carry @code{guile-scriba}, so the
+modules that own these facts - this one, the settings and the hypervisor tables -
+render them here, at build time, and the launcher hands them over as data.  The
+two answers cannot drift, because there is one reader of each."
+  `((version . ,(image-version))
+    (arch . ,(xbps-arch))
+    (name . ,image-name)
+    (payload . ,(format #f "~a/~a-~a-rootfs.~a.tar.xz"
+                        (image-payload-path) image-name (image-version)
+                        (xbps-arch)))
+    (share-dir . ,(image-share-dir))
+    (theme . ,(format #f "~a/~a" (image-share-dir)
+                      (image-dialog-theme-filename)))
+    (theme-contrast . ,(format #f "~a/~a" (image-share-dir)
+                               (image-dialog-theme-contrast-filename)))
+    (timezone . ,(heks-linux-timezone))
+    (language . ,(heks-linux-language))
+    (keymap . ,(heks-linux-keyboard-layout))
+    (placeholder . ,(image-user))
+    (firstboot . ,(image-firstboot-service-filename))
+    (upstream . ,(image-upstream))
+    (checkouts . ,(image-checkouts))
+    (projects . ("balkr" "gagn" "gna" "hittir" "kveld" "loka" "skyla"
+                 "vindauga" "lambdock"))
+    (hypervisors . ,virtual-machine-signatures)
+    (labels . ,virtual-machine-labels)
+    (guest-packages . ,(assq-ref (virtual-machine-guest-packages) 'xbps))
+    (grub-defaults . ,(grub-defaults #:cmdline "@CMDLINE@"))
+    (grub-theme-path . ,(grub-theme-path))))
+
 (define (image-installer-script)
   "Return @file{heks-install}: the wizard the medium puts this system on a disk with.
 
-It lives in @code{(heks-linux installer)}, which reads this module for the name,
-the version and the account it installs - so it is looked up when the build is
-rendered rather than imported here, and the two modules stay one-way."
-  ((@ (heks-linux installer) installer-script)))
+It is a launcher, not a script: the program is @code{(heks-linux installer)},
+and the facts the medium cannot read for itself travel in the launcher."
+  (payload-launcher "heks-linux installer"
+                    #:form (format #f "(main (command-line) '~s)"
+                                   (image-installer-facts))))
 
 (define (image-description)
   "Return the build as @code{(filename . contents)} pairs.
@@ -3464,6 +3514,9 @@ build fails at the render and not an hour into mkrootfs.sh."
                         #:dir (format #f "~a/~a" dir (image-payload-dir))
                         #:contents (image-installer-script)
                         #:perms 493)
+  ;; The modules the payload's Scheme programs load.  A launcher is worth a file
+  ;; of its own only if the program behind it travels too.
+  (install-image-modules! dir)
   (install-config-file! #:name (image-setup-filename)
                         #:dir (format #f "~a/~a" dir (image-payload-dir))
                         #:contents (as-void-target image-setup-script)
