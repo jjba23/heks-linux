@@ -11,6 +11,23 @@ line here; the commit that made it has the reason.
   :CUSTOM_ID: unreleased
   :END:
 
+** The music player's two hooks are programs too
+
+rmpc runs a program at every track boundary, with @env{ARTIST} and @env{TITLE} in
+the environment.  Both of those programs were rendered shell: the announcement was
+four variables and an `if` around `rmpc albumart`, and the track boundary ran the
+other hook and then a `pgrep` guard around a backgrounded `mpv`.
+
+They are `(heks-linux rmpc-hooks)` now: `rmpc-notify-argv` is the announcement as a
+vector, `rmpc-player-argv` is the radio started detached with its log beside the
+art, and the stream a machine configured travels in the launcher because the hook
+that runs cannot read the renderer's setting.
+
+The detachment itself moved into `(heks-linux command)` as `command-spawn-argv`:
+the system menu's rows and this player are now one constant shell line - a session
+of its own, output off the caller's pipe, the command after it as arguments - with
+one place to fix it.
+
 ** The bar's media popover is a table, and its headline is a function
 
 The transport controls behind the music glyph were a rendered script: two
