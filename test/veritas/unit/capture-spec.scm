@@ -630,7 +630,7 @@ the stubs recorded, and everything the program printed."
       ;; `--seconds' leaves a child behind: the program returns, and the
       ;; recording it started ends when the child comes round.
       (let ((machine (scratch "video-timer")))
-        (let-values (((status _ _)
+        (let-values (((status _calls _output)
                       (run machine '("video" "output" "--seconds" "1"))))
           (assert-equal #:expect 0 #:got status
             #:name "the recording starts and the program returns"))
@@ -648,7 +648,7 @@ the stubs recorded, and everything the program printed."
   (suite "GIFs"
     (test "A High-Quality GIF Goes Through gifski"
       (let ((machine (scratch "gif-high")))
-        (let-values (((status _ _) (run machine '("gif" "output"))))
+        (let-values (((status _calls _output) (run machine '("gif" "output"))))
           (assert-equal #:expect 0 #:got status
             #:name "the recording starts"))
         (let-values (((status calls _) (run machine '("gif" "output"))))
@@ -744,7 +744,7 @@ the stubs recorded, and everything the program printed."
       (let ((machine (scratch "toggle-stop")))
         (run machine '("video" "output"))
         (run machine '("gif" "output" "--low"))
-        (let-values (((status _ _) (run machine '("stop"))))
+        (let-values (((status _calls _output) (run machine '("stop"))))
           (assert-equal #:expect 0 #:got status
             #:name "stop exits successfully")
           (assert-true
@@ -758,7 +758,7 @@ the stubs recorded, and everything the program printed."
       ;; one must not notice.
       (let ((machine (scratch "toggle-presets")))
         (run machine '("gif" "output" "--low"))
-        (let-values (((status _ _) (run machine '("gif" "output"))))
+        (let-values (((status _calls _output) (run machine '("gif" "output"))))
           (assert-equal #:expect 0 #:got status
             #:name "the high recording starts while the low one runs")
           (assert-true
@@ -814,7 +814,7 @@ the stubs recorded, and everything the program printed."
       (let ((machine (scratch "edit-twice")))
         (let ((source (write-file! (machine-path machine "sample.gif") "gif")))
           (run machine (list "gif-edit" source "--colors" "32"))
-          (let-values (((status _ _)
+          (let-values (((status _calls _output)
                         (run machine (list "gif-edit" source "--colors" "16"))))
             (assert-equal #:expect 0 #:got status
               #:name "both edits succeed")
