@@ -119,6 +119,23 @@
                                #:input "")
         #:name "And the noise the program printed is still silenced"))
 
+    (test "A Program That Is Spawned Is Started In A Session Of Its Own"
+      ;; The break: a menu's row run in the foreground keeps writing into the
+      ;; pipe Rofi reads its rows from, and a hook's player dies when the hook
+      ;; exits.  The shell line is one constant; the command after it is a list.
+      (assert-equal #:expect
+        '("sh" "-c" "exec setsid \"$@\" >/dev/null 2>&1 &" "heks"
+          "skyla" "pick")
+        #:got (command-spawn-argv '("skyla" "pick"))
+        #:name "Nothing printed, and nothing inherits the caller's pipe")
+      (assert-equal #:expect
+        '("sh" "-c" "exec setsid \"$@\" >'/tmp/my log' 2>&1 &" "heks"
+          "mpv" "--no-video" "https://example/radio.opus")
+        #:got (command-spawn-argv '("mpv" "--no-video"
+                                    "https://example/radio.opus")
+                                  #:log "/tmp/my log")
+        #:name "A log with a space in it is one word for the shell that opens it"))
+
     (test "A List Of Lines Has No Blank Rows"
       (assert-equal #:expect '("a" "b")
         #:got (command-lines '("printf" "a\n\nb\n"))

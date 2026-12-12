@@ -185,18 +185,14 @@ inputbar { enabled: false; }"
 
 The detachment is not tidiness: Rofi reads this program's standard output as its
 list of rows, so a program still writing into that pipe when the menu closes dies
-of SIGPIPE instead of opening.  @command{setsid} takes it out of the menu's
-session and the redirection takes it off the pipe, so what a row starts outlives
-the menu and nothing it prints lands in it.
-
-The shell line is one constant with @var{argv} after it as separate arguments -
-the shape @code{command-capture} uses - so no word of a row is ever read by a
-shell.
+of SIGPIPE instead of opening.  The shape is @code{(heks-linux command)}'s
+@code{command-spawn-argv} - one constant shell line, the command after it as
+separate arguments - so nothing here is a shell word assembled out of a row.
 
 @example
 (system-menu-detach-argv '(\"skyla\" \"pick\"))
 @end example"
-  (cons* "sh" "-c" "exec setsid \"$@\" >/dev/null 2>&1 &" "heks" argv))
+  (command-spawn-argv argv))
 
 (define (system-menu-run rows label)
   "Start the row of @var{rows} labelled @var{label}, detached, and return 0.

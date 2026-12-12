@@ -40,6 +40,7 @@
             command-line-text
             command-run
             command-capture
+            command-spawn-argv
             command-output
             command-lines))
 
@@ -212,6 +213,29 @@ terminal would wait for a person nobody asked.
                                 (if stderr " 2>/dev/null" ""))
                         (cons path argv))))
     (capture-through (if stderr "exec \"$@\" 2>/dev/null" "exec \"$@\"") argv)))
+
+(define* (command-spawn-argv argv #:key (log "/dev/null"))
+  "Return the command that starts @var{argv} in a session of its own, and returns.
+
+It is for a program a menu or a hook starts and does not wait for: @command{setsid}
+takes it out of the caller's session, and @var{log} takes its output off the pipe
+the caller may be writing to.  A menu is the case that needs both - Rofi reads the
+menu's standard output as its list of rows, so a program still writing into that
+pipe when the menu closes dies of SIGPIPE - and a media hook is the case that wants
+the output kept.
+
+The shell line is one constant with @var{argv} after it as separate arguments, and
+@var{log} is quoted for the shell rather than pasted into it, so no word of a
+command is ever read as shell.
+
+@example
+(command-spawn-argv '(\"mpv\" \"--no-video\" \"https://example/radio.opus\")
+                    #:log \"/tmp/heks-mpv.log\")
+@end example"
+  (cons* "sh" "-c"
+         (format #f "exec setsid \"$@\" >~a 2>&1 &" (command-word log))
+         "heks"
+         argv))
 
 (define (command-output argv)
   "Return what @var{argv} wrote to its standard output, or @code{#f} if it failed.

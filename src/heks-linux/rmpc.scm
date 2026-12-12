@@ -5,6 +5,7 @@
 
 (define-module (heks-linux rmpc)
   #:declarative? #t
+  #:use-module (heks-linux launcher)
   #:use-module (heks-linux palette)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux user-settings)
@@ -812,65 +813,36 @@ components and layout sections into a single document."
 ;; ================
 
 (define (rmpc-notify)
-  "Return the shell script that announces the current song.
-It saves the album art rmpc reports to a temporary file, posts a desktop
-notification carrying that image, and falls back to a bundled picture when a
-track has no art."
-  (format #f "
-#!/usr/bin/env bash
+  "Return @file{notify}: the hook that announces the track rmpc is playing.
 
-# Directory where to store temporary data
-TMP_DIR=\"/tmp/rmpc\"
-
-# Ensure the directory is created
-mkdir -p \"$TMP_DIR\"
-
-# Where to temporarily store the album art received from rmpc
-ALBUM_ART_PATH=\"$TMP_DIR/notification_cover\"
-
-# Path to fallback album art if no album art is found by rmpc/mpd
-# Change this to your needs
-DEFAULT_ALBUM_ART_PATH=\"$TMP_DIR/default_album_art.jpg\"
-
-# Save album art of the currently playing song to a file
-if ! rmpc albumart --output \"$ALBUM_ART_PATH\"; then
-    # Use default album art if rmpc returns non-zero exit code
-    ALBUM_ART_PATH=\"${DEFAULT_ALBUM_ART_PATH}\"
-fi
-
-# Send the notification
-fyi -i \"${ALBUM_ART_PATH}\" \"Now Playing\" \"$ARTIST - $TITLE\"
-"))
+The program is @code{(heks-linux rmpc-hooks)}'s - the album art @command{rmpc}
+saves, the machine's own picture when a track has none, and the notifier this
+desktop uses - and this is the launcher that finds the tree it lives in.  rmpc
+runs it at every track boundary with @env{ARTIST} and @env{TITLE} in the
+environment."
+  (machine-launcher (rmpc-notify-filename) "heks-linux rmpc-hooks"
+                    #:form "(rmpc-notify-main (command-line))"))
 
 (define (rmpc-on-song-change)
-  "Return the shell script rmpc runs whenever the song changes.
-It triggers the notification script and, on a machine that has a radio, makes
-sure the radio is playing.  The stream is continuous, so an MPV that is already
-running carries the next song by itself: restarting it would only cost a
-reconnect, a fresh buffer and the silence while both happen.
+  "Return @file{on-song-change}: the hook rmpc runs when the song changes.
 
-A machine with no stream gets the notification and nothing else: @command{mpv}
+It announces the new track - by running the announcement program beside it, so a
+machine that edits one hook still gets both - and, on a machine that has a radio,
+makes sure the radio is playing.  The stream is @code{rmpc-audio-stream-url}'s and
+travels in the launcher, because the hook that runs cannot read this module's
+settings.
+
+A machine with no stream gets the announcement and nothing else: @command{mpv}
 handed an empty URL fails into a log at every track boundary, which is a log
 nobody reads filled by a program that was never meant to run."
-  (let ((stream (rmpc-audio-stream-url)))
-    (format #f "
-#!/usr/bin/env bash
-
-bash \"$HOME/.config/rmpc/notify\" || true
-~a"
-            (if (string-null? stream)
-              "
-# No radio on this machine: set rmpc-audio-stream-url in
-# ~/.config/heks-linux/rmpc-settings.scm and this script starts mpv for it.
-"
-              (format #f "
-# The song changed inside MPV, not for it.  Start the radio's MPV on the first
-# song, or when it is no longer running, and leave the playing one alone so
-# the stream runs without a break at every track boundary.
-if ! pgrep -f -- 'mpv .*radio[.]opus' >/dev/null; then
-  setsid sh -c 'mpv -v --no-video ~a > /tmp/heks-mpv.log 2>&1' &
-fi
-" stream)))))
+  (machine-launcher (rmpc-on-song-change-filename) "heks-linux rmpc-hooks"
+                    #:form (format #f
+                                   "(rmpc-song-change-main (command-line) ~
+#:notify ~s #:stream ~s)"
+                                   (format #f "~a/~a"
+                                           (rmpc-config-dir)
+                                           (rmpc-notify-filename))
+                                   (rmpc-audio-stream-url))))
 
 ;; =====================================================================
 ;; Configuration Parameters
