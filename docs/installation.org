@@ -195,12 +195,13 @@ than an empty screen.  The fallback is per string, so a catalogue that covers
 half a screen is a screen in two languages, not a broken one.
 
 The eight catalogues cover the prose the renderers write - the desktop's welcome
-card, its session menu, the bar's words and the capture program's one-liners -
-with the same catalogue, because it is one domain: you pick a language once, and
-those surfaces speak it.  They do not cover the installer's own screens yet: the
-wizard is =(heks-linux installer)=, its prose is written in English in the
-module, and a translation of the installer is a separate piece of work from a
-translation of the desktop.
+card, its session menu, the bar's words, the capture program's one-liners and the
+installer's own screens - with the same catalogue, because it is one domain: you
+pick a language once, and those surfaces speak it.  The wizard is
+=(heks-linux installer)=; it binds the medium's catalogue itself, and every
+screen after the language answer is drawn in that language.  A prompt built from
+an answer - "`/dev/vda` is 32 GiB", "this is not a user name" - is a =format=
+string, and it falls back to English until its own catalogue entry is written.
 
 The record the install writes as it runs - =log=, =step=, =phase= and =die= - is
 English on purpose: it is what a bug report quotes, and it names the commands

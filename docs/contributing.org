@@ -94,10 +94,10 @@ the copy.
 :CUSTOM_ID: languages
 :END:
 
-The prose the renderers write is translated with `G_` and one catalogue.  A
+The prose the surface writes is translated with `G_` and one catalogue.  A
 surface rendered on the machine goes through `G_` at render time - the welcome
-card, the session's notification, the bar's words - and reads
-`po/<language>.po`, falling back to the English, which is the msgid:
+card, the session's notification, the bar's words, the installer's screens - and
+reads `po/<language>.po`, falling back to the English, which is the msgid:
 
 - a language with no catalogue is a language in English, not a broken screen;
 - a line with no translation is that line in English, which is what a partial
@@ -105,8 +105,11 @@ card, the session's notification, the bar's words - and reads
 - a build without gettext prints the string as it is written.
 
 The installer asks the language first, because the answer is the machine's own
-language from its first boot, and it writes `LANG` to `/etc/locale.conf`.  The
-wizard's own screens are English for now, and the catalogues do not carry them.
+language from its first boot, and it writes `LANG` to `/etc/locale.conf`.  It
+binds the medium's catalogue itself (it cannot carry this tree's libraries) and
+re-binds it after the answer, so every screen after that one is drawn in the
+language.  A prompt built from an answer is a `format` string and falls back to
+English until its own catalogue entry is written.
 The catalogues are compiled where the medium is rendered
 (`install-image-locales!`, with `msgfmt` from the development manifest) into
 `/usr/share/locale/<language>/LC_MESSAGES/heks-linux.mo`, in the payload both
@@ -130,10 +133,10 @@ The eight the medium carries today:
 | Japanese    | `po/ja.po`   | Every msgid the template names                  |
 | Chinese     | `po/zh.po`   | Every msgid the template names                  |
 
-That is the desktop's prose and the capture program's one-liners; the installer's
-screens are English for now.  The record is English on purpose: it is what a bug
-report quotes and it names the commands that ran - `grub-install`, `mkfs.btrfs` -
-which are English anyway.
+That is the desktop's prose, the capture program's one-liners and the installer's
+screens.  The record is English on purpose: it is what a bug report quotes and it
+names the commands that ran - `grub-install`, `mkfs.btrfs` - which are English
+anyway.
 
 The one thing a translation must keep is the msgid's placeholders - the `~a` and
 `~s` the renderer's `format` reads, and any real newline - and `msgfmt` refuses a
@@ -141,8 +144,8 @@ file whose quoting is wrong.
 
 *** Adding a string
 
-A string a renderer draws is a `(G_ "...")`.  It is a msgid, and the template has
-to name it:
+A string a surface draws is a `(G_ "...")` - in a renderer, or in the installer's
+own `installer-G_`.  It is a msgid, and the template has to name it:
 
 1. Write the string where it is drawn, in `G_`, with the values passed to
    `format` rather than spliced into the translated text.

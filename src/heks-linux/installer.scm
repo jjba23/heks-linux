@@ -63,6 +63,9 @@
             installer-zoneinfo-dir
             installer-keymap-dir
             installer-keyfile
+            installer-locale-dir
+            installer-setup-i18n!
+            installer-G_
             installer-boot-modes
             installer-boot-mode
             installer-efi?
@@ -205,8 +208,8 @@
 (define (installer-boot-mode-label mode)
   "Return the line the menu shows for @var{mode}."
   (case mode
-    [(uefi) "UEFI (recommended)"]
-    [(mbr) "Legacy MBR (no EFI firmware)"]
+    [(uefi) (installer-G_ "UEFI (recommended)")]
+    [(mbr) (installer-G_ "Legacy MBR (no EFI firmware)")]
     [else (symbol->string mode)]))
 
 ;; ===========================================
@@ -230,9 +233,12 @@
 (define (installer-layout-label layout)
   "Return the line the menu shows for @var{layout}."
   (case layout
-    [(luks-btrfs) "One disk, encrypted (LUKS2 + BTRFS), everything on it erased"]
-    [(btrfs) "One disk, unencrypted (BTRFS), everything on it erased"]
-    [(existing) "Partitions I have already made - nothing is erased"]
+    [(luks-btrfs)
+     (installer-G_ "One disk, encrypted (LUKS2 + BTRFS), everything on it erased")]
+    [(btrfs)
+     (installer-G_ "One disk, unencrypted (BTRFS), everything on it erased")]
+    [(existing)
+     (installer-G_ "Partitions I have already made - nothing is erased")]
     [else (symbol->string layout)]))
 
 (define (installer-layout-encrypted? layout)
@@ -292,6 +298,50 @@
 
 (define installer-keymap-dir
   (make-parameter "/usr/share/kbd/keymaps"))
+
+;; The medium's catalogues, and the one place a screen's prose is translated.
+;; The installer cannot use (heks-linux prelude)'s G_: that module carries
+;; guile-scriba, and the installer has to run on a medium built without it.
+(define installer-locale-dir
+  (make-parameter "/usr/share/locale"))
+
+(define (installer-setup-i18n!)
+  "Bind the project's catalogue in the language the last answer chose.
+
+Guile reads the catalogue from @code{/usr/share/locale}, which is where the
+image build writes the compiled @file{heks-linux.mo} files, and it reads the
+locale from the environment the language answer just set."
+  ;; The two are caught apart: a locale the machine does not carry must not
+  ;; stop the catalogue being bound, or a translation for the language that is
+  ;; there would not load either.
+  (catch #t
+         (lambda () (setlocale LC_MESSAGES ""))
+         (lambda (key . args) #f))
+  (catch #t
+         (lambda ()
+           (bindtextdomain "heks-linux" (installer-locale-dir))
+           (textdomain "heks-linux"))
+         (lambda (key . args) #f)))
+
+(define (installer-G_ msg)
+  "Translate @var{msg} with the medium's catalogue.
+
+A message with no catalogue entry is returned as written, which is what lets
+the prose be English and a half-finished catalogue still usable."
+  (catch #t
+         (lambda () (gettext msg))
+         (lambda (key . args) msg)))
+
+(define (installer-G-format msg replacements)
+  "Translate @var{msg} and replace each @code{(NAME . VALUE)} in @var{replacements}.
+
+The msgid is the sentence the catalogue carries, with the placeholders a
+translator keeps; the values fill them after the translation so a language that
+moves a word still gets the value in the right one."
+  (fold (lambda (replacement text)
+          (string-replace-substring text (car replacement) (cdr replacement)))
+        (installer-G_ msg)
+        replacements))
 
 ;; Where the passphrase waits for the container to be made.  It is a parameter
 ;; so a spec can keep it in its own scratch directory, and so a medium that has
@@ -1004,7 +1054,7 @@ along the wizard is, because a wizard that answers \"how much longer\" before it
 is asked is one a person finishes rather than one they abandon."
   (let* ((count (+ 1 (or (state-ref 'ask-count) 0)))
          (total (or (state-ref 'ask-total) 17))
-         (title (format #f "~a (~a/~a)" label count total)))
+         (title (format #f "~a (~a/~a)" (installer-G_ label) count total)))
     (state-set! 'ask-count count)
     (state-set! 'screen-title title)
     title))
@@ -1014,34 +1064,56 @@ is asked is one a person finishes rather than one they abandon."
   (state-ref 'dialog))
 
 (define* (installer-menu label prompt rows #:key default)
-  "Ask @var{rows} on a screen titled @var{label} and answer the chosen tag."
-  (or (dialog-menu (installer-dialog) (installer-screen! label) prompt rows
-                   #:default default)
-    (installer-cancel)))
+  "Ask @var{rows} on a screen titled @var{label} and answer the chosen tag.
+
+The prompt and each row's label are msgids: a row's tag is the answer and stays
+as it was, and its label is the sentence the catalogue translates."
+  (let ((translated (map (lambda (row)
+                           (cons (car row) (installer-G_ (cdr row))))
+                         rows)))
+    (or (dialog-menu (installer-dialog) (installer-screen! label)
+                     (installer-G_ prompt) translated
+                     #:default default)
+      (installer-cancel))))
 
 (define* (installer-input label prompt #:key (default ""))
   "Ask for a line on a screen titled @var{label} and answer it."
-  (or (dialog-input (installer-dialog) (installer-screen! label) prompt
+  (or (dialog-input (installer-dialog) (installer-screen! label)
+                    (installer-G_ prompt)
                     #:default default)
     (installer-cancel)))
 
+(define* (installer-checklist label prompt rows #:key (width 0))
+  "Ask which of @var{rows} to keep, on a screen titled @var{label}."
+  (let ((translated (map (lambda (row)
+                           (list (first row) (installer-G_ (second row))
+                                 (third row)))
+                         rows)))
+    (dialog-checklist (installer-dialog) (installer-screen! label)
+                      (installer-G_ prompt) translated
+                      #:width width)))
+
 (define (installer-secret label prompt)
   "Ask for text that is not echoed, on a screen titled @var{label}."
-  (or (dialog-secret (installer-dialog) (installer-screen! label) prompt)
+  (or (dialog-secret (installer-dialog) (installer-screen! label)
+                     (installer-G_ prompt))
     (installer-cancel)))
 
 (define (installer-message label text)
   "Show @var{text} in a box titled @var{label} and wait for a key.
 
 A program run without a screen - the spec's phases - has nothing to draw on, and
-a message that is not drawn is not a failure."
+a message that is not drawn is not a failure.  The title and the text are
+msgids."
   (let ((dialog (installer-dialog)))
-    (when dialog (dialog-msg dialog label text))))
+    (when dialog
+      (dialog-msg dialog (installer-G_ label) (installer-G_ text)))))
 
 (define (installer-yes? label text)
   "Ask @var{text} and answer whether the yes button was taken."
   (let ((dialog (installer-dialog)))
-    (and dialog (dialog-yes? dialog label text))))
+    (and dialog
+      (dialog-yes? dialog (installer-G_ label) (installer-G_ text)))))
 
 ;; ===========================================
 ;; Leaving, and stopping
@@ -1315,9 +1387,8 @@ where it is."))
 
 (define (installer-ask-accessibility)
   "Ask how the screens are drawn, before anything is installed."
-  (let ((chosen (dialog-checklist
-                 (installer-dialog)
-                 (installer-screen! "The screens")
+  (let ((chosen (installer-checklist
+                 "The screens"
                  "How should these screens be drawn?  Nothing here changes what is installed."
                  (list (list "plain" "Plain text: one line per question, no boxes"
                              (installer-on-off (state-ref 'plain-screens)))
@@ -1349,6 +1420,8 @@ where it is."))
             (setenv "LANG" (format #f "~a.UTF-8" answer))
             (setenv "LC_MESSAGES" (format #f "~a.UTF-8" answer))
             (setenv "LANGUAGE" (car (string-split answer #\_)))
+            ;; Every screen after this one is drawn in the answer.
+            (installer-setup-i18n!)
             answer)
           (begin
             (installer-message
@@ -1471,8 +1544,9 @@ keymap is named it."
          (other (if (eq? default 'uefi) 'mbr 'uefi))
          (choice (installer-menu
                   "Firmware"
-                  (format #f "This machine booted from ~a.  The disk is laid out for the firmware it booted from."
-                          default)
+                  (installer-G-format
+                   "This machine booted from $default_mode.  The disk is laid out for the firmware it booted from."
+                   (list (cons "$default_mode" (symbol->string default))))
                   (list (cons (symbol->string default)
                               (installer-mode-label default))
                         (cons (symbol->string other)
@@ -1533,9 +1607,10 @@ the person made it for a filesystem and has not put one on it yet."
       (state-set! 'root-part root)
       (let ((boot (installer-menu
                    "Which partition is /boot"
-                   (format #f "The partition that holds the kernel and initramfs: it is mounted at /boot, inside the root you just chose.
-
-~a" (installer-partition-details root))
+                   (string-append
+                    (installer-G_
+                     "The partition that holds the kernel and initramfs: it is mounted at /boot, inside the root you just chose.")
+                    "\n\n" (installer-partition-details root))
                    items)))
         (state-set! 'boot-part boot))
       (when (installer-efi? (state-ref 'mode))
@@ -1760,20 +1835,26 @@ in a shell (ip link, dhcpcd) and the wizard will use it.")
 Everything except the desktop stores installs without a network.")
             (state-set! 'online? #f))
           (let loop ()
-            (let ((choice (dialog-menu
-                           (installer-dialog)
-                           (installer-screen! "The internet")
-                           "Everything except the desktop stores installs without a network.  Bring one up first?
+            (let* ((prompt
+                    (installer-G_
+                     "Everything except the desktop stores installs without a network.  Bring one up first?
 
-A wireless network asks for its name and password; a cable only has to be plugged in."
-                           (append
-                            (map (lambda (entry)
-                                   (cons (car entry)
-                                         (format #f "~a (~a)" (car entry)
-                                                 (cdr entry))))
-                                 interfaces)
-                            (list (cons "skip" "Carry on without a network")))
-                           #:default "skip")))
+A wireless network asks for its name and password; a cable only has to be plugged in."))
+                   (rows
+                    (append
+                     (map (lambda (entry)
+                            (cons (car entry)
+                                  (installer-G_
+                                   (format #f "~a (~a)" (car entry)
+                                           (cdr entry)))))
+                          interfaces)
+                     (list (cons "skip"
+                                 (installer-G_ "Carry on without a network")))))
+                   (choice (dialog-menu
+                            (installer-dialog)
+                            (installer-screen! "The internet")
+                            prompt rows
+                            #:default "skip")))
               (cond
                 [(or (not choice) (string=? choice "skip"))
                  (state-set! 'online? #f)]
@@ -1979,14 +2060,15 @@ underscore, at most 32 characters: joe, joe_b, heks-1." answer))
   "Ask whether the account administers the machine."
   (let ((choice (installer-menu
                  "Administration"
-                 (format #f "Should ~a administer this machine?
+                 (installer-G-format
+                  "Should $user_name administer this machine?
 
 Yes is what a desktop's owner wants: sudo runs from the first login, and it asks
-for ~a's own password - the one typed a moment ago - every time.
+for $user_name's own password - the one typed a moment ago - every time.
 
 No leaves root's password as the only way in.  Either way the account gets the
 device groups its hardware needs, and either way nothing here is passwordless."
-                         (state-ref 'user) (state-ref 'user))
+                  (list (cons "$user_name" (state-ref 'user))))
                  (list (cons "yes" "Yes: sudo, with the account password")
                        (cons "no" "No: only root changes the system"))
                  #:default "yes")))
@@ -2017,9 +2099,8 @@ It is typed here rather than left as the image carries it: void-mklive sets root
 
 (define (installer-ask-extras)
   "Ask what else the new system should be ready with."
-  (let ((chosen (dialog-checklist
-                 (installer-dialog)
-                 (installer-screen! "A few last things")
+  (let ((chosen (installer-checklist
+                 "A few last things"
                  "What else should the new system be ready with?
 
 The first is the cheap one; the three below it pull from the network, and the
@@ -2101,41 +2182,56 @@ installs them later." name (string-join packages " "))
                   (installer-partition-summary)
                   (installer-disk-details (state-ref 'disk)))))
     (string-append
-     (format #f "~a ~a\n" "Layout:" (installer-layout-label (state-ref 'layout)))
-     (format #f "~a ~a\n" "Firmware:" (state-ref 'mode))
-     (format #f "~a ~a\n" "Target:" target)
-     (format #f "~a ~a GiB\n" "Swap file:" (state-ref 'swap))
-     (format #f "~a ~a\n" "Hostname:" (state-ref 'hostname))
-     (format #f "~a ~a\n" "User:" (state-ref 'user)))))
+     (format #f "~a ~a\n" (installer-G_ "Layout:")
+             (installer-layout-label (state-ref 'layout)))
+     (format #f "~a ~a\n" (installer-G_ "Firmware:") (state-ref 'mode))
+     (format #f "~a ~a\n" (installer-G_ "Target:") target)
+     (format #f "~a ~a GiB\n" (installer-G_ "Swap file:") (state-ref 'swap))
+     (format #f "~a ~a\n" (installer-G_ "Hostname:") (state-ref 'hostname))
+     (format #f "~a ~a\n" (installer-G_ "User:") (state-ref 'user)))))
 
 (define (installer-ask-summary)
   "Show the plan and answer @code{#t} when it was confirmed.
 
 @code{#f} is a person who went back to change an answer, and leaving the screen
 is a cancellation that writes nothing."
-  (let* ((network-note (if (state-ref 'online?)
-                         ""
-                         "No network here: the install finishes without it, and the stores and the desktop are set up after the first boot, with heks-setup.\n"))
+  (let* ((network-note
+          (if (state-ref 'online?)
+            ""
+            (string-append
+             (installer-G_
+              "No network here: the install finishes without it, and the stores and the desktop are set up after the first boot, with heks-setup.")
+             "\n")))
          (guest-line (if (state-ref 'guest)
-                       (format #f "~a ~a\n" "Guest tools:"
+                       (format #f "~a ~a\n" (installer-G_ "Guest tools:")
                                (installer-virtual-machine-name
                                 (installer-virtual-machine-kind)))
                        ""))
          (text (string-append
-                "Install with this plan?\n\n"
+                (installer-G_ "Install with this plan?") "\n\n"
                 (installer-plan-block)
-                (format #f "~a ~a\n" "Timezone:" (state-ref 'timezone))
-                (format #f "~a ~a\n" "Locale:" (state-ref 'language))
-                (format #f "~a ~a\n" "Keyboard:" (state-ref 'keymap))
-                (format #f "~a ~a\n" "Admin:" (if (state-ref 'admin) "yes" "no"))
-                (format #f "~a ~a\n" "Also:"
+                (format #f "~a ~a\n" (installer-G_ "Timezone:")
+                        (state-ref 'timezone))
+                (format #f "~a ~a\n" (installer-G_ "Locale:")
+                        (state-ref 'language))
+                (format #f "~a ~a\n" (installer-G_ "Keyboard:")
+                        (state-ref 'keymap))
+                (format #f "~a ~a\n" (installer-G_ "Admin:")
+                        (if (state-ref 'admin) "yes" "no"))
+                (format #f "~a ~a\n" (installer-G_ "Also:")
                         (if (pair? (state-ref 'extras))
                           (string-join (state-ref 'extras) ", ")
-                          "nothing else"))
+                          (installer-G_ "nothing else")))
                 guest-line
                 (if (eq? (state-ref 'layout) 'existing)
-                  "Nothing is formatted and nothing is erased: the partitions are yours.\n"
-                  (format #f "Everything on ~a is destroyed.\n" (state-ref 'disk)))
+                  (string-append
+                   (installer-G_
+                    "Nothing is formatted and nothing is erased: the partitions are yours.")
+                   "\n")
+                  (installer-G-format
+                   "Everything on %s is destroyed.\\n"
+                   (list (cons "%s" (state-ref 'disk))
+                         (cons "\\n" "\n"))))
                 (if (string-null? network-note)
                   ""
                   (format #f "\n~a" network-note))))
@@ -3218,19 +3314,26 @@ machine it was meant to be, so this install does not call itself finished."
       (list "umount" "-R" (format #f "~a/~a" (installer-target) tree))))
    '("run" "dev" "sys" "proc"))
   (let ((text (string-append
-               (format #f "Heks GNU/Linux is installed on ~a.\n\n"
-                       (state-ref 'target-label))
+               (installer-G-format
+                "Heks GNU/Linux is installed on $target_label.\n\n"
+                (list (cons "$target_label"
+                            (or (state-ref 'target-label) "the disk"))))
                (installer-plan-block)
-               (format #f "Also: ~a\n\n"
+               (format #f "~a ~a\n\n" (installer-G_ "Also:")
                        (if (pair? (state-ref 'extras))
                          (string-join (state-ref 'extras) ", ")
-                         "nothing else"))
-               "Remove the medium before starting the machine again: the passphrase is asked once, by the initramfs.\n"
-               (format #f "If the desktop was not set up here: the machine finishes it by itself at the first boot that has a network, and heks-setup ~a finishes it by hand.\n"
-                       (state-ref 'user))
-               (format #f "The whole install is recorded in ~a.\n\n"
-                       (installer-log))
-               "Power the machine off now?")))
+                         (installer-G_ "nothing else")))
+               (installer-G_
+                "Remove the medium before starting the machine again: the passphrase is asked once, by the initramfs.")
+               "\n"
+               (installer-G-format
+                "If the desktop was not set up here: the machine finishes it by itself at the first boot that has a network, and heks-setup $user_name finishes it by hand."
+                (list (cons "$user_name" (state-ref 'user))))
+               "\n"
+               (installer-G-format
+                "The whole install is recorded in $LOG.\n\n"
+                (list (cons "$LOG" (installer-log))))
+               (installer-G_ "Power the machine off now?"))))
     (when (installer-yes? "Heks GNU/Linux" text)
       (installer-forgive (list "poweroff")))))
 
@@ -3283,6 +3386,7 @@ phases with answers a person would have typed, without a keyboard."
   (state-set! 'phase-times '())
   (state-set! 'install-started (installer-now))
   (state-set! 'console-log? #t)
+  (installer-setup-i18n!)
   (installer-mkdir-p (dirname (installer-log)))
   (installer-write-file (installer-log) "")
   (installer-start-log-window)
@@ -3323,19 +3427,20 @@ repository has the whole chapter, comments and failure modes included.
 
   1. Partition: cfdisk /dev/sdX draws the disk; fdisk /dev/sdX is the one that
      exists on everything.  The wizard's own layout is a 1 GiB EFI System
-     Partition, a 1 GiB /boot and the rest for /.
+     Partition, a 1 GiB /boot and the rest for /; on an MBR disk the boot flag
+     goes on the first partition.
 
   2. Filesystems, and a container if you want one:
 
        mkfs.vfat -F32 /dev/sdX1
        mkfs.ext4 -L boot /dev/sdX2
-       mkfs.btrfs -L heks /dev/sdX3
-       cryptsetup luksFormat /dev/sdX3
+       mkfs.btrfs -L heks /dev/sdX3     # or mkfs.ext4
+       cryptsetup luksFormat /dev/sdX3  # only if you want encryption
        cryptsetup open /dev/sdX3 cryptroot
 
   3. Mount it and unpack the system this medium carries:
 
-       mount /dev/mapper/cryptroot /mnt
+       mount /dev/mapper/cryptroot /mnt     # or the partition itself
        mkdir -p /mnt/boot && mount /dev/sdX2 /mnt/boot
        mkdir -p /mnt/boot/efi && mount /dev/sdX1 /mnt/boot/efi
        tar -xpf <payload> -C /mnt
@@ -3345,7 +3450,8 @@ repository has the whole chapter, comments and failure modes included.
      grub-install, grub-mkconfig and xbps-reconfigure -fa with /proc, /sys and
      /dev bound in.
 
-heks-help opens the quickstart this medium carries."))
+heks-help opens the quickstart this medium carries, and the repository's
+installation page is the long version of the four steps above."))
 
 (define (installer-ask-main-menu)
   "Ask whether to install, work from the medium or reboot."

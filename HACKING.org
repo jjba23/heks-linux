@@ -717,10 +717,9 @@ distribution's repositories lives beside the code that needs it rather than here
 
 The project's own prose - not the configuration it writes for programs that have
 no translations - is translatable in one place and one catalogue.  A surface the
-desktop renders is wrapped in ~G_~.  The installer's own screens are written in
-English in the module for now and are not in the catalogue; a translation of the
-wizard is a separate piece of work.  To add a language, copy a neighbour and
-translate it:
+desktop renders is wrapped in ~G_~, and the installer's screens are wrapped in
+its own ~installer-G_~ because the module runs on a medium that may not carry
+~guile-scriba~.  To add a language, copy a neighbour and translate it:
 
 #+begin_src shell
 cp po/nl.po po/de.po
@@ -744,11 +743,11 @@ xgettext --language=Scheme --keyword=G_ --from-code=UTF-8 \
          -o po/heks-linux.pot src/heks-linux/*.scm
 #+end_src
 
-The installer's own screens are the English they are written in: they are
-strings in a module that has to run on a medium without the catalogue, and the
-catalogues cover the prose the renderers write.  A translation of the installer
-is a separate thing from a translation of the desktop, and it is not pretended
-here.
+The installer binds the medium's catalogue itself - @file{/usr/share/locale},
+because a medium has no home directory - and re-binds it after the language
+answer.  A prompt built from an answer is a ~format~ string and falls back to
+English until its own catalogue entry is written; the screens' sentences are
+msgids and are translated.
 
 * Coding conventions
 

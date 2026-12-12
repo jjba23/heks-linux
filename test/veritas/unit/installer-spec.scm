@@ -857,6 +857,32 @@ set -uo pipefail
           #:got (installer-wifi-networks "wlan0")
           #:name "A network heard twice is one row, and the blank is none")))))
 
+(define (translation-suite)
+  (suite "The screens' prose is the catalogue's"
+    (test "A Message With No Catalogue Is Itself"
+      (parameterize ((installer-locale-dir "/tmp/no-such-heks-locale"))
+        (installer-setup-i18n!)
+        (assert-equal #:expect "no catalogue has this message"
+          #:got (installer-G_ "no catalogue has this message")
+          #:name "A missing catalogue falls back to the English msgid")))
+
+    (test "The Wizard's Sentences Are In The Template"
+      ;; The screens pass English msgids to `installer-G_'; a sentence the
+      ;; template does not name is a screen a translator cannot reach.
+      (let ((template (call-with-input-file "po/heks-linux.pot"
+                                            get-string-all)))
+        (for-each
+         (lambda (sentence)
+           (assert-true (contains? template sentence)
+             #:name (format #f "~s is in the template" sentence)))
+         '("The layout"
+           "The swap file"
+           "Which partition is /"
+           "This medium puts the desktop on a disk of your choosing"
+           "A fully manual install."
+           "Install with this plan?"
+           "Power the machine off now?"))))))
+
 (define (launcher-suite)
   (suite "heks-install is a launcher, and the facts are the build's"
     (test "The Program Is A Launcher That Runs The Installer Module"
@@ -1426,6 +1452,7 @@ set -uo pipefail
       (plan-suite)
       (extras-suite)
       (candidates-suite)
+      (translation-suite)
       (launcher-suite)
       (run-suite)
       (guest-suite)
