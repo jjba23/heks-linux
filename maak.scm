@@ -1548,7 +1548,6 @@ not its contents.  No root."
               (run (list "bash" "-n" (string-append image-description-dir "/" script))
                    #:verbose? #t))
             (list "config.sh" "build-rootfs.sh" "build-iso.sh"
-                  "root/usr/local/lib/heks-linux/heks-install"
                   "root/usr/local/lib/heks-linux/heks-setup"
                   "root/etc/grub.d/40_custom"
                   "root/etc/sv/heks-snapshot/run"
@@ -1565,7 +1564,8 @@ not its contents.  No root."
              "-c" (string-append "(use-modules (heks-linux live-menu)"
                                  " (heks-linux render)"
                                  " (heks-linux system-menu)"
-                                 " (heks-linux snapshot))"))
+                                 " (heks-linux snapshot)"
+                                 " (heks-linux installer))"))
        #:verbose? #t)
   (unless (file-exists? (string-append image-description-dir "/packages.txt"))
     (error "the rendered build has no package list")))

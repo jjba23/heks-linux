@@ -421,32 +421,20 @@ they are what the real commands fail on:
 - mounting over a directory hides what was in it, so a mountpoint made before
   its parent is mounted is a path that is not there afterwards.
 
-The harness sources the rendered script - ~heks-install~ only enters through
-~main~ when it is executed, not when it is sourced - sets the answers a person
-would have typed, and calls ~work~.  What runs inside the new system is recorded
-and not run: those programs belong to the installed system, and there is none.
-
-To drive it by hand, render the script with every path under a scratch
-directory, then hand it to the harness:
-
-#+begin_src shell
-mkdir -p /tmp/heks
-guix time-machine --channels=channels.scm -- shell -m manifest.scm -- \
-  guile -L ./src -c '(use-modules (heks-linux installer) (ice-9 textual-ports))
-    (parameterize ((installer-target "/tmp/heks/target")
-                   (installer-log "/tmp/heks/heks-install.log")
-                   (installer-lock "/tmp/heks/heks-install.lock")
-                   (installer-payload-dir "/tmp/heks/payload"))
-      (call-with-output-file "/tmp/heks/heks-install.sh"
-        (lambda (port) (display (installer-script) port))))'
-printf '\n\n\n' > /tmp/heks/answers
-bash test/installer/fake-disk.sh /tmp/heks/heks-install.sh uefi /tmp/heks/scratch /tmp/heks/answers
-#+end_src
+The harness runs the real program, not a rendered script.
+~test/installer/fake-disk-lib.sh~ is the model - the commands a real install
+calls, as shell functions - and every call reaches it through one dispatcher on a
+~PATH~ of its own, because each call is a process and the model lives in files:
+the pending partitions, the stubbed devices, the stash a mount hides.  The spec
+writes a driver that hands the program the dispatcher as its ~installer-command~
+and ~installer-capture~, sets the answers a person would have typed, and calls
+~installer-work~.  What runs inside the new system is recorded and not run:
+those programs belong to the installed system, and there is none.
 
 The run prints every mount, every unmount and every program it would have run
-inside the target, in order, and leaves /tmp/heks/target holding the system it
-wrote: =etc/fstab=, =etc/sudoers=, =etc/default/grub=.  Swap ~uefi~ for ~mbr~ for
-the other firmware.
+inside the target, in order, and leaves the target holding the system it wrote:
+=etc/fstab=, =etc/sudoers=, =etc/default/grub=.  The spec's ~install-cases~ is
+the list of runs; ~run-the-installs!~ is the one child that performs them.
 
 * Recording the demo GIF
 
@@ -740,7 +728,7 @@ maak test
 #+end_src
 
 Set ~Language: de~ in the header and keep every placeholder (~%s~, ~$variable~,
-~${...}~, a literal ~\\n~) your translation needs - the installer spec compares
+~${...}~, a literal ~\\n~) your translation needs - the catalogue spec compares
 them entry by entry and fails on one that moved.  The catalogue is compiled to
 ~$XDG_DATA_HOME/locale/de/LC_MESSAGES/heks-linux.mo~ by ~maak install-locale~;
 ~maak home-reconfigure~ installs it before rendering, and a render in that locale
@@ -757,12 +745,11 @@ xgettext --language=Scheme --keyword=G_ --from-code=UTF-8 \
          -o po/heks-linux.pot src/heks-linux/*.scm
 #+end_src
 
-and the installer half is written by hand from the ~$"..."~ literals, because
-xgettext would read the script's escapes the way C does and the msgid bash
-actually looks up is the raw text.  Either way the installer spec is what keeps
-the template honest: it fails on a screen the template does not name and on a
-template entry no screen draws, so a forgotten msgid is a red test rather than a
-translation nobody could have written.
+The installer's own screens are the English they are written in: they are
+strings in a module that has to run on a medium without the catalogue, and the
+catalogues cover the prose the renderers write.  A translation of the installer
+is a separate thing from a translation of the desktop, and it is not pretended
+here.
 
 * Coding conventions
 
@@ -908,9 +895,9 @@ else - and the file that is run is a launcher that finds the tree and calls it.
 ~heks-rofi-power-menu~, ~heks-language-label~, ~heks-language-menu~,
 ~heks-system-menu~, ~heks-media-menu~, ~heks-snapshot~, ~heks-about~,
 ~heks-agent~, ~heks-sandbox~, ~heks-deb~, ~heks-window-notify~,
-~heks-theme-menu~, ~heks-rofi-theme-menu~, ~heks-capture~, the LabWC autostart,
-the two dconf writers and the music player's two hooks are the ones that have
-moved so far:
+~heks-theme-menu~, ~heks-rofi-theme-menu~, ~heks-capture~, ~heks-install~, the
+LabWC autostart, the two dconf writers and the music player's two hooks are the
+ones that have moved so far:
 
 #+begin_src scheme
 #!/usr/bin/env -S guile --no-auto-compile -L /usr/local/lib/heks-linux/src -s

@@ -11,6 +11,32 @@ line here; the commit that made it has the reason.
   :CUSTOM_ID: unreleased
   :END:
 
+** The installer is a program, and `heks-install` is a launcher
+
+The wizard that puts this system on a disk was the last big script this tree
+rendered from strings: about two thousand lines of shell in `(heks-linux
+installer)`, its phases a function a sourced test called, its plan shell lines
+with `$disk` and `$target` in them.  It is `(heks-linux installer)` now, and
+`heks-install` is a launcher that starts it.
+
+- The plan answers argument vectors: `installer-mount-commands` is a list of
+  commands, and `(heks-linux command)` runs them.
+- The screens are `(heks-linux dialog)`: the same questions, in the same order,
+  with the plain-console fallback for a medium without `dialog`.
+- The thirteen phases are procedures, and the files the new system boots with -
+  fstab, grub, dracut, hostname, locale, rc.conf and the sudoers drop-in - are
+  written by Scheme.
+- The spec runs the program against `test/installer/fake-disk.sh`'s modelled
+  disk: the commands are shell functions behind a dispatcher on a PATH of its
+  own, the devices are directories, and a case asks what the install did.
+
+The facts the program cannot read for itself travel in the launcher, which the
+build renders from the modules that own them: the version, the payload, the two
+dialog themes, the clock, the language and the keyboard the desktop declares,
+the projects and the hypervisor tables.  The installer module imports neither
+`(scriba scriba)` nor `(heks-linux image)`, so a medium built without `maak
+xbps-build` still runs it.
+
 ** `heks-capture` is a module, and a recording is tracked by a pid file
 
 The program that takes the screen's pixels was the last one rendered as shell:

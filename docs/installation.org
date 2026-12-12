@@ -100,6 +100,16 @@ those commands should not have to read them off a wiki.
 The screens answer what the wizard cannot know; the phases below are what it
 then does, in order, once the summary is confirmed.
 
+The program behind those screens is =(heks-linux installer)=, and ~heks-install~
+is a launcher that starts it.  The plan answers argument vectors and not shell
+lines, the screens are =(heks-linux dialog)=, and the thirteen phases are
+procedures that write the files the new system boots with.  The launcher is the
+only file the build renders, and it carries the facts a medium with no checkout
+cannot read for itself - the version, the payload, the two themes, the clock, the
+language and the keyboard the desktop declares, the projects it is made of, and
+the hypervisor tables.  A medium therefore needs ~guile~ and the payload, and
+not the libraries the renderer is built with.
+
 #+attr_html: :width 900 :alt The phases after the confirmation: the disk, the system and bootloader, the account and desktop, the extras, done
 [[file:../resources/diagrams/installer-work.svg]]
 

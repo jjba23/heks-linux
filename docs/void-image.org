@@ -696,8 +696,11 @@ build is reproducible from this checkout alone.
 The medium exists to install.  It boots into =heks-install= on the console -
 Void's tty1 login prompt is parked with a =down= file and a service of the
 medium's own starts the installer instead, giving the console back when it exits
-- and it carries the quickstart that =heks-help= opens.  Its screens are green
-ink on a dark console with a warm title, because the first thing this system
+- and it carries the quickstart that =heks-help= opens.  ~heks-install~ is a
+launcher: the program is =(heks-linux installer)=, which travels in the payload
+beside the modules a medium needs and no library the renderer is built with.
+Its screens are green ink on a dark console with a warm title, because the first
+thing this system
 shows anybody should look like the system: =heks-install= and the medium's
 window both point =dialog= at =/usr/local/share/heks-linux/dialogrc=, the file
 the installed system keeps as well, and a medium that somehow lacks it draws

@@ -65,6 +65,7 @@
   #:use-module (heks-linux snapshots)
   #:use-module (heks-linux ssh)
   #:use-module (heks-linux user-settings)
+  #:use-module (heks-linux virtual-machine)
   #:use-module (heks-linux waybar)
   #:use-module (heks-linux balkr)
   #:use-module (heks-linux capture)
@@ -105,6 +106,8 @@
             image-payload-path
             image-payload-script-filename
             image-installer-filename
+            image-installer-facts
+            image-installer-script
             image-setup-filename
             image-setup-script
             image-package-sets-manager
@@ -3376,13 +3379,47 @@ log 'reboot to start the session the login prompt offers'
             (image-rendered-verify-lines)
             (image-firstboot-service-path))))
 
+(define (image-installer-facts)
+  "Return the facts @file{heks-install}'s launcher carries to the installer.
+
+The installer runs on a medium that may not carry @code{guile-scriba}, so the
+modules that own these facts - this one, the settings and the hypervisor tables -
+render them here, at build time, and the launcher hands them over as data.  The
+two answers cannot drift, because there is one reader of each."
+  `((version . ,(image-version))
+    (arch . ,(xbps-arch))
+    (name . ,image-name)
+    (payload . ,(format #f "~a/~a-~a-rootfs.~a.tar.xz"
+                        (image-payload-path) image-name (image-version)
+                        (xbps-arch)))
+    (share-dir . ,(image-share-dir))
+    (theme . ,(format #f "~a/~a" (image-share-dir)
+                      (image-dialog-theme-filename)))
+    (theme-contrast . ,(format #f "~a/~a" (image-share-dir)
+                               (image-dialog-theme-contrast-filename)))
+    (timezone . ,(heks-linux-timezone))
+    (language . ,(heks-linux-language))
+    (keymap . ,(heks-linux-keyboard-layout))
+    (placeholder . ,(image-user))
+    (firstboot . ,(image-firstboot-service-filename))
+    (upstream . ,(image-upstream))
+    (checkouts . ,(image-checkouts))
+    (projects . ("balkr" "gagn" "gna" "hittir" "kveld" "loka" "skyla"
+                 "vindauga" "lambdock"))
+    (hypervisors . ,virtual-machine-signatures)
+    (labels . ,virtual-machine-labels)
+    (guest-packages . ,(assq-ref (virtual-machine-guest-packages) 'xbps))
+    (grub-defaults . ,(grub-defaults #:cmdline "@CMDLINE@"))
+    (grub-theme-path . ,(grub-theme-path))))
+
 (define (image-installer-script)
   "Return @file{heks-install}: the wizard the medium puts this system on a disk with.
 
-It lives in @code{(heks-linux installer)}, which reads this module for the name,
-the version and the account it installs - so it is looked up when the build is
-rendered rather than imported here, and the two modules stay one-way."
-  ((@ (heks-linux installer) installer-script)))
+It is a launcher, not a script: the program is @code{(heks-linux installer)},
+and the facts the medium cannot read for itself travel in the launcher."
+  (payload-launcher "heks-linux installer"
+                    #:form (format #f "(main (command-line) '~s)"
+                                   (image-installer-facts))))
 
 (define (image-description)
   "Return the build as @code{(filename . contents)} pairs.
