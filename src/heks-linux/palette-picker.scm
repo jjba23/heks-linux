@@ -527,25 +527,23 @@ notification rather than a stack of four.
 The render runs in the checkout - @code{maak install-theme} is the task that knows
 which surfaces depend on the palette - and both of its streams go to
 @code{theme-log-file}, because the failure notification points a person at that
-file.  The shell line is one constant with the program and its arguments after it,
-so no word of it is read by a shell.
+file.  That is @code{command-run-to-file}'s job: one argument vector, one file, and
+no shell in between to hold the redirection.
   "
-  (let ((clone (theme-clone-dir))
-        (log (theme-log-file)))
-    (if (not (file-exists? clone))
-      1
-      (let ((argv (append (list "sh" "-c"
-                                "log=$1; shift; exec \"$@\" > \"$log\" 2>&1"
-                                "heks" log)
-                          (list "maak" "install-theme"))))
+  (let ((clone (theme-clone-dir)))
+    (if (file-exists? clone)
+      (begin
         (force-output)
         (catch #t
                (lambda ()
                  (dynamic-wind
                    (lambda () (chdir clone))
-                   (lambda () (command-run argv))
+                   (lambda ()
+                     (command-run-to-file (list "maak" "install-theme")
+                                          (theme-log-file)))
                    (lambda () (chdir (or (getenv "HOME") "/")))))
-               (lambda arguments 1))))))
+               (lambda arguments 1)))
+      1)))
 
 (define (theme-wallpaper)
   "Put the new palette's wallpaper on the screen, and say nothing when it fails.

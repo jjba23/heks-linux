@@ -24,6 +24,7 @@
   #:use-module (veritas veritas)
   #:use-module (heks-linux command)
   #:use-module (srfi srfi-1)
+  #:use-module (ice-9 textual-ports)
   #:export (spec))
 
 (define command-test-suite
@@ -142,7 +143,28 @@
         #:name "the blank line between two rows is not a row")
       (assert-equal #:expect '()
         #:got (command-lines '("true"))
-        #:name "a program that printed nothing is a list of nothing"))))
+        #:name "a program that printed nothing is a list of nothing"))
+
+    (test "A Program Whose Output Is A Log File Says So There"
+      ;; The break: a caller that wants both streams kept - the theme render, whose
+      ;; failure notification points a person at the file - reached for a shell
+      ;; line with a redirection in it.  The status is still the program's, and the
+      ;; file holds what it said on both streams.
+      (let ((log (format #f "~a/command-spec-~a.log"
+                         (or (getenv "TMPDIR") "/tmp") (getpid))))
+        (dynamic-wind
+          (lambda () #f)
+          (lambda ()
+            (assert-equal #:expect 0
+              #:got (command-run-to-file
+                     (list "sh" "-c" "echo out; echo err >&2")
+                     log)
+              #:name "The status is the program's, as command-run answers it")
+            (assert-equal #:expect "out\nerr\n"
+              #:got (call-with-input-file log get-string-all)
+              #:name "And both streams landed in the file, in order"))
+          (lambda ()
+            (catch #t (lambda () (delete-file log)) (lambda keys #f))))))))
 
 (define (spec)
   (veritas-run command-test-suite))

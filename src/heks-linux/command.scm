@@ -39,6 +39,7 @@
             command-word
             command-line-text
             command-run
+            command-run-to-file
             command-capture
             command-spawn-argv
             command-output
@@ -260,6 +261,33 @@ than an empty string.
 @end example"
   (let ((result (command-capture argv)))
     (and (zero? (car result)) (string-trim-right (cdr result) #\newline))))
+
+(define* (command-run-to-file argv path)
+  "Run @var{argv} with its standard output and its standard error in @var{path}.
+
+The status is @code{command-run}'s, so a caller asks the same question it asks of a
+command that printed on the terminal.  Both streams go to the one file, because the
+reason to name a file at all is a failure that a person will read afterwards: a
+render whose notification says \"see the log\" must have the reason in it, and the
+program that failed usually said it on standard error.
+
+The file is opened and closed here rather than by the caller, and it is closed on
+the way out even when the program threw: a half-written log is worth reading, and
+an open descriptor left behind is not.
+
+@example
+(command-run-to-file '(\"sh\" \"-c\" \"echo hi\") \"/tmp/heks.log\")
+@result{} 0
+@end example"
+  (let ((log (open-output-file path)))
+    (set-port-encoding! log "UTF-8")
+    (dynamic-wind
+      (lambda () #f)
+      (lambda ()
+        (parameterize ((current-output-port log)
+                       (current-error-port log))
+          (command-run argv)))
+      (lambda () (close-port log)))))
 
 (define (command-lines argv)
   "Return the non-empty lines @var{argv} wrote to its standard output.
