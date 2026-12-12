@@ -48,13 +48,11 @@
 (define-module (heks-linux installer)
   #:declarative? #t
   #:use-module (ice-9 format)
-  #:use-module (ice-9 rdelim)
   #:use-module (ice-9 regex)
   #:use-module (ice-9 string-fun)
   #:use-module (ice-9 textual-ports)
   #:use-module (ice-9 ftw)
   #:use-module (srfi srfi-1)
-  #:use-module (srfi srfi-13)
   #:use-module (heks-linux command)
   #:use-module (heks-linux dialog)
   #:export (installer-facts
@@ -65,7 +63,7 @@
             installer-keyfile
             installer-locale-dir
             installer-setup-i18n!
-            installer-G_
+            installer-G
             installer-G-format
             installer-boot-modes
             installer-boot-mode
@@ -210,8 +208,8 @@
 (define (installer-boot-mode-label mode)
   "Return the line the menu shows for @var{mode}."
   (case mode
-    [(uefi) (installer-G_ "UEFI (recommended)")]
-    [(mbr) (installer-G_ "Legacy MBR (no EFI firmware)")]
+    [(uefi) (installer-G "UEFI (recommended)")]
+    [(mbr) (installer-G "Legacy MBR (no EFI firmware)")]
     [else (symbol->string mode)]))
 
 ;; ===========================================
@@ -236,11 +234,11 @@
   "Return the line the menu shows for @var{layout}."
   (case layout
     [(luks-btrfs)
-     (installer-G_ "One disk, encrypted (LUKS2 + BTRFS), everything on it erased")]
+     (installer-G "One disk, encrypted (LUKS2 + BTRFS), everything on it erased")]
     [(btrfs)
-     (installer-G_ "One disk, unencrypted (BTRFS), everything on it erased")]
+     (installer-G "One disk, unencrypted (BTRFS), everything on it erased")]
     [(existing)
-     (installer-G_ "Partitions I have already made - nothing is erased")]
+     (installer-G "Partitions I have already made - nothing is erased")]
     [else (symbol->string layout)]))
 
 (define (installer-layout-encrypted? layout)
@@ -325,7 +323,7 @@ locale from the environment the language answer just set."
            (textdomain "heks-linux"))
          (lambda (key . args) #f)))
 
-(define (installer-G_ msg)
+(define (installer-G msg)
   "Translate @var{msg} with the medium's catalogue.
 
 A message with no catalogue entry is returned as written, which is what lets
@@ -342,7 +340,7 @@ translator keeps; the values fill them after the translation so a language that
 moves a word still gets the value in the right one."
   (fold (lambda (replacement text)
           (string-replace-substring text (car replacement) (cdr replacement)))
-        (installer-G_ msg)
+        (installer-G msg)
         replacements))
 
 ;; Where the passphrase waits for the container to be made.  It is a parameter
@@ -947,10 +945,6 @@ could read in the window between the two."
       (lambda () (display contents port))
       (lambda () (close-port port)))))
 
-(define (installer-copy-file source target)
-  "Copy @var{source} to @var{target}, replacing @var{target}."
-  (installer-write-file target (call-with-input-file source get-string-all)))
-
 (define (installer-read-file path)
   "Return what @var{path} holds, or @code{#f} when it is not there."
   (and (file-exists? path)
@@ -1056,7 +1050,7 @@ along the wizard is, because a wizard that answers \"how much longer\" before it
 is asked is one a person finishes rather than one they abandon."
   (let* ((count (+ 1 (or (state-ref 'ask-count) 0)))
          (total (or (state-ref 'ask-total) 17))
-         (title (format #f "~a (~a/~a)" (installer-G_ label) count total)))
+         (title (format #f "~a (~a/~a)" (installer-G label) count total)))
     (state-set! 'ask-count count)
     (state-set! 'screen-title title)
     title))
@@ -1071,34 +1065,34 @@ is asked is one a person finishes rather than one they abandon."
 The prompt and each row's label are msgids: a row's tag is the answer and stays
 as it was, and its label is the sentence the catalogue translates."
   (let ((translated (map (lambda (row)
-                           (cons (car row) (installer-G_ (cdr row))))
+                           (cons (car row) (installer-G (cdr row))))
                          rows)))
     (or (dialog-menu (installer-dialog) (installer-screen! label)
-                     (installer-G_ prompt) translated
+                     (installer-G prompt) translated
                      #:default default)
       (installer-cancel))))
 
 (define* (installer-input label prompt #:key (default ""))
   "Ask for a line on a screen titled @var{label} and answer it."
   (or (dialog-input (installer-dialog) (installer-screen! label)
-                    (installer-G_ prompt)
+                    (installer-G prompt)
                     #:default default)
     (installer-cancel)))
 
 (define* (installer-checklist label prompt rows #:key (width 0))
   "Ask which of @var{rows} to keep, on a screen titled @var{label}."
   (let ((translated (map (lambda (row)
-                           (list (first row) (installer-G_ (second row))
+                           (list (first row) (installer-G (second row))
                                  (third row)))
                          rows)))
     (dialog-checklist (installer-dialog) (installer-screen! label)
-                      (installer-G_ prompt) translated
+                      (installer-G prompt) translated
                       #:width width)))
 
 (define (installer-secret label prompt)
   "Ask for text that is not echoed, on a screen titled @var{label}."
   (or (dialog-secret (installer-dialog) (installer-screen! label)
-                     (installer-G_ prompt))
+                     (installer-G prompt))
     (installer-cancel)))
 
 (define (installer-message label text)
@@ -1109,13 +1103,13 @@ a message that is not drawn is not a failure.  The title and the text are
 msgids."
   (let ((dialog (installer-dialog)))
     (when dialog
-      (dialog-msg dialog (installer-G_ label) (installer-G_ text)))))
+      (dialog-msg dialog (installer-G label) (installer-G text)))))
 
 (define (installer-yes? label text)
   "Ask @var{text} and answer whether the yes button was taken."
   (let ((dialog (installer-dialog)))
     (and dialog
-      (dialog-yes? dialog (installer-G_ label) (installer-G_ text)))))
+      (dialog-yes? dialog (installer-G label) (installer-G text)))))
 
 ;; ===========================================
 ;; Leaving, and stopping
@@ -1214,10 +1208,6 @@ Nothing after this point ran, and ~a may be half written.  The whole record is ~
   "Return the line the wizard shows for @var{mode}."
   (installer-boot-mode-label mode))
 
-(define (installer-layout-label-or-string layout)
-  "Return the line the wizard shows for @var{layout}."
-  (installer-layout-label layout))
-
 (define (installer-disk-size-gib disk)
   "Return @var{disk}'s size in whole GiB, or 0 when it cannot be read."
   (let ((bytes (installer-output (list "lsblk" "-dbno" "SIZE" disk))))
@@ -1244,18 +1234,18 @@ card reader somebody left plugged in.  Every field may be missing, and a row wit
 a short field is still a row a person can pick."
   (let* ((size (installer-disk-size-gib disk))
          (bus (or (installer-output (list "lsblk" "-dno" "TRAN" disk)) ""))
-         (bus (cond [(string=? bus "") (or (installer-output
-                                            (list "lsblk" "-dno" "ROTA" disk))
-                                         "")]
-                    [(string=? bus "0") "ssd"]
-                    [(string=? bus "1") "disk"]
-                    [else bus]))
+         (kind (cond [(string=? bus "") (or (installer-output
+                                             (list "lsblk" "-dno" "ROTA" disk))
+                                          "")]
+                     [(string=? bus "0") "ssd"]
+                     [(string=? bus "1") "disk"]
+                     [else bus]))
          (model (or (installer-output (list "lsblk" "-dno" "MODEL" disk)) ""))
          (table (or (installer-output (list "lsblk" "-dno" "PTTYPE" disk)) ""))
          (contents (installer-output (list "lsblk" "-rno" "FSTYPE" disk))))
     (string-append
      (format #f "~a  ~a GiB" disk size)
-     (if (string-null? bus) "" (format #f "  ~a" bus))
+     (if (string-null? kind) "" (format #f "  ~a" kind))
      (if (string-null? model) "" (format #f "  ~a" (string-trim-right model)))
      (if (string-null? table) "" (format #f "  ~a" table))
      (format #f "  ~a" (if (or (not contents) (string-null? contents))
@@ -1338,16 +1328,16 @@ The handle is made before the question is asked, so its two fixed lines are in
 the medium's language; the answer is what they should be drawn in afterwards."
   (let ((dialog (installer-dialog)))
     (when dialog
-      (set-dialog-backtitle! dialog (installer-G_ "Heks GNU/Linux installer"))
+      (set-dialog-backtitle! dialog (installer-G "Heks GNU/Linux installer"))
       (set-dialog-hline!
        dialog
-       (installer-G_ "Tab = move   Enter = take it   Esc = leave")))))
+       (installer-G "Tab = move   Enter = take it   Esc = leave")))))
 
 (define (installer-read-ui-prefs-and-dialog)
   "Make the dialog handle and apply the answers a stopped install left."
   (let ((dialog (make-dialog
-                 #:backtitle (installer-G_ "Heks GNU/Linux installer")
-                 #:hline (installer-G_
+                 #:backtitle (installer-G "Heks GNU/Linux installer")
+                 #:hline (installer-G
                           "Tab = move   Enter = take it   Esc = leave")
                  #:theme (and (file-exists? (installer-fact 'theme))
                            (installer-fact 'theme))
@@ -1467,12 +1457,12 @@ answer is checked as - a codeset or a territory nobody names is not a row."
   (sort (delete-duplicates
          (filter-map
           (lambda (name)
-            (let ((name (cond [(string-suffix? ".utf8" name)
-                               (string-drop-right name 5)]
-                              [(string-suffix? ".UTF-8" name)
-                               (string-drop-right name 6)]
-                              [else name])))
-              (and (string-match "^[a-z][a-z]_[A-Z][A-Z]$" name) name)))
+            (let ((stripped (cond [(string-suffix? ".utf8" name)
+                                   (string-drop-right name 5)]
+                                  [(string-suffix? ".UTF-8" name)
+                                   (string-drop-right name 6)]
+                                  [else name])))
+              (and (string-match "^[a-z][a-z]_[A-Z][A-Z]$" stripped) stripped)))
           (installer-lines (list "locale" "-a"))))
         string<?))
 
@@ -1550,7 +1540,7 @@ keymap is named it."
                                 #:default default))]
         [(= rows 1) (car matches)]
         [else
-          (let* ((line (installer-G_ "%s (%s matches)"))
+          (let* ((line (installer-G "%s (%s matches)"))
                  ;; The catalogue keeps two placeholders; the first is the
                  ;; question and the second the count, in that order.
                  (at (string-contains line "%s"))
@@ -1634,7 +1624,9 @@ the person made it for a filesystem and has not put one on it yet."
                      (cons partition (installer-partition-details partition))))
                  partitions)))
     (when (null? items)
-      (installer-die "no formatted partition to install on: lay the disk out in a shell first (cfdisk, fdisk, mkfs)"))
+      (installer-die
+       "no formatted partition to install on: lay the disk out in a shell first
+(cfdisk, fdisk, mkfs)"))
     (let ((root (installer-menu
                  "Which partition is /"
                  "The root filesystem: the partition you made for /, already formatted.  Nothing on these screens formats or erases it."
@@ -1643,7 +1635,7 @@ the person made it for a filesystem and has not put one on it yet."
       (let ((boot (installer-menu
                    "Which partition is /boot"
                    (string-append
-                    (installer-G_
+                    (installer-G
                      "The partition that holds the kernel and initramfs: it is mounted at /boot, inside the root you just chose.")
                     "\n\n" (installer-partition-details root))
                    items)))
@@ -1689,7 +1681,8 @@ the person made it for a filesystem and has not put one on it yet."
                        (cons (basename disk) (installer-disk-details disk)))
                      disks)))
     (when (null? items)
-      (installer-die "no disk to install on: attach one, or free the one this medium runs from"))
+      (installer-die
+       "no disk to install on: attach one, or free the one this medium runs from"))
     (let loop ()
       (let* ((choice (installer-menu
                       "Where should it live?"
@@ -1866,15 +1859,7 @@ you pick a network."
     (begin
       (installer-log-line "the machine is already on the network")
       (state-set! 'online? #t))
-    (if (not (command-on-path? "nmcli"))
-      (begin
-        (installer-message
-         "The internet"
-         "This medium carries no NetworkManager, so the wizard cannot bring a network up for you.
-
-Everything except the desktop stores installs without one: carry on, or set it up
-in a shell (ip link, dhcpcd) and the wizard will use it.")
-        (state-set! 'online? #f))
+    (if (command-on-path? "nmcli")
       (let ((interfaces (installer-net-interfaces)))
         (if (null? interfaces)
           (begin
@@ -1886,7 +1871,7 @@ Everything except the desktop stores installs without a network.")
             (state-set! 'online? #f))
           (let loop ()
             (let* ((prompt
-                    (installer-G_
+                    (installer-G
                      "Everything except the desktop stores installs without a network.  Bring one up first?
 
 A wireless network asks for its name and password; a cable only has to be plugged in."))
@@ -1894,12 +1879,12 @@ A wireless network asks for its name and password; a cable only has to be plugge
                     (append
                      (map (lambda (entry)
                             (cons (car entry)
-                                  (installer-G_
+                                  (installer-G
                                    (format #f "~a (~a)" (car entry)
                                            (cdr entry)))))
                           interfaces)
                      (list (cons "skip"
-                                 (installer-G_ "Carry on without a network")))))
+                                 (installer-G "Carry on without a network")))))
                    (choice (dialog-menu
                             (installer-dialog)
                             (installer-screen! "The internet")
@@ -1939,7 +1924,15 @@ Check the cable, or pick the interface again - a wireless network is asked for
 its name and its password.  Carrying on without a network is also an answer:
 everything except the desktop stores installs offline."
                         (list (cons "$choice" choice))))
-                      (loop)))]))))))))
+                      (loop)))])))))
+      (begin
+        (installer-message
+         "The internet"
+         "This medium carries no NetworkManager, so the wizard cannot bring a network up for you.
+
+Everything except the desktop stores installs without one: carry on, or set it up
+in a shell (ip link, dhcpcd) and the wizard will use it.")
+        (state-set! 'online? #f)))))
 
 (define (installer-ask-passphrase)
   "Ask twice for the passphrase that opens the container, and keep it in a file."
@@ -2252,13 +2245,13 @@ installs them later."
                   (installer-partition-summary)
                   (installer-disk-details (state-ref 'disk)))))
     (string-append
-     (format #f "~a ~a\n" (installer-G_ "Layout:")
+     (format #f "~a ~a\n" (installer-G "Layout:")
              (installer-layout-label (state-ref 'layout)))
-     (format #f "~a ~a\n" (installer-G_ "Firmware:") (state-ref 'mode))
-     (format #f "~a ~a\n" (installer-G_ "Target:") target)
-     (format #f "~a ~a GiB\n" (installer-G_ "Swap file:") (state-ref 'swap))
-     (format #f "~a ~a\n" (installer-G_ "Hostname:") (state-ref 'hostname))
-     (format #f "~a ~a\n" (installer-G_ "User:") (state-ref 'user)))))
+     (format #f "~a ~a\n" (installer-G "Firmware:") (state-ref 'mode))
+     (format #f "~a ~a\n" (installer-G "Target:") target)
+     (format #f "~a ~a GiB\n" (installer-G "Swap file:") (state-ref 'swap))
+     (format #f "~a ~a\n" (installer-G "Hostname:") (state-ref 'hostname))
+     (format #f "~a ~a\n" (installer-G "User:") (state-ref 'user)))))
 
 (define (installer-ask-summary)
   "Show the plan and answer @code{#t} when it was confirmed.
@@ -2269,33 +2262,33 @@ is a cancellation that writes nothing."
           (if (state-ref 'online?)
             ""
             (string-append
-             (installer-G_
+             (installer-G
               "No network here: the install finishes without it, and the stores and the desktop are set up after the first boot, with heks-setup.")
              "\n")))
          (guest-line (if (state-ref 'guest)
-                       (format #f "~a ~a\n" (installer-G_ "Guest tools:")
+                       (format #f "~a ~a\n" (installer-G "Guest tools:")
                                (installer-virtual-machine-name
                                 (installer-virtual-machine-kind)))
                        ""))
          (text (string-append
-                (installer-G_ "Install with this plan?") "\n\n"
+                (installer-G "Install with this plan?") "\n\n"
                 (installer-plan-block)
-                (format #f "~a ~a\n" (installer-G_ "Timezone:")
+                (format #f "~a ~a\n" (installer-G "Timezone:")
                         (state-ref 'timezone))
-                (format #f "~a ~a\n" (installer-G_ "Locale:")
+                (format #f "~a ~a\n" (installer-G "Locale:")
                         (state-ref 'language))
-                (format #f "~a ~a\n" (installer-G_ "Keyboard:")
+                (format #f "~a ~a\n" (installer-G "Keyboard:")
                         (state-ref 'keymap))
-                (format #f "~a ~a\n" (installer-G_ "Admin:")
+                (format #f "~a ~a\n" (installer-G "Admin:")
                         (if (state-ref 'admin) "yes" "no"))
-                (format #f "~a ~a\n" (installer-G_ "Also:")
+                (format #f "~a ~a\n" (installer-G "Also:")
                         (if (pair? (state-ref 'extras))
                           (string-join (state-ref 'extras) ", ")
-                          (installer-G_ "nothing else")))
+                          (installer-G "nothing else")))
                 guest-line
                 (if (eq? (state-ref 'layout) 'existing)
                   (string-append
-                   (installer-G_
+                   (installer-G
                     "Nothing is formatted and nothing is erased: the partitions are yours.")
                    "\n")
                   (installer-G-format
@@ -2307,8 +2300,10 @@ is a cancellation that writes nothing."
                   (format #f "\n~a" network-note))))
          (choice (installer-menu
                   "The plan" text
-                  (list (cons "install" "Write the disk: the plan above is what it gets")
-                        (cons "change" "Change an answer: back to the questions, nothing written yet")
+                  (list (cons "install"
+                              "Write the disk: the plan above is what it gets")
+                        (cons "change"
+                              "Change an answer: back to the questions, nothing written yet")
                         (cons "quit" "Quit: nothing is written"))
                   #:default "install")))
     (cond
@@ -2413,32 +2408,32 @@ ESP and /boot before the system gets a byte."
   (let* ((wanted (installer-payload-unpacked-size))
          (size-text (installer-output (list "lsblk" "-dbno" "SIZE" device)))
          (available (and size-text (string->number size-text))))
-    (if (not available)
-      (installer-log-line
-       (format #f "the size of ~a cannot be read: the room is not checked"
-               device))
-      (let* ((available (if (eq? (state-ref 'layout) 'existing)
-                          available
-                          (- available
-                             (if (installer-efi? (state-ref 'mode))
-                               2147483648 1073741824))))
+    (if available
+      (let* ((free (if (eq? (state-ref 'layout) 'existing)
+                     available
+                     (- available
+                        (if (installer-efi? (state-ref 'mode))
+                          2147483648 1073741824))))
              (needed (+ wanted (* (or (state-ref 'swap) 0) 1073741824)
                         1073741824)))
-        (when (< available needed)
+        (when (< free needed)
           (installer-die
            (format #f "~a leaves ~a for the system
 and this medium's is ~a unpacked.  The swap file alone is
 ~a GiB.  Use a bigger disk, a smaller swap file, or the unencrypted layout
 - which gives /boot one gigabyte instead of two.  Nothing has been written."
                    (state-ref 'target-label)
-                   (installer-bytes-label (max available 0))
+                   (installer-bytes-label (max free 0))
                    (installer-bytes-label wanted)
                    (state-ref 'swap))))
         (installer-log-line
          (format #f "the room: ~a for ~a and ~a GiB"
-                 (installer-bytes-label available)
+                 (installer-bytes-label free)
                  (installer-bytes-label wanted)
-                 (state-ref 'swap)))))))
+                 (state-ref 'swap))))
+      (installer-log-line
+       (format #f "the size of ~a cannot be read: the room is not checked"
+               device)))))
 
 ;; ===========================================
 ;; The files a booting machine needs, and the proofs of them
@@ -2495,13 +2490,13 @@ Nothing here writes: it reads the tree that is about to become the machine."
 
 (define (installer-menu-names-the-container?)
   "Return @code{#t} when the boot menu names the container this install made."
-  (if (not (eq? (state-ref 'layout) 'luks-btrfs))
-    #t
+  (if (eq? (state-ref 'layout) 'luks-btrfs)
     (let ((text (installer-read-file (installer-target-file "boot/grub/grub.cfg"))))
       (and text (state-ref 'luks-uuid)
         (not (eq? #f (string-contains
                       text
-                      (format #f "rd.luks.uuid=~a" (state-ref 'luks-uuid)))))))))
+                      (format #f "rd.luks.uuid=~a" (state-ref 'luks-uuid)))))))
+    #t))
 
 (define (installer-symlink? path)
   "Return @code{#t} when @var{path} is a symbolic link."
@@ -3299,16 +3294,16 @@ account's home is validated, and no word of an answer is read as shell."
 
 (define (installer-extras-phase)
   "Phase: what the checklist left on, run as the account."
-  (if (not (state-ref 'desktop-ready))
-    (installer-log-line
-     "the extras are skipped: they need the stores heks-setup installs")
+  (if (state-ref 'desktop-ready)
     (for-each
      (lambda (extra)
        (when (member (symbol->string (assq-ref extra 'key))
                      (or (state-ref 'extras) '()))
          (installer-log-line (assq-ref extra 'label))
          (installer-run-extra extra)))
-     (installer-extras))))
+     (installer-extras))
+    (installer-log-line
+     "the extras are skipped: they need the stores heks-setup installs")))
 
 (define (installer-guest-tools-later)
   "Leave the guest answer where the machine reads it at its first boot."
@@ -3401,11 +3396,11 @@ machine it was meant to be, so this install does not call itself finished."
                             (or (state-ref 'target-label) "the disk"))))
                "\n\n"
                (installer-plan-block)
-               (format #f "~a ~a\n\n" (installer-G_ "Also:")
+               (format #f "~a ~a\n\n" (installer-G "Also:")
                        (if (pair? (state-ref 'extras))
                          (string-join (state-ref 'extras) ", ")
-                         (installer-G_ "nothing else")))
-               (installer-G_
+                         (installer-G "nothing else")))
+               (installer-G
                 "Remove the medium before starting the machine again: the passphrase is asked once, by the initramfs.")
                "\n"
                (installer-G-format
@@ -3416,7 +3411,7 @@ machine it was meant to be, so this install does not call itself finished."
                 "The whole install is recorded in $LOG."
                 (list (cons "$LOG" (installer-log))))
                "\n\n"
-               (installer-G_ "Power the machine off now?"))))
+               (installer-G "Power the machine off now?"))))
     (when (installer-yes? "Heks GNU/Linux" text)
       (installer-forgive (list "poweroff")))))
 

@@ -284,15 +284,16 @@ hittir reads one row per line - a label, a tab, the command - and runs the
 command when the row is chosen, so this is the answer a person clicking gets.
 The program is a launcher now, so it is given the tree to read its module from;
 that is also what says the launcher and the module agree about the table."
-  (let ((script (render-script! machine "heks-session-menu"
-                                (hittir-session-menu-program))))
+  (let* ((script (render-script! machine "heks-session-menu"
+                                 (hittir-session-menu-program)))
+         (clone (format #f "HEKS_LINUX_CLONE=~a"
+                        (dirname (source-tree "heks-linux/power")))))
     (map (lambda (line)
            (map string-trim-both (string-split line #\tab)))
          (remove string-null?
                  (string-split
                   (cdr (machine-run machine script '()
-                                    #:env (list (format #f "HEKS_LINUX_CLONE=~a"
-                                                        (dirname (source-tree "heks-linux/power"))))))
+                                    #:env (list clone)))
                   #\newline)))))
 
 (define (session-menu)

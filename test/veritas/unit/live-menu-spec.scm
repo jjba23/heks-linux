@@ -63,7 +63,8 @@ and a case about what the window ran would read an empty file.
   "Install a stub called @var{name} that records its name and its arguments."
   (render-script! machine name
                   (format #f "#!~a
-{ printf '%s|' ~s; for word in \"$@\"; do printf '%s|' \"${word//$'\\n'/ }\"; done; printf '\\n'; } >> ~a
+{ printf '%s|' ~s; for word in \"$@\"; do
+      printf '%s|' \"${word//$'\\n'/ }\"; done; printf '\\n'; } >> ~a
 ~a"
                           (find-bash) name (record-file machine)
                           (string-join body "\n"))))

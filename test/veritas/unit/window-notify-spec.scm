@@ -94,8 +94,8 @@ the machine's log.
                  '()
                  #:stubs (append (list (list "fyi" "exit 0")
                                        (list "niri"
-                                             (format #f "case \"$*\" in *event-stream*) cat ~a ;; esac"
-                                                     stream)))
+                                             (format #f "case \"$*\" in ~a) cat ~a ;; esac"
+                                                     "*event-stream*" stream)))
                                  stubs))))
 
 (define (calls-to machine program)

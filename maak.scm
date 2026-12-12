@@ -2693,7 +2693,7 @@ the channel pins rather than whatever `sift' happens to be on PATH."
 ;;; in another, and the sum is the total the tree may carry, so a rule this
 ;;; table does not name has a budget of zero.
 (define lint-warning-budget
-  '((line-length . 31)
+  '((line-length . 30)
     (negated-if . 0)
     (naming-convention . 1)))
 

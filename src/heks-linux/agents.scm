@@ -310,12 +310,11 @@ is the work tree a chat is opened in, which a case names instead of asking
 @example
 (agent-menu-main '(\"heks-agent\" \"--list\"))
 @end example"
-  (if (and (pair? (cdr args)) (string=? "--list" (cadr args)))
-    (begin
-      (for-each (lambda (agent)
-                  (format port "~a~%" (agent-name-line agent)))
-                agents)
-      (exit 0)))
+  (when (and (pair? (cdr args)) (string=? "--list" (cadr args)))
+    (for-each (lambda (agent)
+                (format port "~a~%" (agent-name-line agent)))
+              agents)
+    (exit 0))
   (when (null? agents)
     (when (command-on-path? "fyi")
       (command-capture (agent-absent-argv)))

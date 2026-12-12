@@ -204,7 +204,8 @@ list that says what the right mouse button does.
 @end example"
   (list "rofi" "-dmenu" "-i" "-no-custom"
         "-theme-str"
-        "entry { enabled: false; } mode-switcher { enabled: false; } inputbar { enabled: false; }"
+        (string-append "entry { enabled: false; } mode-switcher { enabled: false; }"
+                       " inputbar { enabled: false; }")
         "-p" "Keyboard layout"
         "-mesg" "Right-clicking the bar's language item steps back one layout."
         "-theme-str"
@@ -329,12 +330,12 @@ chosen - Escape, or a click outside - switches nothing and is not an error.
             (if (string-null? choice)
               (exit 0)
               (let ((target (layout-row-index rows (layout-chosen-name choice))))
-                (if (not target)
-                  (exit 0)
+                (if target
                   (let ((steps (layout-steps current target count)))
                     (for-each (lambda (command) (command-capture command))
                               (layout-switch-commands (car steps) (cdr steps)))
                     (command-capture (layout-notify-command))
-                    (exit 0)))))))))))
+                    (exit 0))
+                  (exit 0))))))))))
 
 ;;; layout-menu.scm ends here

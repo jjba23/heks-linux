@@ -392,7 +392,9 @@ the session, the sound, the GPU, and the state another user owns.
          (bitwig (and (distrobox-bitwig-dir)
                    (not (access? (distrobox-bitwig-dir) W_OK))
                    (format #f
-                           "programs: ~a belongs to another user, so Bitwig will say it is already running; heks-deb run sudo rm -rf ~a"
+                           (string-append
+                            "programs: ~a belongs to another user, so Bitwig will"
+                            " say it is already running; heks-deb run sudo rm -rf ~a")
                            (distrobox-bitwig-dir)
                            (distrobox-bitwig-dir))))
          (lines (filter identity

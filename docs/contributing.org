@@ -146,7 +146,7 @@ file whose quoting is wrong.
 *** Adding a string
 
 A string a surface draws is a `(G_ "...")` - in a renderer, or in the installer's
-own `installer-G_`.  It is a msgid, and the template has to name it:
+own `installer-G`.  It is a msgid, and the template has to name it:
 
 1. Write the string where it is drawn, in `G_`, with the values passed to
    `format` rather than spliced into the translated text.

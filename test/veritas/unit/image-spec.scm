@@ -1706,8 +1706,8 @@ touch the script the other consoles share."
                                      (image-live-gui-filename))))
             #:name "The window is the medium's alone: a disk never gets it")
           (assert-true (file-exists?
-                        (format #f "~a/root/usr/local/lib/heks-linux/src/heks-linux/live-menu.scm"
-                                directory))
+                        (format #f "~a/root/usr/local/lib/heks-linux/src~a"
+                                directory "/heks-linux/live-menu.scm"))
             #:name "The modules the window loads travel in the payload"))))
 
 (define (foreign-host-cases)

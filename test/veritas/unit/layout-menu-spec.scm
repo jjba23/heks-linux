@@ -143,8 +143,9 @@
           #:name "Titled so a person knows which menu this is")
         (assert-true (not (eq? #f (member "listview { lines: 2; dynamic: false; }" argv)))
           #:name "With a list exactly as long as the layouts it offers")
-        (assert-true (not (eq? #f (member "window { width: 22%; location: north; yoffset: 38px; }"
-                                          argv)))
+        (assert-true
+          (not (eq? #f (member "window { width: 22%; location: north; yoffset: 38px; }"
+                               argv)))
           #:name "And pinned by the offset the bar's own height gives it"))
       (assert-equal #:expect '("pkill" "-RTMIN+8" "waybar")
         #:got (layout-notify-command)

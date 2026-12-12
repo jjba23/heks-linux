@@ -129,28 +129,28 @@ script whose shebang names it cannot start, so bash is spelled out from
                             (dir #f) (guest? #f))
   "Return the answers the program would have been given on its screens."
   (let ((existing? (string=? layout "existing")))
-    `((mode . ,mode)
-      (layout . ,(string->symbol layout))
-      (disk . "/dev/vda")
-      (root-part . ,(if existing? "/dev/vda3" #f))
-      (boot-part . ,(if existing? "/dev/vda2" #f))
-      (esp-part . ,(if existing? "/dev/vda1" #f))
-      (keyfile . ,(format #f "~a/key" dir))
-      (swap . ,(string->number swap))
-      (hostname . "box")
-      (timezone . "Europe/Madrid")
-      (language . "en_US")
-      (keymap . "es")
-      (user . "joe")
-      (home . "/home/joe")
-      (userpass . "hunter2hunter2")
-      (rootpass . "hunter2hunter2")
-      (admin . ,(string=? admin "yes"))
-      (extras . ("checkouts"))
-      (guest . ,guest?)
-      (pbkdf-memory . 1048576)
-      (nm-profile-dirs . (,(format #f "~a/nm-etc" dir)
-                          ,(format #f "~a/nm-run" dir))))))
+    (list (cons 'mode mode)
+          (cons 'layout (string->symbol layout))
+          (cons 'disk "/dev/vda")
+          (cons 'root-part (if existing? "/dev/vda3" #f))
+          (cons 'boot-part (if existing? "/dev/vda2" #f))
+          (cons 'esp-part (if existing? "/dev/vda1" #f))
+          (cons 'keyfile (format #f "~a/key" dir))
+          (cons 'swap (string->number swap))
+          (cons 'hostname "box")
+          (cons 'timezone "Europe/Madrid")
+          (cons 'language "en_US")
+          (cons 'keymap "es")
+          (cons 'user "joe")
+          (cons 'home "/home/joe")
+          (cons 'userpass "hunter2hunter2")
+          (cons 'rootpass "hunter2hunter2")
+          (cons 'admin (string=? admin "yes"))
+          (cons 'extras '("checkouts"))
+          (cons 'guest guest?)
+          (cons 'pbkdf-memory 1048576)
+          (cons 'nm-profile-dirs (list (format #f "~a/nm-etc" dir)
+                                       (format #f "~a/nm-run" dir))))))
 
 (define (make-directory-tree! dir)
   "Make @var{dir} and every directory above it that is not there yet."
@@ -273,7 +273,8 @@ lists a picked answer comes from are scratch directories."
                          (installer-answers-file dir))))
     (call-with-output-file driver
                            (lambda (port)
-                             (format port "(use-modules (heks-linux installer) (heks-linux command))
+                             (format port "(use-modules (heks-linux installer)
+             (heks-linux command))
 (define* (capture argv #:key input)
   (command-capture (cons (getenv \"HEKS_DISPATCH\") argv) #:input input))
 (define (dispatch argv)
@@ -285,7 +286,8 @@ lists a picked answer comes from are scratch directories."
 "
                                      facts
                                      (if wizard?
-                                       (format #f "(parameterize ((installer-target ~s) (installer-log ~s)
+                                       (format #f "(parameterize ((installer-target ~s)
+               (installer-log ~s)
                (installer-lock ~s) (installer-dmi-dir ~s)
                (installer-zoneinfo-dir ~s) (installer-keymap-dir ~s)
                (installer-keyfile ~s))
@@ -840,7 +842,10 @@ set -uo pipefail
       (let ((dir (candidate-dir "tz")))
         (write-line-file
          (format #f "~a/zone.tab" dir)
-         "# a comment with\ttabs\tand three fields\nES\t+4025-00342\tEurope/Madrid\tMadrid\nFR\t+4852+00220\tEurope/Paris\tParis\n")
+         (string-append
+          "# a comment with\ttabs\tand three fields\n"
+          "ES\t+4025-00342\tEurope/Madrid\tMadrid\n"
+          "FR\t+4852+00220\tEurope/Paris\tParis\n"))
         (parameterize ((installer-zoneinfo-dir dir))
           (assert-equal #:expect '("Europe/Madrid" "Europe/Paris")
             #:got (installer-timezone-candidates)
@@ -937,7 +942,7 @@ set -uo pipefail
       (parameterize ((installer-locale-dir "/tmp/no-such-heks-locale"))
         (installer-setup-i18n!)
         (assert-equal #:expect "no catalogue has this message"
-          #:got (installer-G_ "no catalogue has this message")
+          #:got (installer-G "no catalogue has this message")
           #:name "A missing catalogue falls back to the English msgid")))
 
     (test "An Answer Fills The Placeholders The Catalogue Keeps"
@@ -960,7 +965,7 @@ set -uo pipefail
           #:name "The quotes are the catalogue's, the answer is the screen's")))
 
     (test "The Wizard's Sentences Are In The Template"
-      ;; The screens pass English msgids to `installer-G_'; a sentence the
+      ;; The screens pass English msgids to `installer-G'; a sentence the
       ;; template does not name is a screen a translator cannot reach.
       (let ((template (call-with-input-file "po/heks-linux.pot"
                                             get-string-all)))
@@ -1369,8 +1374,10 @@ set -uo pipefail
         #:name "And why the system was not updated"))
 
     (test "The Summary Warns That The Plan Cannot Fetch"
-      (assert-true (contains? (output-of 'uefi #:offline? #t)
-                              "no network: the stores and the desktop are set up after the first boot")
+      (assert-true
+        (contains? (output-of 'uefi #:offline? #t)
+                   (string-append "no network: the stores and the desktop are set up"
+                                  " after the first boot"))
         #:name "The first boot is named as the place the desktop finishes"))))
 
 (define (refusal-suite)

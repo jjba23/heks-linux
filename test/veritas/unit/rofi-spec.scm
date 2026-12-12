@@ -395,7 +395,8 @@
              (run (machine-run machine script '()
                                #:env (list "ROFI_RETV=0"
                                            (format #f "HEKS_LINUX_CLONE=~a"
-                                                   (dirname (source-tree "heks-linux/power-menu")))))))
+                                                   (dirname
+                                                    (source-tree "heks-linux/power-menu")))))))
         (assert-equal #:expect 0
           #:got (car run)
           #:name "Listing the menu succeeds")

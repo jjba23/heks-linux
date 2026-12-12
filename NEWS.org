@@ -23,7 +23,7 @@ with `$disk` and `$target` in them.  It is `(heks-linux installer)` now, and
   commands, and `(heks-linux command)` runs them.
 - The screens are `(heks-linux dialog)`: the same questions, in the same order,
   with the plain-console fallback for a medium without `dialog`.
-- The screens are translated as the desktop's are: `installer-G_` binds the
+- The screens are translated as the desktop's are: `installer-G` binds the
   medium's catalogue itself (the module cannot carry this tree's libraries), and
   the language answer re-binds it, so every screen after it is drawn in that
   language.  A prompt built from an answer is the catalogue's sentence with the

@@ -155,10 +155,7 @@ at all, because a shell that exits is a shell somebody finished.
                              (live-menu-title version)
                              (live-menu-prompt)
                              (live-menu-rows))))
-    (if (not chosen)
-      ;; Cancel and Escape are how a person closes the window: nothing runs, and
-      ;; nothing is said about it.
-      'leave
+    (if chosen
       (case (string->symbol chosen)
         [(exit) 'leave]
         [(install)
@@ -170,7 +167,10 @@ at all, because a shell that exits is a shell somebody finished.
           (let ((command (live-menu-command chosen)))
             (when command
               (command-run command)))
-          'again]))))
+          'again])
+      ;; Cancel and Escape are how a person closes the window: nothing runs, and
+      ;; nothing is said about it.
+      'leave)))
 
 (define* (live-menu-main #:key (theme #f) (version #f))
   "Draw the medium's window until a choice closes it.

@@ -718,7 +718,7 @@ distribution's repositories lives beside the code that needs it rather than here
 The project's own prose - not the configuration it writes for programs that have
 no translations - is translatable in one place and one catalogue.  A surface the
 desktop renders is wrapped in ~G_~, and the installer's screens are wrapped in
-its own ~installer-G_~ because the module runs on a medium that may not carry
+its own ~installer-G~ because the module runs on a medium that may not carry
 ~guile-scriba~.  To add a language, copy a neighbour and translate it:
 
 #+begin_src shell

@@ -566,14 +566,14 @@ tree just wrote rather than told which theme to load: the theme's name is
 heks-emacs's business, and this program has no business knowing it.  A machine
 with no daemon running is a machine with no theme to change.
   "
-  (if (not (command-on-path? "emacsclient"))
-    0
+  (if (command-on-path? "emacsclient")
     (car (command-capture
           (list "emacsclient" "--eval"
                 (format #f
                         "(progn (load \"~a\" t) ~
 (when (boundp 'heks-emacs-theme) (load-theme heks-emacs-theme t)))"
-                        (theme-emacs-bridge)))))))
+                        (theme-emacs-bridge)))))
+    0))
 
 (define* (theme-menu-apply name #:key (port (theme-menu-port))
                            (error-port (theme-menu-error-port)))
@@ -591,14 +591,7 @@ file is the one thing here whose corruption outlives the run.
 (theme-menu-apply \"nord\")
 @end example"
   (let ((start (current-time)))
-    (if (not (palette-known? name))
-      (begin
-        (theme-progress "failed" start name)
-        (theme-notify (theme-notify-failed-argv
-                       (format #f "Unknown palette: ~a" name)
-                       "Nothing was changed."))
-        (format error-port "heks-theme-menu: unknown palette ~a~%" name)
-        1)
+    (if (palette-known? name)
       (let* ((emacs (palette-emacs-theme-name (string->symbol name)))
              (id (theme-notification-id
                   (theme-notify (theme-notify-start-argv name)))))
@@ -625,7 +618,14 @@ file is the one thing here whose corruption outlives the run.
                            (format #f "Palette failed: ~a" name)
                            (format #f "See ~a for details." (theme-log-file))
                            #:id id))
-            1))))))
+            1)))
+      (begin
+        (theme-progress "failed" start name)
+        (theme-notify (theme-notify-failed-argv
+                       (format #f "Unknown palette: ~a" name)
+                       "Nothing was changed."))
+        (format error-port "heks-theme-menu: unknown palette ~a~%" name)
+        1))))
 
 ;; ===========================================
 ;; The program
