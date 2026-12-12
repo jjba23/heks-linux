@@ -15,8 +15,8 @@
 ;;   not a hardened registry mirror.  Tighten it in your own
 ;;   @code{containers-settings.scm} override if that is wrong for you.
 ;;
-;; Note that Podman itself is installed through the Zypper package list; this
-;; module only owns the configuration.
+;; Note that Podman itself is installed through the distributions' package
+;; lists; this module only owns the configuration.
 
 ;;; Code:
 

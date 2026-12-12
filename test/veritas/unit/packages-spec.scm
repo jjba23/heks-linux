@@ -6,7 +6,7 @@
 ;;; Commentary:
 ;;
 ;; Unit tests for the package backend protocol in @code{(heks-linux packages)}
-;; and for the four backends that implement it.
+;; and for the two backends that implement it.
 ;;
 ;; A backend is a name, the packages it declares, a way to read a package's
 ;; name, a check on that name, and an installer.  What the suite can prove is
@@ -23,7 +23,6 @@
   #:use-module (heks-linux packages)
   #:use-module (heks-linux packages collection)
   #:use-module (heks-linux packages apt)
-  #:use-module (heks-linux packages zypper)
   #:use-module (heks-linux packages xbps)
   #:use-module (heks-linux packages flatpak)
   #:use-module (heks-linux packages nix)
@@ -44,7 +43,7 @@ the two readings cannot drift without the suite saying so."
         (loop (cons line names) (read-line port))))))
 
 (define backends
-  (list zypper-backend xbps-backend apt-backend flatpak-backend nix-backend))
+  (list xbps-backend apt-backend flatpak-backend nix-backend))
 
 ;; A backend whose package values are the names themselves, so the protocol's
 ;; name check can be asked about a malformed name directly.
@@ -90,8 +89,8 @@ the two readings cannot drift without the suite saying so."
         #:name "A backend missing a field is refused"))
     (test "A Name Is Read The Way The Backend Spells It"
       (assert-equal #:expect "7zip"
-        #:got (package-backend-package-name zypper-backend "7zip")
-        #:name "A zypper name is returned as written")
+        #:got (package-backend-package-name xbps-backend "7zip")
+        #:name "An xbps name is returned as written")
       (assert-equal #:expect "org.gnome.Boxes"
         #:got (package-backend-package-name
                flatpak-backend
@@ -125,7 +124,7 @@ the two readings cannot drift without the suite saying so."
         #:name
         "Every backend's list should be sorted, with no name twice"))
     (test "A Malformed Name Is Refused"
-      ;; A zypper name is its package value, so the protocol can be asked
+      ;; An xbps name is its package value, so the protocol can be asked
       ;; directly; Flatpak and Nix refuse a malformed name at construction, so
       ;; their predicates are asked instead.
       (assert-equal #:expect #f
@@ -143,18 +142,11 @@ the two readings cannot drift without the suite saying so."
 
 (define (argument-cases)
   (suite "Argument Vectors"
-    (test "The Zypper Installer Builds An Argument Vector"
+    (test "Each Installer Builds An Argument Vector"
       ;; Package names are data, so they are never put in a shell string: this
       ;; is the vector `system*' is handed, and a name that looked like an
-      ;; option would be refused before it got here.
-      (assert-equal #:expect
-        '("sudo" "zypper" "--quiet" "--color" "install" "-y"
-          "7zip" "niri")
-        #:got (zypper-install-args '("7zip" niri))
-        #:name
-        "The installer passes the names as separate arguments")
-      ;; Void's manager is the one the tree is built on, so its installer is
-      ;; asked the same question the zypper one answers.
+      ;; option would be refused before it got here.  Void's manager is the one
+      ;; the tree is built on.
       (assert-equal #:expect
         '("sudo" "xbps-install" "-S" "--yes" "7zip" "niri")
         #:got (xbps-install-args '("7zip" niri))
@@ -182,7 +174,7 @@ the two readings cannot drift without the suite saying so."
       (assert-equal #:expect '("a" "b" "c")
         #:got (map (lambda (package)
                      (package-backend-package-name
-                      zypper-backend
+                      xbps-backend
                       package))
                    (package-sorted-set
                     (list "c" 'b "a" "b")
@@ -192,93 +184,6 @@ the two readings cannot drift without the suite saying so."
                         package))))
         #:name
         "A set is deduplicated by name and sorted by name"))))
-
-;;; The dev tooling the user asked for by name: each category has to reach the
-;;; union the installer hands zypper, or the tool is declared and never
-;;; installed.
-(define (dev-tooling-cases)
-  (suite "The Dev Tooling Reaches The Installer"
-    (test "Rust, Debugging And Profiling Are In The Zypper List"
-      (let ((names (backend-names zypper-backend)))
-        ;; cargo is the distro toolchain: its package provides `rust+cargo',
-        ;; which is why rustup cannot be declared beside it.
-        (assert-true (contains? names "cargo")
-          #:name "The Rust toolchain is in the list")
-        (assert-true (contains? names "rust")
-          #:name "And the compiler it provides with it")
-        (assert-true (contains? names "lldb")
-          #:name "A second debugger is in the list")
-        (assert-true (contains? names "rr")
-          #:name "A record-and-replay debugger is in the list")
-        (assert-true (contains? names "perf")
-          #:name "The sampler is in the list")
-        (assert-true (contains? names "heaptrack")
-          #:name "The heap profiler is in the list")))
-    (test "The Database, Scheme And JVM Lists Are In It Too"
-      (let ((names (backend-names zypper-backend)))
-        (assert-true (contains? names "postgresql")
-          #:name "The PostgreSQL client is in the list")
-        (assert-true (contains? names "valkey")
-          #:name "A key-value store is in the list")
-        (assert-true (contains? names "racket")
-          #:name "A second Scheme is in the list")
-        (assert-true (contains? names "guile-json")
-          #:name "Guile's JSON module is in the list")
-        (assert-true (contains? names "maven")
-          #:name "Maven is in the list")
-        (assert-true (contains? names "java-25-openjdk-devel")
-          #:name "The JDK Scala and Kotlin compile against is in the list")))
-    (test "The Guix Installer's Two Commands Are In The Zypper List"
-      ;; `heks-setup' runs guix-install.sh, which downloads with wget and
-      ;; refuses to start without gpg.  openSUSE spells the package gpg2.
-      (let ((names (backend-names zypper-backend)))
-        (for-each (lambda (name)
-                    (assert-true (contains? names name)
-                      #:name (string-append name " is in the zypper list")))
-                  '("wget" "gpg2"))))
-    (test "The Editor And Build Tooling Is In The Zypper List"
-      (let ((names (backend-names zypper-backend)))
-        (assert-true (contains? names "rust")
-          #:name "rustc and its cargo are in the list, not only rustup")
-        (assert-true (contains? names "clang-tools")
-          #:name "clangd arrives with the Clang tools")
-        (assert-true (contains? names "fd")
-          #:name "The doctor's fd is in the list")
-        (assert-true (contains? names "yq")
-          #:name "YAML is read from the shell")
-        (assert-true (contains? names "podman-docker")
-          #:name "The docker commands resolve to podman")))
-    (test "The Terminal Agent Is In The Zypper List"
-      (let ((names (backend-names zypper-backend)))
-        (assert-true (contains? names "opencode")
-          #:name "A second terminal chat, for the providers ECA is not logged into")))
-    (test "The Dictionary And Disk-Image Names Are openSUSE's Own"
-      ;; Checked against Tumbleweed's primary metadata (OSS and non-OSS, 53,197
-      ;; names): `enchant' is not a package there - the library is
-      ;; `libenchant-2-2', the headers `enchant-devel' and the command-line tools
-      ;; `enchant-tools' - and asking for the bare name stops `zypper install'
-      ;; before it installs anything.  `dmg2img' has no openSUSE package at all;
-      ;; 7z still opens the HFS+ image inside a .dmg once something has unwrapped
-      ;; it, and Void is where the unwrapper is a package.
-      (let ((names (backend-names zypper-backend)))
-        (assert-true (contains? names "enchant-tools")
-          #:name "The spell-checker's tools are named the way openSUSE names them")
-        (assert-true (not (contains? names "enchant"))
-          #:name "And the name that is not a package is gone")
-        (assert-true (not (contains? names "dmg2img"))
-          #:name "So is the disk-image unwrapper openSUSE does not carry")))
-    (test "The List Does Not Ask For What The Repositories Cannot Give"
-      ;; Three declarations that made `maak install-zypper' stop: rustup
-      ;; conflicts with the distro toolchain, libavif16's newest build needs an
-      ;; SVT-AV1 the rest of the distribution was not rebuilt against, and
-      ;; nodejs-bash-language-server has left the repositories.
-      (let ((names (backend-names zypper-backend)))
-        (assert-true (not (contains? names "rustup"))
-          #:name "rustup is not asked for beside cargo, which provides rust+cargo")
-        (assert-true (not (contains? names "libavif16"))
-          #:name "The library whose update cannot be installed is not pinned")
-        (assert-true (not (contains? names "nodejs-bash-language-server"))
-          #:name "A package the repositories dropped is not declared")))))
 
 ;;; The Void list is the distribution's whole contribution to a machine, so what
 ;;; it carries is worth asserting by name: the capture stack the screenshot menu
@@ -496,8 +401,8 @@ the two readings cannot drift without the suite saying so."
 
 ;;; The global menu is the application's documented shortcuts, and a row of it is
 ;;; a chord typed into the focused window: a machine with no typing tool has a
-;;; File menu with one row in it.  Every target's list names the package, and the
-;;; three spell it the same way.
+;;; File menu with one row in it.  Both targets' lists name the package, and
+;;; they spell it the same way.
 (define (bar-menu-cases)
   (suite "The Bar's Menus"
     (test "The typing tool is installed by every distribution"
@@ -507,8 +412,7 @@ the two readings cannot drift without the suite saying so."
                                           (cdr pair)
                                           " list")))
                 (list (cons xbps-backend "xbps")
-                      (cons apt-backend "apt")
-                      (cons zypper-backend "zypper"))))))
+                      (cons apt-backend "apt"))))))
 
 ;;; A clipboard manager without a typing tool, or a history without the
 ;;; clipboard it reads, is a feature that looks installed and does nothing.
@@ -525,8 +429,7 @@ the two readings cannot drift without the suite saying so."
                                                       (cdr pair)
                                                       " list")))
                             (list (cons xbps-backend "xbps")
-                                  (cons apt-backend "apt")
-                                  (cons zypper-backend "zypper"))))
+                                  (cons apt-backend "apt"))))
                 '("wl-clipboard" "cliphist" "clipman" "wtype" "xdotool")))))
 
 ;;; The repository carries a `.envrc' that puts the pinned toolchain on PATH, and
@@ -570,7 +473,6 @@ the two readings cannot drift without the suite saying so."
   (veritas-run (protocol-cases)
     (declaration-cases)
     (argument-cases)
-    (dev-tooling-cases)
     (void-list-cases)
     (debian-list-cases)
     (nix-list-cases)

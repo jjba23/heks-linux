@@ -17,7 +17,7 @@
 ;; resolves the whole command or none of it.
 ;;
 ;; Which is why a name here is a package only if a Debian repository the machine
-;; has carries it, exactly as in the zypper list.  `apt-cache policy NAME'
+;; has carries it, exactly as in the Void list.  `apt-cache policy NAME'
 ;; answers from the indexes the machine already has, and is the minute each name
 ;; below deserves:
 ;;
@@ -100,7 +100,7 @@
                     ;; machine without this renders a tile that can never appear,
                     ;; which is indistinguishable from a bar that lost the
                     ;; reading.  Debian carries the daemon under the same name
-                    ;; Void and openSUSE do.
+                    ;; Void does.
                     power-profiles-daemon
                     rtkit
                     network-manager

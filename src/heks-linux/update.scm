@@ -8,12 +8,12 @@
 ;; One update, every package manager, at the same time.
 ;;
 ;; The tree has a task per manager - `maak update-xbps', `update-apt',
-;; `update-zypper', `update-flatpak', `update-guix', `update-nix' - and `maak
-;; update' runs them one after another.
+;; `update-flatpak', `update-guix', `update-nix' - and `maak update' runs them
+;; one after another.
 ;; That is correct and it is the worst part of the day: five managers, five
-;; long waits, and none of the waiting is CPU-bound.  Zypper is downloading from
-;; a mirror while Guix is building a profile and Nix is copying store paths, and
-;; doing them in sequence spends three of those waits doing nothing.
+;; long waits, and none of the waiting is CPU-bound.  Flatpak is downloading
+;; while Guix is building a profile and Nix is copying store paths, and doing
+;; them in sequence spends three of those waits doing nothing.
 ;;
 ;; So this is the same four commands, run concurrently, with one table that says
 ;; what each one is doing.  It is a program rather than a task because a task
@@ -113,21 +113,12 @@ git -C ~a log --oneline HEAD..FETCH_HEAD"
                  #:check '(("xbps-install" "-Sun"))
                  #:commands '(("xbps-install" "-Suy"))
                  #:root? #t)
-        (manager 'zypper
-                 #:label "openSUSE"
-                 #:programs '("zypper")
-                 ;; `zypper list-updates' refreshes the metadata as it runs, so
-                 ;; the answer is the one `dup' would act on.
-                 #:check '(("zypper" "list-updates"))
-                 #:commands '(("zypper" "--non-interactive" "refresh")
-                              ("zypper" "--non-interactive" "dup"))
-                 #:root? #t)
-        ;; Debian's manager, in the table for the same reason as openSUSE's: a
-        ;; machine that runs this desktop from Debian packages has one more
-        ;; source of updates, and `maak update' is the one command that is
-        ;; supposed to know about all of them.  `--simulate' is the dry run and
-        ;; needs no root; it answers from the indexes the machine has, which is
-        ;; what a check promises - the refresh happens in the upgrade itself.
+        ;; Debian's manager: a machine that runs this desktop from Debian
+        ;; packages has a second source of updates, and `maak update' is the one
+        ;; command that is supposed to know about all of them.  `--simulate' is
+        ;; the dry run and needs no root; it answers from the indexes the machine
+        ;; has, which is what a check promises - the refresh happens in the
+        ;; upgrade itself.
         (manager 'apt
                  #:label "Debian"
                  #:programs '("apt-get")
@@ -337,7 +328,7 @@ cursor on."
                      (or (zero? (getuid))
                        (begin
                          (format port
-                                 "heks-update: asking for root once, for zypper~%")
+                                 "heks-update: asking for root once~%")
                          (system* "sudo" "-v")))))
          ;; Every command that needs root is run through `sudo -n': the one
          ;; prompt above is the whole conversation, and a cache that expired
@@ -481,7 +472,7 @@ runs can be compared."
 Usage: heks-update [OPTIONS]
 
   --check          Report what would change and change nothing
-  --only NAMES     Comma-separated managers: zypper, flatpak, nix, guix
+  --only NAMES     Comma-separated managers: xbps, apt, flatpak, nix, guix
   --logs           Print the directory the full logs are written to
   -h, --help       This text
 

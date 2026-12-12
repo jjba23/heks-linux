@@ -241,7 +241,7 @@
       ;; Void ones is a command a person will try to run.
       ;;
       ;; The one script both media carry is `heks-setup', and it asks the machine
-      ;; for its manager - `xbps-install', `apt-get' or `zypper' - rather than
+      ;; for its manager - `xbps-install' or `apt-get' - rather than
       ;; carrying the medium's answer.  So the check is that no task is *run*
       ;; against a manager this medium's machine does not have, not that the word
       ;; never appears: a script that names the manager it will find is a script

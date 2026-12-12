@@ -15,9 +15,9 @@
 ;; not named is not installed, which is why the lists below are short and why
 ;; every name is a program a surface in this tree actually runs.
 ;;
-;; The backend has the same shape as the zypper one so the rest of the tree does
-;; not care which of them a machine uses: a name, a package set, the spelling of
-;; a name, a shape check on it, and an installer handed an argument vector.
+;; The backend has the same shape as the others so the rest of the tree does not
+;; care which of them a machine uses: a name, a package set, the spelling of a
+;; name, a shape check on it, and an installer handed an argument vector.
 ;;
 ;;; Code:
 

@@ -40,7 +40,7 @@ msgstr ""
 msgid "every capture tool is installed"
 msgstr ""
 
-msgid "install with: maak install-zypper and maak install-nix-packages"
+msgid "install with: maak install-xbps or maak install-apt, and maak install-nix-packages"
 msgstr ""
 
 msgid "Welcome to the Heks-Linux power user session"

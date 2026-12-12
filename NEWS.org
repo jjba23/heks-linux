@@ -11,6 +11,39 @@ line here; the commit that made it has the reason.
   :CUSTOM_ID: unreleased
   :END:
 
+** openSUSE is gone: the tree installs on Void and Debian
+
+It was the third target, and the one nobody ran.  What it cost was not the
+packages: a zypper list with its own spellings of every name, an RPM spec per
+program under `packaging/opensuse/`, an RPM batch to build them, guest packages
+for a fourth manager, and a third column in the parity table that holds Void's
+and Debian's lists describing one desktop.  All of it is deleted:
+
+- `(heks-linux packages zypper)` and `zypper-backend`, with the opensuse helpers
+  `(heks-linux packages collection)` grew for its specs: `opensuse-spec-version`,
+  `opensuse-build-requires`, `collection-opensuse-names`, `missing-build-requires`,
+  `rpmbuild-argv` and `build-rpms`.
+- `maak install-zypper`, `maak update-zypper` and `maak rpm-build`.  A machine
+  installs its packages with `maak install-xbps` or `maak install-apt`, and the
+  collection's programs with `maak xbps-build` or `maak deb-build` followed by
+  `maak install-collection`.
+- `packaging/opensuse/`, every spec and the `_service` files beside them.  The
+  changelog entries upstream projects wrote are left as they were - they are
+  those projects' history - and the packaging page no longer describes a third
+  recipe.
+- The zypper entry in `heks-update`'s table, so a machine is updated from six
+  sources rather than seven, and the `--only` line names the managers this tree
+  has.
+- openSUSE's guest packages in `(heks-linux virtual-machine)`, and the zypper
+  branch of `heks-setup`'s package-set probe: the script asks for `install-xbps`
+  or `install-apt`, and a machine with neither says so in the record.
+
+Two things this made better rather than merely smaller.  `maak install-collection`
+had three managers' worth of output directories and install verbs in one `case`,
+and now has two; and the guest-package tables are read for the distributions the
+tree actually supports, so a row cannot describe a manager that no longer has a
+backend.
+
 ** The desktop is a KVM host on both targets
 
 The package lists carry what a machine needs to run other machines, so a fresh

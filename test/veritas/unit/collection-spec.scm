@@ -157,9 +157,9 @@ with no dependencies at all looks like."
 (define (agreement-cases)
   (suite "The Packagings Agree"
     (test "The Debian Packaging Names The Same Release As The Void One"
-      ;; This is the drift the module exists to prevent: `maak deb-build' and
-      ;; `maak rpm-build' refuse on a disagreement, and the refusal is a sentence
-      ;; rather than a package that installs 0.52 on Debian and 0.53 on Void.
+      ;; This is the drift the module exists to prevent: `maak deb-build'
+      ;; refuses on a disagreement, and the refusal is a sentence rather than a
+      ;; package that installs 0.52 on Debian and 0.53 on Void.
       (assert-equal #:expect '()
         #:got (collection-disagreements)
         #:name "No package disagrees about its version"))
@@ -173,21 +173,6 @@ with no dependencies at all looks like."
                                                      (collection-debian-path name)))
                                             (format #f "Package: ~a" name))
                       #:name (string-append name "'s control file names it"))))
-                (collection-packages)))
-    (test "Every Package Has An RPM Spec"
-      ;; An RPM machine builds from the spec the way a Debian one builds from the
-      ;; control file, so a program packaged for one and not the other is a
-      ;; desktop that cannot be installed on half the machines this tree targets.
-      (for-each (lambda (package)
-                  (let ((name (collection-package-name package)))
-                    (assert-true (collection-opensuse-package? name)
-                      #:name (string-append name " is packaged for openSUSE"))
-                    (assert-true (contains? (contents
-                                             (format #f "~a/~a.spec"
-                                                     (collection-opensuse-path name)
-                                                     name))
-                                            (format #f "Name:           ~a" name))
-                      #:name (string-append name "'s spec names it"))))
                 (collection-packages)))
     (test "Every Package Builds The Way Its Language Is Built"
       ;; The recipe is what a Void build and a Debian build share: a Rust program
@@ -213,11 +198,7 @@ with no dependencies at all looks like."
       (assert-equal #:expect '("sudo" "xbps-install" "--yes" "dist/xbps/a.xbps")
         #:got (collection-install-argv 'xbps '("dist/xbps/a.xbps"))
         #:name "And so does Void's")
-      (assert-equal #:expect '("sudo" "zypper" "--no-gpg-checks" "install" "-y"
-                               "dist/rpm/a.rpm")
-        #:got (collection-install-argv 'zypper '("dist/rpm/a.rpm"))
-        #:name "openSUSE's takes them too, unsigned because they were built here")
-      (assert-error (lambda () (collection-install-argv 'dnf '("a.rpm")))
+      (assert-error (lambda () (collection-install-argv 'dnf '("a.pkg")))
         #:name "A manager this tree does not package for is refused"))
     (test "The Runner Is Not Installed By The Runner"
       ;; `maak deb-build' builds Maak's package too, and a machine that already
@@ -307,7 +288,7 @@ with no dependencies at all looks like."
                     #:name (string-append (car entry)
                                           " is a package this tree builds"))
                   (assert-true (if (lset<= eq? (cdr entry)
-                                           '(xbps apt zypper))
+                                           '(xbps apt))
                                  #t
                                  #f)
                     #:name (string-append (car entry)
@@ -316,93 +297,18 @@ with no dependencies at all looks like."
     (test "Only The Files The Manager Installs Are Listed"
       (let* ((directory (format #f "/tmp/heks-collection-spec-~a" (getpid)))
              (deb (format #f "~a/balkr_0.8.4-1_amd64.deb" directory))
-             (rpm (format #f "~a/balkr-0.8.4-0.x86_64.rpm" directory)))
+             (xbps (format #f "~a/balkr-0.8.4_1.x86_64.xbps" directory)))
         (catch 'system-error (lambda () (mkdir directory)) (lambda (key . args) #f))
         (call-with-output-file deb (lambda (port) (display "" port)))
-        (call-with-output-file rpm (lambda (port) (display "" port)))
+        (call-with-output-file xbps (lambda (port) (display "" port)))
         (call-with-output-file (format #f "~a/README" directory)
                                (lambda (port) (display "" port)))
         (assert-equal #:expect (list deb)
           #:got (collection-built-files 'apt #:directory directory)
           #:name "A .deb is a package and a note beside it is not")
-        (assert-equal #:expect (list rpm)
-          #:got (collection-built-files 'zypper #:directory directory)
-          #:name "A .rpm is a package to zypper and the .deb beside it is not")))))
-
-(define (rpm-cases)
-  (suite "Building The RPMs"
-    (test "A Spec's Build Dependencies Are Read, Not Guessed"
-      ;; The batch answers for these before it downloads anything, so it reads the
-      ;; field an RPM machine reads rather than a list of its own.
-      (let ((requires (opensuse-build-requires "araneola")))
-        (assert-true (if (member "guile-lib" requires) #t #f)
-          #:name "araneola builds against guile-lib")
-        (assert-true (if (member "scriba" requires) #t #f)
-          #:name "and against scriba")
-        (assert-equal #:expect #f
-          #:got (if (member "bash" requires) #t #f)
-          #:name "and a runtime Requires is not a build one"))
-      (assert-equal #:expect '()
-        #:got (opensuse-build-requires "no-such-package")
-        #:name "A package with no spec requires nothing"))
-
-    (test "The Batch Answers For Its Own Libraries"
-      ;; The specs name the collection's libraries as BuildRequires because that
-      ;; is what an OBS build needs; the batch that *builds* them cannot ask the
-      ;; machine for a package it is about to produce, so those are dropped from
-      ;; the question - and one that is neither the batch's nor the machine's is
-      ;; named before a single archive is fetched.
-      (assert-equal #:expect '("guile-lib" "scriba")
-        #:got (missing-build-requires
-               #:builds '("araneola")
-               #:installed? (lambda (dependency)
-                              (equal? dependency "pkgconfig(guile-3.0)")))
-        #:name "A dependency neither the batch nor the machine has is missing")
-      ;; A machine with nothing installed is the strongest form of the question:
-      ;; what it answers must be the machine's own tools, never a library this
-      ;; batch builds in the same run.
-      (let ((missing (missing-build-requires
-                      #:installed? (lambda (dependency) #f))))
-        (assert-true (> (length missing) 0)
-          #:name "A bare machine is missing its tools")
-        (for-each (lambda (library)
-                    (assert-equal #:expect #f
-                      #:got (if (member library missing) #t #f)
-                      #:name (format #f "~a is a package this batch builds"
-                                     library)))
-                  '("scriba" "guile-lib" "veritas" "guile-config"
-                    "guile-fibers" "guile-gcrypt" "guile-dbi" "olive-css"))))
-
-    (test "The Build Does Not Ask The Machine For The Batch's Own Libraries"
-      ;; `rpmbuild' refuses to start on a BuildRequires the host has no package
-      ;; for, and the batch's libraries are files that do not exist yet.  What
-      ;; compiles them is the pinned shell the task runs in, which is the whole
-      ;; reason the shell is there.
-      (let ((argv (rpmbuild-argv "araneola" "/tmp/work")))
-        (assert-true (if (member "--nodeps" argv) #t #f)
-          #:name "rpmbuild is told not to check the host's package list")
-        (assert-true (if (member "SPECS/araneola.spec" argv) #t #f)
-          #:name "and still builds the spec it was handed")
-        (assert-true (if (member "_topdir /tmp/work" argv) #t #f)
-          #:name "in the tree the batch made for it")))
-
-    (test "A Package That Compiles Against The Machine Builds With The Machine"
-      ;; The pinned shell's Guile is a Guix build: its C library looks for
-      ;; libraries in the store, so a configure that dlopens the machine's own
-      ;; library through the interpreter fails with a library that is installed.
-      ;; Such a package is built with the shell's directories taken out again.
-      (assert-true (if (native-build? "guile-gcrypt") #t #f)
-        #:name "guile-gcrypt's configure runs the interpreter against libgcrypt")
-      (assert-equal #:expect #f
-        #:got (if (native-build? "balkr") #t #f)
-        #:name "A program that only links the shell's libraries is not")
-      (assert-equal #:expect
-        (string-append "/usr/local/bin:/usr/bin:/bin:/usr/local/sbin"
-                       ":/usr/sbin:/sbin:/gnu/store/abc-profile/bin")
-        #:got (machine-path #:path "/gnu/store/abc-profile/bin:/usr/bin:/bin")
-        #:name "The machine's directories come first, once each")
-      (assert-true (if (member "GUILE_LOAD_PATH" (native-environment-argv)) #t #f)
-        #:name "and its Guile variables are unset"))))
+        (assert-equal #:expect (list xbps)
+          #:got (collection-built-files 'xbps #:directory directory)
+          #:name "An .xbps is a package to Void and the .deb beside it is not")))))
 
 (define (debian-cases)
   (suite "Building The Debian Packages"
@@ -425,8 +331,8 @@ with no dependencies at all looks like."
         #:name "A package with no control file requires nothing"))
 
     (test "The Batch Answers For Its Own Libraries"
-      ;; The same question the RPM batch asks: a control file that names a
-      ;; package this batch builds cannot be satisfied before the batch runs, so
+      ;; A control file that names a package this batch builds cannot be
+      ;; satisfied before the batch runs, so
       ;; it is dropped - and everything else is left to dpkg to judge.
       (let ((dependencies (debian-build-dependencies)))
         (assert-true (> (length dependencies) 0)
@@ -552,4 +458,4 @@ with no dependencies at all looks like."
 
 (define (spec)
   (veritas-run (package-cases) (compile-cases) (agreement-cases) (install-cases)
-    (rpm-cases) (debian-cases) (floor-cases)))
+    (debian-cases) (floor-cases)))

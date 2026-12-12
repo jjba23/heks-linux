@@ -37,7 +37,6 @@
   #:use-module (heks-linux packages)
   #:use-module (heks-linux packages apt)
   #:use-module (heks-linux packages xbps)
-  #:use-module (heks-linux packages zypper)
   #:use-module (scriba scriba)
   #:use-module (scriba auto)
   #:use-module (srfi srfi-1)
@@ -175,11 +174,7 @@ that is not a virtual machine.
      (apt
       (kvm "qemu-guest-agent" "spice-vdagent")
       (vmware "open-vm-tools" "open-vm-tools-desktop")
-      (virtualbox "virtualbox-guest-utils" "virtualbox-guest-x11"))
-     (zypper
-      (kvm "qemu-guest-agent" "spice-vdagent")
-      (vmware "open-vm-tools")
-      (virtualbox "virtualbox-guest-tools")))))
+      (virtualbox "virtualbox-guest-utils" "virtualbox-guest-x11")))))
 
 (define* (virtual-machine-package-names #:optional (manager 'xbps)
                                         (kind (virtual-machine-kind)))
@@ -194,10 +189,10 @@ that there is nothing to install."
 
 ;; --- the machine's own package manager ------------------------------------
 ;;
-;; The task is one task on three distributions, so the manager is found by the
+;; The task is one task on two distributions, so the manager is found by the
 ;; command that manager ships rather than by a variable somebody has to set.  A
-;; machine with two of them - a Debian box with xbps built from source - answers
-;; with the first, which is the one this tree is built on.
+;; machine with both - a Debian box with xbps built from source - answers with
+;; xbps, which is the one this tree is built on.
 (define (command-on-path? name)
   "Return @code{#t} when @var{name} is an executable on @env{PATH}."
   (let ((path (getenv "PATH")))
@@ -209,10 +204,9 @@ that there is nothing to install."
            (string-split path #\:)))))
 
 (define (virtual-machine-backend)
-  "Return this machine's package backend, or @code{#f} when it has none of the three."
+  "Return this machine's package backend, or @code{#f} when it has neither of the two."
   (cond [(command-on-path? "xbps-install") xbps-backend]
         [(command-on-path? "apt-get") apt-backend]
-        [(command-on-path? "zypper") zypper-backend]
         [else #f]))
 
 ;; --- installing it -------------------------------------------------------
@@ -240,7 +234,7 @@ told so and neither is an error."
        #t]
       [(not backend)
        (log-warning s
-                    "no xbps, apt or zypper: install the ~a guest packages by hand"
+                    "no xbps or apt: install the ~a guest packages by hand"
                     (virtual-machine-name kind))
        #f]
       [(not names)

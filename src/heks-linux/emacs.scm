@@ -241,7 +241,7 @@ configure_line() {
            --with-harfbuzz
            --with-sqlite3
            --with-gnutls)
-    # Mailutils is Debian's and openSUSE's, not Void's.  Asked for only where
+    # Mailutils is Debian's, not Void's.  Asked for only where
     # the program configure would look for is there, because a configure flag
     # names a requirement rather than a preference.
     command -v movemail >/dev/null 2>&1 && flags+=(--with-mailutils)

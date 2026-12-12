@@ -32,8 +32,8 @@ msgstr "необязательно: gifski (без него GIF кодирует
 msgid "every capture tool is installed"
 msgstr "все инструменты захвата установлены"
 
-msgid "install with: maak install-zypper and maak install-nix-packages"
-msgstr "установите через: maak install-zypper и maak install-nix-packages"
+msgid "install with: maak install-xbps or maak install-apt, and maak install-nix-packages"
+msgstr "установите через: maak install-xbps или maak install-apt и maak install-nix-packages"
 
 msgid "Welcome to the Heks-Linux power user session"
 msgstr "Добро пожаловать в сеанс Heks-Linux для опытных пользователей"

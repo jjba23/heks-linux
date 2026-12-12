@@ -377,7 +377,8 @@ the session, the sound, the GPU, and the state another user owns.
   (let* ((missing-tools
           (filter-map (lambda (tool)
                         (and (not (command-on-path? tool))
-                          (format #f "missing: ~a (maak install-zypper)" tool)))
+                          (format #f "missing: ~a (maak install-xbps or maak install-apt)"
+                                  tool)))
                       tools))
          (session (and (not (getenv "WAYLAND_DISPLAY"))
                     "session: WAYLAND_DISPLAY is unset; no window will open"))

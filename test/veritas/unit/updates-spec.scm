@@ -54,11 +54,11 @@
 
 (define (manager-table-suite)
   (suite "The manager table"
-    (test "Seven Sources, Each Named Once"
+    (test "Six Sources, Each Named Once"
       (let ((names (map manager-name update-managers)))
-        (assert-equal #:expect 7
+        (assert-equal #:expect 6
           #:got (length names)
-          #:name "The machine is updated from seven sources")
+          #:name "The machine is updated from six sources")
         (assert-equal #:expect (length names)
           #:got (length (delete-duplicates names))
           #:name "Two entries for one manager is one entry too many")))
@@ -74,7 +74,7 @@
       ;; distribution manager: a machine has one of the two, and the other is
       ;; skipped for want of its program.  The editor is last because it is not a
       ;; package manager: it is one program built from its own branch.
-      (assert-equal #:expect '(xbps zypper apt flatpak nix guix emacs)
+      (assert-equal #:expect '(xbps apt flatpak nix guix emacs)
         #:got (map manager-name update-managers)
         #:name "The table is read top to bottom, not raced"))
     (test "The Editor Is Updated From Its Own Tree"

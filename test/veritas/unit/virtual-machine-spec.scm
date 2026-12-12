@@ -166,8 +166,9 @@
       (assert-equal #:expect #f
         #:got (virtual-machine-package-names 'xbps 'hyperv)
         #:name "Hyper-V's guest service is not a Void package this tree names")
-      (assert-true (not (eq? #f (virtual-machine-package-names 'zypper 'kvm)))
-        #:name "openSUSE has its own spellings of the same two"))))
+      (assert-equal #:expect #f
+        #:got (virtual-machine-package-names 'zypper 'kvm)
+        #:name "A manager this tree does not serve has no row at all"))))
 
 (define (shell-cases)
   (suite "The Wizard Reads The Same Tables"

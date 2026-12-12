@@ -1064,10 +1064,9 @@ left alone, and it has to leave them alone."
 (define (package-sets-manager managers)
   "Return what the rendered manager function answers with MANAGERS on PATH.
 
-The function is run rather than read: which of `xbps', `apt' and `zypper' a
-machine answers with is a question about the machine, and these stubs are the
-machine.  A fresh directory per answer, so one case's stubs are not the next
-one's manager."
+The function is run rather than read: whether a machine answers with `xbps' or
+`apt' is a question about the machine, and these stubs are the machine.  A fresh
+directory per answer, so one case's stubs are not the next one's manager."
   (let* ((dir (format #f "/tmp/heks-setup-manager-spec-~a-~a"
                       (getpid)
                       (if (null? managers) "none" (string-join managers "-"))))
@@ -1116,21 +1115,17 @@ machine whose disk another distribution's installer wrote."
        #:name "The two jobs are a phase of their own")
      (assert-true (contains? setup "command -v xbps-install")
        #:name "The manager is asked where it is, not read from the medium")
-     (assert-true (and (contains? setup "printf 'install-apt\\n'")
-                    (contains? setup "printf 'install-zypper\\n'"))
-       #:name "And the three managers this tree has a backend for are its answers")
+     (assert-true (contains? setup "printf 'install-apt\\n'")
+       #:name "And both managers this tree has a backend for are its answers")
      (assert-equal #:expect "install-xbps"
        #:got (package-sets-manager '("xbps-install"))
        #:name "A Void machine answers with the task its manager has")
      (assert-equal #:expect "install-apt"
        #:got (package-sets-manager '("apt-get"))
        #:name "A Debian one answers with apt's, from the same script")
-     (assert-equal #:expect "install-zypper"
-       #:got (package-sets-manager '("zypper"))
-       #:name "And an openSUSE one with zypper's")
      (assert-equal #:expect ""
        #:got (package-sets-manager '())
-       #:name "A machine with none of the three answers with nothing")
+       #:name "A machine with neither answers with nothing")
      (assert-true (and sets pull (< sets pull))
        #:name "The package sets start before the pinned channels are pulled")
      (assert-true (and pull render (< pull render))

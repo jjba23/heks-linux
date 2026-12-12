@@ -96,10 +96,9 @@ manifest and the audit inspect — and the surface table below draws it.
 Heks provisions a session on a machine you already run.  One program is needed
 before the repository can do anything, and it is the runner: Maak.  It comes from
 the machine's own manager like everything else - the recipe is in this
-repository, ~packaging/void/maak/template~ on Void, ~packaging/debian/maak/~ on
-Debian, ~packaging/opensuse/maak/~ on openSUSE - and
-[[file:docs/installation.org][the installation page]] has the command for each
-target.  Two stores carry it as well, for a machine that would rather not build
+repository, ~packaging/void/maak/template~ on Void and ~packaging/debian/maak/~
+on Debian - and [[file:docs/installation.org][the installation page]] has the
+command for each target.  Two stores carry it as well, for a machine that would rather not build
 it: [[https://guix.gnu.org/][Guix]] (~guix install maak~, from the pinned
 channel) and [[https://nixos.org/][Nix]]
 (~nix profile install github:jjba23/nix-jointhefreeworld#maak~, which is also how
@@ -131,13 +130,6 @@ Emacs from its master branch into =/usr/local= - native compilation ahead of
 time, tree-sitter, the pure GTK build - and ~maak rebuild-emacs~ is the week
 after.  [[file:docs/guides.org][The Emacs guide]] has the flags and the
 rollback, and both mediums build it for you.
-
-On [[https://www.opensuse.org/][openSUSE]] they carry two words as well: ~maak
-install-zypper~ for the distribution's set and ~maak rpm-build~ for the
-collection, which the machine's own manager then installs.  The list in
-~src/heks-linux/packages/zypper.scm~ names each package the distribution spells
-differently, and it leaves out the ones no repository there carries rather than
-asking for a name that stops the whole install.
 
 Two of those things are the reason the Debian path has a page of its own:
 Debian 13 packages neither [[https://github.com/YaLTeR/niri][Niri]] nor the X11
@@ -460,8 +452,7 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
 
 - Package lists for each target, curated rather than a pattern: the packages a
   session needs, in lists you can read and edit -
-  [[https://github.com/void-linux/xbps][xbps]] on Void, apt on Debian, zypper on
-  openSUSE.
+  [[https://github.com/void-linux/xbps][xbps]] on Void, apt on Debian.
 - The desktop's own programs -
   [[https://github.com/jjba23/balkr][Bálkr]],
   [[https://github.com/jjba23/gagn][gagn]],
@@ -473,8 +464,8 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
   [[https://github.com/jjba23/vindauga][vindauga]],
   [[https://github.com/jjba23/lambdock][Lambdock]],
   - as **native packages**,
-  built from the recipes under ~packaging/~: ~maak xbps-build~, ~maak deb-build~
-  or ~maak rpm-build~, then ~maak install-collection~.  No store is needed for a
+  built from the recipes under ~packaging/~: ~maak xbps-build~ or ~maak
+  deb-build~, then ~maak install-collection~.  No store is needed for a
   session to start, and the machine's own manager upgrades them.
 - An encrypted disk layout in the official instructions:
   [[https://gitlab.com/cryptsetup/cryptsetup][LUKS2]] with Argon2id,

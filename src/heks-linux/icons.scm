@@ -13,8 +13,8 @@
 ;; palette switch re-renders GTK, dconf and the dock, and the theme it asks for
 ;; has to be on disk before the switch happens.
 ;;
-;; Tela is not packaged by openSUSE or by Guix, so the installation is a
-;; checkout at a released tag rather than a distribution package - the same
+;; Tela is in neither distribution's list here, nor in Guix, so the installation
+;; is a checkout at a released tag rather than a distribution package - the same
 ;; shape the wallpaper collection has.  The tag is written here and nowhere
 ;; else, so `maak install-icon-files' puts the same artwork on every machine
 ;; and `maak update-guix' cannot move it.

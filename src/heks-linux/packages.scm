@@ -10,13 +10,13 @@
 ;; A backend answers the same few questions: what it is called, which packages
 ;; it declares, how a package's name is read, and whether a name is the shape
 ;; that manager accepts.  The installer is a procedure over the list, because
-;; the managers do not agree on anything past that point - zypper takes every
+;; the managers do not agree on anything past that point - xbps takes every
 ;; name in one privileged command, Flatpak adds a remote first and then installs
 ;; one application at a time, and Nix consults the profile before it adds
 ;; anything at all.
 ;;
 ;; The name check is deliberately a shape check.  No test can tell you that
-;; @code{texlive-juliamono-fonts} is a package openSUSE has; only installing it
+;; @code{texlive-juliamono-fonts} is a package Debian has; only installing it
 ;; can.  What the protocol can promise is that a name cannot be read as an
 ;; option, cannot be split into two arguments, and cannot reach a command line
 ;; it was not checked for - which is why every installer is handed an argument
@@ -24,7 +24,7 @@
 ;;
 ;; Adding a distribution is one module that constructs a backend and implements
 ;; its installer.  The specs in @code{test/veritas/unit/packages-spec.scm} run
-;; over every backend, so a new one is asked the same questions the three here
+;; over every backend, so a new one is asked the same questions the two here
 ;; already answer.
 
 ;;; Code:
@@ -65,7 +65,7 @@ reads a package value's name as a string, @var{name-valid?} checks that string's
 shape, and @var{install} takes the list and does the installing.
 
 @example
-(package-backend 'zypper
+(package-backend 'xbps
                  #:packages (lambda () (list \"niri\"))
                  #:name-of identity
                  #:name-valid? package-name?

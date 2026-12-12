@@ -1489,12 +1489,12 @@ starts - and not for the machine the build happens on: see
 @code{as-void-target}.
 
 The store is the one network phase that is not a clone: Guix has no package on
-any of the three distributions, so the build runs the project's own installer and
-the medium carries the binary installation it leaves.  That is what makes `guix'
-answer on the first boot of a machine installed from this ISO.  What it does
-*not* do is pull the pin - the channels this tree is tested against are several
-gigabytes, they are the machine's own, and `heks-setup' fetches them there.  Nix
-is a package and is installed as one."
+either of the two distributions, so the build runs the project's own installer
+and the medium carries the binary installation it leaves.  That is what makes
+`guix' answer on the first boot of a machine installed from this ISO.  What it
+does *not* do is pull the pin - the channels this tree is tested against are
+several gigabytes, they are the machine's own, and `heks-setup' fetches them
+there.  Nix is a package and is installed as one."
   (as-void-target image-config-script-body))
 
 (define (image-config-script-body)
@@ -2679,7 +2679,7 @@ done"]
 (define (image-guix-install-lines)
   "Return the shell that installs Guix, from the project's own installer.
 
-Guix has no package on any of the three distributions this tree installs onto,
+Guix has no package on either of the two distributions this tree installs onto,
 so it arrives the way the project publishes it: one script that fetches the
 signed binary tarball, unpacks it into @file{/gnu/store}, creates the build
 users, authorises the build farms' keys, and writes
@@ -2824,15 +2824,13 @@ Void medium wrote `install-xbps' into the script and a Debian one wrote
 its own medium installed - and `heks-setup' also runs on a machine whose disk
 another distribution's installer wrote, and on one whose medium predates this
 question.  So the manager is asked where it is, in the order this tree's backends
-are tried, and a machine with none of the three prints nothing.
+are tried, and a machine with neither prints nothing.
 
 The task is `maak' either way, so what the sets *are* stays in one place:
-@code{(heks-linux packages xbps)}, @code{(heks-linux packages apt)} and
-@code{(heks-linux packages zypper)}."
+@code{(heks-linux packages xbps)} and @code{(heks-linux packages apt)}."
   "package_sets_task() {
     if command -v xbps-install >/dev/null 2>&1; then printf 'install-xbps\\n'
     elif command -v apt-get >/dev/null 2>&1; then printf 'install-apt\\n'
-    elif command -v zypper >/dev/null 2>&1; then printf 'install-zypper\\n'
     fi
 }")
 
@@ -2848,12 +2846,12 @@ supervisor started this script with.
 The index comes first when apt is the manager, because the one a fresh install
 carries is the day it was installed: an install over it is a package that is not
 found, which is the failure `apt-get update' is run by hand for.  xbps syncs its
-own.  A machine with none of the three is a line in the record: nothing after this
-phase is a distribution package, so it is not a reason to stop."
+own.  A machine with neither is a line in the record: nothing after this phase is
+a distribution package, so it is not a reason to stop."
   "PATH=\"${guix_root%/*}:$PATH\"
     task=\"$(package_sets_task)\"
     if [ -z \"$task\" ]; then
-        echo 'no xbps, apt or zypper on this machine: the package sets are skipped'
+        echo 'no xbps or apt on this machine: the package sets are skipped'
         exit 1
     fi
     echo \"installing the package sets with $task\"

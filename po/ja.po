@@ -32,8 +32,8 @@ msgstr "任意: gifski (なくても ffmpeg が GIF をエンコードします)
 msgid "every capture tool is installed"
 msgstr "キャプチャ用のツールはすべて入っています"
 
-msgid "install with: maak install-zypper and maak install-nix-packages"
-msgstr "次のように導入します: maak install-zypper と maak install-nix-packages"
+msgid "install with: maak install-xbps or maak install-apt, and maak install-nix-packages"
+msgstr "次のように導入します: maak install-xbps または maak install-apt と maak install-nix-packages"
 
 msgid "Welcome to the Heks-Linux power user session"
 msgstr "Heks-Linux パワーユーザーセッションへようこそ"

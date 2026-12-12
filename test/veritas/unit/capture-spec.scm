@@ -883,7 +883,7 @@ the stubs recorded, and everything the program printed."
             #:name "a gap is a failure")
           (assert-true (holds? output "missing: gifsicle")
             #:name "the missing tool is named")
-          (assert-true (holds? output "maak install-zypper")
+          (assert-true (holds? output "maak install-xbps")
             #:name "and where to install it from"))))
     (test "The Capture Menu Asks What And How Much"
       (let* ((machine (scratch "choose"))

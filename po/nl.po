@@ -32,8 +32,8 @@ msgstr "optioneel: gifski (ffmpeg codeert de GIF ook zonder)"
 msgid "every capture tool is installed"
 msgstr "alle vastlegprogramma's zijn geïnstalleerd"
 
-msgid "install with: maak install-zypper and maak install-nix-packages"
-msgstr "installeer met: maak install-zypper en maak install-nix-packages"
+msgid "install with: maak install-xbps or maak install-apt, and maak install-nix-packages"
+msgstr "installeer met: maak install-xbps of maak install-apt en maak install-nix-packages"
 
 msgid "Welcome to the Heks-Linux power user session"
 msgstr "Welkom bij de Heks-Linux power-user-sessie"

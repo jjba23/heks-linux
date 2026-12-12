@@ -20,9 +20,9 @@
 ;;   this file.
 ;; - @file{~/.config/systemd/user/ssh-agent.service} - the same agent as a user
 ;;   unit, under systemd, and only where the machine does not already ship
-;;   @code{gcr-ssh-agent.socket}.  openSUSE does: that agent keeps the
-;;   decrypted keys in the login keyring, so the passphrase is asked once ever
-;;   rather than once per session.
+;;   @code{gcr-ssh-agent.socket}.  A machine with the keyring does: that agent
+;;   keeps the decrypted keys in the login keyring, so the passphrase is asked
+;;   once ever rather than once per session.
 ;; - the session's own startup, under runit - there is no user manager to read
 ;;   either file, so Niri starts @code{ssh-agent} on @file{~/.ssh/agent.sock}
 ;;   and exports that path in its @code{environment} block.  The agent is then
@@ -109,7 +109,7 @@
 (define (gcr-ssh-agent-available?)
   "Whether this machine ships the keyring-backed SSH agent.
 
-openSUSE (through GNOME's keyring) provides @code{gcr-ssh-agent.socket}, which
+A machine with GNOME's keyring provides @code{gcr-ssh-agent.socket}, which
 stores the decrypted key in the login keyring.  That is the difference between
 being asked for the passphrase once ever and once per session, so it is used
 whenever it exists rather than replaced."

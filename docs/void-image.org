@@ -564,8 +564,8 @@ the machine - different tools, different directories, a mount namespace each:
 `maak images` starts them both in one root shell, so the hour each spends
 compiling Emacs is one hour rather than two.
 
-The store is built here and its pin is not.  Guix has no package on any of the
-three distributions, so the build runs the project's own installer inside the
+The store is built here and its pin is not.  Guix has no package on either of the
+two distributions, so the build runs the project's own installer inside the
 chroot - the same block `heks-setup` runs - and the medium carries the binary
 installation it leaves: `/gnu/store`, the build users, the build farms' keys, and
 `/usr/local/bin/guix`, which is the file that makes the command answer for every

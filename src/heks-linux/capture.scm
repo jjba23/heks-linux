@@ -1999,6 +1999,12 @@ have sent, so the files that exist are playable."
 (define capture-doctor-tools
   '("grim" "slurp" "wl-copy" "fyi" "zenity" "ffmpeg" "gifsicle" "magick"))
 
+(define (capture-doctor-hint missing?)
+  "Return the report's last line: what to install, or that nothing is absent."
+  (if missing?
+    (G_ "install with: maak install-xbps or maak install-apt, and maak install-nix-packages")
+    (G_ "every capture tool is installed")))
+
 (define* (capture-doctor-report #:key (present? command-on-path?))
   "Return @code{(@var{missing?} . @var{lines})}: what the stack needs and what is absent.
 
@@ -2029,9 +2035,7 @@ ffmpeg palette encodes the same GIF more slowly.
                  (if (present? "gifski")
                    '()
                    (list (G_ "optional: gifski (ffmpeg encodes the GIF without it)")))))
-         (hint (if missing?
-                 (G_ "install with: maak install-zypper and maak install-nix-packages")
-                 (G_ "every capture tool is installed"))))
+         (hint (capture-doctor-hint missing?)))
     (cons missing? (append lines (list hint)))))
 
 (define (capture-doctor)

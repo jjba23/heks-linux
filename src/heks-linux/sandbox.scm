@@ -20,7 +20,7 @@
 ;; - `bubblewrap' gives a mount namespace: `--ro-bind' the whole filesystem
 ;;   read-only, `--bind' a grant read-write, `--unshare-net' for a program that
 ;;   may not reach the network.  It costs one package on each target the tree
-;;   supports - xbps, apt and zypper all carry it - and it needs unprivileged user
+;;   supports - Void and Debian both carry it - and it needs unprivileged user
 ;;   namespaces, which the distribution enables.
 ;; - `landlock' would need no package at all: the kernel applies per-path rights
 ;;   to the process before `exec'.  It gives no network isolation and Guile ships
@@ -213,9 +213,9 @@ comparison is of the two written forms.
 ;; The boundary, as an argument vector
 ;; ===========================================
 
-;; The backend, which is the one package this boundary costs: xbps, apt and
-;; zypper all carry bubblewrap, and it needs unprivileged user namespaces, which
-;; the distributions this tree supports enable.
+;; The backend, which is the one package this boundary costs: Void and Debian
+;; both carry bubblewrap, and it needs unprivileged user namespaces, which the
+;; distributions this tree supports enable.
 (define sandbox-backend
   (make-parameter "bwrap"))
 

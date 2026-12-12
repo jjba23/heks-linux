@@ -259,7 +259,7 @@
         (assert-true (contains-attribute? names "hfsprogs")
           #:name "The HFS+ volume can be inspected")))
 
-    (test "The Rust Tooling openSUSE Lacks Is Declared"
+    (test "The Rust Tooling No Distribution Carries Is Declared"
       (let ((names (attributes (heks-linux-nix))))
         (assert-true (contains-attribute? names "rust-analyzer")
           #:name "The editor's Rust server is pinned by the flake")
@@ -272,7 +272,7 @@
         (assert-true (contains-attribute? names "cargo-watch")
           #:name "And the watcher")))
 
-    (test "The JVM Tooling openSUSE Lacks Is Declared"
+    (test "The JVM Tooling No Distribution Carries Is Declared"
       (let ((names (attributes (heks-linux-nix))))
         (assert-true (contains-attribute? names "kotlin")
           #:name "The Kotlin compiler is declared")
@@ -300,7 +300,7 @@
                         '("mycli" "usql" "duckdb"))
           #:name "And the three the store cannot resolve stay out of the profile")))
 
-    (test "The Scheme Tooling openSUSE Lacks Is Declared"
+    (test "The Scheme Tooling No Distribution Carries Is Declared"
       (let ((names (attributes (heks-linux-nix))))
         (assert-true (contains-attribute? names "chicken")
           #:name "A second Scheme implementation is available")
@@ -309,9 +309,9 @@
         (assert-true (contains-attribute? names "guile-ssh")
           #:name "And its SSH module")))
 
-    (test "The Language Servers openSUSE Lacks Are Declared"
-      ;; A buffer is only as good as the server behind eglot, and openSUSE
-      ;; packages none of these.
+    (test "The Language Servers No Distribution Carries Are Declared"
+      ;; A buffer is only as good as the server behind eglot, and neither
+      ;; distribution packages these.
       (let ((names (attributes (heks-linux-nix))))
         (assert-true (contains-attribute? names "typescript-language-server")
           #:name "The TypeScript server is declared")
@@ -319,8 +319,7 @@
           #:name "The compiler its server drives is declared with it")
         (assert-true (contains-attribute? names "pyright")
           #:name "The Python server is declared")
-        ;; openSUSE dropped nodejs-bash-language-server, so the flake carries
-        ;; it now.
+        ;; No distribution packages the Bash server, so the flake carries it.
         (assert-true (contains-attribute? names "bash-language-server")
           #:name "The Bash server is declared where it still exists")
         (assert-true (contains-attribute? names "mesonlsp")
@@ -328,12 +327,12 @@
         (assert-true (contains-attribute? names "cmake-language-server")
           #:name "And CMake's")))
 
-    (test "The Python Tooling openSUSE Lacks Is Declared"
+    (test "The Python Tooling No Distribution Carries Is Declared"
       (let ((names (attributes (heks-linux-nix))))
         (assert-true (contains-attribute? names "ruff")
           #:name "The formatter and linter the doctor asks for is declared")))
 
-    (test "The Utilities openSUSE Lacks Are Declared"
+    (test "The Utilities No Distribution Carries Are Declared"
       (let ((names (attributes (heks-linux-nix))))
         ;; OpenTofu, not Terraform: Terraform has been under the BUSL since
         ;; 1.6 and is unfree, which this flake does not carry.  OpenTofu is the

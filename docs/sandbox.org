@@ -53,7 +53,7 @@ and a fresh `/tmp` so two sandboxes cannot read each other's scratch files.
 |---------+---------------+---------------|
 | bubblewrap | a mount namespace; a bind per grant; `/tmp` of its own; `--unshare-net` | one package, on every target this tree installs on, and unprivileged user namespaces |
 | landlock (5.13+) | per-path rights the process applies to itself before `exec` | no network or pid isolation, and no Guile binding, so it means FFI |
-| `systemd-run --user` | cgroups and hardening for what systemd already runs | Debian and openSUSE, not Void, where the session is runit |
+| `systemd-run --user` | cgroups and hardening for what systemd already runs | Debian, not Void, where the session is runit |
 
 * What it does not isolate
 
