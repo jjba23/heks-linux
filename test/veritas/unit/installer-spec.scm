@@ -687,6 +687,22 @@ set -uo pipefail
                       (step-position 'mbr "mkfs.ext4"))
         #:name "An MBR disk is probed before its boot partition is formatted"))
 
+    (test "The Passphrase Travels In A File, Never In A Command"
+      ;; `ps' is world-readable, and a passphrase in argv is on the record.
+      (let ((commands (installer-mount-commands 'uefi
+                                                #:keyfile "/run/heks-key")))
+        (assert-true (any (lambda (argv)
+                            (and (member "cryptsetup" argv)
+                              (member "--key-file" argv)
+                              (member "/run/heks-key" argv)
+                              #t))
+                          commands)
+          #:name "cryptsetup is handed the key's path, not the key")
+        (assert-true (any (lambda (argv)
+                            (equal? argv (list "shred" "-u" "/run/heks-key")))
+                          commands)
+          #:name "And the file is shredded as soon as the volume exists")))
+
     (test "The Swap File Is Made COW-Free Before Anything Is Written Into It"
       (let ((commands (installer-swap-commands "/mnt" #:size 4)))
         (assert-equal #:expect 5
@@ -1310,6 +1326,23 @@ set -uo pipefail
         (assert-true (installer-medium-partition? "/dev/vda2")
           #:name "A partition whose parent is the medium's disk is refused")))))
 
+(define (lock-suite)
+  (suite "One wizard at a time"
+    (test "The Lock Is A File Whose Pid Is Asked About"
+      (let ((lock (format #f "/tmp/heks-lock-~a" (getpid))))
+        (catch #t (lambda () (delete-file lock)) (lambda (key . args) #f))
+        (parameterize ((installer-lock lock))
+          (assert-true (installer-take-lock!)
+            #:name "The first wizard takes it")
+          (assert-true (not (installer-take-lock!))
+            #:name "A second wizard is refused while the first holds it")
+          (delete-file lock)
+          (call-with-output-file lock
+                                 (lambda (port) (display "999999\n" port)))
+          (assert-true (installer-take-lock!)
+            #:name "A lock left by a process the kernel no longer has is taken over"))
+        (catch #t (lambda () (delete-file lock)) (lambda (key . args) #f))))))
+
 (define (wizard-dir)
   "Return the scratch directory the answered wizard wrote into."
   (scratch-of 'uefi #:case-name "wizard" #:offline? #t))
@@ -1359,7 +1392,13 @@ set -uo pipefail
     (test "The Passphrase File Is Gone When The Volume Exists"
       (assert-equal #:expect #f
         #:got (file-exists? (format #f "~a/key" (wizard-dir)))
-        #:name "The file only its owner could read is shredded"))))
+        #:name "The file only its owner could read is shredded"))
+
+    (test "The Lock The Wizard Took Is Released When It Ends"
+      (assert-equal #:expect #f
+        #:got (file-exists?
+               (format #f "~a/heks-install.lock" (wizard-dir)))
+        #:name "A second wizard is not refused by a lock nobody holds"))))
 
 (define (spec)
   ;; The installs run once, before any suite reads what they left.
@@ -1377,5 +1416,6 @@ set -uo pipefail
       (guest-suite)
       (wizard-suite)
       (safety-suite)
+      (lock-suite)
       (offline-suite)
       (refusal-suite))))

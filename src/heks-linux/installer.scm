@@ -80,8 +80,6 @@
             installer-target
             installer-log
             installer-lock
-            installer-script-filename
-            installer-payload-dir
             installer-partitions
             installer-partition-device
             installer-subvolumes
@@ -118,9 +116,10 @@
             installer-work
             installer-command
             installer-capture
+            installer-take-lock!
+            installer-process-alive?
             main
-            installer-script
-            install-installer-config))
+            installer-script))
 
 ;; ===========================================
 ;; The facts the launcher brings
@@ -278,17 +277,10 @@
 
 ;; One wizard at a time.  The lock is taken before a disk is read, because two
 ;; wizards on one machine is a partition table written under the other's feet.
-;; It is a directory rather than a file, because mkdir is the one lock the
-;; kernel gives atomically without fcntl.
+;; It is a file created with O_EXCL: the create is the test, and the pid inside
+;; is what a lock left by a crash is asked about.
 (define installer-lock
   (make-parameter "/run/heks-install.lock"))
-
-;; Where the medium carries the installed system heks-install unpacks.
-(define installer-payload-dir
-  (make-parameter "/usr/local/lib/heks-linux"))
-
-(define installer-script-filename
-  (make-parameter "heks-install"))
 
 ;; The lists the three picked answers come from.  They are parameters because a
 ;; spec asks the questions without a machine that carries a zone database or a
@@ -885,6 +877,22 @@ so its spaces stay inside one argument."
   "Write @var{contents} to @var{path} and give it @var{mode}."
   (installer-write-file path contents)
   (chmod path mode))
+
+(define (installer-write-secret-file path contents)
+  "Write @var{contents} to @var{path}, created readable by its owner alone.
+
+The mode is set when the file is created, not after: a passphrase written into a
+world-readable file and chmodded afterwards is a passphrase another account
+could read in the window between the two."
+  (catch 'system-error
+         (lambda () (delete-file path))
+         (lambda (key . args) #f))
+  (let ((port (open path (logior O_WRONLY O_CREAT O_EXCL) #o600)))
+    (set-port-encoding! port "UTF-8")
+    (dynamic-wind
+      (lambda () #t)
+      (lambda () (display contents port))
+      (lambda () (close-port port)))))
 
 (define (installer-copy-file source target)
   "Copy @var{source} to @var{target}, replacing @var{target}."
@@ -1814,8 +1822,11 @@ everything except the desktop stores installs offline." choice))
           (if (string=? first second)
             (let ((keyfile (or (installer-keyfile)
                              (format #f "/tmp/heks-key.~a" (getpid)))))
-              (installer-write-file-mode keyfile first #o600)
+              ;; The state names the file before it is written: a write that
+              ;; fails halfway leaves a partial passphrase, and the failure path
+              ;; shreds the file the state names.
               (state-set! 'keyfile keyfile)
+              (installer-write-secret-file keyfile first)
               (state-set! 'passphrase #f))
             (begin
               (installer-message "Encryption" "The two passphrases differ.")
@@ -2721,9 +2732,11 @@ machine."
       (chmod custom #o755)
       (installer-log-line
        "no /etc/grub.d/40_custom on this payload: the menu has the entries grub-mkconfig generates")))
-  (let ((theme (installer-target-file
-                (string-append "boot/grub/themes/heks/theme.txt"))))
-    (if (file-exists? theme)
+  (let* ((path (installer-fact 'grub-theme-path))
+         (theme (and path
+                  (installer-target-file
+                   (if (string-prefix? "/" path) (substring path 1) path)))))
+    (if (and theme (file-exists? theme))
       (installer-log-line
        "the boot menu is themed: green ink, the rain, and the keys under it")
       (installer-log-line
@@ -3349,6 +3362,56 @@ heks-help opens the quickstart this medium carries."))
       [(shell) (execlp "bash" "bash" "-li")]
       [(reboot) (execlp "reboot" "reboot")])))
 
+(define (installer-shred-keyfile)
+  "Remove the passphrase file, by shredding it when the machine has shred.
+
+A failed install must not leave the passphrase in /tmp for the next person at
+the machine, and the disk phase's `shred` is after the command that can fail."
+  (let ((keyfile (state-ref 'keyfile)))
+    (when (and keyfile (file-exists? keyfile))
+      (if (command-on-path? "shred")
+        (installer-forgive (list "shred" "-u" keyfile))
+        (catch #t
+               (lambda () (delete-file keyfile))
+               (lambda (key . args) #f))))))
+
+(define (installer-process-alive? pid)
+  "Return @code{#t} when @var{pid} is a process the kernel still has."
+  (and (integer? pid)
+    (catch 'system-error
+           (lambda () (kill pid 0) #t)
+           (lambda (key . args) #f))))
+
+(define (installer-take-lock!)
+  "Take the one-wizard lock, or answer @code{#f} when another holds it.
+
+The lock is a file created with @code{O_EXCL}, so the create is the test.  A
+file left by a crash is not a running wizard: the pid inside is asked about, and
+a pid the kernel does not know is removed and the lock taken again."
+  (let loop ((tries 2))
+    (let ((taken?
+           (catch 'system-error
+                  (lambda ()
+                    (let ((port (open (installer-lock)
+                                      (logior O_WRONLY O_CREAT O_EXCL)
+                                      #o600)))
+                      (format port "~a\n" (getpid))
+                      (close-port port)
+                      #t))
+                  (lambda (key . args) #f))))
+      (or taken?
+        (and (> tries 0)
+          (not (installer-process-alive?
+                (string->number
+                 (string-trim-right
+                  (or (installer-read-file (installer-lock)) "")
+                  #\newline))))
+          (begin
+            (catch 'system-error
+                   (lambda () (delete-file (installer-lock)))
+                   (lambda (key . args) #f))
+            (loop (- tries 1))))))))
+
 (define* (main argv #:optional facts)
   "Run the installer: ask for the answers, then write the disk.
 
@@ -3378,43 +3441,51 @@ answers with."
     (installer-say
      "heks-install partitions a disk and writes another system: run it as root")
     (exit 1))
-  (catch 'system-error
-         (lambda () (mkdir (installer-lock) #o755))
-         (lambda (key . args)
-           (installer-say "another heks-install is already running")
-           (exit 1)))
+  (installer-mkdir-p (dirname (installer-lock)))
+  (unless (installer-take-lock!)
+    (installer-say "another heks-install is already running")
+    (exit 1))
   (dynamic-wind
     (lambda () #t)
     (lambda ()
-      (installer-read-ui-prefs-and-dialog)
-      (installer-ask-locale)
-      (installer-ask-accessibility)
-      (installer-ask-welcome)
-      (let loop ()
-        (installer-ask-main-menu)
-        (installer-ask-mode)
-        (installer-ask-layout)
-        (if (eq? (state-ref 'layout) 'existing)
-          (installer-ask-partitions)
-          (begin
-            (installer-ask-disk)
-            (installer-type-confirm (state-ref 'disk))))
-        (installer-ask-network)
-        (when (eq? (state-ref 'layout) 'luks-btrfs)
-          (installer-ask-passphrase))
-        (installer-ask-swap)
-        (installer-ask-timezone)
-        (installer-ask-keymap)
-        (installer-ask-identity)
-        (installer-ask-admin)
-        (installer-ask-rootpass)
-        (installer-ask-extras)
-        (installer-ask-guest)
-        (if (installer-ask-summary)
-          (installer-work)
-          (loop))))
+      ;; An exception the phases did not expect is still a failure with a name:
+      ;; the cleanup puts the machine back, the record says what was thrown,
+      ;; and the console gets the message a half-written disk deserves.
+      (catch #t
+             (lambda ()
+               (installer-read-ui-prefs-and-dialog)
+               (installer-ask-locale)
+               (installer-ask-accessibility)
+               (installer-ask-welcome)
+               (let loop ()
+                 (installer-ask-main-menu)
+                 (installer-ask-mode)
+                 (installer-ask-layout)
+                 (if (eq? (state-ref 'layout) 'existing)
+                   (installer-ask-partitions)
+                   (begin
+                     (installer-ask-disk)
+                     (installer-type-confirm (state-ref 'disk))))
+                 (installer-ask-network)
+                 (when (eq? (state-ref 'layout) 'luks-btrfs)
+                   (installer-ask-passphrase))
+                 (installer-ask-swap)
+                 (installer-ask-timezone)
+                 (installer-ask-keymap)
+                 (installer-ask-identity)
+                 (installer-ask-admin)
+                 (installer-ask-rootpass)
+                 (installer-ask-extras)
+                 (installer-ask-guest)
+                 (if (installer-ask-summary)
+                   (installer-work)
+                   (loop))))
+             (lambda (key . args)
+               (installer-die (format #f "~a: ~a" key args)))))
     (lambda ()
-      (catch #t (lambda () (rmdir (installer-lock))) (lambda (key . args) #f)))))
+      (installer-shred-keyfile)
+      (catch #t (lambda () (delete-file (installer-lock)))
+             (lambda (key . args) #f)))))
 
 ;; ===========================================
 ;; Writing it
@@ -3435,15 +3506,5 @@ the medium may not carry."
 
 (main (command-line) '~s)
 " load-path (installer-facts)))
-
-(define* (install-installer-config #:key (dir (installer-payload-dir)))
-  "Write @file{heks-install} into @var{dir} and return the path.
-
-It is written executable: the medium runs it as root, and the rootfs build
-installs the same file into @file{/usr/local/bin}."
-  (installer-mkdir-p dir)
-  (let ((path (format #f "~a/~a" dir (installer-script-filename))))
-    (installer-write-file-mode path (installer-script) #o755)
-    path))
 
 ;;; installer.scm ends here

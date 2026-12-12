@@ -716,12 +716,11 @@ distribution's repositories lives beside the code that needs it rather than here
 * Adding a translation
 
 The project's own prose - not the configuration it writes for programs that have
-no translations - is translatable in two places and one catalogue.  A surface the
-desktop renders is wrapped in ~G_~.  A screen the installer draws is wrapped in
-~$"..."~, which is bash's gettext: the template gets the text between the quotes
-*as the script writes it*, so a `\\n` the message draws with ~printf~ stays the
-two characters `\\n`, while a real line break stays a line break.  To add a
-language, copy a neighbour and translate it:
+no translations - is translatable in one place and one catalogue.  A surface the
+desktop renders is wrapped in ~G_~.  The installer's own screens are written in
+English in the module for now and are not in the catalogue; a translation of the
+wizard is a separate piece of work.  To add a language, copy a neighbour and
+translate it:
 
 #+begin_src shell
 cp po/nl.po po/de.po
@@ -729,17 +728,15 @@ $EDITOR po/de.po
 maak test
 #+end_src
 
-Set ~Language: de~ in the header and keep every placeholder (~%s~, ~$variable~,
-~${...}~, a literal ~\\n~) your translation needs - the catalogue spec compares
-them entry by entry and fails on one that moved.  The catalogue is compiled to
+Set ~Language: de~ in the header and keep every placeholder the renderer's
+~format~ reads (~a~, ~s~) and any real newline.  The catalogue is compiled to
 ~$XDG_DATA_HOME/locale/de/LC_MESSAGES/heks-linux.mo~ by ~maak install-locale~;
 ~maak home-reconfigure~ installs it before rendering, and a render in that locale
 writes the translated prose.  A message with no entry is written as the English
-msgid, so a half-finished catalogue is usable - though the spec asks all eight to
-be finished, and names what is missing.
+msgid, so a half-finished catalogue is usable.
 
-New prose that a person reads belongs in ~G_~ or in ~$"..."~, and belongs in
-~po/heks-linux.pot~ too.  The Guile half of the template comes from
+New prose a renderer draws belongs in ~G_~, and belongs in ~po/heks-linux.pot~
+too.  The Guile half of the template comes from
 
 #+begin_src shell
 xgettext --language=Scheme --keyword=G_ --from-code=UTF-8 \

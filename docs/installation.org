@@ -164,7 +164,7 @@ instead of failing an hour later; a machine with less than 4 GiB of memory gets 
 cheaper passphrase KDF (512 MiB instead of a gibibyte), because Argon2id that
 cannot allocate its memory in the initramfs is a machine that does not boot.
 
-** The languages the wizard speaks
+** The language the machine speaks
 :PROPERTIES:
 :CUSTOM_ID: installer-languages
 :END:
@@ -194,18 +194,17 @@ so =en_US=, and a language nobody has translated yet, are both English rather
 than an empty screen.  The fallback is per string, so a catalogue that covers
 half a screen is a screen in two languages, not a broken one.
 
-What the eight cover today is the whole wizard: every question, every menu line,
-the explanation under each question, and every message it draws - the welcome,
-the plan it asks you to confirm, the failure box and the screen that says the
-machine is installed.  They cover the desktop's welcome card, its session menu
-and the capture program's one-liners with the same catalogue, because it is one
-domain: you pick a language once, and both surfaces speak it.
+The eight catalogues cover the prose the renderers write - the desktop's welcome
+card, its session menu, the bar's words and the capture program's one-liners -
+with the same catalogue, because it is one domain: you pick a language once, and
+those surfaces speak it.  They do not cover the installer's own screens yet: the
+wizard is =(heks-linux installer)=, its prose is written in English in the
+module, and a translation of the installer is a separate piece of work from a
+translation of the desktop.
 
-What is not translated is the record the install writes as it runs - =log=,
-=step=, =phase= and =die= - and that is on purpose: the record is what a bug
-report quotes, and it names the commands that ran, which are English anyway.  The
-screens are in the language; =/var/log/heks-install.log= is in English whichever
-one you picked.
+The record the install writes as it runs - =log=, =step=, =phase= and =die= - is
+English on purpose: it is what a bug report quotes, and it names the commands
+that ran, which are English anyway.
 
 Adding a language is a =po= file, and
 [[file:contributing.org::#languages][the contributing page]] says how.

@@ -68,8 +68,8 @@ guile_bin=$(command -v guile) \
 # A PATH of our own: the tools the dispatcher and its model need, and nothing
 # else.  `dialog', `curl' and `nmcli' are deliberately not among them, so the
 # wizard takes the plain path and the network question is the model's.
-for tool in awk basename cat chmod cp dirname find grep head install ln ls mkdir \
-            mktemp mv rm sed sh sort stat sync tar tee touch tr wc; do
+for tool in awk basename cat chmod cp dirname grep head install ln ls mkdir \
+            mktemp mv rm sed sh stat sync tar tee touch tr wc; do
     found=$(command -v "$tool") \
         || { printf 'fake-disk: %s is not on PATH\n' "$tool" >&2; exit 1; }
     ln -sf "$found" "$scratch/bin/$tool"
