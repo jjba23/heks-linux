@@ -29,7 +29,6 @@
   #:use-module (ice-9 format)
   #:use-module (heks-linux command)
   #:use-module (srfi srfi-1)
-  #:use-module (srfi srfi-13)
   #:export (media-menu-rows
             media-menu-lines
             media-menu-headline

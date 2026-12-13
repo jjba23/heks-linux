@@ -13,7 +13,6 @@
   #:use-module (heks-linux keybindings)
   #:use-module (heks-linux launcher)
   #:use-module (heks-linux prelude)
-  #:use-module (heks-linux services)
   #:use-module (heks-linux session)
   #:use-module (heks-linux user-settings)
   #:use-module (scriba scriba)

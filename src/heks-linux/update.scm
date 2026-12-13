@@ -36,14 +36,11 @@
 (define-module (heks-linux update)
   #:declarative? #t
   #:use-module (ice-9 format)
-  #:use-module (ice-9 ftw)
   #:use-module (ice-9 popen)
   #:use-module (ice-9 textual-ports)
   #:use-module (ice-9 threads)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-9)
-  #:use-module (srfi srfi-13)
-  #:use-module (heks-linux prelude)
   #:use-module (heks-linux emacs)
   #:use-module (heks-linux packages nix)
   #:use-module (heks-linux validation)
@@ -198,15 +195,6 @@ git -C ~a log --oneline HEAD..FETCH_HEAD"
               xdg
               (format #f "~a/.local/state" (or (getenv "HOME") "/tmp"))))))
 
-(define (ensure-directory! path)
-  (unless (file-exists? path)
-    (let ((parent (dirname path)))
-      (unless (string=? parent path)
-        (ensure-directory! parent))
-      (catch 'system-error
-             (lambda () (mkdir path))
-             (lambda _ #t)))))
-
 (define (log-path manager)
   (format #f "~a/~a.log" (state-home) (manager-name manager)))
 
@@ -287,7 +275,6 @@ reading the file back."
   (let ((width (if (isatty? port) 60 200)))
     (for-each (lambda (name)
                 (let* ((entry (assq-ref statuses name))
-                       (manager (assq-ref entry 'manager))
                        (state (assq-ref entry 'state))
                        (line (assq-ref entry 'line)))
                   (format port "  ~a ~a ~a~%"

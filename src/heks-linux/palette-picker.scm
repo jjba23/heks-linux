@@ -37,12 +37,10 @@
   #:use-module (heks-linux user-settings)
   #:use-module (ice-9 format)
   #:use-module (ice-9 ftw)
-  #:use-module (ice-9 string-fun)
   #:use-module (ice-9 textual-ports)
   #:use-module (scriba scriba)
   #:use-module (scriba auto)
   #:use-module (srfi srfi-1)
-  #:use-module (srfi srfi-13)
   #:export (install-palette-picker-config
             make-theme-picker-script
             palette-picker-argv

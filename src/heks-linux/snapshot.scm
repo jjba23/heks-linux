@@ -46,7 +46,6 @@
   #:use-module (ice-9 ftw)
   #:use-module (heks-linux command)
   #:use-module (srfi srfi-1)
-  #:use-module (srfi srfi-13)
   #:export (snapshot-default-dir
             snapshot-default-keep
             snapshot-running-as-root?

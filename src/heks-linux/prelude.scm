@@ -1109,9 +1109,8 @@ stops writing every surface after it."
                               #\space)
                  message)))
     (format (current-error-port)
-            (string-append "heks-linux: ~a: ~a~%"
-                           "heks-linux: using the tree's defaults for ~a;"
-                           " fix or remove the file~%")
+            "heks-linux: ~a: ~a~%\
+heks-linux: using the tree's defaults for ~a; fix or remove the file~%"
             file said module-name)))
 
 (define* (load-settings-file module-name file #:key (log-missing? #t))

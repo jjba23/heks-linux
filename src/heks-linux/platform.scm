@@ -27,7 +27,6 @@
 
 (define-module (heks-linux platform)
   #:declarative? #t
-  #:use-module (ice-9 format)
   #:export (target-libc
             target-arch
             xbps-arch

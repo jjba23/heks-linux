@@ -34,7 +34,6 @@
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux user-settings)
   #:use-module (ice-9 pretty-print)
-  #:use-module (srfi srfi-13)
   #:use-module (scriba scriba)
   #:use-module (scriba auto)
   #:export (lambdock-config lambdock-config-dir lambdock-settings-filename

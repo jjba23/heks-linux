@@ -27,9 +27,7 @@
 (define-module (heks-linux snapshots)
   #:declarative? #t
   #:use-module (ice-9 format)
-  #:use-module (ice-9 ftw)
   #:use-module (srfi srfi-1)
-  #:use-module (srfi srfi-13)
   #:use-module (heks-linux launcher)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux logging)

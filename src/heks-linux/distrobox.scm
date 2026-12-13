@@ -42,7 +42,6 @@
   #:use-module (scriba auto)
   #:use-module (ice-9 format)
   #:use-module (srfi srfi-1)
-  #:use-module (srfi srfi-13)
   #:export (distrobox-container-name
             distrobox-image
             distrobox-nvidia?
@@ -393,9 +392,8 @@ the session, the sound, the GPU, and the state another user owns.
          (bitwig (and (distrobox-bitwig-dir)
                    (not (access? (distrobox-bitwig-dir) W_OK))
                    (format #f
-                           (string-append
-                            "programs: ~a belongs to another user, so Bitwig will"
-                            " say it is already running; heks-deb run sudo rm -rf ~a")
+                           "programs: ~a belongs to another user, so Bitwig will \
+say it is already running; heks-deb run sudo rm -rf ~a"
                            (distrobox-bitwig-dir)
                            (distrobox-bitwig-dir))))
          (lines (filter identity

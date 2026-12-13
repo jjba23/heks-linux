@@ -5,12 +5,10 @@
 
 (define-module (heks-linux rofi)
   #:declarative? #t
-  #:use-module (heks-linux bridges)
   #:use-module (heks-linux palette)
   #:use-module (heks-linux launcher)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux user-settings)
-  #:use-module (ice-9 string-fun)
   #:use-module (srfi srfi-1)
   #:use-module (scriba scriba)
   #:use-module (scriba auto)

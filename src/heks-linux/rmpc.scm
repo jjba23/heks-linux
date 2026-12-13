@@ -562,9 +562,8 @@ title, artist and duration in a fixed order."
   "Return the theme's pane layout.
 A vertical split stacking the header, the tab bar and the content area with the
 proportions the theme expects."
-  (format #f
-          (string-append
-           "    layout: Split(
+  (string-append
+   "    layout: Split(
         direction: Vertical,
         panes: [
             (
@@ -582,7 +581,7 @@ proportions the theme expects."
                             size: \"100%\",
                             borders: \"ALL\",
                             border_symbols: Inherited(parent: Rounded, top_left: \"┬\", "
-           "top_right: \"┬\", bottom_left: \"┴\", bottom_right: \"┴\"),
+   "top_right: \"┬\", bottom_left: \"┴\", bottom_right: \"┴\"),
                             pane: Component(\"header_center\")
                         ),
                         (
@@ -613,7 +612,7 @@ proportions the theme expects."
                             size: \"6\",
                             borders: \"ALL\",
                             border_symbols: Inherited(parent: Rounded, top_right: \"┬\", "
-           "bottom_right: \"┴\"),
+   "bottom_right: \"┴\"),
                             pane: Component(\"input_mode\")
                         ),
                         (
@@ -621,9 +620,9 @@ proportions the theme expects."
                             borders: \"TOP | BOTTOM | RIGHT\",
                             border_symbols: Rounded,
                             border_title: [(kind: Text(\" \")), (kind: "
-           "Property(Status(QueueLength()))), (kind: Text(\" songs / \")), "
-           "(kind: Property(Status(QueueTimeTotal()))), (kind: Text(\" total "
-           "time \"))],
+   "Property(Status(QueueLength()))), (kind: Text(\" songs / \")), "
+   "(kind: Property(Status(QueueTimeTotal()))), (kind: Text(\" total "
+   "time \"))],
                             border_title_alignment: Right,
                             pane: Component(\"progress_bar\"),
                         ),
@@ -632,21 +631,20 @@ proportions the theme expects."
             ),
         ],
     ),
-")))
+"))
 
 ;; The components dictionary and closing brace
 (define (rmpc-theme-components)
   "Return the theme's component definitions.
 Each key binds a pane -- state, progress, lyrics, queue and the rest -- to its
 rendered content and to the styles of the individual elements inside it."
-  (format #f
-          (string-append
-           "    components: {
+  (string-append
+   "    components: {
         \"state\": Pane(Property(
             content: [
                 (kind: Text(\"[\"), style: (fg: \"yellow\", modifiers: \"Bold\")),
                 (kind: Property(Status(StateV2( ))), style: (fg: \"yellow\", modifiers: "
-           "\"Bold\")),
+   "\"Bold\")),
                 (kind: Text(\"]\"), style: (fg: \"yellow\", modifiers: \"Bold\")),
             ], align: Left,
         )),
@@ -673,7 +671,7 @@ rendered content and to the styles of the individual elements inside it."
             content: [
                 (kind: Property(Song(Artist)), style: (fg: \"yellow\", modifiers: \"Bold\"),
                     default: (kind: Text(\"Unknown\"), style: (fg: \"yellow\", modifiers: "
-           "\"Bold\"))),
+   "\"Bold\"))),
                 (kind: Text(\" - \")),
                 (kind: Property(Song(Album)), default: (kind: Text(\"Unknown Album\"))),
             ], align: Center, scroll_speed: 1
@@ -688,7 +686,7 @@ rendered content and to the styles of the individual elements inside it."
                 (
                     size: \"100%\",
                     pane: Pane(Property(content: [(kind: Property(Status(InputBuffer())), "
-           "style: (fg: \"blue\"), align: Left)]))
+   "style: (fg: \"blue\"), align: Left)]))
                 ),
                 (
                     size: \"6\",
@@ -732,11 +730,11 @@ rendered content and to the styles of the individual elements inside it."
         \"input_mode\": Pane(Property(
             content: [
                 (kind: Transform(Replace(content: (kind: Property(Status(InputMode()))), "
-           "replacements: [
+   "replacements: [
                     (match: \"Normal\", replace: (kind: Text(\" ꞷ \"), style: (fg: \"black\", "
-           "bg: ~a))),
+   "bg: " (ron-color (heks-linux-palette) 'primary-l) "))),
                     (match: \"Insert\", replace: (kind: Text(\" Δ \"), style: (fg: \"black\", "
-           "bg: \"green\"))),
+   "bg: \"green\"))),
                 ])))
             ], align: Center
         )),
@@ -745,9 +743,9 @@ rendered content and to the styles of the individual elements inside it."
             panes: [
                 (size: \"1\", pane: Pane(Empty())),
                 (size: \"100%\", pane: Pane(Volume(kind: Slider(symbols: (filled: \"─\", "
-           "thumb: \"●\", track: \"─\"))))),
+   "thumb: \"●\", track: \"─\"))))),
                 (size: \"4\", pane: Pane(Property(content: [(kind: Property(Status(Volume)))],"
-           " align: Right))),
+   " align: Right))),
                 (size: \"2\", pane: Pane(Property(content: [(kind: Text(\"%\"))]))),
             ]
         ),
@@ -791,8 +789,7 @@ rendered content and to the styles of the individual elements inside it."
         )
     },
 )
-")
-          (ron-color (heks-linux-palette) 'primary-l)))
+"))
 
 ;; The joined final theme
 (define (rmpc-theme)
@@ -837,7 +834,7 @@ handed an empty URL fails into a log at every track boundary, which is a log
 nobody reads filled by a program that was never meant to run."
   (machine-launcher (rmpc-on-song-change-filename) "heks-linux rmpc-hooks"
                     #:form (format #f
-                                   "(rmpc-song-change-main (command-line) ~
+                                   "(rmpc-song-change-main (command-line) \
 #:notify ~s #:stream ~s)"
                                    (format #f "~a/~a"
                                            (rmpc-config-dir)

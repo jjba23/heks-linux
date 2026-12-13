@@ -33,7 +33,6 @@
   #:use-module (heks-linux welcome)
   #:use-module (scriba scriba)
   #:use-module (scriba auto)
-  #:use-module (srfi srfi-13)
   #:export (session-startup-programs
             session-environment
             session-wrapper-filename

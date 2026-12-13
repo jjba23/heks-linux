@@ -34,7 +34,6 @@
   #:use-module (heks-linux command)
   #:use-module (heks-linux user-settings)
   #:use-module (srfi srfi-1)
-  #:use-module (srfi srfi-13)
   #:export (about-os-release-file
             about-meminfo-file
             about-uptime-file

@@ -68,7 +68,6 @@
   #:use-module (ice-9 textual-ports)
   #:use-module (json)
   #:use-module (srfi srfi-1)
-  #:use-module (srfi srfi-13)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux command)
   #:use-module (heks-linux launcher)

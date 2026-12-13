@@ -27,13 +27,10 @@
 
 (define-module (heks-linux window-notify)
   #:declarative? #t
-  #:use-module (ice-9 format)
   #:use-module (ice-9 popen)
   #:use-module (ice-9 rdelim)
-  #:use-module (ice-9 textual-ports)
   #:use-module (json)
   #:use-module (heks-linux command)
-  #:use-module (srfi srfi-1)
   #:export (window-notify-command
             window-notify-argv
             window-notify-read

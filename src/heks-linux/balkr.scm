@@ -120,11 +120,6 @@ and the rest - not a character: the bar draws the artwork it ships, in its own
 ink, at whatever scale the output uses, so the mark needs no font."
   (format #f "printf '~a'" icon))
 
-(define (balkr-media-command)
-  "Return the command a custom reading uses when it needs one line of a player."
-  (string-append "playerctl metadata --format '{{title}} — {{artist}}'"
-                 " 2>/dev/null || echo 'Nothing playing'"))
-
 (define (balkr-tasks)
   "Return the window tracking reading: the bar's taskbar, grouped by workspace.
 

@@ -26,7 +26,6 @@
   #:use-module (ice-9 format)
   #:use-module (ice-9 pretty-print)
   #:use-module (srfi srfi-1)
-  #:use-module (srfi srfi-13)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux profile)
   #:export (profile-show

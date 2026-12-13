@@ -46,9 +46,7 @@
   #:declarative? #t
   #:use-module (ice-9 format)
   #:use-module (ice-9 ftw)
-  #:use-module (ice-9 string-fun)
   #:use-module (srfi srfi-1)
-  #:use-module (srfi srfi-13)
   #:export (profile-parameter-table
             profile-keys
             profile-parameter

@@ -29,7 +29,6 @@
   #:use-module (ice-9 format)
   #:use-module (heks-linux command)
   #:use-module (heks-linux dialog)
-  #:use-module (srfi srfi-1)
   #:export (live-menu-rows
             live-menu-prompt
             live-menu-title

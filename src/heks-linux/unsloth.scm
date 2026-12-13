@@ -40,7 +40,6 @@
   #:use-module (ice-9 textual-ports)
   #:use-module (scriba scriba)
   #:use-module (scriba auto)
-  #:use-module (srfi srfi-13)
   #:export (unsloth-desktop-version
             unsloth-desktop-url
             unsloth-desktop-urls

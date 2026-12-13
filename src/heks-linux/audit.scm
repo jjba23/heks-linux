@@ -39,7 +39,6 @@
   #:use-module (ice-9 textual-ports)
   #:use-module (srfi srfi-1)
   #:use-module (json)
-  #:use-module (heks-linux prelude)
   #:use-module (heks-linux surface)
   #:use-module (heks-linux tools)
   #:export (audit

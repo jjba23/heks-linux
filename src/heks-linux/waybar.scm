@@ -11,7 +11,6 @@
   #:use-module (heks-linux palette)
   #:use-module (heks-linux palette-picker)
   #:use-module (heks-linux system-menu)
-  #:use-module (heks-linux media-menu)
   #:use-module (heks-linux user-settings)
   #:use-module (heks-linux prelude)
   #:use-module (json)
@@ -841,9 +840,8 @@ launcher would otherwise swallow the click."
   `(custom/heks-password (format unquote (waybar-icon (waybar-password-icon)))
                          (tooltip-format unquote
                                          (format #f
-                                                 (string-append
-                                                  "~a: passwords, passkeys and one-time codes\n"
-                                                  "Click: open it")
+                                                 "~a: passwords, passkeys and one-time codes\n\
+Click: open it"
                                                  (waybar-password-label)))
                          (on-click unquote
                                    (rofi-relaunch-command
@@ -1293,16 +1291,14 @@ strong it is is @code{waybar-bar-sheen}, which multiplies all three stops."
   (let ((sheen (max 0 (waybar-bar-sheen))))
     (if (is-dark-palette (heks-linux-palette))
       (format #f
-              (string-append
-               "linear-gradient(180deg, rgba(255, 255, 255, ~,3f) 0%, "
-               "rgba(255, 255, 255, ~,3f) 50%, rgba(0, 0, 0, ~,3f) 100%)")
+              "linear-gradient(180deg, rgba(255, 255, 255, ~,3f) 0%, \
+rgba(255, 255, 255, ~,3f) 50%, rgba(0, 0, 0, ~,3f) 100%)"
               (* 0.16 sheen)
               (* 0.04 sheen)
               (* 0.14 sheen))
       (format #f
-              (string-append
-               "linear-gradient(180deg, rgba(255, 255, 255, ~,3f) 0%, "
-               "rgba(255, 255, 255, ~,3f) 50%, rgba(255, 255, 255, ~,3f) 100%)")
+              "linear-gradient(180deg, rgba(255, 255, 255, ~,3f) 0%, \
+rgba(255, 255, 255, ~,3f) 50%, rgba(255, 255, 255, ~,3f) 100%)"
               (* 0.34 sheen)
               (* 0.12 sheen)
               (* 0.02 sheen)))))

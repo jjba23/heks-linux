@@ -25,7 +25,6 @@
 
 (define-module (heks-linux wallpaper)
   #:declarative? #t
-  #:use-module (ice-9 match)
   #:use-module (ice-9 exceptions)
   #:use-module (ice-9 ftw)
   #:use-module (ice-9 regex)
@@ -156,13 +155,10 @@ because a machine that keeps none of its own is the usual machine."
                                     (build-paths (car group) (cdr group)))
                                   groups)))
          (palette (heks-linux-palette)))
-    (match palette
-      [(or 'ef-melissa-light
-         'ef-cyprus
-         'ef-day
-         'ef-kassio
-         'everforest-light
-         'gruvbox-light)
+    ;; `case' and not `(ice-9 match)': at -W3 the compiler reads match's own
+    ;; expansion as an unused variable, and this tree compiles without warnings.
+    (case palette
+      [(ef-melissa-light ef-cyprus ef-day ef-kassio everforest-light gruvbox-light)
        (build-set '(("wallpapers/sss"
                      "joshua.jpg" "PXL_20250326_193029385.MP.jpg"
                      "a_forest_with_moss_and_trees.jpg")
@@ -170,36 +166,31 @@ because a machine that keeps none of its own is the usual machine."
                     ("mavericks" "Foggy Forest.jpg" "Forest in Mist.jpg"
                      "Grass Blades.jpg")))]
 
-      ['ef-dream (build-set
-                  '(("wallpapers/sss"
-                     "paisaje-de-la-luna-en-el-anime.jpg" "1362745.png"
-                     "inazuma.jpg" "diluc-tree.jpg" "tempel-pink-sun.jpg"
-                     "ei-chiyo.jpg" "miyabi.jpeg" "0mar2ygf59je1.jpeg"
-                     "c3j74b2jezwd1.jpeg" "a8jxcwl2gjfe1.png")))]
+      [(ef-dream) (build-set
+                   '(("wallpapers/sss"
+                      "paisaje-de-la-luna-en-el-anime.jpg" "1362745.png"
+                      "inazuma.jpg" "diluc-tree.jpg" "tempel-pink-sun.jpg"
+                      "ei-chiyo.jpg" "miyabi.jpeg" "0mar2ygf59je1.jpeg"
+                      "c3j74b2jezwd1.jpeg" "a8jxcwl2gjfe1.png")))]
 
-      ['heavy-metal (build-set
-                     '(("wallpapers/sss"
-                        "heavy-wall3.jpg" "heavy-wall2.jpg" "heavy-wall.jpg"
-                        "tempel-red-sun.jpg" "a_foggy_forest_with_trees_03.jpg")
-                       ("wallpapers/sss/dracula" "Ghost.png" "Tree.png")))]
+      [(heavy-metal) (build-set
+                      '(("wallpapers/sss"
+                         "heavy-wall3.jpg" "heavy-wall2.jpg" "heavy-wall.jpg"
+                         "tempel-red-sun.jpg" "a_foggy_forest_with_trees_03.jpg")
+                        ("wallpapers/sss/dracula" "Ghost.png" "Tree.png")))]
 
-      [(or 'solarized-light
-         'doom-molokai)
+      [(solarized-light doom-molokai)
        (build-set '(("wallpapers" "wild-hunt.jpg" "bergen-1.jpg")
                     ("wallpapers/sss" "solarized-light.jpg" "joshua.jpg"
                      "ofcoisp7abfe1.jpeg")))]
 
-      ['ef-autumn (build-set
-                   '(("wallpapers/sss"
-                      "0mar2ygf59je1.jpeg" "ofcoisp7abfe1.jpeg"
-                      "modo-vida-1.png" "modo-vida-3.png"
-                      "c3j74b2jezwd1.jpeg" "a8jxcwl2gjfe1.png")))]
+      [(ef-autumn) (build-set
+                    '(("wallpapers/sss"
+                       "0mar2ygf59je1.jpeg" "ofcoisp7abfe1.jpeg"
+                       "modo-vida-1.png" "modo-vida-3.png"
+                       "c3j74b2jezwd1.jpeg" "a8jxcwl2gjfe1.png")))]
 
-      [(or 'ef-bio
-         'everforest-dark
-         'gruvbox-dark
-         'doom-tomorrow-night
-         'nord)
+      [(ef-bio everforest-dark gruvbox-dark doom-tomorrow-night nord)
        (build-set '(("wallpapers/sss"
                      "some-forest.jpg" "redwood-forest.jpg"
                      "a_forest_with_moss_and_trees.jpg"
@@ -207,90 +198,77 @@ because a machine that keeps none of its own is the usual machine."
                      "PXL_20250326_164100026.jpg" "joshua.jpg")
                     ("mavericks" "Foggy Forest.jpg" "Forest in Mist.jpg")))]
 
-      ['dracula (build-set
-                 '(("wallpapers/sss"
-                    "paisaje-de-la-luna-en-el-anime.jpg" "tempel-pink-sun.jpg"
-                    "1362745.png" "inazuma.jpg")
-                   ("wallpapers/sss/dracula"
-                    "Dracula.png" "Kraken.png" "dracula-soft-waves-44475a.png"
-                    "Ghost.png" "Tree.png")))]
+      [(dracula) (build-set
+                  '(("wallpapers/sss"
+                     "paisaje-de-la-luna-en-el-anime.jpg" "tempel-pink-sun.jpg"
+                     "1362745.png" "inazuma.jpg")
+                    ("wallpapers/sss/dracula"
+                     "Dracula.png" "Kraken.png" "dracula-soft-waves-44475a.png"
+                     "Ghost.png" "Tree.png")))]
 
-      ['catppuccin-latte (build-set
-                          '(("wallpapers/catppuccin" "bergen-1.png" "bergen-2.png")
-                            ("wallpapers" "bergen-1.jpg" "bergen-2.jpg")
-                            ("mavericks" "Blue Pond.jpg" "Sky.jpg")))]
+      [(catppuccin-latte) (build-set
+                           '(("wallpapers/catppuccin" "bergen-1.png" "bergen-2.png")
+                             ("wallpapers" "bergen-1.jpg" "bergen-2.jpg")
+                             ("mavericks" "Blue Pond.jpg" "Sky.jpg")))]
 
-      [(or 'modus-vivendi
-         'modus-vivendi-tinted
-         'modus-vivendi-deuteranopia
-         'modus-vivendi-tritanopia
-         'kaolin-dark
-         'solarized-dark)
+      [(modus-vivendi modus-vivendi-tinted modus-vivendi-deuteranopia
+                      modus-vivendi-tritanopia kaolin-dark solarized-dark)
        (build-set '(("wallpapers/sss"
                      "space/heic2002a.jpg" "space/heic2007a.jpg"
                      "space/potw2006a.jpg" "1362745.png"
                      "paisaje-de-la-luna-en-el-anime.jpg")
                     ("wallpapers/space" "1.jpg" "2.jpg" "3.jpg" "4.jpg" "5.jpg")))]
 
-      [(or 'modus-operandi
-         'modus-operandi-deuteranopia
-         'modus-operandi-tritanopia
-         'doom-one-light
-         'rose-pine-dawn)
+      [(modus-operandi modus-operandi-deuteranopia modus-operandi-tritanopia
+                       doom-one-light rose-pine-dawn)
        (build-set '(("wallpapers" "bergen-1.jpg" "bergen-2.jpg")
                     ("mavericks" "Blue Pond.jpg" "Mt. Fuji.jpg" "Lake.jpg"
                      "Sky.jpg")))]
       ;; `modus-operandi-tinted` is deliberately absent from the generic
       ;; `modus-operandi` family above so it reaches the system wallpaper set.
-      ['modus-operandi-tinted
+      [(modus-operandi-tinted)
        (build-set
         '(("wallpapers/mac"
            "10-5-6k.jpg" "10-5-Server-6k.jpg" "10-6-6k.jpg"
            "10-6-Server-6k.jpg" "10-10-6k.jpg" "10-11-6k.jpg"
            "10-13-6k.jpg" "10-14-Day-6k.jpg" "10-15-Day-6k.jpg"
            "12-Monterey-Light.jpg")))]
-      [(or 'ayu-dark
-         'ayu-mirage)
+      [(ayu-dark ayu-mirage)
        (build-set '(("wallpapers/space" "1.jpg" "2.jpg" "3.jpg" "4.jpg" "5.jpg")
                     ("wallpapers/sss/space" "heic2002a.jpg" "heic2007a.jpg"
                      "potw2006a.jpg")))]
-      ['ayu-light
+      [(ayu-light)
        (build-set
         '(("wallpapers/mac"
            "10-10-6k.jpg" "10-14-Day-6k.jpg" "15-Sequoia-Sunrise.png"
            "10-5-6k.jpg" "10-13-6k.jpg" "12-Monterey-Light.jpg")))]
       ;; Golden Gate wears the system artwork: the day set for the light
       ;; palette, the night set for the dark one.
-      ['golden-gate-light
+      [(golden-gate-light)
        (build-set
         '(("wallpapers/mac"
            "10-14-Day-6k.jpg" "10-15-Day-6k.jpg" "11-Big-Sur-Day-6k.jpg"
            "12-Monterey-Light.jpg" "15-Sequoia-Sunrise.png"
            "10-5-6k.jpg" "10-6-6k.jpg")))]
-      ['golden-gate-dark
+      [(golden-gate-dark)
        (build-set
         '(("wallpapers/mac"
            "10-14-Night-6k.jpg" "10-15-Night-6k.jpg" "11-Big-Sur-Night-6k.jpg"
            "12-Monterey-Dark.jpg" "10-13-6k.jpg")))]
-      ['kanagawa
+      [(kanagawa)
        (build-set
         '(("wallpapers" "kanagawa.jpg")
           ("wallpapers/sss" "inazuma.jpg" "ei-chiyo.jpg" "miyabi.jpeg"
            "0mar2ygf59je1.jpeg" "ofcoisp7abfe1.jpeg")))]
 
-      [(or 'catppuccin-mocha
-         'catppuccin-frappe
-         'catppuccin-macchiato
-         'doom-one
-         'tokyo-night)
+      [(catppuccin-mocha catppuccin-frappe catppuccin-macchiato doom-one tokyo-night)
        (build-set
         '(("wallpapers/catppuccin"
            "raiden.png" "varesa-tribe-reputation.png" "moonlight-shadow.png"
            "bergen-1.png" "bergen-2.png")
           ("wallpapers/sss" "1362745.png" "inazuma.jpg")))]
 
-      [(or 'rose-pine
-         'rose-pine-moon)
+      [(rose-pine rose-pine-moon)
        (build-set
         '(("wallpapers/sss"
            "paisaje-de-la-luna-en-el-anime.jpg" "tempel-pink-sun.jpg"
@@ -300,7 +278,7 @@ because a machine that keeps none of its own is the usual machine."
       ;; Luna's green hill, as close as the catalogue comes: a green hillside
       ;; under fog and a mossy woodland, for a desktop that put a photograph of
       ;; a hill behind every window.
-      ['windows-xp
+      [(windows-xp)
        (build-set
         '(("wallpapers/sss"
            "PXL_20250326_164100026.jpg" "a_forest_with_moss_and_trees.jpg")
@@ -308,10 +286,10 @@ because a machine that keeps none of its own is the usual machine."
            "Forest in Mist.jpg" "Rolling Waves.jpg")
           ("wallpapers" "bergen-1.jpg" "bergen-2.jpg")))]
 
-      [_ (raise-exception
-          (make-exception-with-message
-           (format #f "unknown palette selected: ~a, so there is no wallpaper set"
-                   palette)))])))
+      [else (raise-exception
+             (make-exception-with-message
+              (format #f "unknown palette selected: ~a, so there is no wallpaper set"
+                      palette)))])))
 
 (define (wallpapers)
   "Return active wallpaper absolute file paths based on the running theme palette.
