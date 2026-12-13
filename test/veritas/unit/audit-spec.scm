@@ -47,6 +47,27 @@
   "Return what @code{retired-files} reports for @var{reports}."
   ((@@ (heks-linux audit) retired-files) reports))
 
+(define (duplicate-cases)
+  (suite "One File, One Report"
+    (test "Two Surfaces That Write One File Are One Line"
+      ;; GTK 4's installer refreshes the dconf writer that `gtk-dconf' also
+      ;; writes, so the two are always installed together.  Reported twice, one
+      ;; hand-edited file was two changed files in the count - and the reader was
+      ;; told about a surface they never chose.
+      (let* ((root (scratch "duplicate"))
+             (file (string-append root "/write-gtk-dconf-settings"))
+             (other (string-append root "/write-heks-linux-dconf-settings"))
+             (files ((@@ (heks-linux audit) audit-files)
+                     (list (list 'changed file "gtk4")
+                           (list 'changed file "gtk-dconf")
+                           (list 'same other "dconf")))))
+        (assert-equal #:expect 2
+          #:got (length files)
+          #:name "Two files are two reports, and not three")
+        (assert-equal #:expect "gtk4"
+          #:got (third (first files))
+          #:name "And the surface named is the first one that writes it")))))
+
 (define (retirement-cases)
   (suite "A Directory The Tree Shares Is Not A Retirement"
     (test "A Config File Nothing Writes Is Retired, A Launcher Is Not"
@@ -77,4 +98,4 @@
                 #:name "And a launcher in the shared bin directory is not"))))))))
 
 (define (spec)
-  (veritas-run (retirement-cases)))
+  (veritas-run (duplicate-cases) (retirement-cases)))

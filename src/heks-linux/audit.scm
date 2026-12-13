@@ -104,10 +104,25 @@ would be a second render that could disagree with the first."
       (list (list 'render-failed (surface-name surface) output)))))
 
 (define (audit-files reports)
-  "Return the reports that are about a file rather than about a render."
-  (filter (lambda (report)
-            (memq (first report) '(same changed missing)))
-          reports))
+  "Return the reports that are about a file rather than about a render.
+
+One report per path, and the first surface to write it is the one named.  Two
+surfaces can install one file on purpose - GTK 4's refreshes the dconf writer
+that `gtk-dconf' also writes, so that the two are always installed together - and
+a report that listed it twice counted one changed file as two and left a reader
+wondering which surface they were being told about.
+  "
+  (let loop ((rest reports) (seen '()) (files '()))
+    (cond
+      [(null? rest) (reverse files)]
+      [(not (memq (first (car rest)) '(same changed missing)))
+       (loop (cdr rest) seen files)]
+      [(member (second (car rest)) seen)
+       (loop (cdr rest) seen files)]
+      [else
+        (loop (cdr rest)
+              (cons (second (car rest)) seen)
+              (cons (car rest) files))])))
 
 (define (shared-directories)
   "Return the directories this tree writes to that it does not own alone.
