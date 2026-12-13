@@ -372,5 +372,10 @@ fails `sha256sum' at install time, and the cheapest place to catch it is here."
           #:name "The build script parses")))))
 
 (define (spec)
-  (veritas-run (nothing-to-ask) (answers) (asked-once) (render-shell)
+  ;; Sequential, and not for speed: the cases share the elevation command
+  ;; parameter and the job library's bookkeeping, and a parameterized
+  ;; environment is not fiber-local - two cases at once each renewed the
+  ;; other's password, and the job library unlocked a mutex it no longer held.
+  (veritas-run #:concurrent? #f
+    (nothing-to-ask) (answers) (asked-once) (render-shell)
     (the-applications) (the-faces) (void-build)))

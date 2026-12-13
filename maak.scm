@@ -2567,8 +2567,14 @@ which Emacs theme the palette maps to."
   ;; leaves scriba's own log specs in `dist/void-packages', and the suite then
   ;; ran them as if they were this tree's, twelve files of another project
   ;; failing for having no `spec' to call.
+  ;; The suite reads sources rather than bytecode: the container's HOME is fresh,
+  ;; so Guile finds no .go file there, and `GUILE_AUTO_COMPILE=0' keeps it from
+  ;; writing one.  A worker that cannot write bytecode cannot hand another worker
+  ;; a half-written cache entry - the failure that made a spec pass alone and
+  ;; fail in the suite.
   (time-machine-manifest-container-shell (list "env"
                                                "VERITAS_SCAN_DIR=./test"
+                                               "GUILE_AUTO_COMPILE=0"
                                                "guile"
                                                "-L"
                                                "./src"
@@ -2619,7 +2625,8 @@ of the same pinned toolchain, because a `guile' from @env{PATH} with a local
 `veritas' is a different suite that rejects the keywords the specs use.  The
 environment is `ci''s: a private cache and compiled-module directory, so a
 `.go' left by an earlier run under another version of the runner cannot be the
-code that is tested.
+code that is tested, and `GUILE_AUTO_COMPILE=0' so this run writes none for
+another to read.
 
 The name is the file's own: `test-spec docs-spec'."
   (let ((path (format #f "test/veritas/unit/~a.scm" name)))
@@ -2632,6 +2639,7 @@ The name is the file's own: `test-spec docs-spec'."
            (format #f (string-append
                        "'cache=$(mktemp -d)\n"
                        "XDG_CACHE_HOME=$cache GUILE_LOAD_COMPILED_PATH=$cache "
+                       "GUILE_AUTO_COMPILE=0 "
                        "guile -L ./src -L ./test -L . -c \"((@ (veritas unit ~a) spec))\"'")
                    name))
      #:container? #f
@@ -2656,22 +2664,28 @@ the channel pins rather than whatever `sift' happens to be on PATH."
 ;;; per rule stops a finding paid off in one rule from being spent on a new one
 ;;; in another, and the sum is the total the tree may carry, so a rule this
 ;;; table does not name has a budget of zero.
+;;;
+;;; Every one of them is zero now: the backlog was paid off, one rule at a time,
+;;; and a new finding is a red pipeline on the commit that adds it.  The table
+;;; stays because the gate reads it, and because a rule the linter grows
+;;; tomorrow lands in the "not named here" case with a budget of zero.
 (define lint-warning-budget
-  '((line-length . 30)
+  '((line-length . 0)
     (negated-if . 0)
-    (naming-convention . 1)))
+    (naming-convention . 0)))
 
 (define (lint)
-  "Fail when warning-level lint findings grow past the tree's budget.
+  "Fail when the tree carries any warning-level lint finding.
 
 `sift lint --severity warning' is the question: the errors and warnings worth a
-red pipeline, with the informational suggestions left out.  The tree carries a
-backlog of them -- long lines mostly, which the formatter does not wrap -- and
-@code{lint-warning-budget} is that backlog, one count per rule.  A rule that
-grows past its count fails the task; the sum is the total the tree may carry,
-so a finding of a kind the table does not name has a budget of zero.  The
-number comes down in the commit that pays a finding down: the budget is a
-ratchet, not an allowance.
+red pipeline, with the informational suggestions left out.  @code{lint-warning-budget}
+is the backlog the gate landed with - every entry zero, because the backlog is
+paid off - so a finding is a red pipeline on the commit that adds it, and a rule
+the table does not name has a budget of zero too.
+
+The two findings that are not defects are marked in the source with sift's own
+suppression comment: `G_` is the name the extraction tool looks for, and a
+translator's msgid stays on one line so gettext sees the sentence whole.
 
 The count is taken from sift's own output rather than from its exit status:
 `xargs' turns a finding and a crash into the same status, and a gate that a
@@ -2748,9 +2762,11 @@ in `call-with-container' before the first test ran because of it.
 So this task asks the same questions with the container left to the
 caller: `sift check' over the tree, the warning budget, a compile of every
 module, and the suite without the wrapper (with a private HOME, so what the
-container was protecting still holds).  Coverage is not reported here: nothing
-in a pipeline reads it, and `genhtml' failing on a machine that has no lcov is
-not a fact about the tests.
+container was protecting still holds).  The suite runs from source in a cache of
+its own - `GUILE_AUTO_COMPILE=0' and an empty compiled path - so no worker reads
+or writes a `.go' file another worker could be halfway through.  Coverage is not
+reported here: nothing in a pipeline reads it, and `genhtml' failing on a machine
+that has no lcov is not a fact about the tests.
 
 The fifth question is the reference, and it is asked because nothing else asks
 it.  `maak docs' loads every module through dokgen, which refuses a name that is
@@ -2782,7 +2798,8 @@ a new warning is a red pipeline rather than a number nobody watches."
    (list "sh" "-c"
          (string-append
           "'cache=$(mktemp -d)\nVERITAS_SCAN_DIR=./test XDG_CACHE_HOME=$cache "
-          "GUILE_LOAD_COMPILED_PATH=$cache guile -L ./src -L ./test -L . "
+          "GUILE_LOAD_COMPILED_PATH=$cache GUILE_AUTO_COMPILE=0 guile "
+          "-L ./src -L ./test -L . "
           "-c \"((@ (veritas runner) run-tests))\"'"))
    #:container? #f
    #:verbose? #t)

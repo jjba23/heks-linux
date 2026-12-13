@@ -1193,7 +1193,8 @@ person with a login prompt and half a disk."
 
 ~a
 
-Nothing after this point ran, and ~a may be half written.  The whole record is ~a: read it, then run heks-install again."
+Nothing after this point ran, and ~a may be half written.  The whole record is ~a: read \
+it, then run heks-install again."
                       message
                       (or (state-ref 'target-label) "the disk")
                       (installer-log))))
@@ -1411,7 +1412,8 @@ where it is."))
   (let* ((default (installer-fact 'language))
          (prompt
           (installer-G-format
-           "The language the system speaks, as a locale name: a lowercase language, an underscore and a capitalised country.  $locale is what this desktop is built for.
+           "The language the system speaks, as a locale name: a lowercase language, an \
+underscore and a capitalised country.  $locale is what this desktop is built for.
 
 It is written to /etc/locale.conf with .UTF-8 after it, which is what every program reads."
            (list (cons "$locale" default))))
@@ -1570,7 +1572,8 @@ keymap is named it."
          (choice (installer-menu
                   "Firmware"
                   (installer-G-format
-                   "This machine booted from $default_mode.  The disk is laid out for the firmware it booted from."
+                   "This machine booted from $default_mode.  The disk is laid out for \
+the firmware it booted from."
                    (list (cons "$default_mode" (symbol->string default))))
                   (list (cons (symbol->string default)
                               (installer-mode-label default))
@@ -1584,7 +1587,9 @@ keymap is named it."
   "Ask which shape the installed system has."
   (let ((choice (installer-menu
                  "The layout"
-                 "What should the installed system look like?  The first two write a partition table of their own and erase everything on the disk you pick; the third mounts partitions you made yourself and writes nothing."
+                 "What should the installed system look like?  The first two write a \
+partition table of their own and erase everything on the disk you pick; the third mounts \
+partitions you made yourself and writes nothing."
                  (map (lambda (layout)
                         (cons (symbol->string layout)
                               (installer-layout-label layout)))
@@ -1629,14 +1634,16 @@ the person made it for a filesystem and has not put one on it yet."
 (cfdisk, fdisk, mkfs)"))
     (let ((root (installer-menu
                  "Which partition is /"
-                 "The root filesystem: the partition you made for /, already formatted.  Nothing on these screens formats or erases it."
+                 "The root filesystem: the partition you made for /, already formatted.  \
+Nothing on these screens formats or erases it."
                  items)))
       (state-set! 'root-part root)
       (let ((boot (installer-menu
                    "Which partition is /boot"
                    (string-append
                     (installer-G
-                     "The partition that holds the kernel and initramfs: it is mounted at /boot, inside the root you just chose.")
+                     "The partition that holds the kernel and initramfs: it is mounted \
+at /boot, inside the root you just chose.")
                     "\n\n" (installer-partition-details root))
                    items)))
         (state-set! 'boot-part boot))
@@ -1736,7 +1743,8 @@ nothing written and nothing said."
                      (installer-G-format
                       "$details
 
-This ERASES $wanted and everything on it: the partition table, every filesystem and the data in them.  Type ERASE to continue."
+This ERASES $wanted and everything on it: the partition table, every filesystem and the \
+data in them.  Type ERASE to continue."
                       (list (cons "$details" details)
                             (cons "$wanted" wanted))))))
         (if (string=? answer "ERASE")
@@ -1872,7 +1880,8 @@ Everything except the desktop stores installs without a network.")
           (let loop ()
             (let* ((prompt
                     (installer-G
-                     "Everything except the desktop stores installs without a network.  Bring one up first?
+                     "Everything except the desktop stores installs without a network.  \
+Bring one up first?
 
 A wireless network asks for its name and password; a cable only has to be plugged in."))
                    (rows
@@ -1928,7 +1937,8 @@ everything except the desktop stores installs offline."
       (begin
         (installer-message
          "The internet"
-         "This medium carries no NetworkManager, so the wizard cannot bring a network up for you.
+         "This medium carries no NetworkManager, so the wizard cannot bring a network up \
+for you.
 
 Everything except the desktop stores installs without one: carry on, or set it up
 in a shell (ip link, dhcpcd) and the wizard will use it.")
@@ -1939,7 +1949,8 @@ in a shell (ip link, dhcpcd) and the wizard will use it.")
   (let loop ()
     (let ((first (installer-secret
                   "Encryption"
-                  "Passphrase for the disk.  It is asked once, at boot, and typed there with a US keyboard: use letters and digits you can find blind.")))
+                  "Passphrase for the disk.  It is asked once, at boot, and typed there \
+with a US keyboard: use letters and digits you can find blind.")))
       (if (< (string-length first) 8)
         (begin
           (installer-message "Encryption" "The passphrase is shorter than 8 characters.")
@@ -1964,9 +1975,12 @@ in a shell (ip link, dhcpcd) and the wizard will use it.")
   (let loop ()
     (let ((answer (installer-input
                    "The swap file"
-                   (format #f "The swap file the new system gets, in GiB.  0 is a machine with no swap.
+                   (format #f "The swap file the new system gets, in GiB.  0 is a \
+machine with no swap.
 
-It is /swap on the root filesystem and it starts at boot from fstab.  It is not configured for hibernation: resuming from a swap file needs the file's own offset on the kernel command line, and that offset changes the day the file is remade.")
+It is /swap on the root filesystem and it starts at boot from fstab.  It is not \
+configured for hibernation: resuming from a swap file needs the file's own offset on the \
+kernel command line, and that offset changes the day the file is remade.")
                    #:default (number->string (state-ref 'swap)))))
       (if (and (string-match "^[0-9]+$" answer)
             (<= (string->number answer) 1024))
@@ -2076,7 +2090,8 @@ heks-linux, box, workstation.local."
                #:default (state-ref 'hostname))))))
   (let loop ((answer (installer-input
                       "User"
-                      "The account the desktop was rendered for: lowercase letters, digits, underscore and dash."
+                      "The account the desktop was rendered for: lowercase letters, \
+digits, underscore and dash."
                       #:default (installer-fact 'placeholder))))
     (if (and (string-match "^[a-z_][a-z0-9_-]*$" answer)
           (<= (string-length answer) 32))
@@ -2094,7 +2109,8 @@ underscore, at most 32 characters: joe, joe_b, heks-1."
           (list (cons "$answer" answer))))
         (loop (installer-input
                "User"
-               "The account the desktop was rendered for: lowercase letters, digits, underscore and dash."
+               "The account the desktop was rendered for: lowercase letters, digits, \
+underscore and dash."
                #:default (installer-fact 'placeholder))))))
   (let loop ()
     (let ((first (installer-secret
@@ -2140,9 +2156,12 @@ device groups its hardware needs, and either way nothing here is passwordless."
   (let loop ()
     (let ((first (installer-secret
                   "Root account"
-                  "Password for root.  The desktop account administers this machine through sudo; this one is the way back in when that account cannot log in.
+                  "Password for root.  The desktop account administers this machine \
+through sudo; this one is the way back in when that account cannot log in.
 
-It is typed here rather than left as the image carries it: void-mklive sets root to the published password voidlinux, which is not a password at all on a machine anybody can reach a console of.")))
+It is typed here rather than left as the image carries it: void-mklive sets root to the \
+published password voidlinux, which is not a password at all on a machine anybody can \
+reach a console of.")))
       (if (string-null? first)
         (begin
           (installer-message "Root account" "An empty password is not a password.")
@@ -2263,7 +2282,8 @@ is a cancellation that writes nothing."
             ""
             (string-append
              (installer-G
-              "No network here: the install finishes without it, and the stores and the desktop are set up after the first boot, with heks-setup.")
+              "No network here: the install finishes without it, and the stores and the \
+desktop are set up after the first boot, with heks-setup.")
              "\n")))
          (guest-line (if (state-ref 'guest)
                        (format #f "~a ~a\n" (installer-G "Guest tools:")
@@ -2893,7 +2913,8 @@ machine."
     (if (file-exists? custom)
       (chmod custom #o755)
       (installer-log-line
-       "no /etc/grub.d/40_custom on this payload: the menu has the entries grub-mkconfig generates")))
+       "no /etc/grub.d/40_custom on this payload: the menu has the entries grub-mkconfig \
+generates")))
   (let* ((path (installer-fact 'grub-theme-path))
          (theme (and path
                   (installer-target-file
@@ -2964,7 +2985,8 @@ machine."
                          (set! copied (+ copied 1)))
                        (lambda (key . args)
                          (installer-log-line
-                          (format #f "could not copy ~a: the new system will ask for that network again"
+                          (format #f "could not copy ~a: the new system will ask for \
+that network again"
                                   profile)))))))
           (scandir directory))))
      (or (state-ref 'nm-profile-dirs)
@@ -3054,7 +3076,8 @@ points at."
               (installer-log-line
                (installer-output (list "chroot" target "efibootmgr" "-v"))))
             (installer-log-line
-             "the firmware variables cannot be read here: this disk boots through EFI/BOOT")))))))
+             "the firmware variables cannot be read here: this disk boots through \
+EFI/BOOT")))))))
 
 (define (installer-target-lines-from text)
   "Return @var{text} as lines, or @code{'()} when it is @code{#f}."
@@ -3073,7 +3096,8 @@ points at."
       (installer-log-line
        "this disk is GPT: a BIOS boot from it needs a BIOS boot partition,")
       (installer-log-line
-       "which this wizard makes for no layout - use the firmware other mode, or an msdos table"))
+       "which this wizard makes for no layout - use the firmware other mode, or an msdos \
+table"))
     (installer-run!
      (list "chroot" (installer-target) "grub-install" "--target=i386-pc"
            boot-disk))
@@ -3222,7 +3246,8 @@ online() {
         sleep 10
         tries=$((tries + 1))
     done
-    echo \"heks-firstboot: no network after ten minutes: run heks-setup $account when there is one\"
+    echo \"heks-firstboot: no network after ten minutes: run heks-setup $account when \
+there is one\"
 ) >>/var/log/heks-firstboot.log 2>&1 &
 ")
 
@@ -3238,7 +3263,8 @@ online() {
                         "/usr/local/bin/heks-setup" (state-ref 'user))))
         (state-set! 'desktop-ready #t)
         (installer-log-line
-         "the desktop is not set up: the machine finishes it by itself at the first boot that has a network")))
+         "the desktop is not set up: the machine finishes it by itself at the first boot \
+that has a network")))
     (installer-log-line
      "no network: the stores and the desktop are set up after the first boot, with heks-setup"))
   (unless (state-ref 'desktop-ready)
@@ -3408,10 +3434,12 @@ machine it was meant to be, so this install does not call itself finished."
                          (string-join (state-ref 'extras) ", ")
                          (installer-G "nothing else")))
                (installer-G
-                "Remove the medium before starting the machine again: the passphrase is asked once, by the initramfs.")
+                "Remove the medium before starting the machine again: the passphrase is \
+asked once, by the initramfs.")
                "\n"
                (installer-G-format
-                "If the desktop was not set up here: the machine finishes it by itself at the first boot that has a network, and heks-setup $user_name finishes it by hand."
+                "If the desktop was not set up here: the machine finishes it by itself \
+at the first boot that has a network, and heks-setup $user_name finishes it by hand."
                 (list (cons "$user_name" (state-ref 'user))))
                "\n"
                (installer-G-format
@@ -3543,8 +3571,10 @@ installation page is the long version of the four steps above."))
   (let ((choice (installer-menu
                  "Heks GNU/Linux"
                  "Install the desktop on this machine, or work from the medium first."
-                 (list (cons "install" "Guided install: this wizard picks the disk, you answer the rest")
-                       (cons "manual" "A fully manual install: fdisk or cfdisk, then unpack it yourself")
+                 (list (cons "install" "Guided install: this wizard picks the disk, you \
+answer the rest")
+                       (cons "manual" "A fully manual install: fdisk or cfdisk, then \
+unpack it yourself")
                        (cons "shell" "A shell on the live medium")
                        (cons "reboot" "Reboot"))
                  #:default "install")))

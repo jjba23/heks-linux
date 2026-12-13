@@ -345,14 +345,21 @@ maak test-spec desktop-spec   # one file, in the pinned environment
 
 ~maak test-spec~ runs one ~test/veritas/unit/*-spec.scm~ through the same
 ~guix time-machine~ shell ~maak ci~ uses, with a private cache and
-compiled-module directory.  That is not ceremony: ~veritas~ is pinned in
-~channels.scm~, and a bare
+compiled-module directory, and ~GUILE_AUTO_COMPILE=0~.  That is not ceremony:
+~veritas~ is pinned in ~channels.scm~, and a bare
 ~guile -L ./src -L ./test -c '((@ (veritas unit desktop-spec) spec))'~ runs
 whichever ~veritas~ the shell on ~PATH~ has.  An older one rejects the keywords
 the specs already use (~#:source~, ~log-assert~) and refuses to load the file at
 all; a newer one loads a ~.go~ that another version compiled and tests code
 nobody wrote.  Run a spec with the toolchain the specs were written for and the
 answer means something.
+
+The suite reads sources and not bytecode, which is the second half of the same
+promise: the runner forks a worker process per spec file, and workers that
+compile into one shared cache can read a `.go` another is halfway through - the
+failure that makes a spec pass alone and fail in the suite.  ~GUILE_AUTO_COMPILE=0~
+with a cache of the run's own means nothing writes one, and a failure is the
+source's.
 
 The runner understands a few environment variables, which is very handy in a
 tight loop:
@@ -770,11 +777,13 @@ its own.
 submit a patch.
 
 ~maak lint~ asks that same pinned ~sift~ for warning-level findings and compares
-them with the budget in ~maak.scm~.  The tree carries a backlog of them -- long
-lines mostly, which the formatter does not wrap -- and the budget is that
-backlog counted per rule: a new finding is a red gate, and a paid-off one is a
-number to lower in the same commit.  ~maak ci~ asks it right after the
-formatting check.
+them with the budget in ~maak.scm~.  Every entry in that budget is zero: a new
+finding is a red gate on the commit that adds it, and a rule the linter grows
+tomorrow lands in the "not named here" case with a budget of zero too.  The two
+findings that are not defects carry sift's own suppression comment where they are
+written - ~G_~ is the name the extraction tool looks for, and a translator's
+msgid stays on one line so ~xgettext~ sees the sentence whole.  ~maak ci~ asks it
+right after the formatting check.
 
 ** Docstrings
 
@@ -896,8 +905,9 @@ else - and the file that is run is a launcher that finds the tree and calls it.
 ~heks-system-menu~, ~heks-media-menu~, ~heks-snapshot~, ~heks-about~,
 ~heks-agent~, ~heks-sandbox~, ~heks-deb~, ~heks-window-notify~,
 ~heks-theme-menu~, ~heks-rofi-theme-menu~, ~heks-capture~, ~heks-install~,
-~heks-session-start~, the LabWC autostart, the two dconf writers and the music
-player's two hooks are the ones that have moved so far:
+~heks-session-start~, ~heks-emacs-build~, ~heks-layer-shell-build~, the LabWC
+autostart, the two dconf writers and the music player's two hooks are the ones
+that have moved so far:
 
 #+begin_src scheme
 #!/usr/bin/env -S guile --no-auto-compile -L /usr/local/lib/heks-linux/src -s
@@ -934,6 +944,17 @@ libraries can still run them.
   screen is a box or a console question is a property of the handle, so a medium
   without ~dialog~ runs the same code with a different answer to that one
   question.
+
+The two build recipes are the same shape and the same constraint.
+~(heks-linux emacs-build)~ and ~(heks-linux layer-shell-build)~ import
+~(heks-linux command)~ and nothing else, because the medium runs them in its
+chroot before the desktop exists: they were rendered bash scripts, and every
+command in them is an argv now.  Their launchers are ~emacs-build-script~ and
+~layer-shell-build-script~, which carry the settings the program cannot read -
+the source tree, the prefix, the packages the caller keeps - and the spec runs
+them against stubs that record their argv, the way the dialog spec does.  A build
+step that is wrong is discovered by a compiler failing forty minutes in, which is
+forty minutes too late for a substring test to have been the answer.
 
 The spec is a spec like any other, which is the point: ~live-menu-spec~ hands the
 menu a ~dialog~ that writes its own argv down, so a case asserts the rows that
