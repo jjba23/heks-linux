@@ -48,6 +48,7 @@ directory would write one machine's stamp over the other's."
 
 (define unsloth-suite
   (suite "Unsloth Desktop Suite"
+    #:concurrent? #f
 
     (test "The Pin Is The Release The Project Publishes"
       ;; The version, the URL and the digest are one pin: a tag bumped without
@@ -133,4 +134,7 @@ directory would write one machine's stamp over the other's."
               (unsetenv "XDG_STATE_HOME"))))))))
 
 (define (spec)
-  (veritas-run unsloth-suite))
+  ;; Sequential: the cases set @env{XDG_STATE_HOME} for the process, which is not
+  ;; fiber-local, so two of them at once would each ask about the other's state
+  ;; directory.
+  (veritas-run #:concurrent? #f unsloth-suite))

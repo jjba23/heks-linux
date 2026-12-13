@@ -55,6 +55,7 @@
 
 (define (target-cases)
   (suite "The Target Decides Which List"
+    #:concurrent? #f
     (test "Void's List Is The Runit Machine's"
       (assert-equal #:expect 'void
         #:got (parameterize ((init-system 'runit)) (apps-distribution))
@@ -71,6 +72,7 @@
 
 (define (package-cases)
   (suite "The Applications The Desktop Opens"
+    #:concurrent? #f
     (test "The Keys Name Programs, And The List Installs Them"
       ;; Every name here is one the tree already spells: the binding, the dock's
       ;; preset or the capture menu.  A list that drifts from them is a key that
@@ -162,6 +164,7 @@
 
 (define (plan-cases)
   (suite "The Plan Is What Gets Run"
+    #:concurrent? #f
     (test "One Command For The Distribution, One Per Flatpak Application"
       ;; xbps-install and apt-get take every name at once; flatpak installs one
       ;; application per command.  The plan is the shape of that difference.
@@ -193,4 +196,7 @@
           (lambda () (setenv "PATH" path)))))))
 
 (define (spec)
-  (veritas-run (target-cases) (package-cases) (plan-cases)))
+  ;; Sequential: one case hands the process a @env{PATH} with no `flatpak' on it,
+  ;; and `setenv' is not fiber-local - a case beside it would read the answer to a
+  ;; question it never asked.
+  (veritas-run #:concurrent? #f (target-cases) (package-cases) (plan-cases)))

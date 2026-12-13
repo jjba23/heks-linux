@@ -46,6 +46,7 @@ has a polkit agent, the developer's has none - is not what the case is about.
 
 (define session-start-suite
   (suite "Session Start"
+    #:concurrent? #f
     (test "The Agent Is The One This Machine Has"
       ;; Void's polkit-gnome installs its agent into /usr/libexec, Debian 13
       ;; carries mate-polkit's, and a machine with neither has no agent at all -
@@ -287,4 +288,8 @@ has a polkit agent, the developer's has none - is not what the case is about.
           #:name "An unknown verb is a usage error")))))
 
 (define (spec)
-  (veritas-run session-start-suite))
+  ;; Sequential: the cases hand the process a @env{PATH} holding one machine's
+  ;; stubs - `auth-agent' beside `waybar' beside `balkr' - and `setenv' is not
+  ;; fiber-local.  Two at once and the bar case asks whether a machine has Waybar
+  ;; while the agent case has the PATH.
+  (veritas-run #:concurrent? #f session-start-suite))

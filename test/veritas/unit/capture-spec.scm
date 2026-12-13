@@ -304,6 +304,7 @@ the stubs recorded, and everything the program printed."
 
 (define (geometry-suite)
   (suite "The geometry a recorder can encode"
+    #:concurrent? #f
     (test "An Odd Region Is Rounded Down To What H.264 Takes"
       ;; A 101-pixel-wide region makes the encoder fail with a message about
       ;; alignment rather than about the region somebody selected.
@@ -328,6 +329,7 @@ the stubs recorded, and everything the program printed."
 
 (define (filter-suite)
   (suite "The filters"
+    #:concurrent? #f
     (test "A Crop Is Rewritten For The Encoder That Takes It"
       ;; gifsicle writes a crop as X,Y+WxH and ffmpeg wants crop=W:H:X:Y: an edit
       ;; that can be done either way is one word's difference in the two command
@@ -359,6 +361,7 @@ the stubs recorded, and everything the program printed."
 
 (define (duration-suite)
   (suite "What a recording is"
+    #:concurrent? #f
     (test "A Duration Under A Tenth Of A Second Is A Header"
       ;; A SIGTERM during the trailer flush leaves a 48-byte header that passes a
       ;; size test; ffprobe reports it as a duration under a tenth of a second.
@@ -375,6 +378,7 @@ the stubs recorded, and everything the program printed."
 
 (define (recorder-suite)
   (suite "The recorders"
+    #:concurrent? #f
     (test "The GPU Recorder Is Taken When It Is There"
       (assert-equal #:expect 'wl-screenrec #:got (capture-recorder "auto" #t)
         #:name "auto takes the GPU path")
@@ -417,6 +421,7 @@ the stubs recorded, and everything the program printed."
 
 (define (encoder-suite)
   (suite "The encoders"
+    #:concurrent? #f
     (test "The Two Presets Are Two Settings"
       (assert-equal #:expect 12 #:got (assoc-ref (capture-gif-preset 'low) 'fps)
         #:name "the small preset cuts the frame rate")
@@ -443,6 +448,7 @@ the stubs recorded, and everything the program printed."
 
 (define (program-suite)
   (suite "The program"
+    #:concurrent? #f
     (test "The Launcher Finds An Interpreter And Carries The Settings"
       (let ((text (parameterize ((capture-screenshots-dir "/tmp/shots"))
                     (capture-script))))
@@ -481,6 +487,7 @@ the stubs recorded, and everything the program printed."
 
 (define (screenshot-suite)
   (suite "Screenshots"
+    #:concurrent? #f
     (test "An Output Is Captured By Grim And Copied"
       ;; The compositor is asked one question, not two: the list of outputs is
       ;; the answer only when the focused one has none, and asking for both on
@@ -579,6 +586,7 @@ the stubs recorded, and everything the program printed."
 
 (define (video-suite)
   (suite "Video"
+    #:concurrent? #f
     (test "The GPU Recorder Records The Focused Output"
       (let ((machine (scratch "video-gpu")))
         (let-values (((status calls _) (run machine '("video" "output"))))
@@ -666,6 +674,7 @@ the stubs recorded, and everything the program printed."
 
 (define (settle-suite)
   (suite "A Recorder Is Watched, Not Waited For"
+    #:concurrent? #f
     (test "A Recorder That Is Recording Is Answered At Once"
       ;; The wait used to be a flat four-tenths of a second, on the way in of
       ;; every recording and of every failed one.  It is a question asked every
@@ -685,6 +694,7 @@ the stubs recorded, and everything the program printed."
 
 (define (gif-suite)
   (suite "GIFs"
+    #:concurrent? #f
     (test "A High-Quality GIF Goes Through gifski"
       (let ((machine (scratch "gif-high")))
         (let-values (((status _calls _output) (run machine '("gif" "output"))))
@@ -769,6 +779,7 @@ the stubs recorded, and everything the program printed."
 
 (define (toggle-suite)
   (suite "Toggles"
+    #:concurrent? #f
     (test "Status Reports What Is Recording"
       (let ((machine (scratch "toggle-status")))
         (run machine '("gif" "output"))
@@ -811,6 +822,7 @@ the stubs recorded, and everything the program printed."
 
 (define (editing-suite)
   (suite "Editing"
+    #:concurrent? #f
     (test "A GIF Is Cropped And Resized Without Re-encoding"
       (let ((machine (scratch "edit-structural")))
         (let ((source (write-file! (machine-path machine "sample.gif") "gif")))
@@ -980,7 +992,12 @@ the way out of an @code{exit} too - which is what @code{dynamic-wind} is for."
   (dynamic-wind
     (lambda () #t)
     (lambda ()
-      (veritas-run (geometry-suite)
+      ;; Sequential: every case renders a launcher, and a launcher carries the
+      ;; settings of the process that rendered it - `capture-settings' reads
+      ;; parameters, which are not fiber-local, so two cases at once can each
+      ;; carry the other's directories.
+      (veritas-run #:concurrent? #f
+        (geometry-suite)
         (filter-suite)
         (duration-suite)
         (recorder-suite)

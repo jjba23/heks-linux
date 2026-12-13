@@ -23,6 +23,7 @@
 
 (define (validator-suite)
   (suite "Choosing a validator"
+    #:concurrent? #f
     (test "A KDL File Is Niri's To Check"
       (assert-equal #:expect '(program "niri" "validate" "--config")
         #:got (validator-for "config.kdl" "/tmp")
@@ -93,6 +94,7 @@ message and nothing else, so that message is what the stub is for."
 
 (define (contents-suite)
   (suite "Checking contents"
+    #:concurrent? #f
     (test "The Validator's Own Message Is The Reason"
       ;; A reason that says only "rejected by niri" sends the reader back to the
       ;; file they were already looking at.  What the program printed names the
@@ -119,6 +121,7 @@ message and nothing else, so that message is what the stub is for."
 
 (define (path-suite)
   (suite "Programs on the path"
+    #:concurrent? #f
     (test "Guile Is On The Path"
       (assert-true (program-on-path? "guile")
         #:name "The test runner's own program is found"))
@@ -127,7 +130,9 @@ message and nothing else, so that message is what the stub is for."
         #:name "A program that is not installed is reported absent"))))
 
 (define (spec)
-  (veritas-run
+  ;; Sequential: `path-suite' sets @env{PATH} for the process, which is not
+  ;; fiber-local, and a validator case beside it reads it.
+  (veritas-run #:concurrent? #f
     (validator-suite)
     (contents-suite)
     (path-suite)))
