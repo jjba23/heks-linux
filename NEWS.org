@@ -6,6 +6,25 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.1.1 — the suite answers the machine it runs on
+  :PROPERTIES:
+  :CUSTOM_ID: v11-1-1
+  :END:
+
+The pipeline runs the gates as root, and the two new run-based specs were
+written from a person's account: `emacs-spec` expected `sudo` on every privileged
+step, and the layer-shell recipe refuses to run as root at all, so its cases were
+asked of a machine that would not take them.
+
+The Emacs cases assert the program each call runs and the escalation as the
+machine answers it, and the layer-shell cases that run the recipe are asked only
+where a person can.  The suite's own isolation rule is written down too:
+`#:concurrent? #f` belongs on the suite that shares process state, not only on
+the runner - a suite's cases run concurrently by default, which is how the
+greeter's settings cases came to read each other's file.
+
+Nothing a machine runs changed; this is the release that makes the gate say so.
+
 * 11.1.0 — the build recipes are programs, and the shell has less to read
   :PROPERTIES:
   :CUSTOM_ID: v11-1-0
