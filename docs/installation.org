@@ -1199,8 +1199,10 @@ Two things make it cheap, and both are about not doing what is already done.
 
 - *A module that is compiled is not compiled again.* Its bytecode is compared
   against the newest source, and a tree nobody edited has nothing to send a
-  compiler. The step went from about six seconds to forty milliseconds, and it
-  says "compile: every module is up to date" instead of working through the list.
+  compiler. The step went from about six seconds to about a fifth of a second -
+  the question is asked inside the render shell, because the cache is laid out
+  per ABI and only the compiler can say which one - and it says
+  "compile: every module is up to date" instead of working through the list.
 - *A file whose bytes and mode are already right is not written.* Writing is an
   atomic rename, and a rename is the event every surface watching that file
   answers - Niri re-reads its KDL, each of the collection's programs rebuilds,
