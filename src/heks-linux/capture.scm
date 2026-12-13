@@ -113,6 +113,7 @@
             capture-crop-filter
             capture-recorder
             capture-recorder-argv
+            capture-settle-recorder
             capture-grim-argv
             capture-gif-frames-argv
             capture-gifski-argv
@@ -1006,9 +1007,15 @@ none.
   "Return the focused output's name, or @code{#f} when no compositor answers.
 
 The question is whether a compositor answers, not whether @code{niri} is
-installed: a machine can have it and be running the other session."
-  (capture-output-name #:focused (command-output '("niri" "msg" "--json" "focused-output"))
-                       #:outputs (command-output '("niri" "msg" "--json" "outputs"))))
+installed: a machine can have it and be running the other session.
+
+The list of outputs is asked for only when the focused one does not answer.  Both
+answers used to be asked for on every capture - two round trips to the compositor
+where one is the answer - and the second is the slower of the two."
+  (define focused (command-output '("niri" "msg" "--json" "focused-output")))
+  (or (capture-output-name #:focused focused)
+    (capture-output-name
+     #:outputs (command-output '("niri" "msg" "--json" "outputs")))))
 
 ;; ===========================================
 ;; Asking the person
@@ -1305,14 +1312,34 @@ installed a kilobyte is the best answer available."
     (capture-die
      "CAPTURE_RECORDER must be auto, wl-screenrec or wf-recorder")))
 
+(define* (capture-settle-recorder pid #:key (tries 6) (pause 0.025))
+  "Wait for the recorder @var{pid} to prove it is recording, and answer whether it did.
+
+A recorder that cannot start - a bad codec, a region the encoder refuses, a
+compositor that does not answer - exits at once, and one that is recording does not
+need watching for longer than it takes to exec.  So the process is asked every
+@var{pause} up to @var{tries} times, which is a hundred and fifty milliseconds of
+patience, and a dead one ends the wait as soon as it is dead.
+
+The flat four-tenths of a second this replaces was the wait a person felt between
+the keypress and the notification that the recording had started - of every
+recording, and of every failed one."
+  (let loop ((remaining tries))
+    (cond
+      [(not (capture-process-alive? pid)) #f]
+      [(zero? remaining) #t]
+      [else (capture-pause pause) (loop (- remaining 1))])))
+
 (define* (capture-start-recorder mode file geometry #:key (codec 'h264))
   "Start the recorder @var{mode} tracks, and refuse when it did not survive it.
 
 The geometry is rounded here rather than by the caller: the recorder is the
 program that would fail on an odd region, and it fails with a message about
 alignment rather than about the region somebody selected.  A recorder that exits
-inside the first half second never recorded anything, and a pid file for it would
-turn the next keypress into a recording that stops nothing."
+before it has started recording never recorded anything, and a pid file for it
+would turn the next keypress into a recording that stops nothing - which is what
+@code{capture-settle-recorder} decides, in a hundred and fifty milliseconds rather
+than half a second."
   (capture-delete! file)
   (let* ((geometry (and geometry (capture-region-geometry-text geometry)))
          (recorder (capture-recorder-choice))
@@ -1324,8 +1351,7 @@ turn the next keypress into a recording that stops nothing."
          (pid (capture-spawn argv log)))
     (capture-write-file! (capture-state-path mode ".pid") (number->string pid))
     (capture-write-file! (capture-state-path mode ".file") file)
-    (capture-pause 0.4)
-    (unless (capture-process-alive? pid)
+    (unless (capture-settle-recorder pid)
       (capture-delete! (capture-state-path mode ".pid"))
       (capture-die "the recorder exited at once: see ~a" log))))
 
@@ -1541,20 +1567,28 @@ the encoder is a person debugging the wrong program."
                         "the output is on the clipboard")
         0))))
 
-(define* (capture-wait-for-shot before #:key (tries 30) (pause 0.1))
+(define* (capture-wait-for-shot before
+                                #:key (tries 20) (pause 0.02) (slowest 0.1))
   "Return the picture that appeared in the screenshots directory, or @code{#f}.
 
 niri writes the file itself, at the path its own configuration names, and tells
 nobody which one it wrote.  The set of pictures that were there before the action
 is what makes this precise; a timestamp would miss one written in the same second
-as the marker it was compared to."
-  (let loop ((remaining tries))
+as the marker it was compared to.
+
+The file lands in tens of milliseconds, so the first looks are @var{pause} apart
+and the wait backs off to @var{slowest}: a fixed tenth of a second was the
+granularity a window screenshot was rounded up to, and the directory is read once
+per look rather than once per hundred milliseconds for the whole of @var{tries}."
+  (let loop ((remaining tries) (pause pause))
     (let ((new (remove (lambda (path) (member path before))
                        (capture-files (capture-screenshots-dir) ".png"))))
       (cond
         [(pair? new) (capture-newest new)]
         [(zero? remaining) #f]
-        [else (capture-pause pause) (loop (- remaining 1))]))))
+        [else
+          (capture-pause pause)
+          (loop (- remaining 1) (min slowest (* pause 2)))]))))
 
 (define* (capture-shot-window #:key annotate? clip?)
   "Take a screenshot of the focused window, through the compositor's own action."

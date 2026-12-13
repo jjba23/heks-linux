@@ -75,9 +75,8 @@
         (assert-equal #:expect 0
           #:got (car run)
           #:name "The launcher reaches its interpreter")
-        (assert-equal #:expect (string-append "(use-modules (heks-linux audit)) "
-                                              (carried-expression))
-          #:got (guile-expression-given machine)
+        (assert-true (string-suffix? (carried-expression)
+                                     (guile-expression-given machine))
           #:name "And the expression it was handed is the one that was rendered")
         (assert-true (not (file-exists? (side-effect-path)))
           #:name "Nothing inside the expression ran in the launcher's own shell")))

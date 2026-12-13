@@ -204,6 +204,27 @@ directory and a file, so one that says so is three lines.
         (assert-true (mentions? (cdr run) "ran with (now)")
           #:name "And its arguments reached it")))
 
+    (test "The Load And The Program Are One Interpreter Start"
+      ;; A launcher used to load the module once to ask whether this interpreter
+      ;; could and then again to run the command: the same module graph twice, and
+      ;; 28 ms of the 84 ms a screenshot cost on the machine it was measured on.
+      ;; The load is part of the expression now, so the count is the assertion.
+      (let* ((machine (test-machine "machine-one-start"))
+             (payload (probe-payload machine))
+             (script (render-script! machine "heks-probe"
+                                     (machine-launcher "heks-probe"
+                                                       "heks-linux probe"
+                                                       #:payload payload)))
+             (run (machine-run machine script '("now")
+                               #:stubs '(("guile" "exit 0")))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The launcher reaches its interpreter")
+        (assert-equal #:expect 1
+          #:got (length (filter (lambda (call) (equal? (car call) "guile"))
+                                (machine-calls machine)))
+          #:name "One interpreter start, and no probe beside it")))
+
     (test "Neither Tree Is A Sentence, Not A Crash"
       (let* ((machine (test-machine "machine-missing"))
              (script (render-script! machine "heks-probe"

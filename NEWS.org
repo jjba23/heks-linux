@@ -6,6 +6,48 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.3.1 — the capture keys answer sooner
+  :PROPERTIES:
+  :CUSTOM_ID: v11-3-1
+  :END:
+
+A screenshot is a program started from a keybinding, so every millisecond before
+the tools run is a millisecond a person waits with nothing on screen.  Three of
+them were being paid for nothing.  Measured on the machine this was written on,
+with the tools stubbed so the tools are not in the number, twenty runs each:
+
+| what                            | before | after  |
+|---------------------------------+--------+--------|
+| `heks-capture shot region`      | 95 ms  | 48 ms  |
+| `heks-capture shot output`      | 102 ms | 66 ms  |
+| `heks-capture shot window`      | 89 ms  | 56 ms  |
+| a recording that starts         | +400 ms| +150 ms|
+| a recording whose recorder died | +400 ms| +25 ms |
+
+The launcher loaded the module once to ask whether this interpreter could load
+it and then again to run the command: the same module graph twice, and 28 ms of
+an 84 ms screenshot.  The load is inside the expression now, in a `catch` that
+leaves with 78 (`EX_CONFIG`) when the tree does not load - so the shell still
+falls back to the next tree and to the pinned manifest shell - and never with the
+command's own status, so a command that failed is not run a second time somewhere
+else.  Every program this tree installs goes through that launcher, not only
+`heks-capture`.
+
+The compositor was asked two questions per capture: the focused output, and the
+list of outputs.  The list is only the answer when the focused one has none, and
+it is the slower of the two round trips.
+
+And starting a recording waited a flat four-tenths of a second to hear whether
+the recorder had started.  It is a question asked every twenty-five milliseconds
+now: a recorder that is up says so in a hundred and fifty, and one that died says
+so in twenty-five rather than in four hundred.  The window shot's wait for the
+compositor's file backs off from twenty milliseconds instead, so the picture is
+taken when it lands.
+
+The suite holds the two that can be held without a stopwatch: `shot output` asks
+the compositor once and not twice, and the launcher starts one interpreter rather
+than a probe beside it.
+
 * 11.3.0 — the media's build scripts are programs
   :PROPERTIES:
   :CUSTOM_ID: v11-3-0

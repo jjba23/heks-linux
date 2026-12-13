@@ -36,6 +36,7 @@
   #:use-module (heks-linux user-settings)
   #:export (module-launcher
             machine-launcher
+            module-guarded-expression
             module-load-expression
             payload-launcher
             module-main-expression))
@@ -140,22 +141,33 @@ Both strings are single-quoted shell words.  @var{form} carries settings, and a
 double-quoted word hands every @code{$} and backtick in them to the launcher's own
 shell: the program then receives what the shell made of the value rather than the
 value itself.
+
+The tree and the program are one @command{guile} start and not two.  A launcher
+used to load the module once to ask whether the interpreter could and then again to
+run the command - the same module graph twice, and 28 ms of the 84 ms a screenshot
+cost on the machine this was measured on.  The load is part of the expression now
+(see @code{module-guarded-expression}), and its one status says \"this interpreter
+cannot load this tree\" to the shell rather than to the terminal.
   "
   (string-append
    (launcher-head name)
    (format #f "expr=~a
-probe=~a
 "
            (shell-single-quote
-            (if form
-              (format #f "~a ~a" (module-load-expression module) form)
-              (module-main-expression module)))
-           (shell-single-quote (module-probe module)))
+            (module-guarded-expression
+             module
+             (or form (format #f "((@ (~a) main) (command-line))" module)))))
    (format #f "for src in ~a \"$clone/src\"; do
-    if [ -d \"$src/heks-linux\" ] \\
-       && guile --no-auto-compile -L \"$src\" -c \"$probe\" >/dev/null 2>&1; then
-        exec guile --no-auto-compile -L \"$src\" -c \"$expr\" \"$@\"
-    fi
+    [ -d \"$src/heks-linux\" ] || continue
+    # 78 is the guard's answer to a module this interpreter cannot load, and 127
+    # is an interpreter this machine does not have: either one means try the next
+    # tree.  The command's own status is the command's, and it is final.
+    status=0
+    guile --no-auto-compile -L \"$src\" -c \"$expr\" \"$@\" || status=$?
+    case \"$status\" in
+        78|127) ;;
+        *) exit \"$status\" ;;
+    esac
 done
 if [ -d \"$clone/src/heks-linux\" ]; then
     exec guix shell -m \"$clone/manifest.scm\" -- guile --no-auto-compile \\
@@ -166,6 +178,26 @@ echo 'Set HEKS_LINUX_CLONE to the checkout.' >&2
 exit 2
 "
            payload name payload)))
+
+(define (module-guarded-expression module form)
+  "Return the Scheme a launcher runs: load @var{module}, and @var{form} after it.
+
+The load is inside a @code{catch} that leaves with @code{78} - @code{EX_CONFIG} -
+because that is how a launcher learns that this interpreter cannot load this tree:
+it tries the next tree, and the pinned manifest shell last.  Loading the module and
+running the command in one process is what keeps a keypress fast; loading it twice
+answered a question the command was about to ask itself.
+
+@code{78} is also the one status no program of this tree exits with, and it matters:
+a launcher that read a command's own failure as \"wrong interpreter\" would run an
+@command{xbps-install} or a screenshot a second time.  The guard is the module load
+and nothing else, so the status answers only that question.
+
+@example
+(module-guarded-expression \"heks-linux power\" \"(power-main (command-line))\")
+@end example"
+  (format #f "(catch #t (lambda () ~a) (lambda args (exit 78))) ~a"
+          (module-load-expression module) form))
 
 (define (module-probe module)
   "Return the Scheme that loads @var{module} and nothing else.

@@ -482,10 +482,21 @@ the stubs recorded, and everything the program printed."
 (define (screenshot-suite)
   (suite "Screenshots"
     (test "An Output Is Captured By Grim And Copied"
+      ;; The compositor is asked one question, not two: the list of outputs is
+      ;; the answer only when the focused one has none, and asking for both on
+      ;; every capture was a round trip - and the slower of the two - for an
+      ;; answer nobody read.
       (let ((machine (scratch "shot-output")))
         (let-values (((status calls _) (run machine '("shot" "output"))))
           (assert-equal #:expect 0 #:got status
             #:name "the shot succeeds")
+          (assert-equal #:expect 1
+            #:got (length (filter (lambda (call) (equal? (car call) "niri"))
+                                  calls))
+            #:name "the compositor is asked once")
+          (assert-true (called-with? calls "niri" "msg" "--json"
+                                     "focused-output")
+            #:name "and it is the focused output it is asked for")
           (assert-true (called-with? calls "grim" "-o" "eDP-1")
             #:name "grim is given the focused output")
           (assert-true (called-with? calls "wl-copy" "--type" "image/png")
@@ -641,6 +652,34 @@ the stubs recorded, and everything the program printed."
               [(>= tries 100) #f]
               [else (usleep 100000) (wait (+ tries 1))]))
           #:name "and the timer stopped it without a keypress")))))
+
+;; --- what a press costs -------------------------------------------------
+
+(define (impossible-pid)
+  "Return a pid no process can have, from the kernel's own limit."
+  (let ((limit (string->number
+                (string-trim-both
+                 (call-with-input-file "/proc/sys/kernel/pid_max"
+                                       get-string-all)
+                 #\newline))))
+    (+ limit 1)))
+
+(define (settle-suite)
+  (suite "A Recorder Is Watched, Not Waited For"
+    (test "A Recorder That Is Recording Is Answered At Once"
+      ;; The wait used to be a flat four-tenths of a second, on the way in of
+      ;; every recording and of every failed one.  It is a question asked every
+      ;; twenty-five milliseconds now, so a recorder that is up is a recording
+      ;; that says so, and one that died says so sooner.
+      (let ((machine (scratch "settle-alive")))
+        (let-values (((status _calls _output)
+                      (run machine '("video" "output"))))
+          (assert-equal #:expect 0 #:got status
+            #:name "a recording that started is a recording that started")))
+      (assert-true (capture-settle-recorder (getpid))
+        #:name "a process that is alive settles as one")
+      (assert-true (not (capture-settle-recorder (impossible-pid)))
+        #:name "and a pid nobody answers for is a recorder that never started"))))
 
 ;; --- GIFs ---------------------------------------------------------------
 
@@ -949,6 +988,7 @@ the way out of an @code{exit} too - which is what @code{dynamic-wind} is for."
         (program-suite)
         (screenshot-suite)
         (video-suite)
+        (settle-suite)
         (gif-suite)
         (toggle-suite)
         (editing-suite)))
