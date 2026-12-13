@@ -30,7 +30,7 @@
                                   waybar-search-command
                                   waybar-icon
                                   waybar-icon-face
-                                  waybar-mako-dnd
+                                  waybar-dnd
                                   waybar-border-radius
                                   waybar-bar-tint
                                   waybar-bar-base
@@ -231,7 +231,7 @@ menus to whichever height was compiled in, which is the bug the spec pins."
   ;; lives in the system menu, where the reference keeps it, so the old power
   ;; glyph at the end of the row is gone.
   (make-parameter
-   #(custom/media custom/heks-clipboard custom/heks-password custom/mako-dnd
+   #(custom/media custom/heks-clipboard custom/heks-password custom/heks-dnd
      custom/heks-language custom/heks-palette
      custom/heks-wallpaper custom/heks-capture cpu
      memory backlight pulseaudio keyboard-state battery
@@ -742,16 +742,29 @@ one thing on this desktop that can be changed without being chosen."
                                           (format #f "~a random"
                                                   (wallpaper-script-command)))))
 
-(define (waybar-mako-dnd)
-  "Do-not-disturb indicator.  Shows a slashed bell while mako's
-@code{do-not-disturb} mode is active, and toggles it on click.  The word it used
-to show - @code{DND} - was the only sentence among the bar's glyphs.
+(define (waybar-dnd)
+  "Do-not-disturb indicator.  Shows a slashed bell while the notification
+daemon's mode is on, and toggles it on click.  The word it used to show -
+@code{DND} - was the only sentence among the bar's glyphs.
+
+Which daemon is the session's is a choice, not a fact: the session starts gná
+when the machine has it and mako when it does not (see @code{(heks-linux
+session-start)}'s @code{notification} verb).  The indicator follows the same
+choice, because a switch that reports mako's mode on a machine whose
+notifications are gná's is a switch for a program that is not running.
+
+Gná's mode is on its control interface - @command{gdbus} asks
+@code{GetDnd} - and mako's is what @command{makoctl mode} prints.  Both are read
+on the machine at the moment the bar asks, which is why the line is a shell
+choice rather than two rendered items: the renderer does not know what the
+machine will have installed.
 
 The tooltip is written out rather than taken from the script, because the script
 prints one glyph and nothing else.  It can be: the item is only on the bar while
 the mode is on, so the tooltip has only one thing to say."
-  `(custom/mako-dnd (format unquote
-                            (format #f "<span font_family=\"~a\">{}</span>" waybar-icon-face))
+  `(custom/heks-dnd (format unquote
+                            (format #f "<span font_family=\"~a\">{}</span>"
+                                    waybar-icon-face))
                     (tooltip . #t)
                     (tooltip-format unquote
                                     (string-append "Do not disturb is on — "
@@ -760,9 +773,18 @@ the mode is on, so the tooltip has only one thing to say."
                     ;; A slashed bell, in the bar's own alphabet: "DND" was the
                     ;; one text label among the status glyphs.
                     (exec unquote
-                          (string-append "makoctl mode 2>/dev/null | grep -q "
-                                         "do-not-disturb && printf '\\uf1f6'"))
-                    (on-click . "makoctl mode -t do-not-disturb")))
+                          (string-append
+                           "if command -v gna >/dev/null 2>&1; then "
+                           "gdbus call --session --dest org.jointhefreeworld.gna "
+                           "--object-path /org/jointhefreeworld/gna/Control "
+                           "--method org.jointhefreeworld.gna.Control.GetDnd "
+                           "2>/dev/null | grep -q '(true' && printf '\\uf1f6'; "
+                           "elif command -v makoctl >/dev/null 2>&1; then "
+                           "makoctl mode 2>/dev/null | grep -q do-not-disturb "
+                           "&& printf '\\uf1f6'; fi"))
+                    ;; The session's verb, which is the same choice the daemon
+                    ;; came from - see `session-start-dnd-argv'.
+                    (on-click . "heks-session-start dnd")))
 
 (define (waybar-media)
   "Return the now-playing button: one glyph, with the track in its tooltip.
@@ -1144,7 +1166,7 @@ needs to be discovered by trying it is a puzzle, not a control."
                  (tooltip-format . "{app_id}\n{title}")
                  (max-length . 50)
                  (tooltip . #t))
-    ,(waybar-mako-dnd)
+    ,(waybar-dnd)
     ,(waybar-language)
     ,(waybar-media)
     ,(waybar-clipboard)
@@ -1487,7 +1509,7 @@ each, and they follow the palette's light or dark choice on their own."
     (,(string-append "#custom-heks-search, #custom-heks-palette, "
                      "#custom-heks-wallpaper, #custom-media, "
                      "#custom-heks-clipboard, #custom-heks-password, "
-                     "#custom-heks-language, #custom-mako-dnd")
+                     "#custom-heks-language, #custom-heks-dnd")
      unquote
      `((color unquote
               (get-color (heks-linux-palette)
@@ -1500,7 +1522,7 @@ each, and they follow the palette's light or dark choice on their own."
     (,(string-append "#custom-heks-search:hover, #custom-heks-palette:hover, "
                      "#custom-heks-wallpaper:hover, #custom-media:hover, "
                      "#custom-heks-clipboard:hover, #custom-heks-password:hover, "
-                     "#custom-heks-language:hover, #custom-mako-dnd:hover")
+                     "#custom-heks-language:hover, #custom-heks-dnd:hover")
      unquote
      (waybar-hover-veil))
 

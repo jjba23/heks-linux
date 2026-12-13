@@ -412,7 +412,7 @@ test about one ink rather than about which palette happens to be in use."
                                        'modules-left))
         #:name
         "Modules should be represented as vectors for JSON arrays")
-      (assert-true (not (eq? #f (member 'custom/mako-dnd
+      (assert-true (not (eq? #f (member 'custom/heks-dnd
                                         (vector->list
                                          (assoc-ref (waybar-conf)
                                                     'modules-right)))))
@@ -743,12 +743,24 @@ test about one ink rather than about which palette happens to be in use."
         "The tray belongs to other programs, so the bar leaves it alone"))
 
     (test "Do Not Disturb Indicator"
-      (assert-true (not (eq? #f (string-contains
-                                 (assoc-ref (waybar-mako-dnd)
-                                            'on-click)
-                                 "makoctl mode -t do-not-disturb")))
-        #:name
-        "Clicking the indicator should toggle the mako DND mode"))
+      ;; The indicator follows the daemon the session started: gná when the
+      ;; machine has it - `gna --dnd toggle' and its control interface's GetDnd
+      ;; over gdbus - and mako's own mode when it does not.  A switch that
+      ;; reported mako's mode on a machine whose notifications are gná's is a
+      ;; switch for a program that is not running.
+      (let ((item (waybar-dnd))
+            (on-click (assoc-ref (waybar-dnd) 'on-click))
+            (exec (assoc-ref (waybar-dnd) 'exec)))
+        (assert-equal #:expect 'custom/heks-dnd
+          #:got (car item)
+          #:name "The indicator is one bar item, and it is the desktop's own")
+        (assert-equal #:expect "heks-session-start dnd"
+          #:got on-click
+          #:name "Clicking it asks the session to toggle the daemon's mode")
+        (assert-true (not (eq? #f (string-contains exec "Control.GetDnd")))
+          #:name "The state is gná's own, asked over its control interface")
+        (assert-true (not (eq? #f (string-contains exec "makoctl mode")))
+          #:name "And mako's mode is read when gná is not installed")))
 
     (test "One Ink, No Accent"
       ;; The reference menu bar has no accent colour in it at all: the

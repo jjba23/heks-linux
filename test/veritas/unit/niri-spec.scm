@@ -131,7 +131,7 @@
       (assert-true (niri-conf-occurs? "heks-theme-menu")
         #:name
         "The palette chooser should be reachable from a binding")
-      (assert-true (niri-conf-occurs? "gna --toggle")
+      (assert-true (niri-conf-occurs? "heks-session-start dnd")
         #:name "Do-not-disturb should be reachable from a binding"))
 
     (test "The Wallpaper Changes From A Binding"

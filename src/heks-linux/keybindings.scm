@@ -598,7 +598,7 @@ reader types anyway."
             #:label "Toggle do-not-disturb notifications"
             #:emacs "Mod+Shift+N"
             #:cua "Mod+Shift+n"
-            #:run "gna --toggle")
+            #:run "heks-session-start dnd")
    (binding 'dock
             #:group 'apps
             #:label "Restart the dock"

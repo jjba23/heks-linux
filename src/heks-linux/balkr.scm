@@ -172,7 +172,10 @@ Click: open the password manager"
             #:tooltip "Notifications
 Click: the centre · Right-click: do not disturb"
             #:on-click "gna --show"
-            #:on-click-right "gna --toggle")
+            ;; The session's own verb: gná's switch when the machine has gná, and
+            ;; mako's when it is the daemon - the bell is on a bar both daemons'
+            ;; machines wear.
+            #:on-click-right "heks-session-start dnd")
     (memory #:format "{icon} {percentage}%"
             #:interval 5
             #:tooltip "RAM: {used} GiB of {total} GiB ({percentage}%)

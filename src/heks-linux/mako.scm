@@ -39,8 +39,14 @@
 ;; are still recorded in the history buffer, they are simply never drawn - so
 ;; nothing is lost when you dismiss the world for an hour.
 ;;
-;; The DND state is also surfaced on the Waybar (see @code{waybar-mako-dnd}) and
-;; bound to @kbd{Mod+Shift+N} in @code{(heks-linux niri)}.
+;; This is the *backup* notification daemon: the session starts gná when the
+;; machine has it and mako when it does not (see @code{session-start}'s
+;; @code{notification} verb), because gná is the one this desktop's bell and
+;; centre are built around.  The file here is what a machine without the
+;; collection gets, and the Waybar's indicator follows the same choice (see
+;; @code{waybar-dnd}).  The mode is bound to @kbd{Mod+Shift+N} in
+;; @code{(heks-linux niri)} - a keybinding that runs gná's toggle, since a
+;; machine that has gná is a machine whose daemon is gná.
 
 ;;; Code:
 

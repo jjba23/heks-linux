@@ -146,7 +146,7 @@
       (let ((text (balkr-config)))
         (assert-true (mentions? text "gna --show")
           #:name "A click should open the centre")
-        (assert-true (mentions? text "gna --toggle")
+        (assert-true (mentions? text "heks-session-start dnd")
           #:name "A right click should toggle do-not-disturb")))
     (test "Every mark the bar draws is Bálkr's own artwork"
       ;; Bálkr 0.9 ships the set as vectors compiled into the binary, and reads a

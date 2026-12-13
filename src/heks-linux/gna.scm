@@ -116,7 +116,11 @@ background, measured against each other so a light palette keeps readable ink.
                           (or (getenv "HOME") "/tmp"))))
 
 (define (gna-toggle-command)
-  "Return the command that toggles do-not-disturb."
+  "Return the command that toggles the notification centre.
+
+It is not the do-not-disturb switch: @code{gna --dnd toggle} is, and the desktop
+reaches that one through @code{(heks-linux session-start)}'s @code{dnd} verb,
+because on a machine whose daemon is mako the switch is @command{makoctl}'s."
   "gna --toggle")
 
 (define (gna-show-command)
