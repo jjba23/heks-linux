@@ -72,7 +72,7 @@ symlink to the tree being read.
     (touch (format #f "~a/~a" dir (image-packages-filename)) "bash\ncurl\n")
     (touch (format #f "~a/~a" dir (image-config-script-filename)) "#!/bin/bash\n")
     (touch (format #f "~a/~a/etc/dracut.conf.d/~a" dir (image-rootfs-payload-dir)
-                     (image-dracut-conf-filename))
+                   (image-dracut-conf-filename))
            (image-dracut-conf))
     (executable-touch (format #f "~a/void-mklive/mkrootfs.sh" dir) "#!/bin/sh\n")
     (executable-touch (format #f "~a/void-mklive/mklive.sh" dir) "#!/bin/sh\n")
@@ -194,7 +194,7 @@ the target is not there.
         (assert-true (contains?
                       (call-with-input-file
                        (format #f "~a/~a-rootfs.~a.tar.xz.sha256" dir (prefix)
-                              (xbps-arch))
+                               (xbps-arch))
                        get-string-all)
                       (format #f "~a-rootfs.~a.tar.xz" (prefix) (xbps-arch)))
           #:name "That names the artefact's own file")))
@@ -268,14 +268,25 @@ the target is not there.
         ;; `mountpoint' answers 0 only once the build has tried to unmount the
         ;; tree and `umount' has said it would not: before that, the same
         ;; question is the leftover check, which must not stop a clean build.
-        (machine-run machine path '()
-                     #:stubs `(("mountpoint" ,(format #f "m=~a/umount-tried; [ -f \"$m\" ] && case \"${!#}\" in */dev) exit 0 ;; esac; exit 1"
-                                                     dir))
-                               ("umount" ,(format #f "case \"$*\" in *-f*) touch ~a/umount-tried; exit 1 ;; *) exit 0 ;; esac"
-                                                 dir))
-                               ,@(remove (lambda (stub)
-                                           (member (car stub) '("mountpoint" "umount")))
-                                         (build-stubs))))
+        (machine-run
+         machine path '()
+         #:stubs `(("mountpoint"
+                    ,(format #f "m=~a/umount-tried
+[ -f \"$m\" ] || exit 1
+case \"${!#}\" in
+    */dev) exit 0 ;;
+    *) exit 1 ;;
+esac"
+                             dir))
+                   ("umount"
+                    ,(format #f "case \"$*\" in
+    *-f*) touch ~a/umount-tried; exit 1 ;;
+    *) exit 0 ;;
+esac"
+                             dir))
+                   ,@(remove (lambda (stub)
+                               (member (car stub) '("mountpoint" "umount")))
+                             (build-stubs))))
         (assert-true (if (find (lambda (call) (member "-l" call))
                                (calls-to machine '("umount")))
                        #t #f)
@@ -307,7 +318,7 @@ esac" counter counter))
           (assert-equal #:expect 3
             #:got (length (filter (lambda (call)
                                     (and (equal? (car call) "chroot")
-                                         (member "xbps-install" call)))
+                                      (member "xbps-install" call)))
                                   (machine-calls machine)))
             #:name "The install is asked three times")
           (assert-equal #:expect "3"
@@ -369,8 +380,8 @@ particular order.
                 (format #f "~a/" payload))
           #:got (find (lambda (call)
                         (and (equal? (car call) "cp")
-                             (string-contains (caddr call)
-                                              (image-rootfs-payload-dir))))
+                          (string-contains (caddr call)
+                                           (image-rootfs-payload-dir))))
                       calls)
           #:name "The installed system's half is copied into the payload")
         (assert-true (if (member (list "cp" "-a"

@@ -1504,7 +1504,7 @@ package; only `lb build' can."
        #:verbose? #t)
   (run (list "guile" "--no-auto-compile"
              "-L" (format #f "~a/config/includes.chroot/usr/local/lib/heks-linux/src"
-                     debian-image-description-dir)
+                          debian-image-description-dir)
              "-c" "(use-modules (heks-linux image debian-build))")
        #:verbose? #t)
   (unless (file-exists?

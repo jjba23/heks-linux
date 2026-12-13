@@ -313,8 +313,9 @@ reach it, and a spec that can see both.
     (unless image
       (error "debian-container-build-main: the container needs an image" image))
     (unless engine
-      (format port "neither podman nor docker is installed: this build runs live-build in one~%")
-      (format port "of them.  On Debian, install live-build itself and run it here:~%")
+      (format port "neither podman nor docker is installed: this build runs~%")
+      (format port "live-build in one of them.  On Debian, install live-build~%")
+      (format port "itself and run it here:~%")
       (format port "    sudo apt-get install live-build~%")
       (exit 1))
     (debian-say port (format #f "building in a Debian container, with ~a" engine))

@@ -1521,7 +1521,10 @@ is checked before the ISO is built around it."
           ;; The medium carrying the system it installs - the rootfs tarball
           ;; linked into its payload, and the sentence a build without one says
           ;; instead - is `image-build-spec''s, which runs the program.
-          (assert-true (contains? iso (format #f "~s" (format #f "~a-~a" image-name (image-version))))
+          (assert-true (contains? iso
+                                  (format #f "~s"
+                                          (format #f "~a-~a" image-name
+                                                  (image-version))))
             #:name "The medium is named after the version the build is at"))))
 
 (define (live-cases)

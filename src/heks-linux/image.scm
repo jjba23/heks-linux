@@ -1746,9 +1746,7 @@ settings the module cannot read - the artefact's name, the container's image - a
 it is one single-quoted shell word, so the launcher's shell reads none of it.
 
 @example
-(image-build-launcher #:name \"build-iso.sh\"
-                      #:src \"config/includes.chroot/usr/local/lib/heks-linux/src\"
-                      #:form \"((@ (heks-linux image debian-build) debian-build-main) (cdr (command-line)))\")
+(image-build-launcher #:form \"((@@ (heks-linux image) main) (command-line))\")
 @end example"
   (format #f "#!/usr/bin/env bash
 # ====== Heks-Linux: ~a ======
@@ -1811,7 +1809,10 @@ builds where it is."
    #:name (image-rootfs-script-filename)
    #:src "root/usr/local/lib/heks-linux/src"
    #:form
-   (format #f "((@ (heks-linux image build) build-rootfs-main) (cdr (command-line)) #:prefix ~s #:arch ~s #:repository ~s #:payload-dir ~s #:packages-file ~s #:collection-dir ~s #:config-script ~s #:dracut-conf ~s)"
+   (format #f "((@ (heks-linux image build) build-rootfs-main) \
+(cdr (command-line)) #:prefix ~s #:arch ~s #:repository ~s \
+#:payload-dir ~s #:packages-file ~s #:collection-dir ~s \
+#:config-script ~s #:dracut-conf ~s)"
            (format #f "~a-~a" image-name (image-version))
            (xbps-arch)
            (xbps-repository)
@@ -1833,7 +1834,11 @@ title, the kernel arguments, the keyboard and the language - travel here."
    #:name (image-iso-script-filename)
    #:src "root/usr/local/lib/heks-linux/src"
    #:form
-   (format #f "((@ (heks-linux image build) build-iso-main) (cdr (command-line)) #:prefix ~s #:arch ~s #:repository ~s #:packages-file ~s #:payload-dir ~s #:live-dir ~s #:kernel-arguments ~s #:services ~s #:keymap ~s #:language ~s #:title ~s)"
+   (format #f "((@ (heks-linux image build) build-iso-main) \
+(cdr (command-line)) #:prefix ~s #:arch ~s #:repository ~s \
+#:packages-file ~s #:payload-dir ~s #:live-dir ~s \
+#:kernel-arguments ~s #:services ~s #:keymap ~s #:language ~s \
+#:title ~s)"
            (format #f "~a-~a" image-name (image-version))
            (xbps-arch)
            (xbps-repository)

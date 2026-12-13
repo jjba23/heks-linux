@@ -52,12 +52,12 @@
             build-mount-points
             build-pseudofs-mount
             build-pseudofs-umount
-            build-host-path
+            build-host-path!
             build-tmpdir-shims
             build-packages
             build-install-packages!
             build-collection-install-script
-            build-checksum
+            build-checksum!
             build-tar-argv
             build-mkrootfs-argv
             build-mklive-argv))
@@ -68,6 +68,12 @@
 ;; host's own mounts from inside.
 (define build-mount-points
   '("proc" "sys" "dev"))
+
+;; What a host without @command{unshare} is told: the mounts are the risk, and a
+;; build that is killed there may leave them behind.  A sentence and not a
+;; refusal, because the build works and the host is what it is.
+(define build-no-namespace-warning
+  "==> no mount namespace on this host: a build that dies leaves its mounts behind")
 
 ;; ===========================================
 ;; Reading the arguments
@@ -155,17 +161,16 @@ has nothing to re-exec and is told which of the two protections it is missing."
   (unless (string=? (or (getenv "HEKS_IMAGE_ISOLATED") "0") "1")
     (cond
       [(and self (command-on-path? "unshare")
-            (zero? (car (command-capture (list "unshare" "--mount"
-                                               "--propagation" "private"
-                                               "true")))))
+         (zero? (car (command-capture (list "unshare" "--mount"
+                                            "--propagation" "private"
+                                            "true")))))
        (build-say port "isolated: this build's mounts go when it does")
        (setenv "HEKS_IMAGE_ISOLATED" "1")
        (build-run! port (append (list "unshare" "--mount" "--propagation"
                                       "private" "--" self)
                                 args))]
       [else
-       (format port
-               "==> no mount namespace on this host: a build that dies leaves its mounts behind~%")])))
+        (format port "~a~%" build-no-namespace-warning)])))
 
 (define (build-host-path! port dir)
   "Put the tools this build runs in front of the host's own @env{PATH}.
@@ -224,10 +229,12 @@ here is a shell word made of data.
                                                   "heks" tool))))
                   (when real
                     (let ((path (format #f "~a/~a" shim tool)))
-                      (call-with-output-file path
-                                             (lambda (port)
-                                               (format port "#!/bin/sh\nexec env -u TMPDIR ~a \"$@\"\n"
-                                                       (command-word real))))
+                      (call-with-output-file
+                       path
+                       (lambda (port)
+                         (format port
+                                 "#!/bin/sh\nexec env -u TMPDIR ~a \"$@\"\n"
+                                 (command-word real))))
                       (chmod path #o755)))))
               '("chroot" "xbps-uchroot" "xbps-uunshare"))
     (setenv "PATH" (format #f "~a:~a" shim (or (getenv "PATH") "")))
@@ -242,8 +249,8 @@ on: it is cloned once beside the build, and @env{MKLIVE_DIR} is what puts it
 somewhere else.  Its scripts open with `. ./lib.sh', so they are run from their own
 directory - which is why every path this module hands them is absolute."
   (or mklive-dir
-      (getenv "MKLIVE_DIR")
-      (format #f "~a/void-mklive" dir)))
+    (getenv "MKLIVE_DIR")
+    (format #f "~a/void-mklive" dir)))
 
 (define (build-mklive-script port mklive script)
   "Return @var{script} inside @var{mklive}, or stop and say how to fetch it.
@@ -281,7 +288,7 @@ word for unpacked and not configured."
       '())))
 
 (define* (build-install-packages! port work packages
-                                 #:key (attempts 3) (sleep sleep))
+                                  #:key (attempts 3) (sleep sleep))
   "Install @var{packages} in the target, asking the mirror again when it fails.
 
 A repository publishes its packages before the index that names them, so for the
@@ -312,11 +319,11 @@ and the two sentences are different."
          (format port "  mirror is still mid-publish: wait a few minutes and build again.~%")
          (exit 1)]
         [else
-         (format port "==> the index is dropped: asking the mirror again in ~as~%"
-                 (* attempt 5))
-         (build-drop-repodata! work)
-         (sleep (* attempt 5))
-         (loop (+ attempt 1))]))))
+          (format port "==> the index is dropped: asking the mirror again in ~as~%"
+                  (* attempt 5))
+          (build-drop-repodata! work)
+          (sleep (* attempt 5))
+          (loop (+ attempt 1))]))))
 
 (define (build-drop-repodata! work)
   "Remove the index the target cached, so the next sync fetches a fresh one."
@@ -566,13 +573,14 @@ the launcher against stubs and reads the argument vectors back.
                                  (format #f "XBPS_CACHEDIR=--cachedir=~a/xbps-cache/~a"
                                          dir arch))
                            (build-mkrootfs-argv mklive #:arch arch
-                                               #:repository repository
-                                               #:out base)))
+                                                #:repository repository
+                                                #:out base)))
     (build-say port "unpacking it")
     (for-each (lambda (tree)
                 (build-mount-left! port (format #f "~a/~a" work tree)))
               build-mount-points)
-    (build-mount-left! port emacs-tree)    (build-run! port (list "rm" "-rf" "--one-file-system" work))
+    (build-mount-left! port emacs-tree)
+    (build-run! port (list "rm" "-rf" "--one-file-system" work))
     (build-directory! work)
     (build-run! port (list "tar" "-xpf" base "-C" work))
     (build-run! port (list "cp" "/etc/resolv.conf"
@@ -654,9 +662,10 @@ repositories the target is configured with."
                        '())))
       (if (null? packages)
         (begin
-          (format port "==> no collection packages: ~a is empty, so this image carries~%" from)
-          (format port "    no maak, no command line tool and no desktop program (balkr, gagn, gna,~%")
-          (format port "    hittir, kveld, loka, skyla, vindauga, lambdock)~%")
+          (format port "==> no collection packages: ~a is empty, so this~%" from)
+          (format port "    image carries no maak, no command line tool and no~%")
+          (format port "    desktop program (balkr, gagn, gna, hittir, kveld,~%")
+          (format port "    loka, skyla, vindauga, lambdock)~%")
           (format port "    build them first with: maak xbps-build~%"))
         (begin
           (build-directory! target)

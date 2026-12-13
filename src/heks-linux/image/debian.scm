@@ -412,8 +412,9 @@ checkout, from @file{dist/image-debian}, or from a copy somebody was handed."
   (image-build-launcher
    #:name (debian-build-filename)
    #:src "config/includes.chroot/usr/local/lib/heks-linux/src"
-   #:form (format #f "((@ (heks-linux image debian-build) debian-build-main) (cdr (command-line)) #:iso-name ~s)"
-                 (debian-image-name))))
+   #:form (format #f "((@ (heks-linux image debian-build) debian-build-main) \
+(cdr (command-line)) #:iso-name ~s)"
+                  (debian-image-name))))
 
 (define (debian-container-image)
   "Return the image the medium is built in on a machine that is not Debian.
@@ -441,8 +442,9 @@ interpreter for them the way @file{build-iso.sh} does."
   (image-build-launcher
    #:name (debian-container-build-filename)
    #:src "config/includes.chroot/usr/local/lib/heks-linux/src"
-   #:form (format #f "((@ (heks-linux image debian-build) debian-container-build-main) (cdr (command-line)) #:image ~s)"
-                 (debian-container-image))))
+   #:form (format #f "((@ (heks-linux image debian-build) \
+debian-container-build-main) (cdr (command-line)) #:image ~s)"
+                  (debian-container-image))))
 
 ;; ===========================================
 ;; The payload the medium carries
