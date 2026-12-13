@@ -6,6 +6,38 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.7.1 — the Nix inputs after all, and a spec that read from the wrong tree
+  :PROPERTIES:
+  :CUSTOM_ID: v11-7-1
+  :END:
+
+Released 2026-12-14.
+
+** `flake.lock` moved, and 11.7.0's note was half the story
+
+11.7.0 said the Nix inputs did not move because `nix flake update` hangs.  The
+hang was one input: fetching `nixpkgs-unstable` on this machine ends in
+=Truncated tar archive detected while reading data= - a 55 MB tarball arriving cut
+short - and the whole command fails on it rather than finishing the rest.
+
+`nix flake update nix-jointhefreeworld` does not need that input and completed:
+`nix-jointhefreeworld` 49966429d6 -> e41bf91c63, the tip of its trunk, and balkr,
+bewaking and dokgen with it.  `nixpkgs` is still at 9166c1c574e3; moving it is one
+command once the download arrives whole.
+
+** A Void build's cases no longer read a template out of another case's checkout
+
+`packages-spec` failed about half the time here, on
+@file{packaging/void/<name>/template} - a file that is there.  The cause is an
+effect the file's own comment already knew about and did not go far enough to
+stop: @code{build-xbps} changes the process's directory into the checkout it
+builds in, @code{#:concurrent? #f} at the top of the file orders the *suites* and
+not the *cases inside one*, and a sibling case read a relative template path while
+another case's checkout was the working directory.
+
+The suite that runs the build is sequential now - which is what the comment above
+the file claimed - and nothing about the cases or their order changed.
+
 * 11.7.0 — every distro packaging and the Guix channel pins move
   :PROPERTIES:
   :CUSTOM_ID: v11-7-0

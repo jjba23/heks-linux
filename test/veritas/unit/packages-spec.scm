@@ -525,6 +525,14 @@ mkdir -p hostdir/binpkgs
 
 (define (void-build-steps-cases)
   (suite "The Void Build Is Steps"
+    ;; Sequential, and not for speed.  The cases below run `build-xbps', which
+    ;; changes the process's directory into the checkout it is building in, and
+    ;; its siblings read template paths relatively - so a case that ran beside
+    ;; one of them read `packaging/void/<name>/template' from inside another
+    ;; case's tree.  That is not a fiber-local effect, which is why the file's
+    ;; own `#:concurrent? #f' at the top is not enough: it orders these suites,
+    ;; and this flag is the one that orders the cases inside one.
+    #:concurrent? #f
     (test "A Template Is Copied In Before Its Package Is Built"
       (parameterize ((collection-void-checkout "/tmp/void-build-steps"))
         (assert-equal #:expect

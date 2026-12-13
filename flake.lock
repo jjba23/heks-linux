@@ -20,16 +20,16 @@
     "balkr": {
       "flake": false,
       "locked": {
-        "lastModified": 1796625585,
-        "narHash": "sha256-yy7OL2Wdyg4hQ2pGUH21fmQmxwVOPuBNrTTu5q/Mprw=",
-        "ref": "refs/tags/v1.1.0",
-        "rev": "87062304e8727ff230a192a1008d4dd2d14f37ac",
-        "revCount": 83,
+        "lastModified": 1796753994,
+        "narHash": "sha256-EtetLwCYaa+yInYq8YixwRwxq2EWdZwe+Y4SEG8wyE8=",
+        "ref": "refs/tags/v1.1.1",
+        "rev": "4d7e5002c7e8401a5505861e9753cdc772b6ef60",
+        "revCount": 86,
         "type": "git",
         "url": "https://github.com/jjba23/balkr"
       },
       "original": {
-        "ref": "refs/tags/v1.1.0",
+        "ref": "refs/tags/v1.1.1",
         "type": "git",
         "url": "https://github.com/jjba23/balkr"
       }
@@ -37,16 +37,16 @@
     "bewaking": {
       "flake": false,
       "locked": {
-        "lastModified": 1796286399,
-        "narHash": "sha256-IDB3UW4s1/VJsInp+yzby7mkR7913K2YSbI6R/5YGv4=",
-        "ref": "refs/tags/v1.0.2",
-        "rev": "48789a263eee8cfc93e1f3a453dc713fa32833f6",
-        "revCount": 158,
+        "lastModified": 1797162951,
+        "narHash": "sha256-nWPM+ZSUuCjIvB5avtWvrRuPrrFKcf0Re8VqpqNX74o=",
+        "ref": "refs/tags/v3.0.1",
+        "rev": "d5c7a85367a43d128e56bbff08865515c48b4e06",
+        "revCount": 207,
         "type": "git",
         "url": "https://github.com/jjba23/bewaking"
       },
       "original": {
-        "ref": "refs/tags/v1.0.2",
+        "ref": "refs/tags/v3.0.1",
         "type": "git",
         "url": "https://github.com/jjba23/bewaking"
       }
@@ -54,16 +54,16 @@
     "dokgen": {
       "flake": false,
       "locked": {
-        "lastModified": 1796307676,
-        "narHash": "sha256-boqMS/SVp22/MoKVdHgyq/ngy6YcMzzUcyCQsKTm6+w=",
-        "ref": "refs/tags/v0.25.0",
-        "rev": "ddf5d900580423ddebb748d6b96092beff12252a",
-        "revCount": 156,
+        "lastModified": 1796992349,
+        "narHash": "sha256-FYuJ+ZJbsQdY6dMSq1KOHN7ZSUt+b3t+/mUPF/RNocQ=",
+        "ref": "refs/tags/v0.26.0",
+        "rev": "33aa3d785912968af710e6ce9c4aef8a3b078419",
+        "revCount": 162,
         "type": "git",
         "url": "https://github.com/jjba23/guile-dokgen"
       },
       "original": {
-        "ref": "refs/tags/v0.25.0",
+        "ref": "refs/tags/v0.26.0",
         "type": "git",
         "url": "https://github.com/jjba23/guile-dokgen"
       }
@@ -507,11 +507,11 @@
         "veritas": "veritas"
       },
       "locked": {
-        "lastModified": 1796661752,
-        "narHash": "sha256-RxEiqKFLbx1RFFKpaj06mb/DWfG1N1TCe9b0eZUT0bI=",
+        "lastModified": 1797163060,
+        "narHash": "sha256-lM4RsgLMWZMIMtW1xtp2YJbhBfTY7alV5PiwgkHhWOs=",
         "owner": "jjba23",
         "repo": "nix-jointhefreeworld",
-        "rev": "49966429d6a2ee474f029142ba074a7ca8da943e",
+        "rev": "e41bf91c634ac03aa89e719118112db0608dde06",
         "type": "github"
       },
       "original": {
