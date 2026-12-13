@@ -139,7 +139,7 @@ these cases hold it to what that manifest is for."
   (remove (lambda (call) (string=? call "-n true")) (calls log)))
 
 (define (nothing-to-ask)
-  (suite "A Machine That Cannot Prompt"
+  (suite "A Machine That Cannot Prompt" #:concurrent? #f
     (test "It Has Nothing To Ask For, And Nothing To Renew"
       (parameterize (((@@ (maak) elevation-command) ""))
         (assert-true (not ((@@ (maak) elevation-asks?)))
@@ -150,7 +150,7 @@ these cases hold it to what that manifest is for."
           #:name "The build runs, and nothing is kept alive for an answer")))))
 
 (define (answers)
-  (suite "The Answer Root Was Given"
+  (suite "The Answer Root Was Given" #:concurrent? #f
     (test "A Cold Machine Says So Instead Of Asking"
       (let ((fake (fake-escalation "sudo-cold")))
         (parameterize (((@@ (maak) elevation-command) (car fake)))
@@ -187,7 +187,7 @@ these cases hold it to what that manifest is for."
                 #:name "And stopping it stops it"))))))))
 
 (define (asked-once)
-  (suite "The Password, Once"
+  (suite "The Password, Once" #:concurrent? #f
     (test "A Cold Build Asks Before The Build, And Not Again"
       (let* ((fake (fake-escalation "sudo-build"))
              (log (cdr fake))
@@ -318,17 +318,17 @@ fails `sha256sum' at install time, and the cheapest place to catch it is here."
        #:name "Every file is a TrueType file pinned by a 64-character checksum"))))
 
 (define (render-shell)
-  (suite "The Shell A Render Runs In"
+  (suite "The Shell A Render Runs In" #:concurrent? #f
     (test "A Render Asks For Its Own Manifest, Not The Development One"
       (render-shell-cases))))
 
 (define (the-applications)
-  (suite "The Expression The Applications Are Installed With"
+  (suite "The Expression The Applications Are Installed With" #:concurrent? #f
     (test "The Halves Are Arguments Of The Call, Not Of The Module Form"
       (apps-expression-cases))))
 
 (define (the-faces)
-  (suite "The Faces The Desktop Is Drawn In"
+  (suite "The Faces The Desktop Is Drawn In" #:concurrent? #f
     (test "The Settings Are What Gets Installed, And Every Pin Is A Pin"
       (font-face-cases))))
 
@@ -337,7 +337,7 @@ fails `sha256sum' at install time, and the cheapest place to catch it is here."
   (and (string-contains text needle) #t))
 
 (define (void-build)
-  (suite "The Void Build Goes On"
+  (suite "The Void Build Goes On" #:concurrent? #f
     (test "A Failed Package Does Not Stop The Batch"
       ;; `xbps-src pkg' takes one package, so the batch is a shell loop, and it
       ;; used to run under `set -e': one failure and the rest were never
@@ -373,9 +373,11 @@ fails `sha256sum' at install time, and the cheapest place to catch it is here."
 
 (define (spec)
   ;; Sequential, and not for speed: the cases share the elevation command
-  ;; parameter and the job library's bookkeeping, and a parameterized
-  ;; environment is not fiber-local - two cases at once each renewed the
-  ;; other's password, and the job library unlocked a mutex it no longer held.
+  ;; parameter and the job library, and a parameterized environment is not
+  ;; fiber-local - two cases at once each renewed the other's password, and the
+  ;; job library unlocked a mutex it no longer held.  The suites say so
+  ;; themselves: `veritas-run' orders the suites, and a suite's own cases run
+  ;; concurrently unless the suite carries the flag.
   (veritas-run #:concurrent? #f
     (nothing-to-ask) (answers) (asked-once) (render-shell)
     (the-applications) (the-faces) (void-build)))

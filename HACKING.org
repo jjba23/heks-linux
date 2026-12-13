@@ -361,6 +361,14 @@ failure that makes a spec pass alone and fail in the suite.  ~GUILE_AUTO_COMPILE
 with a cache of the run's own means nothing writes one, and a failure is the
 source's.
 
+Inside a file, the runner runs a suite's cases concurrently unless the suite says
+otherwise, and ~veritas-run~'s ~#:concurrent?~ orders the suites rather than their
+cases.  A suite whose cases share something process-wide - a working directory, a
+parameterized environment, a file name, an elevation command - says
+~#:concurrent? #f~ on itself.  ~command-spec~, ~maak-spec~, the greeter's
+settings, the two build recipes and every suite in this tree that runs a
+program against stubs do.
+
 The runner understands a few environment variables, which is very handy in a
 tight loop:
 

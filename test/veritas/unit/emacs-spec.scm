@@ -32,23 +32,26 @@
   "Return @code{#t} when @var{needle} occurs in the string @var{haystack}."
   (not (eq? #f (string-contains haystack needle))))
 
+(define (root-user?)
+  "Return @code{#t} when the recipe runs as root, as a pipeline does."
+  (zero? (getuid)))
+
+(define (escalation)
+  "Return the words the recipe borrows root with on this machine."
+  (if (root-user?) '() (list "sudo")))
+
+(define (program-of call)
+  "Return the program a call runs, which is the second word when sudo is first."
+  (if (string=? (car call) "sudo") (cadr call) (car call)))
+
 (define (calls-named machine name)
   "Return the calls @var{machine} recorded to the program @var{name}."
-  (filter (lambda (call) (string=? (car call) name))
+  (filter (lambda (call) (string=? (program-of call) name))
           (machine-calls machine)))
 
 (define (call-named machine name)
   "Return the first call @var{machine} recorded to @var{name}, or @code{#f}."
-  (find (lambda (call) (string=? (car call) name))
-        (machine-calls machine)))
-
-(define (call-to machine program)
-  "Return the first call @var{machine} recorded that names @var{program} anywhere.
-
-A program run through @command{sudo} is the second word of its call, and a
-removal is the case that matters: the escalation is part of the vector.
-  "
-  (find (lambda (call) (member program call))
+  (find (lambda (call) (string=? (program-of call) name))
         (machine-calls machine)))
 
 (define (made-machine name)
@@ -110,16 +113,16 @@ tree - and the editor at @code{PREFIX/bin/emacs} it asks for its version.
        #:got (car run)
        #:name "The build finishes")
      (assert-equal #:expect
-       '("sudo" "git" "git" "configure" "make" "sudo" "emacs")
-       #:got (map car (machine-calls machine))
+       '("xbps-install" "git" "git" "configure" "make" "make" "emacs")
+       #:got (map program-of (machine-calls machine))
        #:name "Dependencies, fetch, configure, compile, install, version")
 
      ;; The dependency step is the manager's own argument vector, not a line.
-     (let ((install (call-named machine "sudo")))
+     (let ((install (call-named machine "xbps-install")))
        (assert-equal #:expect
-         '("sudo" "xbps-install" "-Sy")
-         #:got (take install 3)
-         #:name "Void's render asks xbps first")
+         (append (escalation) (list "xbps-install" "-Sy"))
+         #:got (take install (+ 2 (length (escalation))))
+         #:name "Void's render asks xbps first, borrowing root only where it must")
        (assert-true (if (member "libgccjit-devel" install) #t #f)
          #:name "With the compiler native compilation needs")
        (assert-true (if (member "gtk+3-devel" install) #t #f)
@@ -154,8 +157,8 @@ tree - and the editor at @code{PREFIX/bin/emacs} it asks for its version.
        #:got (call-named machine "make")
        #:name "The compile is make in the tree, as many jobs as JOBS says")
      (assert-equal #:expect
-       (list "sudo" "make" "-C" (machine-bin machine) "install")
-       #:got (last (calls-named machine "sudo"))
+       (append (escalation) (list "make" "-C" (machine-bin machine) "install"))
+       #:got (last (calls-named machine "make"))
        #:name "The install borrows root and installs from the same tree")
      (assert-true (contains? (cdr run) "GNU Emacs 31.0.50")
        #:name "And the version the built editor answers is printed"))))
@@ -199,8 +202,8 @@ tree - and the editor at @code{PREFIX/bin/emacs} it asks for its version.
          #:got (call-named machine "make")
          #:name "It cleans the tree before it configures it, without borrowing root")
        (assert-equal #:expect
-         '("git" "git" "make" "configure" "make" "sudo" "emacs")
-         #:got (map car (machine-calls machine))
+         '("git" "git" "make" "configure" "make" "make" "emacs")
+         #:got (map program-of (machine-calls machine))
          #:name "Fetch, clean, configure, compile, install, version")))))
 
 (define (refusal-cases)
@@ -238,15 +241,15 @@ tree - and the editor at @code{PREFIX/bin/emacs} it asks for its version.
          #:got (car reinstall)
          #:name "A reinstall installs again")
        (assert-equal #:expect
-         (list "sudo" "make" "-C" (machine-bin machine) "install")
+         (append (escalation) (list "make" "-C" (machine-bin machine) "install"))
          #:got (car reinstall-calls)
          #:name "From the tree that is there")
        (assert-equal #:expect 0
          #:got (car uninstall)
          #:name "An uninstall takes the editor back")
        (assert-equal #:expect
-         (list "sudo" "make" "-C" (machine-bin machine) "uninstall")
-         #:got (call-named machine "sudo")
+         (append (escalation) (list "make" "-C" (machine-bin machine) "uninstall"))
+         #:got (call-named machine "make")
          #:name "With make uninstall, which leaves the distribution's copy alone")
        (assert-true (contains? (cdr uninstall) "the built editor is gone")
          #:name "And says what is left on PATH")))))
@@ -262,14 +265,14 @@ tree - and the editor at @code{PREFIX/bin/emacs} it asks for its version.
          #:name "The clean finishes")
        (assert-equal #:expect
          (- (length (emacs-void-build-packages)) 1)
-         #:got (length (calls-named machine "sudo"))
+         #:got (length (calls-named machine "xbps-remove"))
          #:name "Every build package is one removal, minus the one the caller keeps")
        (assert-true (not (any (lambda (call) (member "git" call))
-                              (calls-named machine "sudo")))
+                              (calls-named machine "xbps-remove")))
          #:name "And the package the caller keeps is not removed")
        (assert-equal #:expect
-         (list "xbps-remove" "-y" "base-devel")
-         #:got (cdr (first (calls-named machine "sudo")))
+         (append (escalation) (list "xbps-remove" "-y" "base-devel"))
+         #:got (first (calls-named machine "xbps-remove"))
          #:name "One manager call per name, so one refusal is one package staying")
        (assert-equal #:expect
          (list "rm" "-rf" "--" (machine-bin machine))
@@ -316,17 +319,17 @@ xbps-remove is a medium that asks for a command it does not have.
      (assert-equal #:expect 0
        #:got (car debian-run)
        #:name "The Debian clean finishes")
-     (assert-true (if (call-to debian "apt-get") #t #f)
+     (assert-true (if (call-named debian "apt-get") #t #f)
        #:name "It removes with apt")
-     (assert-true (not (call-to debian "xbps-remove"))
+     (assert-true (not (call-named debian "xbps-remove"))
        #:name "And never asks a Debian machine for xbps-remove")
-     (assert-true (not (call-to void "apt-get"))
+     (assert-true (not (call-named void "apt-get"))
        #:name "A Void render names no Debian command")
      (assert-equal #:expect
-       (list "sudo" "apt-get" "remove" "-y" "build-essential")
-       #:got (call-to debian "apt-get")
+       (append (escalation) (list "apt-get" "remove" "-y" "build-essential"))
+       #:got (call-named debian "apt-get")
        #:name "One Debian removal per name, in Debian's words")
-     (assert-true (if (call-to either "xbps-remove") #t #f)
+     (assert-true (if (call-named either "xbps-remove") #t #f)
        #:name
        (string-append "A machine that names no distribution asks xbps first,"
                       " as it is the one on PATH")))))
@@ -452,8 +455,11 @@ reason to stop the build.
        #:name "Which names the program it runs"))))
 
 (define (spec)
-  (veritas-run
-    (suite "GNU Emacs from master"
+  ;; Sequential, and not for speed: the suite parameterizes the build directory
+  ;; and the prefix, and a parameterized environment is not fiber-local - two
+  ;; cases at once would each render with the other's prefix.
+  (veritas-run #:concurrent? #f
+    (suite "GNU Emacs from master" #:concurrent? #f
       (test "The Recipe Runs In The Order It Must" (recipe-cases))
       (test "A Cold Tree Is Cloned, A Warm One Fetched" (source-cases))
       (test "A Rebuild Cleans The Tree It Has" (rebuild-cases))

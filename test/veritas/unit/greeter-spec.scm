@@ -278,7 +278,7 @@ read the way a render reads it."
         (reload-greeter!)))))
 
 (define (settings-cases)
-  (suite "The Prompt A Machine's Settings File Renders"
+  (suite "The Prompt A Machine's Settings File Renders" #:concurrent? #f
     (test "A Machine With No Settings File Gets The Tree's Prompt"
       (with-greeter-settings
        "no-file"

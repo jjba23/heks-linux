@@ -42,7 +42,7 @@
           name (getpid) scratch-counter))
 
 (define command-test-suite
-  (suite "command test suite"
+  (suite "command test suite" #:concurrent? #f
     (test "A Program Is Found On The Path Or It Is Not"
       (assert-true (command-on-path? "sh") #:name "sh is on every path")
       (assert-true (not (command-on-path? "heks-no-such-program-anywhere"))
@@ -235,5 +235,6 @@
   ;; working directory for the length of one command, and a directory is not
   ;; fiber-local.  A case that forked a shell while another case was inside that
   ;; window started the shell in a directory the first case was about to remove,
-  ;; and the shell failed before it created the file the case was reading.
+  ;; and the shell failed before it created the file the case was reading.  The
+  ;; suite says so itself; the runner's flag orders the suites.
   (veritas-run #:concurrent? #f command-test-suite))

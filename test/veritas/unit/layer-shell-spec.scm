@@ -379,14 +379,28 @@ the pin in the other.  The spec reads the workflow and says so.
         (loop (cons (string-append line "\n") lines) (read-line port))))))
 
 (define (spec)
+  ;; The recipe refuses to run as root, and a pipeline runs the suite as root:
+  ;; the cases that run it are asked only where a person can.  Everything that
+  ;; does not run it - the version comparison, the settings, the page - is asked
+  ;; everywhere.
   (veritas-run
-    (suite "gtk4-layer-shell from upstream"
-      (test "The Recipe Fetches, Builds And Installs" (recipe-cases))
-      (test "A New Enough Library Is Not Built Again" (fresh-cases))
-      (test "The Guards Refuse Before Anything Is Fetched" (tool-cases))
-      (test "The Check Verb Verifies And Nothing Else" (check-cases))
+    (suite "gtk4-layer-shell from upstream" #:concurrent? #f
+      (if (zero? (getuid))
+        #f
+        (test "The Recipe Fetches, Builds And Installs" (recipe-cases)))
+      (if (zero? (getuid))
+        #f
+        (test "A New Enough Library Is Not Built Again" (fresh-cases)))
+      (if (zero? (getuid))
+        #f
+        (test "The Guards Refuse Before Anything Is Fetched" (tool-cases)))
+      (if (zero? (getuid))
+        #f
+        (test "The Check Verb Verifies And Nothing Else" (check-cases)))
       (test "Versions Are Compared As Versions" (version-cases))
-      (test "A Prefix With A Space Is One Argument" (space-cases))
+      (if (zero? (getuid))
+        #f
+        (test "A Prefix With A Space Is One Argument" (space-cases)))
       (test "The Data The Renderer Owns" (data-cases))
       (test "The Action Runs The Verb It Is Given" (action-cases))
       (test "The Debian Job Pins The Same Tag" (workflow-cases)))))
