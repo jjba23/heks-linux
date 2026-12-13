@@ -71,10 +71,11 @@ themselves are not in the number - twenty runs each, end to end:
 | ~heks-capture shot region~   | 95 ms    | 48 ms   |
 | ~heks-capture shot output~   | 102 ms   | 66 ms   |
 | ~heks-capture shot window~   | 89 ms    | 56 ms   |
+| the crosshair after the key  | 120 ms   | 33 ms   |
 | a recording that starts      | +400 ms  | +150 ms |
 | a recording whose recorder died | +400 ms | +25 ms |
 
-Three things were paid for and did not have to be:
+Four things were paid for and did not have to be:
 
 - *The module graph, loaded twice.*  The launcher probed the tree by loading the
   module - the question the command was about to ask itself - and then loaded it
@@ -90,6 +91,18 @@ Three things were paid for and did not have to be:
   asked every twenty-five milliseconds now: a recorder that is up says so in a
   hundred and fifty, and one that died says so in twenty-five instead of four
   hundred.
+
+And one that was in front of the crosshair rather than beside it:
+
+- *The interpreter, before the overlay.*  The one thing a person waits for when
+  the key is pressed is the crosshair, and ~slurp~ needs nothing this tree has.
+  The launcher starts it before ~guile~ now - its answer to a file the program
+  reads, and the module graph loads while the pointer is still moving - so the
+  overlay appears in 33 ms where 120 ms of interpreter and modules used to be in
+  front of it.  The end to end cost of a region capture is unchanged; what a
+  person waits for before drawing is not.  The same launcher step serves ~gif
+  region~ and ~video region~, and a ~--geometry~ or ~$CAPTURE_GEOMETRY~ already
+  answers the question, so neither pops an overlay nobody asked for.
 
 The window shot's wait for the compositor's file backs off from twenty
 milliseconds, so the picture is picked up when it lands rather than on the next

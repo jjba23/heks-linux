@@ -6,6 +6,37 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.6.1 — the crosshair does not wait for the interpreter
+  :PROPERTIES:
+  :CUSTOM_ID: v11-6-1
+  :END:
+
+Released 2026-12-13.
+
+** What a keypress costs, measured
+
+`Mod+S` felt slow, and the measurement said why: of the ~120 ms between the key
+and the selection overlay, 95 were the launcher's `guile` and the twenty modules
+`(heks-linux capture)` loads - none of which draws anything.  `slurp` needs
+nothing this tree has.
+
+So the launcher starts `slurp` before the interpreter now: its answer lands in a
+file the program reads, the pid tells "not yet" from "Escape", and the module graph
+loads while the pointer is still moving.  The overlay appears in **33 ms** instead
+of 120.
+
+- The step is `machine-launcher`'s new `#:before`, so a program that has one step
+  a person waits for can put it in front of the interpreter;
+- `capture-select-geometry` reads `$CAPTURE_SELECTION_FILE` before it would ask
+  `slurp` itself, and an empty file whose process is gone is a cancelled
+  selection rather than a second overlay;
+- `--geometry` and `$CAPTURE_GEOMETRY` still answer the question, and a machine
+  without `slurp` still gets the sentence about the missing tool from the program.
+
+What did not change: the end-to-end cost of a region capture, the file and the
+clipboard, the notification, and the `gif region` / `video region` verbs, which
+take the same step.
+
 * 11.6.0 — the reconfigure knows what a machine needs besides services
   :PROPERTIES:
   :CUSTOM_ID: v11-6-0

@@ -128,7 +128,8 @@ exec guix shell -m \"$clone/manifest.scm\" -- guile --no-auto-compile \\
 
 (define* (machine-launcher name module
                            #:key (payload "/usr/local/lib/heks-linux/src")
-                           (form #f))
+                           (form #f)
+                           (before #f))
   "Return the shell that runs @var{module}'s @code{main}, wherever its tree is.
 
 Two places a machine can have the modules, and it tries both before it gives up:
@@ -148,6 +149,12 @@ keyboard label is told which XKB codes are configured, because the module that r
 on the machine cannot read the renderer's settings - passes the call it wants, with
 the value rendered from the module that owns it.
 
+@var{before} is shell that runs after the tree is found and before the interpreter
+is started, which is where a program puts the one step a person is waiting for.  A
+screenshot's selection overlay is the case: @command{slurp} needs nothing this tree
+has, so starting it here is the difference between a crosshair that waits sixty
+milliseconds for Guile and one that does not.
+
 Both strings are single-quoted shell words.  @var{form} carries settings, and a
 double-quoted word hands every @code{$} and backtick in them to the launcher's own
 shell: the program then receives what the shell made of the value rather than the
@@ -162,6 +169,7 @@ cannot load this tree\" to the shell rather than to the terminal.
   "
   (string-append
    (launcher-head name)
+   (or before "")
    (format #f "expr=~a
 "
            (shell-single-quote

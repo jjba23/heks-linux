@@ -446,9 +446,65 @@ the stubs recorded, and everything the program printed."
 
 ;; --- the program itself -------------------------------------------------
 
+;; The launcher's own selection variables, for a case that does not want a slurp
+;; on the screen: FILE is where the answer would land and PID the process that
+;; writes it.  A pid of 0 is one /proc never has, which is a slurp that has gone.
+(define (with-selection-file file pid thunk)
+  "Call THUNK with the launcher's selection variables pointed at FILE and PID."
+  (let ((before-file (getenv "CAPTURE_SELECTION_FILE"))
+        (before-pid (getenv "CAPTURE_SELECTION_PID"))
+        (before-geometry (getenv "CAPTURE_GEOMETRY")))
+    (dynamic-wind
+      (lambda ()
+        (setenv "CAPTURE_SELECTION_FILE" (or file ""))
+        (setenv "CAPTURE_SELECTION_PID" (or pid ""))
+        (setenv "CAPTURE_GEOMETRY" ""))
+      thunk
+      (lambda ()
+        (setenv "CAPTURE_SELECTION_FILE" (or before-file ""))
+        (setenv "CAPTURE_SELECTION_PID" (or before-pid ""))
+        (setenv "CAPTURE_GEOMETRY" (or before-geometry ""))))))
+
 (define (program-suite)
   (suite "The program"
     #:concurrent? #f
+    (test "The Overlay Starts Before The Interpreter Does"
+      (let* ((text (capture-script))
+             (slurp (string-contains text "slurp >\"$selection\""))
+             (guile (string-contains text "guile --no-auto-compile")))
+        (assert-true (holds? text "CAPTURE_SELECTION_FILE")
+          #:name "the launcher tells the program where the answer will land")
+        (assert-true (and slurp guile (< slurp guile))
+          #:name "and it starts slurp before the interpreter, so the crosshair
+is not waiting on the module graph")))
+    (test "A Selection The Launcher Asked For Is Not Asked Again"
+      (let ((file (format #f "/tmp/heks-selection-spec-~a" (getpid))))
+        (dynamic-wind
+          (lambda ()
+            (when (file-exists? file) (delete-file file)))
+          (lambda ()
+            (call-with-output-file file
+                                   (lambda (port) (display "10x10+5+5\n" port)))
+            (with-selection-file file "0"
+                                 (lambda ()
+                                   (assert-equal #:expect "10x10+5+5"
+                                     #:got (capture-select-geometry)
+                                     #:name "the answer slurp wrote is the region"))))
+          (lambda ()
+            (when (file-exists? file) (delete-file file))))))
+    (test "A Cancelled Selection Is Not Asked Again Either"
+      (let ((file (format #f "/tmp/heks-selection-cancel-~a" (getpid))))
+        (dynamic-wind
+          (lambda ()
+            (when (file-exists? file) (delete-file file)))
+          (lambda ()
+            (call-with-output-file file (lambda (port) (display "" port)))
+            (let ((answer (with-selection-file file "0"
+                                               (lambda () (capture-select-geometry)))))
+              (assert-equal #:expect #f #:got answer
+                #:name "an empty file and a gone slurp is nothing selected")))
+          (lambda ()
+            (when (file-exists? file) (delete-file file))))))
     (test "The Launcher Finds An Interpreter And Carries The Settings"
       (let ((text (parameterize ((capture-screenshots-dir "/tmp/shots"))
                     (capture-script))))

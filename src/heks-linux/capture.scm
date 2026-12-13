@@ -75,6 +75,9 @@
   #:use-module (scriba scriba)
   #:use-module (scriba auto)
   #:export (capture-script
+            capture-selection-before
+            capture-select-geometry
+            capture-selection-from
             capture-settings
             capture-settings-expression
             capture-setting
@@ -1373,19 +1376,70 @@ was abandoned, which is what Escape means in @command{slurp}."
     geometry))
 
 (define (capture-select-geometry)
-  "Return the region to record: @env{CAPTURE_GEOMETRY}, or what slurp answered.
+  "Return the region: @env{CAPTURE_GEOMETRY}, the launcher's slurp, or our own.
 
-The environment variable is what a script or a test names a region with, and
-slurp's answer is only taken when it is complete: the dimensions-only form is not
-a region, because a recording that does not know where it starts records from the
+Three answers, in the order a press produces them.  @env{CAPTURE_GEOMETRY} is what
+a script or a test names a region with.  The file is what the launcher's own
+@command{slurp} writes: it starts that one before this program exists, which is
+the difference between a crosshair that waits for an interpreter and one that does
+not - see @code{capture-selection-before}.  And a program started without a
+launcher asks @command{slurp} itself, which is what every case but the keybinding
+gets.
+
+An answer is only taken when it is complete: the dimensions-only form is not a
+region, because a recording that does not know where it starts records from the
 corner."
-  (let ((given (getenv "CAPTURE_GEOMETRY")))
-    (if (and given (not (string-null? given)))
-      given
-      (begin
+  (let ((given (getenv "CAPTURE_GEOMETRY"))
+        (file (getenv "CAPTURE_SELECTION_FILE")))
+    (cond
+      [(capture-named? given) given]
+      [(capture-named? file)
+       (capture-selection-from file (getenv "CAPTURE_SELECTION_PID"))]
+      [else
         (capture-need "slurp")
         (let ((answer (command-output '("slurp"))))
-          (and answer (not (string-null? answer)) answer))))))
+          (and answer (not (string-null? answer)) answer))])))
+
+(define (capture-named? value)
+  "Return @code{#t} when @var{value} is a setting that is actually set."
+  (and (string? value) (not (string-null? (string-trim-both value)))))
+
+(define* (capture-selection-from file #:optional pid
+                                 #:key (tries 1200) (pause 0.05))
+  "Return what the @command{slurp} the launcher started answered, or @code{#f}.
+
+The launcher writes the file and leaves it empty while the pointer is moving, so
+the wait is for content rather than for the process: a tenth of a second of
+selecting is a tenth of a second of this program sleeping, and there is nothing
+to do until the answer is there.  When the process is gone and the file is still
+empty, the selection was abandoned - Escape is an answer, and it is
+@code{#f} - which is why the pid is passed: a file alone cannot tell \"not yet\"
+from \"never\".
+
+@var{tries} of @var{pause} is a minute, which is longer than anybody selects for
+and the bound that keeps a lost pid from waiting forever."
+  (define (answer)
+    (catch #t
+           (lambda ()
+             (string-trim-both
+              (call-with-input-file file get-string-all)))
+           (lambda arguments "")))
+  (define (gone?)
+    (and pid
+      (not (string-null? pid))
+      (not (file-exists? (format #f "/proc/~a" pid)))))
+  (define (finish text)
+    (catch #t (lambda () (delete-file file)) (lambda arguments #t))
+    (and (not (string-null? text)) text))
+  (let loop ((remaining tries))
+    (let ((text (answer)))
+      (cond
+        [(not (string-null? text)) (finish text)]
+        ;; The last look before "nothing": a slurp that exited may have written
+        ;; between this read and the check that it is gone.
+        [(gone?) (finish (answer))]
+        [(zero? remaining) (finish "")]
+        [else (capture-pause pause) (loop (- remaining 1))]))))
 
 ;; ===========================================
 ;; Finishing a recording
@@ -2208,13 +2262,59 @@ they were set.
 ;; Installing it
 ;; ===========================================
 
+(define (capture-selection-before)
+  "Return the launcher's shell that starts the selection overlay first.
+
+The one thing a person waits for when the key is pressed is the crosshair, and
+nothing that draws it needs this tree: @command{slurp} is a program of its own.
+So the launcher starts it before the interpreter, writes its answer to a file the
+program reads, and the module graph loads while the pointer is still moving.  The
+whole delay a region capture had in front of the overlay was the interpreter and
+the twenty modules it loads - 60 to 90 ms of a press that felt slow - and none of
+it has to be in front of the crosshair.
+
+Only the verbs that select a region take it.  `shot output', `shot window',
+`annotate` and `gif-from` name their region another way, and a `--geometry` the
+caller passed is already the answer.
+
+A cancelled selection is the launcher's too, which is why its answer is a file and
+a pid rather than a value: an empty file whose slurp has gone is Escape, and
+`capture-selection-from` reads it as `#f` rather than asking again."
+  "selection=\"\"
+case \"${1-} ${2-}\" in
+    \"shot region\"|\"gif region\"|\"video region\")
+        case \" $* \" in
+            *\" --geometry \"*) ;;
+            *)
+                # A geometry a caller or a script already named is the answer: a
+                # person is not asked to draw what is written down.
+                if [ -n \"${CAPTURE_GEOMETRY-}\" ]; then
+                    :
+                elif command -v slurp >/dev/null 2>&1; then
+                    # A machine without slurp says so from the program, which is
+                    # where the sentence about a missing tool already lives.
+                    selection=\"$(mktemp \"${TMPDIR:-/tmp}/heks-selection-XXXXXX\")\"
+                    slurp >\"$selection\" 2>/dev/null &
+                    CAPTURE_SELECTION_FILE=\"$selection\"
+                    CAPTURE_SELECTION_PID=$!
+                    export CAPTURE_SELECTION_FILE CAPTURE_SELECTION_PID
+                fi
+                ;;
+        esac
+        ;;
+esac
+")
+
 (define (capture-script)
   "Return @file{heks-capture}: the launcher of the capture program.
 
 The program is @code{capture-main}'s, and the settings travel in the launcher
 expression because they are the machine's: the directories, the frame rates and
-the quality knobs the module was rendered with."
+the quality knobs the module was rendered with.  The selection overlay is started
+before that expression is evaluated, for the reason
+@code{capture-selection-before} gives."
   (machine-launcher (capture-script-filename) "heks-linux capture"
+                    #:before (capture-selection-before)
                     #:form (format #f "(capture-main (command-line) #:settings ~a)"
                                    (capture-settings-expression
                                     (capture-settings)))))
