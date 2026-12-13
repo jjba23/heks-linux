@@ -139,7 +139,10 @@ the suite."
      #:got (compile-worker-argv "/tmp/work/1" '("./src/heks-linux/power.scm"))
      #:name "A worker is the module, its cache, and the files it was given")
    (assert-true (not (string-prefix? "/" (project-path)))
-     #:name "The project is spelled the way the cache spells it")))
+     #:name "The project is spelled the way the cache spells it")
+   (assert-true (string-prefix? (compile-cache-directory)
+                                (compiled-file-name "./src/heks-linux/about.scm"))
+     #:name "And the merge lands in the cache the compiler reads")))
 
 (define (merge-cases)
   "Return the cases for the merge, over a cache tree laid out by the case."

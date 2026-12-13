@@ -92,14 +92,20 @@ deleted when the run is over and nothing else may be reading it while it exists.
           (getpid)))
 
 (define (compile-cache-directory)
-  "Return the cache @command{guild} reads when the worker is not given its own.
+  "Return the cache Guile keeps this tree's bytecode in.
 
-This is where a merge has to land, and the two answers are Guile's own: a run
-with @env{XDG_CACHE_HOME} set writes under it, and a run without writes under
-@file{~/.cache}."
-  (format #f "~a/guile/ccache"
-          (or (getenv "XDG_CACHE_HOME")
-            (format #f "~a/.cache" (or (getenv "HOME") "/tmp")))))
+It is the directory a compiled file of this tree already names, and not a second
+spelling of the same layout: Guile derives the account's cache from its own rules
+- the passwd entry, @env{XDG_CACHE_HOME}, what @command{guix shell} sets up - and
+a merge that guessed differently would copy the workers' bytecode somewhere the
+next run does not read.  @code{compiled-file-name} is what
+@code{compile-targets} reads too, so the two answers cannot disagree."
+  (let* ((compiled (compiled-file-name "./src/heks-linux/command.scm"))
+         (marker "/guile/ccache/")
+         (at (string-contains compiled marker)))
+    (or (and at (substring compiled 0 (1- (+ at (string-length marker)))))
+      (error "compile: Guile's bytecode cache is not laid out as guile/ccache"
+             compiled))))
 
 (define (project-path)
   "Return the working directory the way the bytecode cache spells it.
