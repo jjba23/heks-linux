@@ -46,6 +46,7 @@
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux services)
   #:use-module (heks-linux session)
+  #:use-module (heks-linux system)
   #:export (debian-suite
             debian-mirror
             debian-archive-areas
@@ -515,32 +516,12 @@ exec /usr/local/lib/heks-linux/~a \"$@\"
 ;;
 ;; Debian's `bluez' carries `bluetooth.service' and a preset of its own, and a
 ;; medium whose enable never ran has the package, the hardware and no daemon -
-;; which does not look like a stopped service from the desktop.  `bluetoothctl'
-;; blocks waiting for `org.bluez' instead of failing, so a bar that asks it for a
-;; reading gets a command that has to be killed and a Bluetooth it reports as
-;; absent.  Enabling it is one line and the failure is silent, which is the whole
-;; reason it is written down here rather than assumed.
+;; which does not look like a stopped service from the desktop.  The list, and
+;; why each unit is on it, is `system-systemd-units` in (heks-linux system): a
+;; machine catching up with the tree - `maak system-reconfigure` - reads the same
+;; list the build reads, without loading a build.
 (define debian-enabled-services
-  '("bluetooth.service"
-    ;; The bar's power-profile reading is `powerprofilesctl', which is the
-    ;; daemon's client: a medium with the package and no enabled unit renders a
-    ;; power tile that can never appear, and nothing on screen says why.
-    "power-profiles-daemon.service"
-    ;; The virtual machines.  Debian enables `libvirtd.socket' from the
-    ;; package's own preset and leaves the service to socket activation, which
-    ;; starts a daemon on the first connection; naming the unit here is what
-    ;; makes the medium's answer the same as the Void one's - the daemon is
-    ;; running before anything asks, and `virt-manager' has something to
-    ;; connect to.  `Also=' in the unit brings the sockets with it.
-    "libvirtd.service"
-    ;; `virtlogd.socket' is named even though that `Also=' already drags it in,
-    ;; because the Void half of this fix is exactly what happens when nobody
-    ;; declares the log daemon: `libvirtd' writes a guest's console to
-    ;; `/run/libvirt/virtlogd-sock' and does not start the listener, and the
-    ;; first install dies in createXML.  A unit in this list is one the hook
-    ;; enables and then asks `is-enabled' about, so the medium proves the
-    ;; socket is there instead of trusting another unit's `Also=' to carry it.
-    "virtlogd.socket"))
+  system-systemd-units)
 
 (define (debian-services-hook)
   "Return the live-build hook that enables @code{debian-enabled-services}.

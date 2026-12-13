@@ -57,6 +57,7 @@
                    run-heks-command run-heks-expression
                    run-heks-install-config-script run-heks-install-config-scripts
                    slurp spec-name? spec-names surfaces
+                   system-reconfigure
                    template-field test test-spec thermal
                    time-machine-manifest-container-shell update update-apt
                    update-flatpak update-guix update-nix update-xbps
@@ -2642,6 +2643,24 @@ so a pipeline can hold the answer."
 (define (describe)
   "Print the machine-readable description of this desktop."
   (run-heks-command "describe" '()))
+
+(define (system-reconfigure . arguments)
+  "Enable everything this machine should have started at boot, and nothing twice.
+
+The list is the mediums' own: the services a Void machine links into runit's
+runlevel, the units a Debian machine enables, the getty parked so greetd owns the
+console - read from `(heks-linux system)', which is where both image modules get
+them.  A machine that was installed from a medium and then upgraded can be a
+machine whose boot state stopped matching the tree when a service joined the list
+and it was never re-installed: `libvirtd' running and `virtlogd' never linked is
+that, and what it looks like is `virt-manager' failing to create a guest.
+
+Idempotent and fast, in that order: the answer is probed from the files `enable'
+writes, so a machine that is already provisioned runs no command and asks for no
+password, and one that has drifted runs only what it is missing.  With
+@code{--dry-run} the plan is printed and nothing is changed - the same argument
+`heks-system' gives, passed through."
+  (run-heks-command "system" arguments))
 
 (define (profile)
   "Show the profile in force and the parameters it sets."

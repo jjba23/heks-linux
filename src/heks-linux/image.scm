@@ -62,6 +62,7 @@
   #:use-module (heks-linux rofi)
   #:use-module (heks-linux services)
   #:use-module (heks-linux session)
+  #:use-module (heks-linux system)
   #:use-module (heks-linux snapshots)
   #:use-module (heks-linux ssh)
   #:use-module (heks-linux user-settings)
@@ -1160,60 +1161,12 @@ trap 'die \"line $LINENO: $BASH_COMMAND\"' ERR
 "
           image-build-log))
 
-;; The services the session needs at boot.  The command per service comes from
-;; (heks-linux services), so this is one list and not two: runit links a service
-;; into the supervisor's directory, systemd enables its unit.
-;;
-;; chronyd is the clock.  It is not a session service, and it is here because
-;; boot is when it is needed: everything that verifies a certificate - the store
-;; the setup installs, the first package the machine fetches - fails on a clock
-;; that started from the firmware's idea of the time.
-;;
-;; heks-snapshot is the daily snapshot of the root subvolume and the cleanup that
-;; keeps them from filling the disk.  It is here rather than among the extras
-;; because an install that carries a BTRFS layout and takes no snapshots is a
-;; layout nobody can roll back; the name is the program's and the service's both.
-;;
-;; socklog-unix and nanoklogd are the machine's log: every service Void ships
-;; hands its output to vlogger, which is syslog(3), and syslog(3) with no daemon
-;; on /dev/log is a message thrown away.  What is on the console instead is the
-;; kernel's own printk - and a daemon that logged through /dev/kmsg - so a
-;; machine with no syslog is one where the login prompt is written through and
-;; nothing anybody said about it was kept.  See (heks-linux logging).
+;; The services the session needs at boot.  The list, and why each name is on it,
+;; is `system-runit-services` in (heks-linux system): it lives there so that a
+;; machine catching up with the tree - `maak system-reconfigure` - reads the same
+;; list the build does without loading a build.
 (define image-services
-  (append '("dbus" "elogind" "polkitd" "rtkit" "NetworkManager" "chronyd"
-            "nftables"
-            ;; Bluetooth.  `bluez' is on the command line list and a package is
-            ;; not a daemon: Void ships the service as `bluetoothd' and links
-            ;; nothing into the runsvdir, so a machine with the package and no
-            ;; link has no `org.bluez' behind the name.  What that looks like
-            ;; from the desktop is not an error - `bluetoothctl show' blocks
-            ;; waiting for a daemon that was never started - so the bar's
-            ;; reading is a command that has to be killed and a Bluetooth that
-            ;; is reported absent.  The service checks dbus before it execs and
-            ;; runsv restarts it until dbus answers, so the link is all it wants.
-            "bluetoothd"
-            ;; Power profiles.  The bar's power-profile module runs
-            ;; `powerprofilesctl', which is this daemon's client; with the
-            ;; package and no service the module returns nothing and hides
-            ;; itself, so the desktop shows no power tile and nothing says why.
-            "power-profiles-daemon"
-            ;; The virtual machines.  `libvirt' is a package and a package is
-            ;; not a daemon: until this link is there, `virt-manager' opens a
-            ;; window that cannot connect, and what it says is a connection
-            ;; error rather than a machine whose host service was never started.
-            ;; virtlogd is the second half, and the reason is a report: libvirtd
-            ;; hands a guest's console output to virtlogd over
-            ;; `/run/libvirt/virtlogd-sock' and never starts the daemon that
-            ;; listens on it - socket activation is systemd's, and there is none
-            ;; under runit.  So the machine has libvirtd running, connects fine,
-            ;; and the first install dies in createXML with "Failed to connect
-            ;; socket to '/run/libvirt/virtlogd-sock'".  virtlockd is a third
-            ;; service and not enabled: it is the disk-locking daemon qemu.conf
-            ;; has to ask for by name (`lock_manager'), and it asks for none.
-            "libvirtd" "virtlogd"
-            "heks-snapshot" "plymouth-quit" "greetd")
-          logging-services))
+  system-runit-services)
 
 ;; What the medium does not start of those.  The medium exists to install, so it
 ;; boots into the installer on tty1 and leaves greetd out: a graphical prompt
