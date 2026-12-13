@@ -6,6 +6,111 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.1.0 — the build recipes are programs, and the shell has less to read
+  :PROPERTIES:
+  :CUSTOM_ID: v11-1-0
+  :END:
+
+** The two build recipes are programs
+
+`heks-emacs-build` and `heks-layer-shell-build` were rendered bash scripts: the
+settings spliced into text, the verbs in a `case`, and a spec that read the text
+back.  They are `(heks-linux emacs-build)` and
+`(heks-linux layer-shell-build)` now, and the file on the machine is the launcher
+that finds an interpreter for them - the same file at the same path, with the same
+verbs.
+
+Why it is worth it: a text assertion cannot see the order two commands ran in or
+the argument vector a program was handed, and a `$` in a setting was the shell's
+to expand.  Every command is an argv now, and the specs run both programs against
+stubs that record what they were called with - so "dependencies, fetch, configure,
+compile, install, version" is a fact about a run, and a prefix with a space in it is
+one argument because it is one argument.
+
+Two behaviour changes come with the conversion:
+
+- `heks-layer-shell-build` compares versions as versions - `1.10` is newer than
+  `1.2` - in Scheme rather than by feeding `sort -V` two lines, and it asks the
+  package database only when `pkg-config` cannot answer.
+- `heks-emacs-build` asks for `--with-mailutils` only where `movemail` exists, as
+  before, and the compiler job count is still `JOBS`, or every processor.
+
+Both modules import `(heks-linux command)` and nothing else of this tree's, so a
+medium whose payload carries guile but not the collection's libraries can run
+them - which is what the Debian hook and the Void configuration phase do.
+
+** A launcher never hands its settings to a shell
+
+Every launcher this tree writes - the `heks-*` commands, `heks-power`, the two
+build recipes - carried its expression in a double-quoted shell word.  The
+expression is built from settings: a startup command, a sandbox grant, a path.  A
+`$HOME` in one was expanded by the launcher's own shell before Guile saw it, a
+backtick ran, and a `$(...)` in a command list ran twice.  The word is
+single-quoted now, and a spec renders a launcher and runs it against a `guile` stub
+that records what it was handed: the expression it receives is the one that was
+rendered.
+
+** `--json` is JSON, whatever a setting contains
+
+`to-json` escaped a quote, a backslash, a newline and a tab, and wrote every other
+control character raw - a carriage return in a name was enough to make
+`heks-describe --json`, `maak surfaces --json`, `heks-pins --json` and
+`heks-users --json` emit a document no parser reads.  Every character below
+U+0020 is escaped now, and a spec reads each document back with a parser.
+
+** `heks-deb put` refuses a directory instead of crashing
+
+The answer to "is this a file" was `file-is-regular?`, which Guile does not have:
+putting a directory into the box died with `Unbound variable` instead of saying
+what was wrong.  It is a `stat` now, and the case asserts the refusal the program
+writes rather than an interpreter's backtrace.
+
+** The surface manifest is every surface a reconfigure writes
+
+`heks-audit`, the doctor and the generated page are views of one manifest, and six
+surfaces the reconfigure renders were not in it: the fallback bar, the launcher and
+the notifications a machine without the collection draws (`waybar`, `rofi`,
+`mako`), the assistant's launcher, the session's own files and `heks-power`.  The
+audit therefore never diffed their files, and the page never listed them.  All six
+are in the manifest now, a spec keeps it equal to the two lists `maak
+home-reconfigure` renders, and a second spec fails when the page on disk is stale -
+it named `Mod+slash` for the session menu after the chord had moved, and kept a
+chord for the lock screen after the binding was gone.
+
+** `command-capture` writes the standard error it was given
+
+`#:stderr` was read as a flag: a caller that named a file got `/dev/null`.  A path
+is a redirection now, and the case reads the file.
+
+** A log file is the child's redirection, not this process's
+
+`command-run-to-file` moved this process's standard output and standard error to
+the log for the length of the call.  A process has one of each, so the move was
+every fiber's too: a capture that ran beside it inherited the log's descriptor
+and then a closed one, and answered a failure it never had.  The redirection is a
+constant shell line with the path as an argument now, and the case asserts that
+the caller's own output is where it was.
+
+** The suite runs from source, and the cases that change process state run alone
+
+The runner gives each spec file its own process but compiles all of them into one
+bytecode cache: two workers could read a `.go` the other was halfway through
+writing, which is how a spec passes alone and fails in the suite.  `maak test`,
+`maak ci` and `maak test-spec` set `GUILE_AUTO_COMPILE=0` with an empty compiled
+path, so no worker reads or writes one.  `command-spec` and `maak-spec` run their
+cases one at a time, because they change the process's working directory and a
+parameterized environment - neither of which is fiber-local - and a case beside
+them was starting a shell in a directory that was about to be removed.
+
+** The lint budget is zero
+
+Every warning-level `sift` finding is paid off: long lines are wrapped - the
+installer's msgids continue with a backslash at the start of the line, which the
+reader joins and `xgettext` extracts as one sentence - and the two findings that are
+not defects are marked in the source: `G_` is the name the extraction tool looks
+for, and a translator's msgid stays on one line so `xgettext` sees it whole.
+`lint-warning-budget` is all zeros, so a new finding is a red pipeline.
+
 * 11.0.0 — the programs are modules, and openSUSE is gone
   :PROPERTIES:
   :CUSTOM_ID: v11-0-0
