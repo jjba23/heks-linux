@@ -6,6 +6,29 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.2.1 — the Void build refuses before it empties the set
+  :PROPERTIES:
+  :CUSTOM_ID: v11-2-1
+  :END:
+
+`maak xbps-build` emptied `dist/xbps` and filled it package by package, with the
+"was not built" check inside the loop: a package the build left no archive for
+destroyed the previous set and only then stopped, so the next medium an image was
+built from would have carried a desktop missing that program.  Every archive is
+found first now, and the output is replaced only when the set is whole.  The case
+that proves it is new, and so is the shape of the failure: a package that builds
+and leaves nothing stops the collection with the last good set still in place.
+
+`maak compile` takes the cache path from Guile (`compiled-file-name`) instead of
+spelling it from `XDG_CACHE_HOME` and `HOME` a second time, so the cache the
+workers merge into is always the one the next run reads, whichever home a task
+runs with.  Both answers cannot disagree, because they are the same call.
+
+And one line of documentation that 11.2.0 made false: a compile of a tree that
+has not changed costs about a fifth of a second, not forty milliseconds, because
+the question is asked inside the render shell - the bytecode cache is laid out
+per ABI, and only the compiler can say which one.
+
 * 11.2.0 — the build tasks are programs, and the compiler has nothing to say
   :PROPERTIES:
   :CUSTOM_ID: v11-2-0
