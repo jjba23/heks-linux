@@ -1379,22 +1379,28 @@ cannot render last release's `build-iso.sh'."
           image-description-dir))))
 
 (define (image-check)
-  "Check the rendered build without building it.
+  "Check the rendered build without building it, and without trusting its text.
 
-Every rendered shell script is parsed by the shell that will run it, which
-catches the mistake that costs a build: a template quoted one level wrong.  The
-programs that are not shell - the medium's window, its renderer, the bar's system
-menu and the snapshot program - are checked the way they fail instead: their
-modules are loaded from the payload the medium carries, which is what their
-launchers do at startup, so a missing dependency is a red check rather than a
-compositor that opens a window onto an error.  What neither can say is whether
-Void has a package - only an install can - so the list is checked for its shape,
-not its contents.  No root."
+The two scripts a person runs are launchers now: `build-rootfs.sh` and
+`build-iso.sh` find an interpreter and hand over to @code{(heks-linux image
+build)}, so what is checked is the program they run - the module is loaded out of
+the rendered payload, which is the path the launcher's own @env{HEKS_GUILE} line
+reads, and a missing dependency is a red check rather than a build that stops in
+its first second.  The same is true of the medium's own programs: the window, the
+renderer, the bar's system menu and the snapshot program.
+
+What is still shell is parsed by the shell that will run it: `config.sh', which
+runs inside the target, the services' run scripts and the setup script.  There
+the mistake is a template quoted one level wrong, and `bash -n' is the check that
+catches it without a build.
+
+What none of it can say is whether Void has a package - only an install can - so
+the list is checked for its shape, not its contents.  No root."
   (image-render)
   (for-each (lambda (script)
               (run (list "bash" "-n" (string-append image-description-dir "/" script))
                    #:verbose? #t))
-            (list "config.sh" "build-rootfs.sh" "build-iso.sh"
+            (list "config.sh"
                   "root/usr/local/lib/heks-linux/heks-setup"
                   "root/etc/grub.d/40_custom"
                   "root/etc/sv/heks-snapshot/run"
@@ -1403,12 +1409,13 @@ not its contents.  No root."
                   "live/etc/sv/heks-live-gui/run"))
   ;; The programs that are Scheme are checked the way they fail instead: their
   ;; modules are loaded from the payload the medium carries, which is what their
-  ;; launchers do at startup, so a missing dependency is a red check rather than a
-  ;; compositor that opens a window onto an error.  A launcher in a `bash -n' list
-  ;; is a check that fails on a file that is not shell at all.
+  ;; launchers do at startup.  `(heks-linux image build)' is the build itself -
+  ;; a launcher in a `bash -n' list is a check that says a line of bash is spelled
+  ;; right and nothing about whether the build behind it loads.
   (run (list "guile" "--no-auto-compile"
              "-L" (format #f "~a/root/usr/local/lib/heks-linux/src" image-description-dir)
-             "-c" (string-append "(use-modules (heks-linux live-menu)"
+             "-c" (string-append "(use-modules (heks-linux image build)"
+                                 " (heks-linux live-menu)"
                                  " (heks-linux render)"
                                  " (heks-linux system-menu)"
                                  " (heks-linux snapshot)"
@@ -1484,18 +1491,22 @@ carries what it finds there.")))))
 (define (image-debian-check)
   "Check the rendered Debian build without building it.
 
-The scripts are parsed by the shell that will run them, and the package list has
-to exist: those are the mistakes that cost a build - a configuration quoted one
-level wrong, and a build with nothing to install.  Both build scripts are read,
-because either one is what a machine runs: `build-iso.sh' where live-build is,
-and `build-iso-container.sh' where it is not.  What it cannot say is whether
-Debian has a package; only `lb build' can."
+Both build scripts are launchers of @code{(heks-linux image debian-build)} now -
+`build-iso.sh' where live-build is, `build-iso-container.sh' where it is not - so
+the module is loaded out of the rendered payload, which is the path the launcher
+reads and what its container runs, and the package list has to exist: those are
+the mistakes that cost a build, a program that does not load and a build with
+nothing to install.  `auto/config' is still live-build's own shell file, and it is
+the one thing here the shell parses.  What it cannot say is whether Debian has a
+package; only `lb build' can."
   (image-debian-render)
-  (for-each (lambda (script)
-              (run (list "sh" "-n"
-                         (format #f "~a/~a" debian-image-description-dir script))
-                   #:verbose? #t))
-            (list "auto/config" "build-iso.sh" "build-iso-container.sh"))
+  (run (list "sh" "-n" (format #f "~a/auto/config" debian-image-description-dir))
+       #:verbose? #t)
+  (run (list "guile" "--no-auto-compile"
+             "-L" (format #f "~a/config/includes.chroot/usr/local/lib/heks-linux/src"
+                     debian-image-description-dir)
+             "-c" "(use-modules (heks-linux image debian-build))")
+       #:verbose? #t)
   (unless (file-exists?
            (format #f "~a/config/package-lists/heks.list.chroot"
                    debian-image-description-dir))
