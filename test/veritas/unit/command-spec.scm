@@ -27,6 +27,20 @@
   #:use-module (ice-9 textual-ports)
   #:export (spec))
 
+;; Each case that touches the filesystem asks for a path of its own.  A name made
+;; from the process id alone is one name per process, and two evaluations of one
+;; body - a retry, a worker that runs a case twice - would share it: the first
+;; cleanup deleted the file the second was reading.  The counter is what the
+;; tree's own test machine uses for the same reason.
+(define scratch-counter 0)
+
+(define (scratch-path name)
+  "Return a path in the temporary directory that no other case is using."
+  (set! scratch-counter (+ scratch-counter 1))
+  (format #f "~a/heks-command-spec-~a-~a-~a"
+          (or (getenv "TMPDIR") "/tmp")
+          name (getpid) scratch-counter))
+
 (define command-test-suite
   (suite "command test suite"
     (test "A Program Is Found On The Path Or It Is Not"
@@ -90,6 +104,23 @@
         #:got (cdr (command-capture '("sh" "-c" "echo out; echo err >&2")))
         #:name "standard error does not land in the captured output"))
 
+    (test "Standard Error Goes Where The Caller Named It"
+      ;; The break: `#:stderr' read as a flag, so a caller that named a file got
+      ;; /dev/null - the value was accepted, documented and thrown away.  A probe
+      ;; whose reason for failing is on standard error then says nothing at all.
+      (let ((log (scratch-path "stderr")))
+        (dynamic-wind
+          (lambda () (catch #t (lambda () (delete-file log)) (lambda keys #f)))
+          (lambda ()
+            (assert-equal #:expect '(0 . "out\n")
+              #:got (command-capture '("sh" "-c" "echo out; echo err >&2")
+                                     #:stderr log)
+              #:name "The captured output is still the program's standard output")
+            (assert-equal #:expect "err\n"
+              #:got (call-with-input-file log get-string-all)
+              #:name "And its standard error is in the file that was named"))
+          (lambda () (catch #t (lambda () (delete-file log)) (lambda keys #f))))))
+
     (test "A Probe That Failed Is Not An Empty Answer"
       (assert-equal #:expect "hi"
         #:got (command-output '("printf" "hi\n"))
@@ -137,6 +168,33 @@
                                   #:log "/tmp/my log")
         #:name "A log with a space in it is one word for the shell that opens it"))
 
+    (test "A Command Can Be Run In A Directory Of Its Own"
+      ;; The break: `./configure' ran wherever the caller happened to be, so a
+      ;; build recipe wrote its Makefile into the wrong tree and every step after
+      ;; it read a tree that was not the one it built.  The directory is a
+      ;; temporary effect: the step after the build is the caller's own again.
+      (let ((dir (scratch-path "in"))
+            (before (getcwd)))
+        (dynamic-wind
+          (lambda () (catch #t (lambda () (mkdir dir)) (lambda keys #f)))
+          (lambda ()
+            (assert-equal #:expect 0
+              #:got (command-run-in dir '("touch" "written-here"))
+              #:name "The command ran")
+            (assert-true (file-exists? (format #f "~a/written-here" dir))
+              #:name "In the directory it was given")
+            (assert-equal #:expect before
+              #:got (getcwd)
+              #:name "And the caller's directory is where it was"))
+          (lambda ()
+            (catch #t
+                   (lambda () (delete-file (format #f "~a/written-here" dir)))
+                   (lambda keys #f))
+            (catch #t (lambda () (rmdir dir)) (lambda keys #f))))
+        (assert-equal #:expect 1
+          #:got (command-run-in "/no/such/directory-here" '("true"))
+          #:name "A directory that is not there is a failure, not a crash")))
+
     (test "A List Of Lines Has No Blank Rows"
       (assert-equal #:expect '("a" "b")
         #:got (command-lines '("printf" "a\n\nb\n"))
@@ -150,8 +208,8 @@
       ;; failure notification points a person at the file - reached for a shell
       ;; line with a redirection in it.  The status is still the program's, and the
       ;; file holds what it said on both streams.
-      (let ((log (format #f "~a/command-spec-~a.log"
-                         (or (getenv "TMPDIR") "/tmp") (getpid))))
+      (let ((log (scratch-path "log"))
+            (standard-output (current-output-port)))
         (dynamic-wind
           (lambda () #f)
           (lambda ()
@@ -162,9 +220,20 @@
               #:name "The status is the program's, as command-run answers it")
             (assert-equal #:expect "out\nerr\n"
               #:got (call-with-input-file log get-string-all)
-              #:name "And both streams landed in the file, in order"))
+              #:name "And both streams landed in the file, in order")
+            ;; The redirect is the child's, not this process's: a spec beside
+            ;; this one that captured a program while the call was running used
+            ;; to inherit a standard output that was this log file, and then a
+            ;; closed one - a failure it never had.
+            (assert-true (eq? standard-output (current-output-port))
+              #:name "And this process's own output is where it was"))
           (lambda ()
             (catch #t (lambda () (delete-file log)) (lambda keys #f))))))))
 
 (define (spec)
-  (veritas-run command-test-suite))
+  ;; Sequential, and not for speed: `command-run-in' changes this process's
+  ;; working directory for the length of one command, and a directory is not
+  ;; fiber-local.  A case that forked a shell while another case was inside that
+  ;; window started the shell in a directory the first case was about to remove,
+  ;; and the shell failed before it created the file the case was reading.
+  (veritas-run #:concurrent? #f command-test-suite))

@@ -39,6 +39,7 @@
             command-word
             command-line-text
             command-run
+            command-run-in
             command-run-to-file
             command-capture
             command-spawn-argv
@@ -127,6 +128,30 @@ what the record and the log window are for.  A program killed by a signal answer
   (force-output)
   (or (status:exit-val (apply system* (car argv) (cdr argv))) 1))
 
+(define (command-run-in directory argv)
+  "Run @var{argv} with @var{directory} as its working directory, and answer the
+status @code{command-run} would.
+
+A build step is the caller: @command{configure} writes its @file{Makefile} where
+it is run, so where it is run is part of the recipe.  The change is a temporary
+effect - it is undone when the command returns or throws - which is what keeps
+the step after the build from running in the build tree as well.
+
+A @var{directory} that is not there answers 1 rather than throwing: the caller
+asks one question of a command, and a missing tree is that command not working.
+
+@example
+(command-run-in \"build\" '(\"./configure\" \"--prefix=/usr/local\"))
+@end example"
+  (if (and (file-exists? directory)
+        (eq? 'directory (stat:type (stat directory))))
+    (let ((previous (getcwd)))
+      (dynamic-wind
+        (lambda () (chdir directory))
+        (lambda () (command-run argv))
+        (lambda () (chdir previous))))
+    1))
+
 (define (capture-through script argv)
   "Run @var{argv} behind the fixed @var{script} and answer @code{(status . output)}.
 
@@ -178,6 +203,16 @@ in the middle of a question must not leave the last thing a person typed lying i
                (lambda () (delete-file path))
                (lambda (key . args) #f))))))
 
+(define (stderr-redirection stderr)
+  "Return the shell words that send a child's standard error to @var{stderr}.
+
+@code{#f} inherits it, and a path is one word quoted for the shell.  The default
+is @file{/dev/null}, which is the same redirection and skips the quoting."
+  (cond
+    [(not stderr) ""]
+    [(string=? stderr "/dev/null") " 2>/dev/null"]
+    [else (format #f " 2>~a" (command-word stderr))]))
+
 (define* (command-capture argv #:key (stderr "/dev/null") input input-file)
   "Run @var{argv} with its standard output captured.
 
@@ -211,17 +246,19 @@ caller has no reason to hold, so the file is handed over rather than read.
   (cond
     [input-file
       (capture-through (format #f "f=$1; shift; exec \"$@\" < \"$f\"~a"
-                               (if stderr " 2>/dev/null" ""))
+                               (stderr-redirection stderr))
                        (cons input-file argv))]
     [input
       (call-with-input-file-contents
        input
        (lambda (path)
          (capture-through (format #f "f=$1; shift; exec \"$@\" < \"$f\"~a"
-                                  (if stderr " 2>/dev/null" ""))
+                                  (stderr-redirection stderr))
                           (cons path argv))))]
     [else
-      (capture-through (if stderr "exec \"$@\" 2>/dev/null" "exec \"$@\"") argv)]))
+      (capture-through (format #f "exec \"$@\"~a"
+                               (stderr-redirection stderr))
+                       argv)]))
 
 (define* (command-spawn-argv argv #:key (log "/dev/null"))
   "Return the command that starts @var{argv} in a session of its own, and returns.
@@ -265,29 +302,39 @@ than an empty string.
 (define* (command-run-to-file argv path)
   "Run @var{argv} with its standard output and its standard error in @var{path}.
 
-The status is @code{command-run}'s, so a caller asks the same question it asks of a
-command that printed on the terminal.  Both streams go to the one file, because the
-reason to name a file at all is a failure that a person will read afterwards: a
-render whose notification says \"see the log\" must have the reason in it, and the
-program that failed usually said it on standard error.
+The status is @code{command-run}'s, so a caller asks the same question it asks of
+a command that printed on the terminal.  Both streams go to the one file, because
+the reason to name a file at all is a failure that a person will read afterwards:
+a render whose notification says \"see the log\" must have the reason in it, and
+the program that failed usually said it on standard error.
 
-The file is opened and closed here rather than by the caller, and it is closed on
-the way out even when the program threw: a half-written log is worth reading, and
-an open descriptor left behind is not.
+The redirection is a constant shell line with @var{path} after it as an argument,
+not a parameterized output port: a process has one standard output, so moving it
+for the length of this call would move it for every fiber beside this one - a
+capture that ran at that moment inherited a closed descriptor and answered a
+failure it never had.  The shell reads the path as @code{\"$f\"}, one word, so a
+log path with a space in it is still one path.
+
+The file is opened and closed by the shell rather than by the caller, so a
+half-written log is still there after a failure and no descriptor is left behind
+here.
 
 @example
 (command-run-to-file '(\"sh\" \"-c\" \"echo hi\") \"/tmp/heks.log\")
 @result{} 0
 @end example"
-  (let ((log (open-output-file path)))
-    (set-port-encoding! log "UTF-8")
-    (dynamic-wind
-      (lambda () #f)
-      (lambda ()
-        (parameterize ((current-output-port log)
-                       (current-error-port log))
-          (command-run argv)))
-      (lambda () (close-port log)))))
+  (force-output)
+  (let ((port (apply open-pipe*
+                     OPEN_READ
+                     (append (list "sh" "-c"
+                                   "f=$1; shift; exec \"$@\" > \"$f\" 2>&1"
+                                   "heks")
+                             (cons path argv)))))
+    ;; The command wrote into the file, so the pipe this process reads is empty:
+    ;; it is drained anyway, because a child that closed its standard output and
+    ;; wrote here instead would otherwise fill the pipe and wait.
+    (get-string-all port)
+    (or (status:exit-val (close-pipe port)) 1)))
 
 (define (command-lines argv)
   "Return the non-empty lines @var{argv} wrote to its standard output.
