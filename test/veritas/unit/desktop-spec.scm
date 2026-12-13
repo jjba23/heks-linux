@@ -232,6 +232,19 @@
     (test "The stocks are one comma-separated line"
       (assert-true (string? (gagn-stocks-symbols))
         #:name "gagn reads the option as text"))
+    (test "The cards use the options gagn 0.8 added"
+      ;; gagn 0.8.0 gave the cards options they did not have, and two of them
+      ;; complete what this tree already renders: the clock has carried a
+      ;; `#:date-format` since the first render, and a date format on a card
+      ;; that draws no date is a setting with nothing to say; the system card
+      ;; has a load average to show now.
+      (let ((tree (rendered (gagn-config))))
+        (assert-equal #:expect #t
+          #:got (keyword-value (find-card tree 'clock) #:show-date?)
+          #:name "The clock draws the date its date format names")
+        (assert-equal #:expect #t
+          #:got (keyword-value (find-card tree 'system) #:show-load?)
+          #:name "And the system card shows the load average")))
     (test "The skins' radius is a parameter"
       (assert-equal #:expect 12 #:got (gagn-card-radius)
         #:name "Cards round at twelve pixels"))))
@@ -247,6 +260,16 @@
         #:name "Toasts start in the top-right corner")
       (assert-equal #:expect 8000 #:got (gna-timeout)
         #:name "A toast stays eight seconds"))
+    (test "A toast says how long it has left"
+      ;; gná 0.9.0 drew the countdown as an option rather than a default.  It is
+      ;; on here because the desktop's own reading of a toast is "how long have I
+      ;; got", and a bar that is absent answers that question with nothing.
+      (let ((tree (rendered (gna-config))))
+        (assert-equal #:expect #t #:got (gna-toast-progress?)
+          #:name "The parameter is on unless a machine says otherwise")
+        (assert-equal #:expect #t
+          #:got (keyword-value tree #:toast-progress?)
+          #:name "And it reaches the settings file")))
     (test "The daemon's verbs are one spelling each"
       (assert-equal #:expect "gna --toggle" #:got (gna-toggle-command))
       (assert-equal #:expect "gna --show" #:got (gna-show-command)))))

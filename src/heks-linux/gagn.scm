@@ -94,6 +94,10 @@ grip in its header drags it, and what a machine moves is remembered under
           #:style 'digital
           #:format "%H:%M"
           #:date-format "%A, %d %B"
+          ;; gagn 0.8.0 draws the date only when a card asks for it, and this
+          ;; one has named a date format since the first render: a format with
+          ;; nothing to format is a setting that says nothing.
+          #:show-date? #t
           #:show-seconds? #f
           #:on-click "gnome-clocks")
     (card 'calendar
@@ -143,7 +147,11 @@ Edit settings.scm to make this note yours.")
     (card 'system
           #:x 420 #:y 660
           #:width 280
-          #:height 280)))
+          #:height 280
+          ;; gagn 0.8.0's `#:show-load?', which the system card had no way to
+          ;; ask for before: the reading a person opens a system card for is
+          ;; what the machine is doing right now, not only how full its disk is.
+          #:show-load? #t)))
 
 ;; --- The settings file ---
 

@@ -31,6 +31,7 @@
   #:export (gna-config install-gna-config
                        gna-config-dir gna-config-filename
                        gna-timeout gna-max-toasts gna-position gna-radius
+                       gna-toast-progress?
                        gna-settings gna-toggle-command gna-show-command))
 
 (define s
@@ -54,6 +55,14 @@
 ;; blur and the shadow behind them with the same number.
 (define gna-radius
   (make-parameter 14))
+
+;; Whether a toast draws the bar that counts its own timeout down.  gná 0.9.0
+;; added the option and left it off; it is on here because the question a toast
+;; raises is "how long have I got", and a bar that is absent answers it with
+;; nothing.  A machine that would rather not see it sets
+;; @code{(gna-toast-progress? #f)} in @file{gna-settings.scm}.
+(define gna-toast-progress?
+  (make-parameter #t))
 
 (define* (gna-settings #:key (palette (heks-linux-palette))
                        (sans-font (heks-linux-sans-font)))
@@ -84,6 +93,7 @@ background, measured against each other so a light palette keeps readable ink.
     #:do-not-disturb? #f
     #:timeout ,(gna-timeout)
     #:max-toasts ,(gna-max-toasts)
+    #:toast-progress? ,(gna-toast-progress?)
     #:position ',(gna-position)))
 
 (define* (gna-config #:key (palette (heks-linux-palette))
