@@ -39,6 +39,7 @@
             session-wrapper-script
             session-password-startup
             session-clipboard-startup
+            session-notification-startup
             session-audio-startup
             session-polkit-startup
             session-environment-import-command
@@ -117,6 +118,18 @@ clipboard glyph reads.  One command chooses between the two, under one lock, so
 a compositor that re-runs its startup list does not start a second watcher and a
 machine with both does not store every copy twice."
   (command-line-text (list (session-start-filename) "clipboard")))
+
+(define (session-notification-startup)
+  "Return the command that starts the session's notification daemon.
+
+Gná when the machine has it, mako when it does not - one line, because a session
+that starts both has two daemons asking for one name, and the loser is the one a
+notification never reaches.  The choice itself is the session program's
+@code{notification} verb: it stops a mako that D-Bus activation started before
+the session's first line ran, which is what makes gná the daemon on a machine
+that carries both."
+  (session-installed-command (command-line-text (list (session-start-filename)
+                                                      "notification"))))
 
 (define (session-audio-startup)
   "Return the command that starts the session's sound.
@@ -228,9 +241,11 @@ exec fyi -i distributor-logo-symbolic ~a ~a"
 (define* (desktop-restart-command #:key (bar-config #f))
   "Return the command that restarts the desktop's own programs.
 
-Each program is a separate process now - the bar, the notification daemon, the
-wallpaper engine, the cards and the night light - so a restart stops each and
-starts the ones this machine has.  A program that is missing is skipped rather
+Each program is a separate process now - the bar, the wallpaper engine, the cards
+and the night light - so a restart stops each and starts the ones this machine
+has.  The notification daemon is not among them: it is a choice with a backup,
+started once per session, and restarting it would throw away the history the
+notification centre is for.  A program that is missing is skipped rather
 than reported: a machine without the night light should not read an error every
 time the desktop is restarted.
 
@@ -290,13 +305,16 @@ second spelling to keep in step."
 (define (session-desktop-commands)
   "Return the programs that make the desktop's own surfaces.
 
-The bar, the notification daemon, the wallpaper engine, the desktop cards and
-the night light are five programs now, each with its own settings file.  The
-session starts every one of them, and @code{session-installed-command} makes a
-machine without one start nothing and say nothing - which is what lets one list
-be right on a machine this tree assembled and on one somebody installed a
-distribution onto."
-  '("balkr" "gna" "skyla" "gagn" "kveld"))
+The bar, the wallpaper engine, the desktop cards and the night light are four
+programs now, each with its own settings file.  The session starts every one of
+them, and @code{session-installed-command} makes a machine without one start
+nothing and say nothing - which is what lets one list be right on a machine this
+tree assembled and on one somebody installed a distribution onto.
+
+The notification daemon is *not* here: it is a choice between gná and mako, so it
+is @code{session-notification-startup} and it starts first.  A desktop restart
+therefore leaves the daemon alone, and with it the history it keeps."
+  '("balkr" "skyla" "gagn" "kveld"))
 
 (define (session-shell-fallback-command)
   "Return the bar a machine without the collection's own draws.
@@ -471,8 +489,13 @@ program with two files: the tiling session's bar has no window list in the middl
 @code{balkr-stacking-command}.  It is a command line, not a program name, so the
 presence check looks at its first word."
   (append
-   ;; The session's own machinery before the surfaces that draw on it: sound, and
-   ;; the dialog that asks for a password when something wants to elevate.
+   ;; The notification daemon first, before anything that can ask for a
+   ;; notification: it owns a bus name, and a client that notifies before the
+   ;; daemon is up is a client the bus answers with the other daemon.
+   (list (session-notification-startup))
+   ;; Then the session's own machinery, before the surfaces that draw on it:
+   ;; sound, and the dialog that asks for a password when something wants to
+   ;; elevate.
    ;; The session's machinery is one program, and every line of it is guarded on
    ;; that program: a machine whose configuration was re-rendered before the
    ;; program was written starts nothing and says nothing, which is what the

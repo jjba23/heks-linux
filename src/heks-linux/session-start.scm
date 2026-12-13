@@ -46,6 +46,8 @@
             session-start-audio-socket
             session-start-audio-commands
             session-start-clipboard-argv
+            session-start-dnd-argv
+            session-start-notification-argv
             session-start-dock-argv
             session-start-launcher-argv
             session-start-bar-argv
@@ -259,6 +261,56 @@ twice.
        (session-start-locked (list "clipman" "store") lock)]
       [else #f])))
 
+(define* (session-start-notification-argv #:key (dir (session-start-locks-dir)))
+  "Return the argv that owns @samp{org.freedesktop.Notifications}, or @code{#f}.
+
+Gná is the notification daemon this desktop is built around: the bar's bell, the
+centre's history and the do-not-disturb switch are gná's, and
+@code{(heks-linux gna)} renders its settings.  Mako is the backup - a machine
+that does not carry the collection still has a notification daemon, and
+@code{(heks-linux mako)} renders that one's configuration.  Gná first and mako
+second is the whole of the choice.
+
+What the choice has to survive is a race.  Both packages ship a D-Bus activation
+file for the name, so a client that asks for a notification before the session's
+startup line runs starts whichever daemon the bus finds - and a daemon that owns
+the name is one the chosen daemon cannot take.  That is why the @code{notification}
+verb stops mako before it starts gná: on a machine with both installed, mako is
+activated by something that notified at login, and gná then runs without the name.
+
+The lock is the clipboard's: a compositor re-runs its startup list on every
+reload, and a second daemon asking for one bus name is what it prevents.
+
+@example
+(session-start-notification-argv)
+@result{} (\"flock\" \"-n\" \"…/heks-notifications.lock\" \"gna\")
+@end example"
+  (let ((lock (session-start-lock "heks-notifications" #:dir dir)))
+    (cond
+      [(command-on-path? "gna") (session-start-locked (list "gna") lock)]
+      [(command-on-path? "mako") (session-start-locked (list "mako") lock)]
+      [else #f])))
+
+(define (session-start-dnd-argv)
+  "Return the argv that toggles the notification daemon's do-not-disturb mode.
+
+The daemon is the session's choice - gná when the machine has it, mako when it
+does not (see @code{session-start-notification-argv}) - and each has its own
+switch: @command{gna --dnd toggle}, and @code{makoctl mode -t do-not-disturb}.
+One command, so the bell's right-click, the chord, the session menu and the bar's
+indicator toggle the daemon that is running rather than the one a renderer had in
+mind.  @code{gna --toggle}, which the tree used for this, opens the notification
+centre: a different verb with a similar name.
+
+@example
+(session-start-dnd-argv)
+@result{} (\"gna\" \"--dnd\" \"toggle\")
+@end example"
+  (cond
+    [(command-on-path? "gna") (list "gna" "--dnd" "toggle")]
+    [(command-on-path? "makoctl") (list "makoctl" "mode" "-t" "do-not-disturb")]
+    [else #f]))
+
 (define* (session-start-dock-argv #:key (wait #f) (dir (session-start-locks-dir)))
   "Return the argv that starts the dock under its session lock, or @code{#f}.
 
@@ -439,8 +491,9 @@ with it.
 @var{args} is @code{(command-line)}: its first element is the program's own name,
 so the verb is the second and anything after it is the verb's own argument.
 
-@var{desktop} is the programs the session started - the bar, the notifications,
-the wallpaper, the cards and the night light - and @var{ssh-socket} is where the
+@var{desktop} is the programs a restart stops and starts - the bar, the wallpaper,
+the cards and the night light; the notification daemon is a choice of its own and
+a restart leaves it, and the history it keeps, alone - and @var{ssh-socket} is where the
 session's agent listens, or @code{#f} when a user manager starts the agent
 instead.  Both travel in the launcher expression, because the program on the
 machine cannot read the renderer's settings.
@@ -462,6 +515,18 @@ refused, and 2 a verb this program does not have.
            (exit 0)))]
       [(string=? (or verb "") "clipboard")
        (let ((argv (session-start-clipboard-argv)))
+         (exit (if argv (session-start-exec argv) 0)))]
+      [(string=? (or verb "") "dnd")
+       (let ((argv (session-start-dnd-argv)))
+         (exit (if argv (session-start-exec argv) 0)))]
+      [(string=? (or verb "") "notification")
+       ;; The daemon that was chosen is the one that has to own the name, and a
+       ;; mako activated by a client at login owns it already: stopping it is what
+       ;; makes "Gná first" true on a machine that has both.  A machine without
+       ;; gná starts mako and leaves it alone.
+       (when (command-on-path? "gna")
+         (session-start-forgiving (list "pkill" "-x" "mako")))
+       (let ((argv (session-start-notification-argv)))
          (exit (if argv (session-start-exec argv) 0)))]
       [(string=? (or verb "") "dock")
        (let ((argv (session-start-dock-argv
@@ -488,7 +553,8 @@ refused, and 2 a verb this program does not have.
        (exit (session-start-emacs))]
       [else
         (session-start-say
-         "audio, polkit, clipboard, dock, launcher, bar, ssh-agent, restart or emacs")
+         (string-append "audio, polkit, clipboard, notification, dnd, dock,"
+                        " launcher, bar, ssh-agent, restart or emacs"))
         (exit 2)])))
 
 ;;; session-start.scm ends here

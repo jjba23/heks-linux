@@ -39,6 +39,20 @@ has a polkit agent, the developer's has none - is not what the case is about.
       (lambda () (setenv "PATH" directory) (thunk))
       (lambda () (setenv "PATH" path)))))
 
+(define (path-without program)
+  "Return this process's @env{PATH} with every directory holding @var{program} gone.
+
+The case that plays a machine without gná needs a @env{PATH} that does not have
+one, and the machine running the suite does: the program is in @file{/usr/sbin}
+here.  The directories the case still needs - `flock', `guile' - are the ones that
+stay.
+  "
+  (string-join
+   (remove (lambda (directory)
+             (file-exists? (format #f "~a/~a" directory program)))
+           (string-split (or (getenv "PATH") "") #\:))
+   ":"))
+
 (define (stub-program machine name)
   "Write a program called @var{name} into @var{machine}'s bin, and answer its path."
   (stub! machine name "exit 0")
@@ -249,10 +263,102 @@ has a polkit agent, the developer's has none - is not what the case is about.
               #:got (session-start-bar-argv)
               #:name "And it is not started beside Bálkr")))))
 
+    (test "The Notification Daemon Is Gná When The Machine Has It"
+      ;; Gná is the daemon this desktop is built around - the bar's bell, the
+      ;; centre's history and the do-not-disturb switch are its - and mako is the
+      ;; backup for a machine that does not carry the collection.  One lock, so a
+      ;; compositor reload does not start a second daemon asking for one bus name.
+      (let ((machine (test-machine "notification"))
+            (dir "/tmp/heks-spec-notification")
+            (lock "/tmp/heks-spec-notification/heks-notifications.lock"))
+        (with-path (machine-bin machine)
+          (lambda ()
+            (stub-program machine "flock")
+            (assert-equal #:expect #f
+              #:got (session-start-notification-argv #:dir dir)
+              #:name "A machine with neither daemon starts nothing")
+            (stub-program machine "mako")
+            (assert-equal #:expect (list "flock" "-n" lock "mako")
+              #:got (session-start-notification-argv #:dir dir)
+              #:name "Mako is what a machine without gná gets")
+            (stub-program machine "gna")
+            (assert-equal #:expect (list "flock" "-n" lock "gna")
+              #:got (session-start-notification-argv #:dir dir)
+              #:name "And gná wins the moment the machine has it")))))
+
+    (test "The Chosen Daemon Takes The Name From A Mako That Got There First"
+      ;; Both packages ship a D-Bus activation file for
+      ;; `org.freedesktop.Notifications', so something that notifies at login
+      ;; starts mako before the session's first line runs - and gná then runs
+      ;; without the name, which is a machine whose notifications are mako's
+      ;; while its bell and its centre are gná's.  The verb stops mako first.
+      (let* ((machine (test-machine "notification-verb"))
+             (form (string-append
+                    "((@ (heks-linux session-start) session-start-main)"
+                    " (list \"heks-session-start\" \"notification\"))"))
+             (command (format #f "HEKS_SPEC_LOG=~a PATH=~a:$PATH \
+XDG_RUNTIME_DIR=~a guile --no-auto-compile -L ./src -c ~s 2>/dev/null"
+                              (machine-log machine) (machine-bin machine)
+                              (machine-path machine "run") form)))
+        (stub-program machine "gna")
+        (stub-program machine "mako")
+        (stub-program machine "pkill")
+        (assert-equal #:expect 0
+          #:got (status:exit-val (system command))
+          #:name "The verb runs")
+        (assert-equal #:expect (list (list "pkill" "-x" "mako") (list "gna"))
+          #:got (filter (lambda (call)
+                          (member (car call) '("pkill" "gna")))
+                        (machine-calls machine))
+          #:name "Mako is stopped, and gná is the daemon that starts")))
+
+    (test "A Machine Without Gná Keeps Its Mako"
+      ;; The other half of the same verb: mako is the backup, and a machine whose
+      ;; only daemon it is must not have it stopped out from under it.
+      (let* ((machine (test-machine "notification-mako"))
+             (form (string-append
+                    "((@ (heks-linux session-start) session-start-main)"
+                    " (list \"heks-session-start\" \"notification\"))"))
+             (command (format #f "HEKS_SPEC_LOG=~a PATH=~a:~a \
+XDG_RUNTIME_DIR=~a guile --no-auto-compile -L ./src -c ~s 2>/dev/null"
+                              (machine-log machine) (machine-bin machine)
+                              (path-without "gna")
+                              (machine-path machine "run") form)))
+        (stub-program machine "mako")
+        (stub-program machine "pkill")
+        (assert-equal #:expect 0
+          #:got (status:exit-val (system command))
+          #:name "The verb runs")
+        (assert-equal #:expect (list (list "mako"))
+          #:got (filter (lambda (call) (member (car call) '("pkill" "mako")))
+                        (machine-calls machine))
+          #:name "Mako starts, and nothing stops it")))
+
+    (test "Do Not Disturb Is The Running Daemon's Switch"
+      ;; Gná's `--dnd toggle' and mako's `makoctl mode -t do-not-disturb' are two
+      ;; different switches, and `gna --toggle' - which the tree used for this -
+      ;; opens the notification centre instead.  One command, so the bell, the
+      ;; chord and the session menu toggle the daemon that is running.
+      (let ((machine (test-machine "dnd")))
+        (with-path (machine-bin machine)
+          (lambda ()
+            (assert-equal #:expect #f
+              #:got (session-start-dnd-argv)
+              #:name "A machine with neither daemon has no switch")
+            (stub-program machine "makoctl")
+            (assert-equal #:expect (list "makoctl" "mode" "-t" "do-not-disturb")
+              #:got (session-start-dnd-argv)
+              #:name "Mako's mode is makoctl's")
+            (stub-program machine "gna")
+            (assert-equal #:expect (list "gna" "--dnd" "toggle")
+              #:got (session-start-dnd-argv)
+              #:name "And gná's is its own --dnd, not the centre's --toggle")))))
+
     (test "A Restart Stops What It Started, And Starts What Is Here"
-      ;; Five programs, and a machine may have any of them: a restart stops each
-      ;; by name and starts the ones it can find, so a machine without the night
-      ;; light does not read an error every time the desktop is restarted.
+      ;; The list a session hands a restart, and a machine may have any of it: a
+      ;; restart stops each program by name and starts the ones it can find, so a
+      ;; machine without the night light does not read an error every time the
+      ;; desktop is restarted.
       (let ((machine (test-machine "restart")))
         (assert-equal #:expect '(("pkill" "-x" "balkr") ("pkill" "-x" "gna"))
           #:got (session-start-restart-stops #:desktop '("balkr" "gna"))
@@ -281,8 +387,10 @@ has a polkit agent, the developer's has none - is not what the case is about.
              (form (string-append
                     "((@ (heks-linux session-start) session-start-main)"
                     " (list \"heks-session-start\" \"vapour\"))"))
-             (command (format #f "PATH=~a:$PATH guile --no-auto-compile \
--L ./src -c ~s 2>/dev/null" (machine-bin machine) form)))
+             (command (format #f "HEKS_SPEC_LOG=~a PATH=~a:$PATH \
+XDG_RUNTIME_DIR=~a guile --no-auto-compile -L ./src -c ~s 2>/dev/null"
+                              (machine-log machine) (machine-bin machine)
+                              (machine-path machine "run") form)))
         (assert-equal #:expect 2
           #:got (status:exit-val (system command))
           #:name "An unknown verb is a usage error")))))

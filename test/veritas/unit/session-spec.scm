@@ -100,14 +100,14 @@ done"
 (define session-suite
   (suite "Session Startup"
     (test "The Desktop Starts Once In Every Session"
-      ;; Five programs now make the desktop's own surfaces, each started once;
+      ;; Four programs now make the desktop's own surfaces, each started once;
       ;; Waybar is the bar behind them for a machine without the collection,
       ;; and never beside it.
       (for-each (lambda (program)
                   (assert-equal #:expect 1
                     #:got (command-count (format #f "exec ~a" program))
                     #:name (format #f "~a is on the list once" program)))
-                '("balkr" "gna" "skyla" "gagn" "kveld"))
+                '("balkr" "skyla" "gagn" "kveld"))
       (assert-equal #:expect 1
         #:got (command-count "heks-session-start bar")
         #:name "With the bar both distributions carry behind it")
@@ -117,6 +117,23 @@ done"
         #:name "The user directories are made once per session")
       (assert-true (command-starts-with? "write-gtk-dconf-settings")
         #:name "The dconf writer is shared, by the name the session's PATH carries"))
+
+    (test "The Notification Daemon Starts First, And Once"
+      ;; Gná when the machine has it and mako when it does not - one line, and
+      ;; the session's program makes the choice (see session-start-spec).  It
+      ;; has to be the first line: a client that notifies before the daemon owns
+      ;; the bus name gets the other daemon, which is what a mako activated at
+      ;; login is.
+      (assert-equal #:expect 1
+        #:got (command-count "heks-session-start notification")
+        #:name "The daemon is one startup line")
+      (assert-true (command-starts-with? "sh -c 'command -v heks-session-start")
+        #:name "Chosen when the session starts, not when the file was written")
+      (assert-true (not (command-starts-with? "exec gna"))
+        #:name "And not a plain gná line beside it, which would be a second daemon")
+      (assert-true (not (eq? #f (string-contains (car (session-startup-programs))
+                                                 "heks-session-start notification")))
+        #:name "The daemon's line is the first thing the session starts"))
 
     (test "The Clipboard History Watcher Starts Once"
       ;; hittir's clipboard mode reads cliphist, which stores nothing unless
