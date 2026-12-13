@@ -1,3 +1,14 @@
+gagn (0.8.0-1) unstable; urgency=medium
+
+  * Three new cards: a currency card that reads ECB reference rates without a
+    key, a CPU and memory meter that draws bars when asked, and a picture
+    puzzle.  `--gallery' files the catalogue under Time, Information, System,
+    Media, Productivity and Play, the Windows gadget names resolve to the cards
+    that answer them, and a card takes `#:locked? #t' to stay where it is and
+    `#:layer' to choose the surface layer.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Sun, 13 Dec 2026 23:00:00 +0100
+
 gagn (0.7.3-1) unstable; urgency=medium
 
   * Pin Guix master.

@@ -1,3 +1,13 @@
+gna (0.9.0-1) unstable; urgency=medium
+
+  * A card is capped at the width the settings ask for -- toasts and the centre
+    are 440 px by default, and nothing a client sends widens one.  The toast
+    countdown bar is off unless `#:toast-progress? #t' asks for it, and the
+    corner no longer leaves a blurred ghost when a notification changes or
+    leaves.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Sun, 13 Dec 2026 23:00:00 +0100
+
 gna (0.8.1-1) unstable; urgency=medium
 
   * Builds against Guix master at ecbebf72; nothing else changed.

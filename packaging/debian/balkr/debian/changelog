@@ -1,3 +1,14 @@
+balkr (1.2.1-1) unstable; urgency=medium
+
+  * A `win.*' row of the global menu is delivered: GTK exports a window's
+    action group at {app_path}/window/{id}, and the bar sent every such row to
+    {app_path}/windows/0, an object no GTK exports, so those rows were dropped
+    while `app.*' rows worked.  The bar now asks the application which window
+    groups it has and activates on one that exists, which stays true when a
+    window opened or closed since the menu was read.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Sun, 13 Dec 2026 23:00:00 +0100
+
 balkr (1.1.1-1) unstable; urgency=medium
 
   * A deadline now takes down the whole pipeline, not just the shell.  Every

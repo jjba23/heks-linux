@@ -10,12 +10,12 @@
 # claims that name before it.  Gná reports the conflict instead of fighting for
 # the name.
 #
-# Copied from gna's own tree at v0.8.1 by this repository,
+# Copied from gna's own tree at v0.9.0 by this repository,
 # so a build of the image and a build of its .deb read one checkout
 # instead of whatever upstream is at today.  The checksum is the one
-# `sha256sum` gives for the GitHub archive of v0.8.1.
+# `sha256sum` gives for the GitHub archive of v0.9.0.
 pkgname=gna
-version=0.8.1
+version=0.9.0
 revision=1
 build_style=cargo
 hostmakedepends="pkg-config"
@@ -27,7 +27,7 @@ license="MIT"
 homepage="https://github.com/jjba23/gna"
 changelog="https://raw.githubusercontent.com/jjba23/gna/trunk/NEWS.org"
 distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
-checksum=74cd13e1af8c269b49aa18f3429dd40a7e0fb9410283329b79d9a6b6c45a91f7
+checksum=efec3af36d6e896665c7d3741693572768a2e28e3977df72471be0fb816b7a84
 
 do_install() {
 	# scripts/install.sh stages the binary, the (gna config) settings

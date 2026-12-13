@@ -1,3 +1,15 @@
+guile-dokgen (0.26.0-1) unstable; urgency=medium
+
+  * A page of a large library opens in about an eighth of the time and no
+    longer freezes while it does: a diagram is drawn when it comes near the
+    reader, and a definition's source is coloured the first time its panel is
+    opened.  The bar says which module and heading is being read, and the index
+    counts every name under a module rather than only the ones directly in it.
+    DOKGEN_LOAD_PATH now names the project being documented instead of
+    replacing the path to Dokgen's own modules.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Sun, 13 Dec 2026 23:00:00 +0100
+
 guile-dokgen (0.25.1-1) unstable; urgency=medium
 
   * Pin Guix master and the channel that carries jointhefreeworld 2.0.14,

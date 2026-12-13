@@ -16,7 +16,7 @@
 # `collection-library-managers' does not name it: the machines do not install it,
 # the batches that run iter-vitae's suite do.
 pkgname=olive-css
-version=2.3.2
+version=2.3.4
 revision=1
 depends="guile"
 # `guild' byte-compiles the modules at build time, and it ships with Guile.
@@ -28,7 +28,7 @@ homepage="https://github.com/jjba23/olive-css"
 changelog="https://raw.githubusercontent.com/jjba23/olive-css/trunk/CHANGELOG.org"
 archs="x86_64* i686* aarch64* armv7l*"
 distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
-checksum=3c1972ac4521ca638ed14db66f47c66e0409025500fe429d88462c067f7cdebc
+checksum=53d2cc381e740380fd9c8cd3962c9f6b37d2ac738f60811534526d986eca6b63
 
 # Guile reads a module from its site directory and its compiled form from the
 # site-ccache; with the `/usr' prefix this distribution installs under, those

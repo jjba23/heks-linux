@@ -1,3 +1,14 @@
+skyla (0.7.2-1) unstable; urgency=medium
+
+  * `#:wallpapers=' maps an output's connector to what that output shows, so
+    two monitors no longer have to show the same picture, and a named output
+    keeps a rotation of its own; `--wallpaper CONNECTOR=PATH' is the flag
+    spelling of one entry.  A resolution or scale change on an output that
+    stays connected rebuilds the surfaces, and a rebuild carries over what each
+    output was showing, by connector.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Sun, 13 Dec 2026 23:00:00 +0100
+
 skyla (0.7.1-1) unstable; urgency=medium
 
   * Pin Guix master.

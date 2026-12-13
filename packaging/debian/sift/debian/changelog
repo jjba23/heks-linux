@@ -1,3 +1,13 @@
+sift (1.46.3-1) unstable; urgency=medium
+
+  * The formatter and the language server read and write source files as UTF-8
+    by name, so a Guile whose locale did not install no longer turns the © of a
+    copyright line or a non-ASCII string literal into ?? on `sift format
+    --write'.  A regression test runs the launcher under LC_ALL=C, and `maak
+    release' now runs the checks the pipeline runs before it commits and tags.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Sun, 13 Dec 2026 23:00:00 +0100
+
 sift (1.45.1-1) unstable; urgency=medium
 
   * Pin Guix master and the channel that carries jointhefreeworld 2.0.14,

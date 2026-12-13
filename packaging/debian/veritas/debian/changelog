@@ -1,3 +1,11 @@
+veritas (1.6.10-1) unstable; urgency=medium
+
+  * The GitHub step summary writes its row once, into a port closed after the
+    write, so a fiber suspended in the middle of it no longer sends the rest of
+    the row to a closed port.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Sun, 13 Dec 2026 23:00:00 +0100
+
 veritas (1.6.9-1) unstable; urgency=medium
 
   * Pin Guix master and the channel that carries jointhefreeworld 2.0.14,

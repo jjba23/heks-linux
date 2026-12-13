@@ -3,19 +3,19 @@
 # SPDX-License-Identifier: MIT
 # Copyright © Josep Bigorra <jjbigorra@gmail.com>
 #
-# Copied from 'maak' own tree (`packaging/.../template at v1.6.8`) by this repository, so a build of the
+# Copied from 'maak' own tree (`packaging/.../template at v1.6.11`) by this repository, so a build of the
 # image and a build of its .deb read one checkout instead of whatever
 # upstream is at today.  `maak xbps-build' copies this file into a
 # void-packages checkout and builds it there; `maak deb-build' reads the
 # same $version, $homepage and $checksum to fetch the archive.
 #
 # The checksum is the one `sha256sum' gives for the GitHub archive of
-# v1.6.8, checked again when this copy was taken; a template cannot hold the
+# v1.6.11, checked again when this copy was taken; a template cannot hold the
 # checksum of the archive that would contain it, so it is refreshed once a
 # release is tagged.
 
 pkgname=maak
-version=1.6.8
+version=1.6.11
 revision=1
 depends="bash coreutils guile util-linux"
 # `guild' byte-compiles the modules at build time, and it ships with Guile.
@@ -32,7 +32,7 @@ archs="x86_64* i686* aarch64* armv7l*"
 # afterwards from the published archive, which is the one thing no release task
 # can know.
 distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
-checksum=78698040df0146bca09d3085c95e95c027919e8b6840940d835ea4fd4f02d433
+checksum=5ea0d9d41ac51e6ba50787c7a38eb7f161e4bc5f0616609219ce1a6b0238767d
 # GitHub drops the tag's leading `v' from the directory it packs, which is what
 # this name is; saying so keeps a future `v' handling change from moving the
 # sources out from under the recipe.
