@@ -181,15 +181,21 @@ KVM itself is the kernel's and in no list: both distributions ship the module in
 the kernel they already run, and ~kvm-ok~ or ~ls /dev/kvm~ is the question a
 machine with a firmware setting to turn on answers "no" to.
 
-The service is ~libvirtd~, enabled at boot on both mediums the way every other
-service is - the link into runit's runlevel here, and the same enable on the
-Debian medium, which its own page walks through - because a manager with no
+The services are ~libvirtd~ and ~virtlogd~, enabled at boot on both mediums the
+way every other service is - the links into runit's runlevel here, and the same
+enable on the Debian medium, where the console daemon is the socket
+~virtlogd.socket~ and its own page walks through it - because a manager with no
 daemon behind it opens a window, cannot connect, and says so in a dialog nobody
-can act on.  A machine that installed the packages by hand without a medium
-enables it in one command:
+can act on.  ~virtlogd~ is the guest's console: ~libvirtd~ hands
+a running guest's output to that daemon's socket and does not start the daemon
+that listens on it, so a machine with the first link and not the second installs
+nothing and fails with =Failed to connect socket to
+'/run/libvirt/virtlogd-sock'=.  A machine that installed the packages by hand
+without a medium enables both in two commands:
 
 #+begin_src shell
 ln -sfn /etc/sv/libvirtd /etc/runit/runsvdir/default/
+ln -sfn /etc/sv/virtlogd /etc/runit/runsvdir/default/
 #+end_src
 
 Two things let an account use the system daemon, and both are the

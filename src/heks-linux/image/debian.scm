@@ -532,7 +532,15 @@ exec /usr/local/lib/heks-linux/~a \"$@\"
     ;; makes the medium's answer the same as the Void one's - the daemon is
     ;; running before anything asks, and `virt-manager' has something to
     ;; connect to.  `Also=' in the unit brings the sockets with it.
-    "libvirtd.service"))
+    "libvirtd.service"
+    ;; `virtlogd.socket' is named even though that `Also=' already drags it in,
+    ;; because the Void half of this fix is exactly what happens when nobody
+    ;; declares the log daemon: `libvirtd' writes a guest's console to
+    ;; `/run/libvirt/virtlogd-sock' and does not start the listener, and the
+    ;; first install dies in createXML.  A unit in this list is one the hook
+    ;; enables and then asks `is-enabled' about, so the medium proves the
+    ;; socket is there instead of trusting another unit's `Also=' to carry it.
+    "virtlogd.socket"))
 
 (define (debian-services-hook)
   "Return the live-build hook that enables @code{debian-enabled-services}.

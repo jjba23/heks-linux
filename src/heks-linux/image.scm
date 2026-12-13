@@ -1202,9 +1202,16 @@ trap 'die \"line $LINENO: $BASH_COMMAND\"' ERR
             ;; not a daemon: until this link is there, `virt-manager' opens a
             ;; window that cannot connect, and what it says is a connection
             ;; error rather than a machine whose host service was never started.
-            ;; ONE service and not three: Void ships virtlogd and virtlockd
-            ;; beside libvirtd, and libvirtd starts the one it needs.
-            "libvirtd"
+            ;; virtlogd is the second half, and the reason is a report: libvirtd
+            ;; hands a guest's console output to virtlogd over
+            ;; `/run/libvirt/virtlogd-sock' and never starts the daemon that
+            ;; listens on it - socket activation is systemd's, and there is none
+            ;; under runit.  So the machine has libvirtd running, connects fine,
+            ;; and the first install dies in createXML with "Failed to connect
+            ;; socket to '/run/libvirt/virtlogd-sock'".  virtlockd is a third
+            ;; service and not enabled: it is the disk-locking daemon qemu.conf
+            ;; has to ask for by name (`lock_manager'), and it asks for none.
+            "libvirtd" "virtlogd"
             "heks-snapshot" "plymouth-quit" "greetd")
           logging-services))
 

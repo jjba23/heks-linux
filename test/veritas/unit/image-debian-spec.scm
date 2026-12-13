@@ -161,6 +161,12 @@
           #:name "And the power-profiles daemon the bar's power tile reads")
         (assert-true (contains? hook "libvirtd.service")
           #:name "And the daemon virt-manager connects to")
+        ;; `libvirtd.service`'s own `Also=` brings `virtlogd.socket` with it, and
+        ;; the medium names it anyway: a listener nothing enabled is the Void
+        ;; bug in another init system, and a unit named here is one the hook's
+        ;; `is-enabled' asks about instead of trusting an `Also=` to be there.
+        (assert-true (contains? hook "virtlogd.socket")
+          #:name "And the log socket libvirtd writes a guest's console to")
         (assert-true (contains? hook "systemctl enable")
           #:name "Through systemd's own enable, so aliases and wants are its business")
         (assert-true (contains? hook "is-enabled")

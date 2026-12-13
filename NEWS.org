@@ -6,6 +6,41 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.4.1 — `virtlogd` is a service on both targets
+  :PROPERTIES:
+  :CUSTOM_ID: v11-4-1
+  :END:
+
+Released 2026-12-13.
+
+** A guest starts, which it did not
+
+A guest could not be created on a Void install: `virt-manager` connected, asked
+the daemon to define the domain, and `createXML` died with `Failed to connect
+socket to '/run/libvirt/virtlogd-sock': No such file or directory`.  `libvirtd`
+hands a guest's console output to `virtlogd` over that socket and does not start
+the daemon that listens on it - the `Also=` that pulls the socket in under
+systemd has no counterpart under runit - and the note in `(heks-linux image)`
+claiming "libvirtd starts the one it needs" was the reason the link was never
+drawn.
+
+So `virtlogd` is in `image-services` beside `libvirtd`, with the same link into
+the runlevel, on the medium and on the installed system.  The Debian medium now
+names the socket it left to another unit's `Also=`: `virtlogd.socket` is in
+`debian-enabled-services`, so the hook enables it and then asks `systemctl
+is-enabled` whether it took, which is what every other unit in that list gets.
+`virtlockd` stays out on both targets: it is the disk-locking daemon `qemu.conf`
+asks for by name with `lock_manager`, and the file asks for none.
+
+A machine already installed gets the same link in one command - `ln -sfn
+/etc/sv/virtlogd /etc/runit/runsvdir/default/` on Void, `systemctl enable --now
+virtlogd.socket` on Debian - which is what `docs/desktop.org`,
+`docs/install-void.org` and `docs/install-debian.org` now say.
+
+The cases that hold it are `image-spec`'s and `image-debian-spec`'s: the Void one
+asserts the service and its link, the Debian one asserts the socket is named in
+the hook rather than assumed.
+
 * 11.4.0 — Gná is the notifier, and Mako is the one behind it
   :PROPERTIES:
   :CUSTOM_ID: v11-4-0

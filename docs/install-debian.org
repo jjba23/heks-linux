@@ -59,7 +59,7 @@ Three layers, and a first install is easiest when they are kept apart:
 | *Layer*                      | *What it is*                                                   | *Installed by* |
 |------------------------------+----------------------------------------------------------------+----------------|
 | Debian's own packages        | the session, the login prompt, the virtual machines, the toolchain, the fonts Debian carries | ~apt~, through ~maak install-apt~ |
-| The virtual machines         | ~qemu-system-x86~, ~qemu-utils~, ~libvirt-daemon-system~, ~libvirt-clients~, ~virt-manager~, ~virt-viewer~, ~dnsmasq-base~, ~ovmf~ and ~swtpm~, with ~libvirtd~ enabled at boot; the administrator manages guests without a password, through the rule in ~polkit.scm~ | ~apt~, through ~maak install-apt~ |
+| The virtual machines         | ~qemu-system-x86~, ~qemu-utils~, ~libvirt-daemon-system~, ~libvirt-clients~, ~virt-manager~, ~virt-viewer~, ~dnsmasq-base~, ~ovmf~ and ~swtpm~, with ~libvirtd~ and ~virtlogd.socket~ enabled at boot; the administrator manages guests without a password, through the rule in ~polkit.scm~ | ~apt~, through ~maak install-apt~ |
 | This repository's packages   | Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, vindauga, Lambdock and maak, with the command line tools and the Guile libraries they need - built here, from =packaging/debian/~ | ~apt~, through ~maak deb-build~ and ~maak install-collection~ |
 | The pieces Debian does not package | Niri, its Xwayland satellite, the editor, two of the desktop's faces | built from source, steps 8 to 10 and 12 |
 | The pinned Guile environment | ~guile-scriba~, ~guile-json~, ~guile-gcrypt~ and ~maak~ at the versions this tree is tested against | Guix, once, for the reasons below |
@@ -243,11 +243,13 @@ Two things the list names and Debian 13 has no package for, which are steps 8 an
 
 A machine installed from this page is a KVM host: `maak install-apt` names the
 monitor, the daemon, the window onto it, the firmware and the default network's
-DHCP, and the medium enables `libvirtd` at boot.  A machine that installed those
-packages by hand enables it in one command:
+DHCP, and the medium enables `libvirtd` and `virtlogd.socket` at boot - the daemon
+`virt-manager` connects to, and the daemon it hands a guest's console to over
+`/run/libvirt/virtlogd-sock`.  A machine that installed those packages by hand
+enables both in one command:
 
 #+begin_src shell
-sudo systemctl enable --now libvirtd
+sudo systemctl enable --now libvirtd virtlogd.socket
 #+end_src
 
 An account reaches the system daemon through libvirt's socket, which belongs to

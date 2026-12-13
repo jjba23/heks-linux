@@ -2303,13 +2303,15 @@ installed."
           #:name "Enabled the way Void enables a service")))
 
 (define (virtualisation-cases)
-  "Return the cases for the daemon behind virt-manager.
+  "Return the cases for the daemons behind virt-manager.
 
-A KVM host is a package list and one service: `libvirt' owns the guests and the
+A KVM host is a package list and two services: `libvirt' owns the guests and the
 network they sit on, and `virt-manager' is only a window onto it - so a machine
 with the packages and no daemon is a manager that opens, cannot connect, and says
-so in a dialog nobody can act on.  The link is the same one Bluetooth's is, and
-for the same reason: Void ships the service and links nothing."
+so in a dialog nobody can act on.  The second is `virtlogd', which `libvirtd'
+hands a guest's console to over a socket and never starts.  The links are the
+same one Bluetooth's is, and for the same reason: Void ships the services and
+links nothing."
   (list (assert-true (not (eq? #f (member "qemu" (image-packages))))
           #:name "The monitor a guest runs on is in the image")
         (assert-true (not (eq? #f (member "libvirt" (image-packages))))
@@ -2320,7 +2322,15 @@ for the same reason: Void ships the service and links nothing."
           #:name "And the installed system is told to start the daemon")
         (assert-true (contains? (image-config-script)
                                 "ln -sfn /etc/sv/libvirtd /etc/runit/runsvdir/default/")
-          #:name "Enabled the way Void enables a service")))
+          #:name "Enabled the way Void enables a service")
+        ;; libvirtd connects to virtlogd's socket and never starts the daemon:
+        ;; with the link missing, the first guest dies in createXML with
+        ;; "Failed to connect socket to '/run/libvirt/virtlogd-sock'".
+        (assert-true (not (eq? #f (member "virtlogd" image-services)))
+          #:name "And the log daemon libvirtd connects to, which it does not start")
+        (assert-true (contains? (image-config-script)
+                                "ln -sfn /etc/sv/virtlogd /etc/runit/runsvdir/default/")
+          #:name "Enabled with the same link")))
 
 (define image-suite
   (suite "Void Image Suite"
