@@ -29,15 +29,15 @@
 ;;
 ;; ```mermaid
 ;; flowchart LR
-;;   table["surfaces: the module,<br/>its installer, its readers"] --> render["render-surface<br/>runs the installer with HEKS_RENDER_DIR<br/>pointed at a scratch directory"]
-;;   render -- "the writes the child made" --> files["surface-files<br/>the paths and the permissions"]
-;;   table --> readers["surface-readers<br/>the programs, and the packages that provide them"]
-;;   sessions["the niri and labwc binding tables"] --> key["surface-key<br/>the first binding whose command<br/>reaches the surface"]
+;;   table["surfaces"] --> render["render-surface<br/>into a scratch dir"]
+;;   render -- "the writes" --> files["surface-files<br/>paths, modes"]
+;;   table --> readers["surface-readers<br/>programs"]
+;;   sessions["bindings"] --> key["surface-key<br/>the chord"]
 ;;   files --> rows["surface-rows"]
 ;;   readers --> rows
 ;;   key --> rows
 ;;   rows --> docs["docs/surfaces.org"]
-;;   rows --> audit["heks-audit: a diff against the live tree"]
+;;   rows --> audit["heks-audit"]
 ;;   rows --> doctor["the doctor"]
 ;; ```
 ;;
@@ -210,6 +210,22 @@ binding is a fact about the compositor's table rather than about the file."
                  #:installer 'install-wallpaper-config
                  #:readers '(("skyla" . "skyla"))
                  #:reach '("skyla next" "skyla random" "skyla pick"))
+        ;; The bar, the launcher and the notifications a machine without the
+        ;; collection draws.  They are palette surfaces like the ones above - the
+        ;; reason a palette switch writes them - and leaving them out of the
+        ;; manifest left their files out of the audit as well.
+        (surface 'waybar
+                 #:module 'waybar
+                 #:installer 'install-waybar-config
+                 #:readers '(("waybar" . "waybar")))
+        (surface 'rofi
+                 #:module 'rofi
+                 #:installer 'install-rofi-config
+                 #:readers '(("rofi" . "rofi")))
+        (surface 'mako
+                 #:module 'mako
+                 #:installer 'install-mako-config
+                 #:readers '(("mako" . "mako")))
         (surface 'bridges-emacs
                  #:module 'bridges
                  #:installer 'install-heks-linux-to-emacs-bridge-config
@@ -228,6 +244,14 @@ binding is a fact about the compositor's table rather than about the file."
                  #:module 'eca
                  #:installer 'install-eca-config
                  #:readers '(("eca" . "eca"))
+                 #:reach '("heks-agent"))
+        ;; The assistant's launcher: the program the key starts, and the row the
+        ;; menu draws.  Its file is a program of this tree's, so it names no
+        ;; reader package - the key that reaches it is the useful column.
+        (surface 'agents
+                 #:module 'agents
+                 #:installer 'install-heks-agent-config
+                 #:readers '()
                  #:reach '("heks-agent"))
         ;; The boundary a program can be started inside: the runner is the
         ;; surface, and what it reads is this machine's own settings file.  It
@@ -253,6 +277,20 @@ binding is a fact about the compositor's table rather than about the file."
                  #:module 'mime
                  #:installer 'install-mime-config
                  #:readers '(("xdg-open" . "xdg-utils")))
+        ;; The session-wide files, and the program every startup line names.  The
+        ;; portal reads the back ends; nothing reads the PATH and the launcher but
+        ;; the session itself.
+        (surface 'session
+                 #:module 'session
+                 #:installer 'install-session-config
+                 #:readers '(("xdg-desktop-portal" . "xdg-desktop-portal")))
+        ;; `heks-power': the program a menu row and a key end the session through.
+        ;; It is this tree's own, so it has no reader package and no chord of its
+        ;; own - the menus reach it.
+        (surface 'power
+                 #:module 'services
+                 #:installer 'install-power-config
+                 #:readers '())
         (surface 'fastfetch
                  #:module 'fastfetch
                  #:installer 'install-fastfetch-config

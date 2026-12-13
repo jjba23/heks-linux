@@ -19,9 +19,58 @@
 (define-module (veritas unit surface-spec)
   #:use-module (veritas veritas)
   #:use-module (heks-linux surface)
+  ;; Loaded for its surface lists, not for its names: `maak' exports a task
+  ;; called `surfaces', which would shadow the manifest this file is about.
+  #:use-module ((maak) #:select ())
   #:use-module (srfi srfi-1)
+  #:use-module (srfi srfi-13)
+  #:use-module (ice-9 format)
+  #:use-module (ice-9 textual-ports)
   #:use-module (ice-9 string-fun)
   #:export (spec))
+
+(define (reconfigure-pairs)
+  "Return the @code{(MODULE INSTALLER)} pairs @code{maak home-reconfigure} renders."
+  (map (lambda (pair)
+         (list (symbol->string (car pair))
+               (format #f "install-~a-config" (cadr pair))))
+       (append (@@ (maak) theme-surfaces)
+               (@@ (maak) home-surfaces))))
+
+(define (manifest-pairs)
+  "Return the @code{(MODULE INSTALLER)} pairs the surface manifest names."
+  (map (lambda (surface)
+         (list (symbol->string (surface-module surface))
+               (symbol->string (surface-installer surface))))
+       surfaces))
+
+(define (committed-surface-rows)
+  "Return the @code{(SURFACE KEY)} pairs the committed page's table carries.
+
+Only the two columns that do not depend on the machine are read: the file column
+is rendered under that machine's home, and the suite's cases share one process's
+environment - which is why `maak test' runs in a container and this check cannot
+be a diff of the whole table.  A name that is missing and a chord that has moved
+are the drift a page left behind shows, and both are here.
+  "
+  (map (lambda (line)
+         (let ((cells (map string-trim-both (string-split line #\|))))
+           (list (second cells) (fifth cells))))
+       (filter (lambda (line)
+                 (and (string-prefix? "|" line)
+                   (not (string-contains line "---"))
+                   (not (string-prefix? "| Surface" line))))
+               (string-split
+                (call-with-input-file "docs/surfaces.org" get-string-all)
+                #\newline))))
+
+(define (manifest-rows)
+  "Return the @code{(SURFACE KEY)} pairs the modules answer for."
+  (map (lambda (surface)
+         (let ((key (surface-key surface)))
+           (list (symbol->string (surface-name surface))
+                 (if key (cdr (assq 'key key)) "-"))))
+       surfaces))
 
 (define (installer-exists? surface)
   "Return #t when @var{surface} names an installer the module exports."
@@ -52,7 +101,24 @@
     (test "A Surface Reads As Its Name"
       (assert-equal #:expect 'kitty
         #:got (surface-name (surface-by-name 'kitty))
-        #:name "Lookup by name returns the entry"))))
+        #:name "Lookup by name returns the entry"))
+    (test "The Manifest Is Every Surface A Reconfigure Renders"
+      ;; The break: the manifest is what the audit diffs, the doctor reports and
+      ;; the generated page prints, and the reconfigure grew surfaces - the bar,
+      ;; the launcher and the notifications a machine without the collection
+      ;; draws, and the session's own writers - that never reached it.  A surface
+      ;; in one list and not the other is a file nobody diffs and a page nobody
+      ;; updates.
+      (assert-equal #:expect '()
+        #:got (lset-difference equal?
+                               (reconfigure-pairs)
+                               (manifest-pairs))
+        #:name "Every surface a reconfigure writes is in the manifest")
+      (assert-equal #:expect '()
+        #:got (lset-difference equal?
+                               (manifest-pairs)
+                               (reconfigure-pairs))
+        #:name "And every surface in the manifest is one a reconfigure writes"))))
 
 (define (files-suite)
   (suite "Files"
@@ -116,6 +182,14 @@
                                   (not (string-contains line "---")))
                                 rows))
           #:name "A header and one row per surface")))
+    (test "The Page On Disk Names Every Surface And Its Chord"
+      ;; The page says it is generated; a table edited by hand beside it is the
+      ;; drift this module exists to end.  It named Mod+slash for the session
+      ;; menu after the chord had moved, and kept a chord for the lock screen
+      ;; after the binding was gone.
+      (assert-equal #:expect (manifest-rows)
+        #:got (committed-surface-rows)
+        #:name "docs/surfaces.org carries the surfaces and the chords the modules answer for"))
     (test "The Keyboard Reference Names The Chords"
       (let ((lines (keyboard-reference-lines)))
         (assert-true (not (null? lines))
