@@ -104,16 +104,27 @@ configured with is not the value it would get.
   (string-append
    (launcher-head name)
    (format #f "expr=~a
-" (shell-single-quote (module-main-expression module)))
-   ;; The probe loads the module the command lives in; it does not run the
-   ;; command, so a failing audit is not run twice.
-   (format #f "if guile --no-auto-compile -L \"$src\" -c ~a >/dev/null 2>&1; then
-    exec guile --no-auto-compile -L \"$src\" -c \"$expr\" \"$@\"
-fi
+"
+           (shell-single-quote
+            (module-guarded-expression
+             module
+             (format #f "((@ (~a) main) (command-line))" module))))
+   ;; The load and the command are one interpreter start, for the reason
+   ;; `machine-launcher' says: 28 ms of the 84 ms a screenshot cost, and a probe
+   ;; that asked the question the command was about to ask itself.  78 is the
+   ;; guard's answer to a tree this interpreter cannot load, and 127 an
+   ;; interpreter this machine does not have; either one is the manifest shell's
+   ;; turn.  The command's own status is final, so an audit that fails is an audit
+   ;; that failed rather than one that runs twice.
+   (format #f "status=0
+guile --no-auto-compile -L \"$src\" -c \"$expr\" \"$@\" || status=$?
+case \"$status\" in
+    78|127) ;;
+    *) exit \"$status\" ;;
+esac
 exec guix shell -m \"$clone/manifest.scm\" -- guile --no-auto-compile \\
     -L \"$src\" -c \"$expr\" \"$@\"
-"
-           (shell-single-quote (module-probe module)))))
+")))
 
 (define* (machine-launcher name module
                            #:key (payload "/usr/local/lib/heks-linux/src")
@@ -198,15 +209,6 @@ and nothing else, so the status answers only that question.
 @end example"
   (format #f "(catch #t (lambda () ~a) (lambda args (exit 78))) ~a"
           (module-load-expression module) form))
-
-(define (module-probe module)
-  "Return the Scheme that loads @var{module} and nothing else.
-
-It is the probe a launcher runs to find out whether a tree has this project's
-modules, and it is a module load rather than a command run: running the command to
-see whether it works is how an update becomes two updates.
-  "
-  (format #f "(use-modules (~a))" module))
 
 (define (launcher-head name)
   "Return the first half of a launcher: the shebang, the clone and the tree check."

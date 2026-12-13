@@ -81,23 +81,33 @@
         (assert-true (not (file-exists? (side-effect-path)))
           #:name "Nothing inside the expression ran in the launcher's own shell")))
 
-    (test "The Probe And The Expression Are Both One Word"
-      ;; The probe is a module load, so its text is not data - but it is written
-      ;; into the same script as the expression, and a launcher that quotes one of
-      ;; its two strings and not the other is a launcher somebody will copy from.
-      (let* ((machine (test-machine "launcher-probe"))
+    (test "The Module And The Command Are One Interpreter Start"
+      ;; The checkout launcher probed the tree with one `guile' and ran the command
+      ;; with a second: the same module graph twice, for every `heks-*' command on
+      ;; a machine whose tree is a checkout.  The load is inside the expression
+      ;; now, guarded so that a tree this interpreter cannot load is `78' rather
+      ;; than a command somebody has to watch fail.
+      (let* ((machine (test-machine "launcher-checkout"))
              (script (module-launcher "heks-probe" "heks-linux audit"))
              (path (render-script! machine "heks-probe" script))
-             (run (machine-run machine path '()
+             (run (machine-run machine path '("--verbose")
                                #:stubs '(("guile" "exit 0")))))
         (assert-equal #:expect 0
           #:got (car run)
           #:name "The launcher starts")
+        (assert-equal #:expect 1
+          #:got (length (filter (lambda (call) (equal? (car call) "guile"))
+                                (machine-calls machine)))
+          #:name "One interpreter start, and no probe beside it")
         (assert-equal #:expect
-          (string-append "(use-modules (heks-linux audit))"
+          (string-append "(catch #t (lambda () (use-modules (heks-linux audit)))"
+                         " (lambda args (exit 78)))"
                          " ((@ (heks-linux audit) main) (command-line))")
           #:got (guile-expression-given machine)
-          #:name "And the expression is the module's main, word for word")))))
+          #:name "And the expression loads the module before it calls it")
+        (assert-equal #:expect "--verbose"
+          #:got (last (car (machine-calls machine)))
+          #:name "With the command's own arguments after the expression")))))
 
 (define (spec)
   (veritas-run (machine-launcher-suite)))
