@@ -46,7 +46,7 @@ It installs into =/usr/local=, which is how the built editor wins over
 =make uninstall= puts the machine back, and =which emacs= answers the build.  The
 checkout stays at =~/Hacking/emacs-master= - that tree is what ~rebuild-emacs~
 fetches into and what ~uninstall-emacs= needs - and the task that starts it
-leaves =~/.local/bin/heks-emacs-build= behind, so the same recipe is a shell line
+leaves =~/.local/bin/heks-emacs-build= behind, so the same recipe is one command
 when a task runner is not what you want:
 
 #+begin_src shell

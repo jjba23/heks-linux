@@ -546,14 +546,24 @@ command the build itself ran."
   (let* ((directory (install-image-config
                      #:dir (format #f "/tmp/heks-image-editor-spec-~a" (getpid))))
          (payload (format #f "~a/root/usr/local/lib/heks-linux" directory))
-         (config (image-config-script)))
+         (config (image-config-script))
+         (script (slurp-or-empty (format #f "~a/~a" payload
+                                         (emacs-build-script-filename))))
+         (keep-at (string-contains script "#:keep "))
+         (keep-start (and keep-at (+ keep-at (string-length "#:keep "))))
+         (keep-end (and keep-start (string-contains script "#:flags " keep-start)))
+         ;; The launcher is one single-quoted shell word, so the Scheme quote in
+         ;; its expression is written `'\'''.  Undo that before reading it back.
+         (keep (and keep-start keep-end
+                 (cadr (read (open-input-string
+                              (string-replace-substring
+                               (substring script keep-start keep-end)
+                               "'\\''" "'")))))))
     (list
      (assert-true (file-exists? (format #f "~a/~a" payload
                                         (emacs-build-script-filename)))
        #:name "The medium carries the recipe that builds the editor")
-     (assert-true (contains? (slurp-or-empty (format #f "~a/~a" payload
-                                                     (emacs-build-script-filename)))
-                             (emacs-source-url))
+     (assert-true (contains? script (emacs-source-url))
        #:name "Which fetches Emacs from the GNU project's own repository")
      (assert-true (contains? config "phase \"the editor")
        #:name "The configuration phase builds it, not a package list")
@@ -568,12 +578,14 @@ command the build itself ran."
        #:name "Asked of the binary the recipe installed, not of a PATH")
      ;; The image's copy of the recipe cleans the build dependencies away, and
      ;; git is one of them - but git also clones the checkouts the next phase
-     ;; names, so the recipe this medium carries must not take it.  The list
-     ;; appears twice (the deps step installs it, the clean takes it back), so
-     ;; the assertion is the one place they differ: git's neighbours, together.
-     (assert-true (contains? (slurp-or-empty (format #f "~a/~a" payload
-                                                     (emacs-build-script-filename)))
-                             "texinfo pkg-config libgccjit-devel")
+     ;; names, so the recipe this medium carries must not take it.  The launcher
+     ;; carries the packages the caller keeps as `#:keep', so the assertion is
+     ;; that list: the clean is the build list minus it, and a name in it is a
+     ;; name the recipe will not remove.
+     (assert-equal #:expect (image-packages)
+       #:got keep
+       #:name "And its clean keeps the packages this medium declares")
+     (assert-true (if (member "git" keep) #t #f)
        #:name "And its clean keeps the git the phase after it clones with"))))
 
 (define (cache-cases)

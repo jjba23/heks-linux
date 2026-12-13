@@ -5,7 +5,7 @@
 
 ;;; Commentary:
 ;;
-;; gtk4-layer-shell, built from upstream into @file{/usr/local}, as one script.
+;; gtk4-layer-shell, built from upstream into @file{/usr/local}, as one command.
 ;;
 ;; Debian 13 (trixie) ships gtk4-layer-shell 1.0.4, and the desktop this tree
 ;; describes needs two things that release does not have.  Loka's own control
@@ -25,14 +25,19 @@
 ;; does not own, the loader reads @file{/usr/local/lib}, and a person who wants
 ;; Debian's copy back deletes one directory.
 ;;
-;; What the script is not: a patch of the distribution's package (nothing in
+;; The recipe itself is @code{(heks-linux layer-shell-build)}'s, as a program:
+;; what this module renders is the launcher that finds an interpreter for it and
+;; carries the settings the program cannot read.  The installed file is still
+;; @file{heks-layer-shell-build}, still run with one verb.
+;;
+;; What the recipe is not: a patch of the distribution's package (nothing in
 ;; @file{/usr} is removed), a rebuild on a schedule (the tag is a pin, and a
 ;; rebuild is a person deciding to run it), or a build that guesses the machine
 ;; (Debian 13 is the only distribution this workaround was needed on, and the
-;; script says so in the packages it names).
+;; recipe says so in the packages it names).
 ;;
 ;; It is the same shape as @code{(heks-linux emacs)} on purpose: a person's
-;; machine, a task and an image all run the rendered script rather than three
+;; machine, a task and an image all run the same program rather than three
 ;; recipes that drift apart.
 
 ;;; Code:
@@ -40,6 +45,7 @@
 (define-module (heks-linux layer-shell)
   #:declarative? #t
   #:use-module (ice-9 format)
+  #:use-module (heks-linux launcher)
   #:use-module (heks-linux prelude)
   #:export (layer-shell-source-url
             layer-shell-tag
@@ -92,13 +98,13 @@
 (define layer-shell-minimum-version
   (make-parameter "1.2"))
 
-;; The name of the script in @file{~/.local/bin}, which is on the session's
+;; The name of the launcher in @file{~/.local/bin}, which is on the session's
 ;; @env{PATH}: a person who has to finish a build by hand wants a command, not a
 ;; task runner they have to ask what it did.
 (define layer-shell-script-filename
   (make-parameter "heks-layer-shell-build"))
 
-;; Where the script is written.  A parameter rather than a function because the
+;; Where the launcher is written.  A parameter rather than a function because the
 ;; directory is the caller's choice - a task writes it into the account's
 ;; @file{~/.local/bin}, and a test can point it somewhere it owns - and the
 ;; default is the place the session already looks for the tree's scripts.
@@ -108,19 +114,21 @@
                           (layer-shell-script-filename))))
 
 (define (layer-shell-build-script)
-  "Return the shell script that builds gtk4-layer-shell, as text.
+  "Return @file{heks-layer-shell-build}: the launcher of the recipe, as shell.
 
-The script is the whole recipe in one file because a person's machine, a task
-and an image all run it.  One argument says what to do:
+The recipe is @code{(heks-linux layer-shell-build)}'s, and the settings it cannot
+read travel in the launcher's one expression - the cache directory, the prefix,
+the repository, the tag and the version floor.  A person's machine, a task and an
+image all run the same file.  One argument says what to do:
 
 @itemize
 @item @code{build} - check the tools, clean the scratch tree, clone the pinned
   tag, configure, compile, install into the prefix with @command{sudo}, and
-  verify the version.  The cold path.
-@item @code{check} - the verification alone: which version of the library is
-  installed and whether it is at least @code{layer-shell-minimum-version}.  It
-  builds nothing, so a machine that was fixed six months ago can be asked
-  whether it still is.
+  verify the version.  The cold path, and a no-op on a machine whose
+  distribution already carries a new enough library.
+@item @code{check} - the verification alone: which version is installed and
+  whether it is at least @code{layer-shell-minimum-version}.  It builds nothing,
+  so a machine that was fixed six months ago can be asked whether it still is.
 @end itemize
 
 What it refuses: to run as root (the build belongs to the person whose session
@@ -140,168 +148,20 @@ had.  The library those two options describe is a Vala and GObject
 introspection surface, and the desktop's programs link the C library through
 @command{pkg-config}, so this builds that and says nothing about the other.
 
-Every configured value is written down quoted and expanded inside double
-quotes: a prefix with a space in it stays one word, and no value of this
-module's ever becomes part of a command's text."
-  (format #f "#!/bin/bash
-# ====== Heks-Linux: gtk4-layer-shell from upstream ======
-#
-# auto-generated file, DO NOT EDIT!  Edit (heks-linux layer-shell) instead.
-
-set -euo pipefail
-
-action=\"${1:-build}\"
-root=~s
-src=\"$root/src\"
-prefix=~s
-url=~s
-tag=~s
-min_version=~s
-
-log() { printf '==> %s\\n' \"$*\" >&2; }
-
-# The build is the person's: the tree is cloned into their cache, the compiler
-# writes files they own, and only the install borrows the privilege.  A build
-# started as root leaves a cache nothing but root can delete, which is the
-# state this refusal exists to prevent.
-if [ \"$(id -u)\" -eq 0 ]; then
-    log 'refusing to run as root: run it as yourself, it escalates with sudo itself'
-    exit 1
-fi
-
-# What the build reads, before it reads it.  The names were checked against the
-# pinned tag's meson.build rather than assumed: gtk4 (libgtk-4-dev),
-# wayland-client >= 1.10 (libwayland-dev), wayland-protocols >= 1.16 as a hard
-# requirement, and wayland-scanner, which Debian ships in libwayland-bin - a
-# dependency of libwayland-dev, so it arrives with it.  glib-2.0 is required for
-# a version check and comes with libgtk-4-dev.  cc is meson's own compiler
-# lookup; git is this script's, because the fetch is a clone.
-tools() {
-    missing=\"\"
-    for tool in meson ninja pkg-config cc git; do
-        command -v \"$tool\" >/dev/null 2>&1 || missing=\"$missing $tool\"
-    done
-    if [ -n \"$missing\" ]; then
-        log \"missing build tools:$missing\"
-        log 'on Debian 13 (trixie), these carry them:'
-        apt_packages='build-essential meson ninja-build pkg-config git'
-        apt_packages=\"$apt_packages libgtk-4-dev libwayland-dev wayland-protocols\"
-        log \"    sudo apt-get install -y $apt_packages\"
-        exit 1
-    fi
-}
-
-# A clean tree, every time: a clone that half-finished and a build directory
-# from an older tag are the two ways a second run finds a tree that is not the
-# pin it asked for.  The cache is the script's own to delete - nothing else
-# keeps anything in it.
-fetch() {
-    log \"fetching\" \"$tag\"
-    rm -rf \"$root\"
-    mkdir -p \"$root\"
-    git clone --depth 1 --branch \"$tag\" \"$url\" \"$src\"
-}
-
-compile() {
-    log \"configuring for\" \"$prefix\"
-    meson setup \"$src/build\" \"$src\" \\
-        --prefix=\"$prefix\" \\
-        --libdir=lib \\
-        -Dvapi=false \\
-        -Dintrospection=false
-    log 'compiling'
-    meson compile -C \"$src/build\"
-}
-
-install() {
-    log \"installing into\" \"$prefix\"
-    sudo meson install -C \"$src/build\"
-    # The loader reads a prefix's lib directory only once it has been told the
-    # file arrived there; without this the library is installed and nothing links.
-    sudo ldconfig
-}
-
-verify() {
-    # The pkg-config module is `gtk4-layer-shell-0', not `gtk4-layer-shell':
-    # that is the filebase upstream's meson passes to pkgconfig.generate, as
-    # this tree's own packaging already spells it.  The shorter name is
-    # asked for as a fallback, because a distribution that renames the module
-    # would otherwise fail a check on a library that is there.
-    export PKG_CONFIG_PATH=\"$prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}\"
-    pkgconfig_name=gtk4-layer-shell-0
-    pkg-config --exists \"$pkgconfig_name\" || pkgconfig_name=gtk4-layer-shell
-    if ! pkg-config --exists \"$pkgconfig_name\"; then
-        log 'gtk4-layer-shell is not on the pkg-config path: run the build verb first'
-        exit 1
-    fi
-    version=\"$(pkg-config --modversion \"$pkgconfig_name\")\"
-    log \"pkg-config reports gtk4-layer-shell\" \"$version\" \"in\" \"$prefix\"
-    # Version order, not string order: 1.10 is newer than 1.2 and sorts before
-    # it.  `sort -V -C' answers whether the two lines are already in that order,
-    # so the minimum coming first means the installed version is not older.
-    if ! printf '%s\\n%s\\n' \"$min_version\" \"$version\" | sort -V -C; then
-        log \"gtk4-layer-shell\" \"$version\" \"is older than\"
-        log \"the\" \"$min_version\" \"loka links against\"
-        exit 1
-    fi
-    log \"gtk4-layer-shell\" \"$version\" \"is at least\" \"$min_version\"
-    log \"so loka and balkr are unblocked\"
-}
-
-    # The version the distribution has, when nothing on the linker's path can
-    # answer: a development package is not always installed, and the library is
-    # there either way.  xbps writes 1.3.0_2 and dpkg 1.0.4-2; the upstream
-    # version is what the packaging's constraint speaks about.
-    installed_version() {
-        if command -v xbps-query >/dev/null 2>&1; then
-            xbps-query -p pkgver gtk4-layer-shell 2>/dev/null \\
-                | sed 's/_[0-9][0-9]*$//' || true
-        elif command -v dpkg-query >/dev/null 2>&1; then
-            dpkg-query -W -f='${Version}' libgtk4-layer-shell0 2>/dev/null \\
-                | sed 's/-[^-]*$//' || true
-        fi
-    }
-    # The linker's answer first: a library built into the prefix is the one the
-    # build will link, whatever the package manager still believes it installed -
-    # which is exactly the state of a machine that already ran this task. The
-    # package manager answers when no `.pc' file is installed at all.
-    current=$(pkg-config --modversion gtk4-layer-shell-0 2>/dev/null || true)
-    if [ -z \"$current\" ]; then
-        current=$(installed_version || true)
-    fi
-    case \"$action\" in
-    build)
-        # A machine whose distribution already carries a new enough library has
-        # nothing to build, and building anyway would shadow it with an older
-        # copy outside the package manager - Void packages 1.3.0, so this task is
-        # a no-op there and a real build on Debian 13.  The version asked is the
-        # one the packaging states, not this script's opinion.
-        if [ -n \"$current\" ] \\
-           && printf '%s\\n%s\\n' \"$min_version\" \"$current\" | sort -V -C; then
-            log \"gtk4-layer-shell\" \"$current\" \"is already\" \"$min_version\" \"or newer\"
-            log 'nothing to build on this machine'
-            exit 0
-        fi
-        tools
-        fetch
-        compile
-        install
-        verify
-        ;;
-    check)
-        verify
-        ;;
-    *)
-        printf 'usage: %s [build|check]\\n' \"$0\" >&2
-        exit 2
-        ;;
-esac
-"
-          (layer-shell-build-dir)
-          (layer-shell-prefix)
-          (layer-shell-source-url)
-          (layer-shell-tag)
-          (layer-shell-minimum-version)))
+@example
+(layer-shell-build-script)
+@end example"
+  (machine-launcher
+   (layer-shell-script-filename)
+   "heks-linux layer-shell-build"
+   #:form
+   (format #f "(layer-shell-build-main (command-line) #:root ~s #:prefix ~s \
+#:url ~s #:tag ~s #:min-version ~s)"
+           (layer-shell-build-dir)
+           (layer-shell-prefix)
+           (layer-shell-source-url)
+           (layer-shell-tag)
+           (layer-shell-minimum-version))))
 
 (define (layer-shell-action-command action)
   "Return the argv that runs @var{action}, without running it.
@@ -313,11 +173,11 @@ spliced into text a shell would have to parse."
   (list "bash" (layer-shell-script-path) action))
 
 (define (install-layer-shell-build-script)
-  "Write the build script at @code{layer-shell-script-path}, mode 0755.
+  "Write the launcher at @code{layer-shell-script-path}, mode 0755.
 
-A script rather than a task and a half: the recipe is the same one a task runs,
-and a person whose build failed wants the shell line, not a task runner they
-have to ask what it did."
+A launcher rather than a task and a half: the recipe is the program a task runs,
+and a person whose build failed wants one command, not a task runner they have to
+ask what it did."
   (let* ((path (layer-shell-script-path))
          (dir (dirname path)))
     (ensure-directory-tree! dir)
@@ -328,12 +188,12 @@ have to ask what it did."
     path))
 
 (define (layer-shell-action action)
-  "Install the build script, run @var{action}, and stop with its exit code.
+  "Install the launcher, run @var{action}, and stop with its exit code.
 
 This is what a task calls, so that a task and a shell line are the same recipe:
-the script is written first, which means a build that fails in the middle leaves
+the launcher is written first, which means a build that fails in the middle leaves
 the machine with the command that finishes it.  @var{action} is @code{build} or
-@code{check}."
+@code{check}.  "
   (install-layer-shell-build-script)
   (exit (status:exit-val
          (apply system* (layer-shell-action-command action)))))

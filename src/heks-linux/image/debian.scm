@@ -657,11 +657,11 @@ done
 (define (debian-emacs-hook)
   "Return the live-build hook that builds the editor this medium carries.
 
-GNU Emacs from master, by the same script the Void medium runs and the same one
-an installed system keeps: the recipe is `(heks-linux emacs)', so the two mediums
-cannot disagree about which flags an editor is built with.  live-build runs a hook
-in @file{config/hooks/normal} inside the chroot, after the packages it names are
-installed, which is exactly the moment the build dependencies are there.
+GNU Emacs from master, by the same launcher the Void medium runs and the same one
+an installed system keeps: the recipe is `(heks-linux emacs-build)', so the two
+mediums cannot disagree about which flags an editor is built with.  live-build
+runs a hook in @file{config/hooks/normal} inside the chroot, after the packages it
+names are installed, which is exactly the moment the build dependencies are there.
 
 The clean step is part of the hook and not a second one: a medium that carries a
 compiler it used once is a medium with a gigabyte it does not need, and the

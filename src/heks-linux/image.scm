@@ -1445,10 +1445,10 @@ this: they are rendered by `heks-setup', after the stores are built there."
   "Return the shell that builds the editor this medium carries.
 
 GNU Emacs from its own master branch, with the recipe of `(heks-linux emacs)' -
-the same script the installed system keeps in its payload, so a machine built
+the same launcher the installed system keeps in its payload, so a machine built
 from this medium rebuilds with the command the medium itself ran.  The build
 needs a compiler, and the compiler is not what a desktop is: the phase after it
-is the script's own `clean', which removes the build dependencies and the tree
+is the recipe's own `clean', which removes the build dependencies and the tree
 and leaves the editor.
 
 The check at the end is not decoration.  `make install' into a chroot can succeed
@@ -1603,7 +1603,7 @@ fi
 phase \"the editor, and the downloads beside it\"
 # GNU Emacs from master, not the release Void packages: native compilation ahead
 # of time, tree-sitter, and the pure GTK build that talks to the compositor
-# without Xwayland.  The payload carries the recipe - the same script the
+# without Xwayland.  The payload carries the recipe - the same launcher the
 # installed system keeps - and this is the cold path of it: dependencies, clone,
 # compile, install, and then the clean phase that takes the compiler away again.
 #

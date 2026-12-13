@@ -5,7 +5,7 @@
 
 ;;; Commentary:
 ;;
-;; GNU Emacs, built from its own master branch, as one script.
+;; GNU Emacs, built from its own master branch, as one command.
 ;;
 ;; The editor this desktop is built around is the newest Emacs there is, not
 ;; the release a distribution packaged: native compilation, tree-sitter, and the
@@ -16,6 +16,12 @@
 ;; the configure line is written down here, and everything else - the
 ;; dependencies, the build directory, the prefix - is a parameter.
 ;;
+;; The recipe itself is @code{(heks-linux emacs-build)}'s, as a program: what
+;; this module renders is the launcher that finds an interpreter for it and
+;; carries the settings the program cannot read.  The installed file is still
+;; @file{heks-emacs-build}, still run with one verb, and it no longer contains a
+;; line of shell to be quoted.
+;;
 ;; It installs to @file{/usr/local}, which is how the built editor wins over a
 ;; distribution's @command{/usr/bin/emacs} without touching either: nothing in
 ;; @file{/usr} is removed, @code{make uninstall} puts the machine back, and
@@ -23,19 +29,18 @@
 ;; copy installed as well keeps it as the fallback for the hour the rebuild
 ;; takes.
 ;;
-;; What the script refuses to do: it does not patch Emacs, it does not keep a
+;; What the recipe refuses to do: it does not patch Emacs, it does not keep a
 ;; branch of its own, and it does not decide which commit is new - the branch is
 ;; @code{master} and a rebuild is a fetch of it.  A person who wants a specific
-;; commit builds it in the tree the script leaves behind.
+;; commit builds it in the tree the recipe leaves behind.
 
 ;;; Code:
 
 (define-module (heks-linux emacs)
   #:declarative? #t
   #:use-module (ice-9 format)
+  #:use-module (heks-linux launcher)
   #:use-module (heks-linux prelude)
-  ;; The clean step is the build list minus what the caller keeps.
-  #:use-module (srfi srfi-1)
   #:export (emacs-source-url
             emacs-build-dir
             emacs-prefix
@@ -88,7 +93,7 @@ modern desktop already has.
 
 @code{--with-mailutils} is not here: it needs GNU Mailutils' @command{movemail},
 which Void does not package, and @command{configure} stops rather than skipping a
-feature it was asked for.  The script asks for it only where the program exists,
+feature it was asked for.  The recipe asks for it only where the program exists,
 so a machine with Mailutils gets the rmail back end and one without gets the
 built-in."
   (list (format #f "--prefix=~a" (emacs-prefix))
@@ -145,19 +150,16 @@ keybinding should spell when it wants no doubt."
 
 (define* (emacs-build-script #:key (dir (emacs-build-dir)) (keep-source? #t)
                              (target 'any) (keep '()))
-  "Return the shell script that builds GNU Emacs, as text.
+  "Return @file{heks-emacs-build}: the launcher of the Emacs recipe, as shell.
 
-@var{target} is the distribution the script is rendered for: @code{'void} renders
-the xbps branch of the dependency step, @code{'debian} the apt one, and
-@code{'any} both, which is what a person's own machine gets - it has one manager
-and the script does not know which.  The images render their own: a Debian medium
-that carries a script naming @command{xbps-install} is a medium whose build
-instructions include a command that machine does not have, even as a branch that
-never runs.
+The recipe is @code{(heks-linux emacs-build)}'s, and the settings it cannot read
+travel in the launcher's one expression - the source directory, the prefix, the
+repository, the distribution this render is for, the packages the caller keeps and
+the configure line.  Three callers run the same file: a person on their own
+machine, the image's configuration phase inside its chroot, and the Debian
+medium's hook.
 
-The script is the whole recipe in one file because three callers run it: a
-person on their own machine, the image's configuration phase inside its chroot,
-and the Debian medium's hook.  One argument says what to do with it:
+One argument says what to do with it:
 
 @itemize
 @item @code{build} - dependencies, clone (or fetch) master, configure, compile,
@@ -175,9 +177,14 @@ and the Debian medium's hook.  One argument says what to do with it:
   image that should not carry a compiler.  The installed editor stays: it is the
   one thing in the build that is not a build artefact.  A tree the caller mounts
   in - the image's cache, which is what turns a rebuild into an incremental
-  `make` - is left where it is: the medium never had it.
+  @command{make} - is left where it is: the medium never had it.
 @item @code{status} - where the editor is and what version it says it is.
 @end itemize
+
+@var{target} is the distribution the launcher is rendered for: @code{'void}
+installs the dependencies with xbps, @code{'debian} with apt, and @code{'any}
+- a person's own machine - asks the one that is there.  The images render their
+own, because a medium should not start a package manager it does not carry.
 
 @var{keep-source?} is @code{#f} for the images, whose build directory is a
 throwaway under @file{/var/tmp}: a checkout of Emacs is bigger than the editor
@@ -185,234 +192,47 @@ and nothing on a medium rebuilds from it.
 
 @var{keep} is the packages the *caller* carries for reasons of its own, and
 @code{clean} leaves them alone.  An image declares tools of its own -
-@code{git} clones the checkouts the phase after the editor names, @code{guile}
-renders the desktop - and the recipe runs on that image, so the clean is the
-build list without those names: a clean that took @code{git} stopped a medium's
-build with @code{git: command not found} one phase later.
+@command{git} clones the checkouts the phase after the editor names,
+@command{guile} renders the desktop - and the recipe runs on that image, so the
+clean is the build list without those names: a clean that took @command{git}
+stopped a medium's build with @code{git: command not found} one phase later.
 
-The dependency step detects the manager rather than being told: a machine has
-one, and the two commands are ten words apart.  Both are asked for the runtime
-libraries as well as the build ones, because a library a package manager cannot
-see is one it will happily remove."
-  (let ((url (emacs-source-url))
-        (prefix (emacs-prefix)))
-    (format #f "#!/bin/bash
-# ====== Heks-Linux: GNU Emacs from master ======
-#
-# auto-generated file, DO NOT EDIT!  Edit (heks-linux emacs) instead.
-
-set -euo pipefail
-
-action=\"${1:-build}\"
-src=~s
-prefix=~s
-url=~s
-jobs=\"${JOBS:-$(nproc 2>/dev/null || echo 2)}\"
-sudo=\"\"
-[ \"$(id -u)\" -eq 0 ] || sudo=\"sudo\"
-
-log() { printf '==> %s\\n' \"$*\" >&2; }
-
-deps() {
-~a
-}
-
-fetch() {
-    if [ -d \"$src/.git\" ]; then
-        log 'fetching master'
-        git -C \"$src\" fetch --depth 1 origin master
-        git -C \"$src\" reset --hard FETCH_HEAD
-    else
-        log \"cloning master into $src\"
-        mkdir -p \"$(dirname \"$src\")\"
-        git clone --depth 1 \"$url\" \"$src\"
-    fi
-}
-
-configure_line() {
-    flags=(--prefix=\"$prefix\"
-           --with-native-compilation=~a
-           --with-tree-sitter
-           --with-pgtk
-           --with-dbus
-           --with-imagemagick
-           --with-json
-           --with-xml2
-           --with-harfbuzz
-           --with-sqlite3
-           --with-gnutls)
-    # Mailutils is Debian's, not Void's.  Asked for only where
-    # the program configure would look for is there, because a configure flag
-    # names a requirement rather than a preference.
-    command -v movemail >/dev/null 2>&1 && flags+=(--with-mailutils)
-    printf '%s\\n' \"${flags[@]}\"
-}
-
-build() {
-    if [ ! -x \"$src/configure\" ]; then
-        log 'generating the configure script (autogen.sh)'
-        ( cd \"$src\" && ./autogen.sh )
-    fi
-    cd \"$src\"
-    log \"configuring for $prefix\"
-    mapfile -t flags < <(configure_line)
-    ./configure \"${flags[@]}\"
-    log \"compiling with $jobs jobs: this is the half that takes a while\"
-    make -j \"$jobs\"
-}
-
-case \"$action\" in
-    build)
-        deps
-        fetch
-        build
-        log 'installing'
-        $sudo make -C \"$src\" install
-        \"$prefix/bin/emacs\" --version | head -n 1
-        ;;
-    rebuild)
-        fetch
-        [ -f \"$src/Makefile\" ] && make -C \"$src\" clean || true
-        build
-        log 'installing'
-        $sudo make -C \"$src\" install
-        \"$prefix/bin/emacs\" --version | head -n 1
-        ;;
-    reinstall)
-        if [ ! -f \"$src/Makefile\" ]; then
-            log \"no build tree at $src: run 'build' instead\"
-            exit 1
-        fi
-        $sudo make -C \"$src\" install
-        ;;
-    uninstall)
-        if [ ! -f \"$src/Makefile\" ]; then
-            log \"no build tree at $src: nothing to uninstall from\"
-            exit 1
-        fi
-        $sudo make -C \"$src\" uninstall
-        log 'the built editor is gone; emacs on PATH is the distribution one, if any'
-        ;;
-    clean)
-        # The build-only packages go, and the runtime libraries stay: a package
-        # manager keeps a library another package depends on, but neither knows
-        # this editor exists, so a removal that would take libgccjit would take
-        # native compilation with it.  No autoremove, and the -devel names only.
-~a
-        # A caller that keeps the tree across builds hands it over as a mount of
-        # its own: the image's cache lives on the host, and deleting it from
-        # inside the target would empty the one thing that makes the next build
-        # minutes instead of the hour.  The test is the mountpoint rather than a
-        # flag, because what the clean has to keep out of the medium is what is
-        # not in it twice.
-        if mountpoint -q \"$src\" 2>/dev/null; then
-            log \"the build tree is kept: $src belongs to the caller, not the medium\"
-        else
-            rm -rf \"$src\"
-        fi
-        log 'the build dependencies are gone; the editor stays'
-        ;;
-    status)
-        log \"source:    $src\"
-        log \"prefix:    $prefix\"
-        log \"on path:   $(command -v emacs || echo 'no emacs on PATH')\"
-        \"$prefix/bin/emacs\" --version 2>/dev/null | head -n 1 || true
-        ;;
-    *)
-        printf 'usage: %s [build|rebuild|reinstall|uninstall|clean|status]\\n' \"$0\" >&2
-        exit 2
-        ;;
-esac
-"
-            ;; The build directory a person keeps, or the throwaway one an image
-            ;; builds in: `keep-source?' is the difference and there is no third
-            ;; case.
-            (if keep-source?
-              dir
-              (format #f "/var/tmp/~a" (emacs-build-script-filename)))
-            prefix url
-            ;; The dependency step and the clean step, in the words of the
-            ;; manager this render is for.
-            (emacs-dependency-shell target)
-            (emacs-native-compilation)
-            (emacs-clean-shell target #:keep keep))))
-
-(define (emacs-dependency-shell target)
-  "Return the body of the script's @code{deps} function for @var{target}."
-  (let ((void (string-join (emacs-void-build-packages) " "))
-        (debian (string-join (emacs-debian-build-packages) " ")))
-    (cond
-      [(eq? target 'void)
-       (format #f "    # `-S' would be a hash of the mirrors on every call, and y is the
-    # one answer a script can give to a question it asked itself.
-    $sudo xbps-install -Sy ~a" void)]
-      [(eq? target 'debian)
-       (format #f "    $sudo apt-get update -qq
-    $sudo apt-get install -y --no-install-recommends ~a" debian)]
-      [else
-        (format #f "    if command -v xbps-install >/dev/null 2>&1; then
-        $sudo xbps-install -Sy ~a
-    elif command -v apt-get >/dev/null 2>&1; then
-        $sudo apt-get update -qq
-        $sudo apt-get install -y --no-install-recommends ~a
-    else
-        log 'no package manager this script knows: install the build dependencies by hand'
-    fi" void debian)])))
-
-(define* (emacs-clean-shell target #:key (keep '()))
-  "Return the removal lines of the script's @code{clean} verb for @var{target}.
-
-The build-only names, and no autoremove: a -devel package is headers and links
-around a library that lives in a package of its own, so removing the first leaves
-the second - which is what native compilation needs after the compiler is gone.
-
-@var{keep} is named by the caller and left alone: see
-@code{emacs-build-script}'s own @var{keep}.
-
-One name at a time, because a package manager answers a transaction as a whole.
-`gnutls-devel' is what `cups-devel' depends on and `dbus-devel' is what
-`libglib-devel' depends on, so one call with the whole list was refused -
-
-  ERROR: Transaction aborted due to unresolved dependencies.
-
-- and the medium kept every header the clean was meant to take.  Asked one at a
-time, a refusal is that package staying and the rest going."
-  (let ((void (string-join
-               (lset-difference string=? (emacs-void-build-packages) keep)
-               " "))
-        (debian (string-join
-                 (lset-difference string=? (emacs-debian-build-packages) keep)
-                 " ")))
-    (cond
-      [(eq? target 'void)
-       (format #f "        for package in ~a; do
-            $sudo xbps-remove -y \"$package\" >/dev/null 2>&1 || true
-        done" void)]
-      [(eq? target 'debian)
-       (format #f "        for package in ~a; do
-            $sudo apt-get remove -y \"$package\" >/dev/null 2>&1 || true
-        done" debian)]
-      [else
-        (format #f "        for package in ~a; do
-            if command -v xbps-remove >/dev/null 2>&1; then
-                $sudo xbps-remove -y \"$package\" >/dev/null 2>&1 || true
-            elif command -v apt-get >/dev/null 2>&1; then
-                $sudo apt-get remove -y \"$package\" >/dev/null 2>&1 || true
-            fi
-        done" void)])))
+@example
+(emacs-build-script #:target 'debian #:keep '(\"git\"))
+@end example"
+  (unless (memq target '(void debian any))
+    (error "emacs-build-script: no recipe for this target:" target))
+  (let ((source (if keep-source?
+                  dir
+                  (format #f "/var/tmp/~a" (emacs-build-script-filename)))))
+    (machine-launcher
+     (emacs-build-script-filename)
+     "heks-linux emacs-build"
+     #:form
+     (format #f "(emacs-build-main (command-line) #:source ~s #:prefix ~s \
+#:url ~s #:target '~a #:keep '~s #:flags '~s \
+#:void-packages '~s #:debian-packages '~s)"
+             source
+             (emacs-prefix)
+             (emacs-source-url)
+             target
+             keep
+             (emacs-configure-flags)
+             (emacs-void-build-packages)
+             (emacs-debian-build-packages)))))
 
 (define (emacs-build-script-path)
-  "Return the path the script is installed at, on a person's machine."
+  "Return the path the launcher is installed at, on a person's machine."
   (format #f "~a/.local/bin/~a"
           (or (getenv "HOME") "/tmp")
           (emacs-build-script-filename)))
 
 (define* (install-emacs-build-script)
-  "Write the build script into the account's @file{~/.local/bin}.
+  "Write the launcher into the account's @file{~/.local/bin}.
 
-A script rather than a task and a half: the recipe is the same one the images
-run, and a person whose build failed halfway wants the shell line, not a task
-runner they have to ask what it did."
+A launcher rather than a task and a half: the recipe is the program the images
+run, and a person whose build failed halfway wants one command, not a task runner
+they have to ask what it did."
   (let ((path (emacs-build-script-path)))
     (ensure-directory-tree! (dirname path))
     (install-config-file! #:name (emacs-build-script-filename)
@@ -422,13 +242,13 @@ runner they have to ask what it did."
     path))
 
 (define (emacs-action action)
-  "Install the build script, run @var{action}, and stop with its exit code.
+  "Install the launcher, run @var{action}, and stop with its exit code.
 
 This is what the tasks call, so that a task and a shell line are the same
-recipe: the script is written first, which means a build that fails in the middle
-leaves the machine with the command that finishes it.  @var{action} is one of
-@code{build}, @code{rebuild}, @code{reinstall}, @code{uninstall}, @code{clean} or
-@code{status}."
+recipe: the launcher is written first, which means a build that fails in the
+middle leaves the machine with the command that finishes it.  @var{action} is one
+of @code{build}, @code{rebuild}, @code{reinstall}, @code{uninstall}, @code{clean}
+or @code{status}.  "
   (let ((path (install-emacs-build-script)))
     (exit (status:exit-val (system* "bash" path action)))))
 
