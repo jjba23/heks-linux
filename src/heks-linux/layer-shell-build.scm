@@ -38,11 +38,48 @@
             layer-shell-verbs
             layer-shell-usage
             layer-shell-version-at-least?
-            layer-shell-upstream-version))
+            layer-shell-upstream-version
+            layer-shell-default-url
+            layer-shell-default-tag
+            layer-shell-default-prefix
+            layer-shell-default-minimum-version
+            layer-shell-default-build-dir))
 
 ;; The verbs, in the order the usage line prints them.
 (define layer-shell-verbs
   '("build" "check"))
+
+;; The recipe's settings, kept here and not in @code{(heks-linux layer-shell)}:
+;; this module runs with nothing but @command{guile} and @code{(heks-linux
+;; command)}, so the Debian job runs it with no arguments and would never read a
+;; pin written in the renderer.  The renderer's parameters default to these, so
+;; each value has one home.
+(define layer-shell-default-url
+  "https://github.com/wmww/gtk4-layer-shell.git")
+
+;; The pin is a tag and not a branch: the library is a bug fix two programs were
+;; written against, and v1.2.0 is the first release carrying the session-lock
+;; entry points loka links and the layer-surface fix Bálkr needs under wlroots
+;; 0.18.
+(define layer-shell-default-tag
+  "v1.2.0")
+
+;; @file{/usr/local} is the prefix a hand-built library belongs in: the loader
+;; reads it, no package manager owns it, and @file{/usr/local/lib/pkgconfig}
+;; comes before @file{/usr/lib}.
+(define layer-shell-default-prefix
+  "/usr/local")
+
+;; The floor is loka's own control file's: a check against a version and not
+;; against an install, because the distribution's 1.0.4 answers
+;; @command{pkg-config} perfectly well and then crashes.
+(define layer-shell-default-minimum-version
+  "1.2")
+
+;; A cache under the account's home, cleaned before every run.
+(define layer-shell-default-build-dir
+  (format #f "~a/.cache/heks-linux/gtk4-layer-shell"
+          (or (getenv "HOME") "/tmp")))
 
 (define (layer-shell-usage port)
   "Write the usage line to @var{port}."
@@ -257,19 +294,20 @@ otherwise fail a check on a library that is there.
 
 (define* (layer-shell-build-main args
                                  #:key
-                                 root
-                                 (prefix "/usr/local")
-                                 url
-                                 tag
-                                 (min-version "1.2")
+                                 (root layer-shell-default-build-dir)
+                                 (prefix layer-shell-default-prefix)
+                                 (url layer-shell-default-url)
+                                 (tag layer-shell-default-tag)
+                                 (min-version layer-shell-default-minimum-version)
                                  (port (current-error-port)))
   "Run the gtk4-layer-shell recipe, and exit with the status of what it did.
 
 @var{args} is @code{(command-line)}: the verb is its second element, and a bare
-invocation is @code{build}.  The settings are the launcher's - the cache
-directory, the prefix, the repository, the tag and the version floor - because
-the program that runs on the machine cannot read
-@code{(heks-linux layer-shell)}'s parameters.
+invocation is @code{build}.  Every setting has a default - the module's own
+@code{layer-shell-default-*} values - so a machine with @command{guile} and this
+tree's @code{src} runs the recipe with no arguments at all; the renderer passes
+them explicitly because the launcher on a person's machine carries the cache
+directory that machine chose.
 
 A machine whose distribution - or whose earlier run of this recipe - already
 carries a new enough library has nothing to build, and building anyway would
@@ -286,9 +324,6 @@ the floor the packaging states, not this program's opinion.
      (string-append "refusing to run as root: run it as yourself,"
                     " it escalates with sudo itself"))
     (exit 1))
-  (unless (and (string? root) (not (string-null? root)))
-    (layer-shell-say port "no build directory was given: this launcher was rendered wrong")
-    (exit 2))
   (let ((action (if (and (pair? (cdr args)) (not (string-null? (cadr args))))
                   (cadr args)
                   "build")))
@@ -303,12 +338,6 @@ the floor the packaging states, not this program's opinion.
            (layer-shell-say port "nothing to build on this machine")
            (exit 0)))
        (layer-shell-tools! port)
-       (unless (and (string? url) (string? tag))
-         (layer-shell-say
-          port
-          (string-append "no repository or tag was given:"
-                         " this launcher was rendered wrong"))
-         (exit 2))
        (layer-shell-fetch! port root tag url)
        (layer-shell-compile! port root prefix)
        (layer-shell-install! port root prefix)

@@ -357,18 +357,28 @@ quoting, and the proof is that meson receives it as one argument.
 (define (workflow-cases)
   "Return the cases for the Debian job that builds this same library.
 
-The workflow is a shell job in a Debian container and carries its own copy of the
-seven commands - @code{shortcut:} says why - so the pin in one place has to be
-the pin in the other.  The spec reads the workflow and says so.
+The job used to carry its own copy of the seven commands, with a @code{shortcut:}
+comment saying that rendering the launcher needed libraries trixie does not
+carry.  The recipe is @code{(heks-linux layer-shell-build)} now - guile and
+@code{(heks-linux command)}, nothing else - so the job runs the program, and
+these cases are what would notice it drifting back into a second copy: the
+configure line, the fetch and the pin are the module's and appear nowhere in
+the workflow.
   "
   (let ((workflow (file-text ".github/workflows/debian.yml")))
     (list
-     (assert-true (contains? workflow (layer-shell-tag))
-       #:name "The Debian job builds the tag this module pins")
-     (assert-true (contains? workflow (layer-shell-minimum-version))
-       #:name "And checks the same floor")
-     (assert-true (contains? workflow "gtk4-layer-shell-0")
-       #:name "And asks pkg-config for the module this recipe asks for"))))
+     (assert-true (contains? workflow "layer-shell-build-main")
+       #:name "The Debian job runs the program this module defines")
+     (assert-true (contains? workflow "guile --no-auto-compile")
+       #:name "Through the interpreter, and not a rendered launcher")
+     (assert-true (not (contains? workflow "meson setup"))
+       #:name "It carries no copy of the configure line")
+     (assert-true (not (contains? workflow "git clone"))
+       #:name "Nor of the fetch, so the tag it builds comes from the module")
+     (assert-true (not (contains? workflow (layer-shell-tag)))
+       #:name "And the pin has one home, which is not the job")
+     (assert-true (contains? workflow "useradd")
+       #:name "The recipe refuses to run as root, so the job makes a person"))))
 
 (define (file-text path)
   "Return everything @var{path} holds, as a string."
@@ -403,6 +413,6 @@ the pin in the other.  The spec reads the workflow and says so.
         (test "A Prefix With A Space Is One Argument" (space-cases)))
       (test "The Data The Renderer Owns" (data-cases))
       (test "The Action Runs The Verb It Is Given" (action-cases))
-      (test "The Debian Job Pins The Same Tag" (workflow-cases)))))
+      (test "The Debian Job Runs The Recipe" (workflow-cases)))))
 
 ;;; layer-shell-spec.scm ends here

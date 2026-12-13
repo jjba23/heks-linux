@@ -79,31 +79,29 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build gtk4-layer-shell 1.2
+      - name: Build gtk4-layer-shell with the tree's own recipe
         shell: bash
         run: |
           set -euo pipefail
-          # shortcut: the same seven commands `(heks-linux layer-shell)' renders
-          # into `heks-layer-shell-build'; they are written out here because
-          # rendering that script needs Guile libraries trixie does not carry.
-          # When this job fails, that module is the file to fix, and a change to
-          # its recipe belongs here in the same commit.
-          tag=v1.2.0
+          # The recipe is `(heks-linux layer-shell-build)`, a module that needs
+          # guile and `(heks-linux command)` and nothing else of this tree's, so
+          # this job runs the program instead of keeping a second copy of it: the
+          # tag, the configure line, the prefix and the version floor are the
+          # module's, and a change to the recipe is a change this job tests.
+          #
+          # The module refuses to run as root, because the build belongs to the
+          # person whose session loads the library and only the install borrows
+          # the privilege - so the job makes that person, and runs it as them.
+          # The tools below are the job's (they are what the module checks for);
+          # the recipe itself is not.
           apt-get update -qq
           apt-get install -y --no-install-recommends \
             build-essential meson ninja-build pkg-config git \
-            libgtk-4-dev libwayland-dev wayland-protocols ca-certificates
-          git clone --depth 1 --branch "$tag" \
-            https://github.com/wmww/gtk4-layer-shell.git /tmp/gtk4-layer-shell
-          meson setup /tmp/gtk4-layer-shell/build /tmp/gtk4-layer-shell \
-            --prefix=/usr/local --libdir=lib -Dvapi=false -Dintrospection=false
-          meson compile -C /tmp/gtk4-layer-shell/build
-          meson install -C /tmp/gtk4-layer-shell/build
-          ldconfig
-          version=$(PKG_CONFIG_PATH=/usr/local/lib/pkgconfig:/usr/local/lib/x86_64-linux-gnu/pkgconfig \
-            pkg-config --modversion gtk4-layer-shell-0)
-          echo "gtk4-layer-shell $version from $tag"
-          # The floor loka's control file asks for, checked against the library
-          # the build will actually link, rather than against the version of the
-          # package dpkg happens to have installed.
-          printf '%s\n%s\n' 1.2 "$version" | sort -V -C
+            libgtk-4-dev libwayland-dev wayland-protocols ca-certificates \
+            guile-3.0 sudo
+          useradd -m builder
+          printf '%s\n' 'builder ALL=(ALL) NOPASSWD: ALL' \
+            > /etc/sudoers.d/builder
+          chmod 0440 /etc/sudoers.d/builder
+          sudo -H -u builder guile --no-auto-compile -L "$PWD/src" -c \
+            '(use-modules (heks-linux layer-shell-build)) (layer-shell-build-main (list "heks-layer-shell-build" "build"))'

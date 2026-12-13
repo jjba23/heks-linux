@@ -46,6 +46,7 @@
   #:declarative? #t
   #:use-module (ice-9 format)
   #:use-module (heks-linux launcher)
+  #:use-module (heks-linux layer-shell-build)
   #:use-module (heks-linux prelude)
   #:export (layer-shell-source-url
             layer-shell-tag
@@ -59,10 +60,15 @@
             install-layer-shell-build-script
             layer-shell-action))
 
+;; The settings below are `(heks-linux layer-shell-build)'s own, and these are
+;; the renderer's parameters over them: the program carries its defaults because
+;; a machine with guile and two modules runs it with no arguments - the Debian
+;; job does - so a pin written here alone would be a pin that machine never read.
+
 ;; Upstream's own repository, not a mirror: gtk4-layer-shell has one, it is
 ;; small, and the tag this module pins is the one its releases are cut from.
 (define layer-shell-source-url
-  (make-parameter "https://github.com/wmww/gtk4-layer-shell.git"))
+  (make-parameter layer-shell-default-url))
 
 ;; The pin is a tag and not a branch, which is the difference between this
 ;; recipe and the editor's: Emacs is built from master because a person wants
@@ -71,7 +77,7 @@
 ;; loka links and the layer-surface fix Bálkr needs under wlroots 0.18, so it is
 ;; the smallest version that unblocks both.
 (define layer-shell-tag
-  (make-parameter "v1.2.0"))
+  (make-parameter layer-shell-default-tag))
 
 ;; Where the build happens.  It is a cache and not a checkout a person keeps -
 ;; unlike the editor's - because there is nothing to rebuild from here: the
@@ -80,8 +86,7 @@
 ;; cleaned before every run, so a build that failed halfway leaves no half-built
 ;; tree for the next one to trip over.
 (define layer-shell-build-dir
-  (make-parameter (format #f "~a/.cache/heks-linux/gtk4-layer-shell"
-                          (or (getenv "HOME") "/tmp"))))
+  (make-parameter layer-shell-default-build-dir))
 
 ;; @file{/usr/local} is where a hand-built library belongs on a distribution
 ;; that also has a copy: the loader reads it, no package manager owns it, and
@@ -89,14 +94,14 @@
 ;; before @file{/usr/lib}.  Installing into @file{/usr} would be the one thing
 ;; this workaround exists to avoid.
 (define layer-shell-prefix
-  (make-parameter "/usr/local"))
+  (make-parameter layer-shell-default-prefix))
 
 ;; What the two programs need, spelled the way loka's control file spells it.
 ;; A check against a version instead of a check against an install: a machine
 ;; that already has 1.0.4 from the distribution answers @command{pkg-config}
 ;; perfectly well, and would link and then crash.
 (define layer-shell-minimum-version
-  (make-parameter "1.2"))
+  (make-parameter layer-shell-default-minimum-version))
 
 ;; The name of the launcher in @file{~/.local/bin}, which is on the session's
 ;; @env{PATH}: a person who has to finish a build by hand wants a command, not a
