@@ -146,16 +146,19 @@ word of it is read by the shell.
   (list "sh" "-c" "log=$1; shift; exec \"$@\" 2>&1 | tee \"$log\""
         "heks-debian-build" log "lb" "build"))
 
-(define (debian-build-checksum! dir name)
+(define* (debian-build-checksum! dir name #:key (port (current-output-port)))
   "Write @var{name}'s SHA-256 beside it, naming the file and not its path.
 
 `sha256sum -c' reads the name out of the file, so writing the path this render
 happened to have would tie the pair to one machine's directory: the point of a
 checksum beside an artefact is that the two can be handed over together."
+  ;; Said before the hash and not after it: an ISO is gigabytes, and `sha256sum'
+  ;; is a minute of a terminal showing nothing at the end of an hour's build.
+  (debian-say port (format #f "the SHA-256 of ~a" name))
   (let* ((path (format #f "~a/~a" dir name))
          (sum (command-output (list "sha256sum" path))))
     (unless sum
-      (debian-stop (current-output-port)
+      (debian-stop port
                    (format #f "the checksum of ~a could not be written" path)))
     (call-with-output-file (format #f "~a.sha256" path)
                            (lambda (port)

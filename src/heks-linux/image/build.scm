@@ -360,17 +360,20 @@ and the check is the one `sha256sum -c' does: the digest names the artefact's ow
 file name, so it is written from the artefact's directory and verifies wherever the
 two end up together.  Both artefacts get one, because the tarball is what the
 medium installs and the ISO is what carries the tarball."
-  (let* ((path (format #f "~a/~a" dir name))
-         (sum (command-output (list "sha256sum" path))))
-    (unless sum
-      (format port "FAILED: the checksum of ~a could not be written~%" path)
-      (exit 1))
-    (call-with-output-file (format #f "~a.sha256" path)
-                           (lambda (port)
-                             (format port "~a  ~a~%"
-                                     (car (string-split sum #\space))
-                                     name)))
-    (format port "==> sha256~%~a  ~a~%" (car (string-split sum #\space)) name)))
+  (let* ((path (format #f "~a/~a" dir name)))
+    ;; Said before the hash and not after it: the ISO is seven gigabytes, and
+    ;; `sha256sum' is a minute of silence at the end of an hour's build.
+    (build-say port (format #f "the SHA-256 of ~a" name))
+    (let ((sum (command-output (list "sha256sum" path))))
+      (unless sum
+        (format port "FAILED: the checksum of ~a could not be written~%" path)
+        (exit 1))
+      (call-with-output-file (format #f "~a.sha256" path)
+                             (lambda (port)
+                               (format port "~a  ~a~%"
+                                       (car (string-split sum #\space))
+                                       name)))
+      (format port "~a  ~a~%" (car (string-split sum #\space)) name))))
 
 (define* (build-tar-argv dir name #:key (from ".") (compressor "xz -T0 -6"))
   "Return the argv that tars @var{from} under @var{dir} into @var{name}.
