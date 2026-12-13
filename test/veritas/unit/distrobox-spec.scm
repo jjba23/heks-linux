@@ -289,6 +289,27 @@ interpreter's warning about the locale.
           #:got (machine-calls machine)
           #:name "And the box is not entered")))
 
+    (test "A Directory Is Refused, Not A Crash"
+      ;; The break: the answer to "is this a file" was a procedure Guile does not
+      ;; have, so `heks-deb put' on a directory died with "Unbound variable"
+      ;; instead of saying what was wrong.  The refusal is the program's own
+      ;; sentence, which is the thing a person can act on.
+      (let* ((machine (test-machine "deb-directory"))
+             (script (render-heks-deb machine))
+             (run (machine-run machine script
+                               (list "put" (machine-home machine) "/opt/a")
+                               #:stubs (list (list "distrobox"
+                                                   (box-present-stub))))))
+        (assert-equal #:expect 1
+          #:got (car run)
+          #:name "It fails")
+        (assert-true (any (lambda (line) (occurs? line "is not a file"))
+                          (printed (cdr run)))
+          #:name "With the refusal the program writes, not an interpreter's backtrace")
+        (assert-equal #:expect '()
+          #:got (machine-calls machine)
+          #:name "And the box is not entered")))
+
     (test "A Verb Nobody Taught It Is A Usage Error"
       (let* ((machine (test-machine "deb-unknown"))
              (script (render-heks-deb machine))

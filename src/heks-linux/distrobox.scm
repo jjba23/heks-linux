@@ -463,7 +463,7 @@ the session, the sound, the GPU, and the state another user owns.
          (source (and (file-exists? file) (canonicalize-path file))))
     (unless source
       (exit (distrobox-refuse error-port "put: ~a does not exist" file)))
-    (unless (file-is-regular? source)
+    (unless (eq? 'regular (stat:type (stat source)))
       (exit (distrobox-refuse error-port "put: ~a is not a file" file)))
     ;; The host's home and /tmp are the box's own paths; anything else the host
     ;; has is bound read-only under /run/host, which is where the source is read
