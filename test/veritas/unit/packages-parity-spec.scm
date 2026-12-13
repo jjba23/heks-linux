@@ -260,7 +260,10 @@
                      "Debian 13 splits it into a package of its own"))
     ("the uid mapping tools Guix's installer builds through" uidmap
      ,(string-append "Void's shadow package is built with subordinate ids, so newuidmap and "
-                     "newgidmap are already there"))))
+                     "newgidmap are already there"))
+    ("the GLib command line tools the bar asks the daemon's mode with" libglib2.0-bin
+     ,(string-append "Void's glib package carries gdbus in it, and Debian keeps the "
+                     "command line tools in a package of their own"))))
 
 (define (void-names)
   "Return the names the Void backend installs."

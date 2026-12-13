@@ -78,11 +78,14 @@ following the theme.
 ** What each mark opens
 
 The bar is one program now, so the readings that belong to another program are
-~custom~ readings whose mark runs that program's verb:
+~custom~ readings whose mark runs that program's verb.  The bell's right click is
+the session's ~dnd~ verb rather than a program's own switch: the notification
+daemon is gná when the machine has it and mako when it does not, and each has its
+own way to toggle do-not-disturb - see [[file:desktop.org][the desktop's programs]].
 
 | *Mark*       | *Left click*             | *Right click*             |
 |--------------+--------------------------+---------------------------|
-| bell         | ~gna --show~             | ~gna --toggle~ (DND)      |
+| bell         | ~gna --show~             | do not disturb            |
 | search       | ~hittir --launcher~      | ~hittir --mode window~    |
 | battery      | the session menu         | -                         |
 | shut down    | the session menu         | -                         |

@@ -6,6 +6,40 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.4.0 — Gná is the notifier, and Mako is the one behind it
+  :PROPERTIES:
+  :CUSTOM_ID: v11-4-0
+  :END:
+
+** The session chooses the daemon, and chooses it first
+
+Both `mako` (Void) and `mako-notifier` (Debian) ship a D-Bus activation file for
+`org.freedesktop.Notifications`, and the desktop's notifications were gná's.  On a
+machine with both installed that is a race the session lost: a client that
+notified at login started mako, mako owned the name, and gná then ran as a second
+daemon whose bell, centre and switch answered for notifications it never saw.
+
+On the machine this was written on it was exactly that - mako since the morning,
+gná started by the bell in the afternoon, gná's own control commands refusing with
+"the session's notification daemon is not gná".  `heks-session-start notification`
+is the answer: gná when the machine has it, mako when it does not, started as the
+session's first line, and a mako that D-Bus activation started is stopped first so
+the chosen daemon can take the name.  One lock, so a compositor reload does not
+start a second daemon either.
+
+** Do not disturb is the running daemon's switch
+
+The bell's right click, `Mod+Shift+N`, the session menu and the bar's indicator all
+ran `gna --toggle`, which opens the notification centre - not the switch their
+label promised.  They run `heks-session-start dnd` now, which is `gna --dnd toggle`
+on a machine whose daemon is gná and `makoctl mode -t do-not-disturb` on one whose
+daemon is mako.  The bar's indicator reads the same daemon's state, which on Debian
+means `gdbus` and one package more on the medium's apt list (`libglib2.0-bin`).
+
+What did not change: `(heks-linux gna)` and `(heks-linux mako)` still render both
+daemons' settings, both sessions still start one list, and a machine with neither
+daemon still starts nothing and says nothing.
+
 * 11.3.2 — the build that ran, and the launcher that got faster with it
   :PROPERTIES:
   :CUSTOM_ID: v11-3-2

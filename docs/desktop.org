@@ -264,6 +264,19 @@ the windows rather than over them.  They are a starting layout, not a fixed one:
   draws the square HUD a brightness, volume, microphone or backlight key asks
   for with ~gna --hud~, and a do-not-disturb toggle says which state the session
   ended up in - feedback, not a notification, so it is never stored or silenced.
+
+  Gná is the daemon this desktop is built around, and *mako* is the backup: a
+  machine that does not carry the collection still has a notification daemon,
+  and ~(heks-linux mako)~ renders its file.  Which one runs is the session's
+  choice, made once - ~heks-session-start notification~ starts gná when the
+  machine has it and mako when it does not, and it stops a mako that D-Bus
+  activation started before the session's first line ran.  That order is the
+  point: both packages ship an activation file for
+  ~org.freedesktop.Notifications~, so without it a client that notifies at login
+  is a machine whose notifications are mako's while its bell and its centre are
+  gná's.  The bell's left click opens the centre; the right click and ~Mod+Shift+N~
+  run ~heks-session-start dnd~, which is gná's ~--dnd toggle~ or mako's
+  ~makoctl~ mode, whichever daemon is running.
 - *hittir* is one card with several modes: applications, windows, PATH commands,
   files, the web, SSH, arithmetic, the clipboard and the session menu.  The
   launcher key opens it in its default mode, ~Mod+O~ opens the window switcher

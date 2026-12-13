@@ -155,6 +155,14 @@
                     waybar
                     rofi
                     mako-notifier
+                    ;; `gdbus', which is not in the library package: the bar's
+                    ;; do-not-disturb indicator asks the notification daemon -
+                    ;; gná, when the machine has it - for its mode over its
+                    ;; control interface, and Debian keeps the GLib command line
+                    ;; tools in a package of their own while Void's `glib'
+                    ;; carries them.  Without it the indicator has no glyph; the
+                    ;; click still toggles the mode.
+                    libglib2.0-bin
                     swaylock
                     fonts-font-awesome
                     ;; Niri has no X server of its own, and Rofi 1.7 - what

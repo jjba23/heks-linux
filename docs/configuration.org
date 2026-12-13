@@ -318,7 +318,9 @@ The program is installed by ~maak install-niri~ into =~/.local/bin= and started
 under a lock, like the dock: the startup list is re-run on every config reload,
 and a second watcher would announce every window twice. It ends when niri does,
 and the next session starts its own. Do-not-disturb (the ~Mod+Shift+N~ toggle, or
-~gna --toggle~) silences the announcements along with every other notification.
+the bell's right click) silences the announcements along with every other
+notification; the switch is the session's ~dnd~ verb, so it reaches whichever
+notification daemon the machine runs.
 
 The naming convention for parameter lookup is simple. Look at the source file,
 for example ~./src/heks-linux/balkr.scm~, and the override will be read from
