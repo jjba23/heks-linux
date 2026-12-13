@@ -46,20 +46,11 @@
   #:use-module (ice-9 string-fun)
   #:use-module (ice-9 textual-ports)
   #:use-module (srfi srfi-1)
-  #:use-module (srfi srfi-13)
   #:export (spec))
 
 (define (contains? haystack needle)
   "Return @code{#t} when @var{needle} occurs in the string @var{haystack}."
   (not (eq? #f (string-contains haystack needle))))
-
-(define (how-many haystack needle)
-  "Return how many times @var{needle} occurs in @var{haystack}."
-  (let loop ((start 0) (count 0))
-    (let ((at (string-contains haystack needle start)))
-      (if at
-        (loop (+ at (string-length needle)) (+ count 1))
-        count))))
 
 (define (mentions-any? text needles)
   "Return the first of @var{needles} that occurs in @var{text}, or @code{#f}."
@@ -353,74 +344,65 @@ The image does not carry a prompt of its own: it carries what
         (assert-true (packaged? "cage")
           #:name "cage stays for the medium's own window on tty2, and not for the prompt")))
 
-(define (void-cases)
-  "Return the cases for the distribution the image is built for."
-  (let ((iso (image-iso-script))
-        (rootfs (image-rootfs-script)))
-    (list (assert-true (contains? iso "mklive.sh")
-            #:name "The live medium is built by void-mklive")
-          (assert-true (contains? iso "-p \"$(tr")
-            #:name "It is handed the package list, not a distribution's pattern")
-          (assert-true (contains? iso "-I \"$payload\"")
-            #:name "And the payload directory, so the image carries this tree's files")
-          ;; plymouthd starts in the initramfs whenever the plymouth module is in
-          ;; it, and the command line is the only switch: `getargbool 1
-          ;; plymouth.enable' is what dracut asks.  The medium carries the
-          ;; package, so a medium booted without this is a black screen on a
-          ;; machine whose graphics cannot draw, which is the machine a medium is
-          ;; most often booted on.
-          (assert-true (contains? iso (format #f "-C \"~a\"" plymouth-kernel-argument))
-            #:name "The medium asks for its passphrase the same way: on the console")
-          ;; A medium of one's own asks for more than that: `rd.overlay=' is what
-          ;; makes a live stick keep its changes, `nomodeset' what a machine whose
-          ;; graphics the medium does not know needs.  They belong in the same
-          ;; switch, so a boot does not start with a menu edit.
-          (assert-true (contains?
-                        (parameterize ((image-kernel-arguments
-                                        (string-append plymouth-kernel-argument
-                                                       " rd.overlay=LABEL=heks-overlay")))
-                          (image-iso-script))
-                        "-C \"plymouth.enable=0 rd.overlay=LABEL=heks-overlay\"")
-            #:name "And a medium built with more arguments carries them")
-          ;; void-mklive's scripts open with `. ./lib.sh', so they only work from
-          ;; their own directory: run from the checkout they die on the first
-          ;; function the missing library would have defined.
-          (assert-true (contains? rootfs "cd \"$mklive\"")
-            #:name "The rootfs build stands in void-mklive's own directory")
-          (assert-true (contains? iso "cd \"$mklive\"")
-            #:name "And so does the medium's")
-          (assert-true (< (string-contains rootfs "cd \"$mklive\"")
-                          (string-contains rootfs "./mkrootfs.sh"))
-            #:name "Before it runs the tool")
-          (assert-true (contains? iso (xbps-arch))
-            #:name "The architecture is the one the platform module names")
-          (assert-true (contains? iso (xbps-repository))
-            #:name "And the repository is Void's")
-          (assert-true (contains? rootfs "mkrootfs.sh")
-            #:name "The installed system starts from mkrootfs.sh")
-          (assert-true (contains? rootfs "-b base-system")
-            #:name "Over a base that boots rather than a container's")
-          (assert-true (contains? rootfs "chroot \"$work\" xbps-install")
-            #:name "And grows with xbps inside the target")
-          ;; A repository publishes its packages before the index that names
-          ;; them, and an install caught in between asks for a version whose
-          ;; files are already gone: the build drops the index the chroot cached,
-          ;; so the next sync fetches the one written after the packages were,
-          ;; and asks again.  Three tries rather than two, five seconds apart and
-          ;; then ten: the same mirror that answered `502' on a Guix download
-          ;; answered one to the package index too, and the wait costs less than
-          ;; the hour of downloads an attempt has behind it.
-          (assert-true (contains? rootfs "rm -f \"$work\"/var/db/xbps/*-repodata*")
-            #:name "A failed install drops the index the mirror served")
-          (assert-true (contains? rootfs "\"$attempt\" -ge 3")
-            #:name "And the packages are asked for three times, not twice")
-          (assert-true (contains? rootfs "xbps-install -Suy --yes $packages")
-            #:name "From one loop, so a retry cannot be a copy that drifts")
-          (assert-true
-            (contains?
-             rootfs
-             "chroot \"$work\" /bin/bash /usr/local/lib/heks-linux/config.sh")
-            #:name "Where the configuration phase runs"))))
+(define (launcher-cases)
+  "Return the cases for what the renderer leaves the two build programs.
+
+The build itself - mkrootfs, the packages, the payload, `config.sh' in the chroot,
+the packing, and mklive for the medium - is @code{(heks-linux image build)}'s, and
+`image-build-spec' runs it against stubs.  What this file renders is the launcher
+and the settings the program cannot read for itself, and those are what these cases
+are about: a description that does not say which version it is, which
+architecture, which repository, or which kernel arguments is a launcher that starts
+a build with the wrong answer to one of them."
+  (let ((rootfs (image-rootfs-script))
+        (iso (image-iso-script))
+        (prefix (format #f "~a-~a" image-name (image-version))))
+    (list
+     (assert-true (string-prefix? "#!/usr/bin/env bash" rootfs)
+       #:name "The installed system's script is a launcher")
+     (assert-true (string-prefix? "#!/usr/bin/env bash" iso)
+       #:name "And so is the medium's")
+     (assert-true (contains? rootfs "heks-linux image build")
+       #:name "Both name the module the build lives in")
+     (assert-true (contains? iso "heks-linux image build")
+       #:name "The medium's names it too")
+     (assert-true (contains? rootfs "root/usr/local/lib/heks-linux/src")
+       #:name "And the payload path the modules travel at")
+     (assert-true (contains? rootfs "HEKS_GUILE")
+       #:name "With a way to say which interpreter to use")
+     (assert-true (contains? rootfs (format #f "~a" (xbps-arch)))
+       #:name "The architecture is the one the platform module names")
+     (assert-true (contains? iso (xbps-repository))
+       #:name "And the repository is Void's")
+     (assert-true (contains? rootfs (format #f "~s" prefix))
+       #:name "The artefact's name comes from the version this tree is at")
+     (assert-true (contains? iso (format #f "~s" prefix))
+       #:name "And the medium's too")
+     ;; plymouthd starts in the initramfs whenever the plymouth module is in it,
+     ;; and the command line is the only switch: `getargbool 1
+     ;; plymouth.enable' is what dracut asks.  The medium carries the package, so
+     ;; a medium booted without this is a black screen on a machine whose
+     ;; graphics cannot draw, which is the machine a medium is most often booted
+     ;; on.
+     (assert-true (contains? iso (format #f "~s" plymouth-kernel-argument))
+       #:name "The medium asks for its passphrase on the console")
+     ;; A medium of one's own asks for more than that: `rd.overlay=' is what
+     ;; makes a live stick keep its changes, `nomodeset' what a machine whose
+     ;; graphics the medium does not know needs.  They belong in the same
+     ;; setting, so a boot does not start with a menu edit.
+     (assert-true (contains?
+                   (parameterize ((image-kernel-arguments
+                                   (string-append plymouth-kernel-argument
+                                                  " rd.overlay=LABEL=heks-overlay")))
+                     (image-iso-script))
+                   "plymouth.enable=0 rd.overlay=LABEL=heks-overlay")
+       #:name "And a medium built with more arguments carries them")
+     (assert-true (contains? iso (string-join (image-live-services) " "))
+       #:name "The services handed to mklive are the medium's own")
+     (assert-true (contains? iso (heks-linux-language))
+       #:name "And the language the session is set to")
+     (assert-true (string? (assoc-ref (image-description) "config.sh"))
+       #:name "The build carries a configuration phase"))))
 
 (define (service-cases)
   "Return the cases for the init system.
@@ -483,7 +465,6 @@ runit machine is a script that did nothing and said nothing."
          (rule (format #f "~a/root~a" directory (image-wheel-sudoers-path)))
          (text (and (file-exists? rule) (call-with-input-file rule get-string-all)))
          (config (image-config-script))
-         (rootfs (image-rootfs-script))
          (polkit (format #f "~a/root~a" directory (polkit-rules-path)))
          (polkit-text (slurp-or-empty polkit)))
     (list (assert-true (packaged? "sudo")
@@ -501,8 +482,6 @@ runit machine is a script that did nothing and said nothing."
           ;; not a fatal error"), so the rule is in the tarball and never read -
           ;; and the installed account is told it is not in the sudoers file with
           ;; the file right there.
-          (assert-true (contains? rootfs "chown -R root:root \"$work/etc/sudoers.d\"")
-            #:name "And the build hands sudo's include directory to root, or sudo skips it")
           (assert-true (contains? config
                                   (format #f "check_path ~s" (image-wheel-sudoers-path)))
             #:name "And the build checks that it is in the image it packs")
@@ -587,34 +566,6 @@ command the build itself ran."
        #:name "And its clean keeps the packages this medium declares")
      (assert-true (if (member "git" keep) #t #f)
        #:name "And its clean keeps the git the phase after it clones with"))))
-
-(define (cache-cases)
-  "Return the cases for what the build does not do twice.
-
-The rootfs build and the medium build both install the same package list, and
-each one cached what it downloaded under a different directory - mklive's beside
-its own checkout.  On a build here that was 352 packages and 878 MB downloaded a
-second time, 274 of them already on disk.  The base rootfs crosses the build the
-same way: mkrootfs compresses it with `xz -9' and this build unpacks it seconds
-later.
-"
-  (let ((rootfs (image-rootfs-script))
-        (iso (image-iso-script)))
-    (list
-     (assert-true (contains? iso "-c \"$here/xbps-cache/$arch\"")
-       #:name "The medium's install reads the cache the rootfs build filled")
-     (assert-true (not (contains? iso "xbps-cachedir"))
-       #:name "And nothing points mklive at a cache of its own")
-     (assert-true (contains? rootfs "work-base.tar\"")
-       #:name "The base rootfs is written uncompressed")
-     (assert-true (contains? rootfs "mkrootfs.sh -b base-system -z none")
-       #:name "Because the next thing the build does is unpack it")
-     (assert-true (not (contains? rootfs "work-base.tar.xz"))
-       #:name "And no name in the script expects a compressed one")
-     (assert-true (contains? iso "ln \"$rootfs\"")
-       #:name "The artefact reaches the payload by a link, not a copy")
-     (assert-true (not (contains? iso "install -D -m 644 \"$rootfs\""))
-       #:name "So a couple of gigabytes are not written twice"))))
 
 (define (download-cases)
   "Return the cases for what runs while the editor compiles.
@@ -1567,11 +1518,11 @@ is checked before the ISO is built around it."
             #:name "And asks whether it is already there before fetching it")
           (assert-true (contains? config ".bash_profile")
             #:name "The account's login shell reads its own rc")
-          (assert-true (contains? iso "rootfs")
-            #:name "The medium carries the system it installs")
-          (assert-true (contains? iso
-                                  "the medium cannot install without the rootfs")
-            #:name "And says so instead of building a medium that cannot"))))
+          ;; The medium carrying the system it installs - the rootfs tarball
+          ;; linked into its payload, and the sentence a build without one says
+          ;; instead - is `image-build-spec''s, which runs the program.
+          (assert-true (contains? iso (format #f "~s" (format #f "~a-~a" image-name (image-version))))
+            #:name "The medium is named after the version the build is at"))))
 
 (define (live-cases)
   "Return the cases for what the live medium is, as opposed to what it installs.
@@ -1579,9 +1530,7 @@ is checked before the ISO is built around it."
 A medium exists to install: it boots into the wizard on the console, carries the
 document a person reads when they drop to a shell, and keeps both out of the
 system it writes to a disk."
-  (let ((iso (image-iso-script))
-        (rootfs (image-rootfs-script))
-        (service (image-live-installer-service))
+  (let ((service (image-live-installer-service))
         (quickstart (image-quickstart))
         (directory (install-image-config
                     #:dir (format #f "/tmp/heks-image-live-spec-~a" (getpid)))))
@@ -1598,10 +1547,6 @@ system it writes to a disk."
                                 (format #f "~a/~a/etc/runit/runsvdir/default/plymouth-quit"
                                         directory (image-live-payload-dir))))
             #:name "And its runlevel link is in the payload the medium carries")
-          (assert-true (contains? iso
-                                  (format #f "-S \"~a\""
-                                          (string-join (image-live-services) " ")))
-            #:name "The medium is handed the services it actually starts")
           (assert-true (string-prefix? "#!/bin/sh" service)
             #:name "The tty1 service starts with its interpreter, not a blank line")
           (assert-true (contains? service "heks-install")
@@ -1622,13 +1567,6 @@ system it writes to a disk."
             #:name "And warns about the keyboard the passphrase is typed on")
           (assert-true (contains? quickstart "Alt+F2")
             #:name "And says how to reach the medium's window")
-          (assert-true (contains? iso
-                                  (format #f "cp -a \"$here/~a/.\""
-                                          (image-live-payload-dir)))
-            #:name "The medium's own half reaches the medium")
-          (assert-true (not (contains? rootfs (string-append "$here/"
-                                                             (image-live-payload-dir))))
-            #:name "And never reaches an installed disk")
           ;; The document and the command that shows it belong to the installed
           ;; system too: they are written into the payload the rootfs build copies.
           (assert-true (contains? (format #f "~a" (image-quickstart)) "heks-help")
@@ -1722,203 +1660,6 @@ touch the script the other consoles share."
                         (format #f "~a/root/usr/local/lib/heks-linux/src~a"
                                 directory "/heks-linux/live-menu.scm"))
             #:name "The modules the window loads travel in the payload"))))
-
-(define (foreign-host-cases)
-  "Return the cases for building from a distribution other than Void.
-
-void-mklive is a set of shell scripts that call xbps, and xbps is a Void tool.
-The build is meant to run anywhere, so it puts the static xbps it can fetch
-beside itself on the PATH - and leaves a host that already has one alone."
-  (let ((rootfs (image-rootfs-script))
-        (iso (image-iso-script)))
-    (list (assert-true (contains? rootfs "xbps-static/usr/bin")
-            #:name "The rootfs build finds a static xbps beside itself")
-          (assert-true (contains? iso "xbps-static/usr/bin")
-            #:name "And so does the medium's")
-          (assert-true (contains? rootfs "[ -d \"$here/xbps-static/usr/bin\" ]")
-            #:name "Only when it is actually there"))))
-
-(define (isolation-cases)
-  "Return the cases for what the build does to the machine it runs on.
-
-The build mounts the host's /proc, /sys and /dev inside the target, and
-void-mklive mounts loop devices and a FAT image of its own, all as root.  A
-build that dies - a full disk, an OOM kill, a terminal closed at the wrong
-moment - must not leave any of that behind: the next run's `rm -rf' of the work
-directory would walk into the host's own /dev, and the machine that did it is a
-machine where every command that writes to /dev/null fails.  So the build takes
-a mount namespace for itself, removes what it mounted on the way out, and never
-deletes or packs across a mountpoint."
-  (let ((rootfs (image-rootfs-script))
-        (iso (image-iso-script)))
-    (list (assert-true (contains? rootfs "exec unshare --mount --propagation private")
-            #:name "The rootfs build runs in a mount namespace of its own")
-          (assert-true (contains? iso "exec unshare --mount --propagation private")
-            #:name "And so does the medium's")
-          (assert-true (< (string-contains rootfs "unshare --mount")
-                          (string-contains rootfs "./mkrootfs.sh"))
-            #:name "Before it mounts or builds anything")
-          (assert-true (< (string-contains iso "unshare --mount")
-                          (string-contains iso "./mklive.sh"))
-            #:name "And likewise before the medium's tool runs")
-          ;; A host without unshare still builds; it is told what it gave up
-          ;; rather than refused, because the mounts are the risk and not a
-          ;; missing convenience.
-          (assert-true (contains? rootfs "no mount namespace")
-            #:name "A host that cannot isolate says so")
-          (assert-true (contains? rootfs "mount --rbind")
-            #:name "The host's pseudo filesystems are bound in recursively")
-          (assert-true (contains? rootfs "--make-rslave")
-            #:name "As a slave, so the target cannot unmount the host's own")
-          ;; A package's post-install hook is a program, and the kernel's own
-          ;; runs dracut: without /proc it cannot see the machine and without
-          ;; /dev/fd its process substitutions fail.  So the mounts go up before
-          ;; the first package is installed, not around the configuration phase.
-          (assert-true (< (string-contains rootfs "mount_pseudofs\n")
-                          (string-contains rootfs "xbps-install -Suy --yes $packages"))
-            #:name "The mounts are in place before the first package installs")
-          (assert-true (< (string-contains rootfs "mount_pseudofs\n")
-                          (string-contains rootfs "/bin/bash /usr/local/lib/heks-linux/"))
-            #:name "And before the configuration phase")
-          (assert-true (contains? rootfs "trap umount_pseudofs")
-            #:name "And go away when the build does, however it ends")
-          (assert-true (contains? rootfs "is still a mount")
-            #:name "A mount a dead build left behind stops the next build")
-          (assert-true (contains? rootfs "rm -rf --one-file-system")
-            #:name "Nothing deletes across a mountpoint")
-          ;; `tar -J' runs xz with one thread: a gigabyte and a half of rootfs
-          ;; is a quarter of an hour there and a couple of minutes on the cores.
-          (assert-true (contains? rootfs "-I 'xz -T0")
-            #:name "The rootfs tarball is compressed by every core")
-          ;; The editor is the hour of this build, and a second build of a
-          ;; medium whose Emacs master has not moved should not pay it again:
-          ;; the build tree is kept beside the build and handed to the chroot,
-          ;; where `make' finds every object it already compiled.
-          (assert-true (contains? rootfs "emacs-build")
-            #:name "The editor's build tree is kept beside the build")
-          (assert-true (contains? rootfs "/var/tmp/heks-emacs-build")
-            #:name "And handed to the configuration phase at the recipe's own path")
-          ;; mklive compresses the medium's squashfs with xz and its initramfs
-          ;; with xz: the smallest artefacts and the slowest pass.  Both are a
-          ;; choice of the build, spelled where a person can make it.
-          (assert-true (contains? iso "HEKS_IMAGE_SQUASHFS_COMPRESSION")
-            #:name "The medium's compression is a choice, not a constant")
-          (assert-true (contains? iso "HEKS_IMAGE_INITRAMFS_COMPRESSION")
-            #:name "So is the initramfs's")
-          (assert-true (and (contains? iso ":-xz") (contains? iso "-s \""))
-            #:name "And it is xz unless somebody says otherwise")
-          (assert-true (contains? rootfs "tar -C \"$work\" --one-file-system")
-            #:name "And the tarball cannot contain the host's /proc, /sys or /dev")
-          ;; /tmp is a tmpfs on most machines, which is RAM: a gigabyte of base
-          ;; rootfs and a squashfs beside it swap the machine before they fill
-          ;; the disk.
-          (assert-true (and (contains? rootfs "tmp=\"$here/tmp\"")
-                         (contains? rootfs "export TMPDIR=\"$tmp\""))
-            #:name "Temporary files stay on the disk the build is on")
-          (assert-true (and (contains? iso "tmp=\"$here/tmp\"")
-                         (contains? iso "export TMPDIR=\"$tmp\""))
-            #:name "For the medium as well")
-          (assert-true (contains? iso "export ROOTDIR=\"$here\"")
-            #:name "void-mklive builds beside the build, not inside its checkout")
-          ;; xbps writes a package's INSTALL script into $TMPDIR when it is not
-          ;; handed a --rootdir, and void-mklive configures packages by
-          ;; chrooting into the target: the build's own TMPDIR is a path that
-          ;; does not exist in there, so every package with an INSTALL script
-          ;; fails to configure and the base is left half unpacked.
-          (assert-true (contains? rootfs "env -u TMPDIR")
-            #:name "The target configures its packages with a TMPDIR of its own")
-          (assert-true (let ((shim (string-contains rootfs "env -u TMPDIR"))
-                             (tool (string-contains rootfs "./mkrootfs.sh")))
-                         (and shim tool (< shim tool)))
-            #:name "In place before the first package is configured")
-          (assert-true (contains? rootfs "the base rootfs never configured")
-            #:name "And a base that never configured is refused, not packed")
-          ;; GRUB's EFI tool is run through xbps-uchroot rather than chroot, and
-          ;; it makes a temporary directory in $TMPDIR of its own: the same leak
-          ;; one tool over, at the last step of a medium that took an hour.
-          (assert-true (contains? iso "xbps-uchroot")
-            #:name "The EFI loader is given a TMPDIR its own target has")
-          (assert-true (contains? rootfs "xbps-uchroot")
-            #:name "And the wrapper that hands it over is in both scripts")
-          (assert-true (contains? rootfs "CDPATH= cd")
-            #:name "The build finds its own directory whatever CDPATH says")
-          (assert-true (contains? iso "CDPATH= cd")
-            #:name "For the medium as well")
-          (assert-true (contains? rootfs "nice -n")
-            #:name "The build yields the machine while it runs"))))
-
-(define (packing-cleanup-cases)
-  "Return the cases for the unmounts the packing step depends on.
-
-The artefact is packed with @code{--one-file-system} and the work directory is
-deleted with it as well, so a mount left behind is both kept out of the tarball
-and skipped by @code{rm} - which exits non-zero, and a build that has already
-written four gigabytes ends there with @code{rm: skipping ...} and no checksum.
-
-The unmounts themselves cannot be run in a unit test: they need root, a mount
-and a kernel that refuses one.  So the functions come out of the rendered script
-and are driven with @code{umount} and @code{mountpoint} stubbed, which is what
-that kernel looks like from the build's side."
-  (let* ((directory (format #f "/tmp/heks-image-unmount-spec-~a" (getpid)))
-         (driver (string-append directory "/driver.sh"))
-         (script (image-rootfs-script))
-         (from (string-contains script "mount_pseudofs() {"))
-         (functions (and from
-                      (substring script from
-                                 (string-contains script
-                                                  "trap umount_pseudofs EXIT"
-                                                  from)))))
-    (catch 'system-error (lambda () (mkdir directory)) (lambda (key . args) #f))
-    (call-with-output-file driver
-                           (lambda (port)
-                             (format port "#!/bin/bash
-# Written by (veritas unit image-spec): the packing step's unmounts, against a
-# kernel that refuses one child of a tree.
-set -euo pipefail
-here=\"~a\"
-work=\"$here/work\"
-emacs_tree=\"$work/var/tmp/heks-emacs-build\"
-pseudofs=\"proc sys dev\"
-mkdir -p \"$emacs_tree\" \"$work/proc\" \"$work/sys\" \"$work/dev\"
-detached=\"\"
-# `umount -R' stops at the first child it cannot unmount and leaves the tree
-# mounted; `-l' detaches the whole subtree.
-umount() {
-    local path=\"${!#}\" argument
-    for argument in \"$@\"; do
-        if [ \"$argument\" = -l ]; then
-            detached=\"$path\"
-            return 0
-        fi
-    done
-    case \"$path\" in
-        */dev) return 32 ;;
-    esac
-    return 0
-}
-mountpoint() {
-    local path=\"${!#}\"
-    case \"$path\" in
-        */dev) [ \"$detached\" = \"$path\" ] && return 1; return 0 ;;
-    esac
-    return 1
-}
-~a
-umount_pseudofs
-for tree in $pseudofs; do
-    if mountpoint -q \"$work/$tree\"; then
-        echo \"still mounted: $tree\"
-        exit 1
-    fi
-done
-echo \"nothing left mounted\"
-"
-                                     directory functions)))
-    (let* ((port (open-input-pipe (format #f "bash ~a 2>&1" driver)))
-           (output (get-string-all port)))
-      (close-pipe port)
-      (list (assert-true (contains? output "nothing left mounted")
-              #:name "A tree `umount -R' leaves behind is detached")))))
 
 (define (installer-fetch-cases)
   "Return the cases for the fetch that brings the Guix installer.
@@ -2109,19 +1850,6 @@ has to happen before anything is written, not at a login prompt."
                             (lambda (key . args) #t))
           #:name "A musl build is refused, with a reason, before it writes anything")))
 
-(define (parses? text)
-  "Return @code{#t} when bash reads @var{text} as a script, without running it.
-
-The generated shell is a template before it is a script, and a quoting mistake in
-it is a machine that boots into a syntax error.  `bash -n' costs a second and
-finds it."
-  (let ((path (format #f "/tmp/heks-script-spec-~a.sh" (getpid))))
-    (call-with-output-file path
-                           (lambda (port) (display text port)))
-    (let ((status (status:exit-val (system* "bash" "-n" path))))
-      (delete-file path)
-      (zero? status))))
-
 (define (snapshot-cases)
   "Return the cases for the snapshots an installed system keeps of itself.
 
@@ -2180,25 +1908,7 @@ which release they had.  The version is the tag the build came from."
           #:name "An empty answer is no version at all")
         (assert-equal #:expect #f
           #:got (image-artefact-version #f)
-          #:name "And so is a git that could not answer")
-        ;; The two artefacts are named by the same parameter the installer
-        ;; unpacks the payload by: a medium whose tarball is named one thing and
-        ;; whose wizard looks for another cannot install.
-        (assert-true (contains? (image-iso-script)
-                                (format #f "~a-~a-live" image-name (image-version)))
-          #:name "The medium is named after the version the build is at")
-        (assert-true (contains? (image-rootfs-script)
-                                (format #f "~a-~a-rootfs" image-name (image-version)))
-          #:name "And so is the installed system it unpacks")
-        ;; An artefact handed to somebody else is only worth what can be
-        ;; checked, and the check is `sha256sum -c` on a file that names the
-        ;; artefact the way it is written: both are handed off with one.
-        (assert-true (contains? (image-iso-script) "checksum \"$out\"")
-          #:name "The medium is written with its SHA-256")
-        (assert-true (contains? (image-rootfs-script) "checksum \"$out\"")
-          #:name "And so is the rootfs the medium installs")
-        (assert-true (contains? (image-iso-script) "$base.sha256")
-          #:name "The digest names the artefact, so the check works from any directory")))
+          #:name "And so is a git that could not answer")))
 
 (define (boot-menu-cases)
   "Return the cases for the boot menu the image ships.
@@ -2221,8 +1931,6 @@ medium that looks like Void's and an installed machine with no rescue shell."
             #:name "And the entries grub-mkconfig does not generate")
           (assert-true (file-exists? splash)
             #:name "The medium's own splash is the same picture")
-          (assert-true (contains? (image-iso-script) "SPLASH_IMAGE=")
-            #:name "Which build-iso.sh hands to void-mklive")
           (assert-true (contains? (image-config-script)
                                   (format #f "check_path \"~a\"" (grub-theme-path)))
             #:name "And the build refuses an image whose menu is missing it"))))
@@ -2307,43 +2015,6 @@ it is an https archive that names the version, not one particular forge's path."
                                     (map car collection-library-managers)
                                     '("maak")))
           #:name "Each names its package, its archive and a filled-in checksum")
-        ;; xbps-install takes a package name and looks it up in a repository;
-        ;; handed the path of a .xbps file it answers `Package ... not found in
-        ;; repository pool' and the build stops there, after the four hundred
-        ;; and eighty-eight packages before it were installed.  So the files are
-        ;; indexed into a repository of their own first - which is what
-        ;; xbps-rindex is for - and installed from it by name.
-        (assert-true (contains? (image-rootfs-script)
-                                "xbps-rindex -a /tmp/heks-xbps/*.xbps")
-          #:name "The built packages are indexed into a repository of their own")
-        (assert-true (contains? (image-rootfs-script)
-                                "xbps-install -R /tmp/heks-xbps -y \"$name\"")
-          #:name "And installed from it by name")
-        (assert-true (not (contains? (image-rootfs-script)
-                                     "xbps-install -y \"$package\""))
-          #:name "Never by the path of the file, which xbps cannot look up")
-        ;; `maak xbps-build` writes to `dist/xbps`, which is the checkout's own
-        ;; directory: the description lives in `dist/image', one level below it,
-        ;; so a path taken from there looks in `dist/image/dist/xbps' - a
-        ;; directory nothing writes - and the image is packed without the shell
-        ;; it was told the build carries.
-        (assert-true (contains? (image-rootfs-script)
-                                (format #f "[ -d \"$checkout/~a\" ]" (image-xbps-dir)))
-          #:name "Only when `maak xbps-build` left one to install")
-        (assert-true (not (contains? (image-rootfs-script)
-                                     (format #f "\"$here/~a\"" (image-xbps-dir))))
-          #:name "Which is not a directory inside the description")
-        (assert-true (contains? (image-rootfs-script)
-                                "rm -rf \"$work/tmp/heks-xbps\"")
-          #:name "And the files do not travel into the image")
-        ;; A build that ran without `maak xbps-build' ships a machine with no
-        ;; runner, no bar and no dock - which is what a person met after
-        ;; installing from the medium: `maak' was not a command at all.  The
-        ;; build cannot make the packages, but it can say so in the one place a
-        ;; person reads after it finishes.
-        (assert-true (contains? (image-rootfs-script)
-                                "no collection packages")
-          #:name "A build with none of them says so, instead of packing a bare machine")
         ;; The build is the rootfs and the medium both, so what it installs is
         ;; what the installed system keeps: a package the image carries is one
         ;; the distribution upgrades.
@@ -2545,17 +2216,12 @@ image is for their own machine flips one parameter."
                                     (image-dracut-conf))
                                   "hostonly=\"yes\"")
             #:name "And an image built for one machine can say which")
-          (assert-true (< (string-contains rootfs "dracut.conf.d")
-                          (string-contains rootfs "xbps-install -Suy --yes $packages"))
-            #:name "The drop-in is in the target before the kernel's hook reads it")
-          ;; The `~a's in that script are positional, so a file named in the
-          ;; wrong place is a build that stops at `install' rather than an image
-          ;; without the drop-in.  What it copies is the rendered payload's copy.
-          (assert-true (contains? rootfs
-                                  (string-append "install -D -m 644 \"$here/root"
-                                                 "/etc/dracut.conf.d/"
-                                                 (image-dracut-conf-filename)))
-            #:name "And it is the file the render wrote, not a neighbour"))))
+          ;; The step that copies the drop-in into the target before the
+          ;; kernel's hook reads it is `image-build-spec''s, which runs it; what
+          ;; the renderer owns is the file's name, and that the launcher hands it
+          ;; over: a program that guessed the name would copy a neighbour.
+          (assert-true (contains? rootfs (format #f "~s" (image-dracut-conf-filename)))
+            #:name "The build is told which drop-in to carry"))))
 
 (define (firewall-cases)
   "Return the cases for the host firewall.
@@ -2660,12 +2326,11 @@ for the same reason: Void ships the service and links nothing."
     (test "The System Says What It Is" (identity-cases))
     (test "The Boot Screen Is Heks" (boot-cases))
     (test "One Login Runs On The Console" (login-console-cases))
-    (test "It Is Built By void-mklive" (void-cases))
+    (test "The Build Scripts Are Launchers" (launcher-cases))
     (test "Services Are Enabled The Way Void Enables Them" (service-cases))
     (test "A systemd machine gets its own setup script" (systemd-setup-cases))
     (test "The Image Is Rendered For Its Own Init System" (host-init-cases))
     (test "The Account Can Administer The Machine" (admin-cases))
-    (test "The Two Installs Share One Cache" (cache-cases))
     (test "The Downloads Run Beside The Editor" (download-cases))
     (test "The Editor Is Built From Master" (editor-cases))
     (test "The First Login Has A Home" (first-home-cases))
@@ -2681,9 +2346,6 @@ for the same reason: Void ships the service and links nothing."
     (test "The Medium Installs Itself" (installer-cases))
     (test "The Medium Boots Into The Installer" (live-cases))
     (test "One Service Owns The Console" (medium-console-cases))
-    (test "It Builds From A Host That Is Not Void" (foreign-host-cases))
-    (test "The Build Keeps Its Mounts To Itself" (isolation-cases))
-    (test "A Mount That Will Not Unmount Is Detached" (packing-cleanup-cases))
     (test "The Initramfs Is Built For Any Machine" (initramfs-cases))
     (test "Nothing From The Old Image Survives" (leftover-cases))
     (test "It Is Rendered Before It Ships" (render-cases))

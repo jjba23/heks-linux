@@ -119,6 +119,7 @@
             image-rendered-commands
             image-rendered-verify-lines
             image-live-payload-dir
+            image-rootfs-payload-dir
             image-help-filename
             image-share-dir
             image-elogind-core-service-filename
@@ -353,6 +354,13 @@ hostonly=\"~a\"
 ;; document that only makes sense on a live medium cannot leak onto a disk.
 (define image-live-payload-dir
   (make-parameter "live"))
+
+;; The half every disk keeps, and the directory the two build programs read the
+;; overlay from: `build-rootfs.sh' copies it onto the unpacked system and
+;; `build-iso.sh' into the medium's payload, so the two cannot disagree about
+;; which directory the image is.
+(define image-rootfs-payload-dir
+  (make-parameter "root"))
 
 ;; The one command a person who is lost can remember.
 (define image-help-filename
@@ -1784,485 +1792,59 @@ exec \"$interpreter\" --no-auto-compile -L \"$src\" -c \"$expr\" \"$here\" \"$@\
 ;; The two artefacts
 ;; ===========================================
 
-(define (image-host-prelude)
-  "Return the shell both build scripts open with: one directory, one namespace.
-
-The build is the one task in this tree that runs as root and mounts things - the
-host's /proc, /sys and /dev inside the target, and whatever void-mklive mounts
-for itself - so it opens by taking a mount namespace of its own: a build that
-dies takes its mounts with it, instead of leaving a bind mount of the host's /dev
-where the next `rm -rf' walks into it.  It also moves every temporary file it
-makes out of /tmp, which is a tmpfs on most machines and therefore RAM, and it
-carries the one function an artefact is handed off with: its SHA-256, written
-beside it."
-  "set -euo pipefail
-
-here=\"$(CDPATH= cd -- \"$(dirname \"$0\")\" && pwd)\"
-self=\"$here/$(basename \"$0\")\"
-# `here' is the description, `dist/image'; the checkout is the two directories
-# above it, and the one thing this build reads that is not part of the
-# description: `maak xbps-build' leaves the collection's own packages in
-# `dist/xbps'.  Taken from `here' rather than from the directory the build was
-# started in, so `bash dist/image/build-rootfs.sh' finds them anyway.
-checkout=\"$(CDPATH= cd -- \"$here/../..\" && pwd)\"
-
-# ---- the machine this runs on ----
-# Every mount below this line lives in a namespace of this build's own, private
-# and gone when the process is.  Without it a build that is killed - a full
-# disk, an out-of-memory kill, a terminal closed at the wrong moment - leaves a
-# bind mount of the host's /dev, /proc and /sys behind in the work directory,
-# and the next run's rm -rf walks into them: deleting the host's device nodes,
-# with every command that writes to /dev/null failing afterwards.  A machine is
-# not worth a build that cannot be interrupted.
-if [ \"${HEKS_IMAGE_ISOLATED:-0}\" = 0 ]; then
-    if command -v unshare >/dev/null 2>&1 \\
-        && unshare --mount --propagation private true 2>/dev/null; then
-        echo \"==> isolated: this build's mounts go when it does\"
-        HEKS_IMAGE_ISOLATED=1 exec unshare --mount --propagation private -- \"$self\" \"$@\"
-    fi
-    echo \"==> no mount namespace on this host: a build that dies leaves its mounts behind\" >&2
-fi
-
-# /tmp is a tmpfs on most machines, and a tmpfs is RAM: a base rootfs, an
-# unpacked copy of it and a squashfs image beside them are several gigabytes
-# held in memory before they are written, which is a machine that swaps itself
-# to a standstill rather than a build that fills a disk.  Temporary files go
-# beside the build, on the filesystem the build is on.
-tmp=\"$here/tmp\"
-install -d \"$tmp\"
-export TMPDIR=\"$tmp\"
-
-mklive=\"${MKLIVE_DIR:-$here/void-mklive}\"
-
-# void-mklive installs and queries packages with xbps, which a host that is not
-# Void does not carry.  A static build beside this script is what the build uses
-# when it is there - the whole point of building from another distribution - and
-# a host that has xbps of its own is not disturbed.
-if [ -d \"$here/xbps-static/usr/bin\" ]; then
-    PATH=\"$here/xbps-static/usr/bin:$PATH\"
-    export PATH
-fi
-
-# void-mklive configures packages by chrooting into the target, and builds the
-# medium's EFI loader by handing GRUB's grub-mkstandalone to xbps-uchroot.  Both
-# xbps - which writes a package's INSTALL script - and grub-mkstandalone make
-# their temporary files in $TMPDIR.  The TMPDIR exported above is a path on this
-# machine, so inside the target it does not exist: a package's post-install step
-# dies with \"INSTALL script failed to execute the post ACTION: No such file or
-# directory\" and the EFI loader with \"cannot make temporary directory\", which
-# is the last step of a medium that took an hour.  A wrapper that clears TMPDIR
-# gives the target its own /tmp and leaves the disk-backed directory to the
-# host, which is what the export above is for.
-if [ -z \"${HEKS_IMAGE_TMPDIR_SHIM:-}\" ]; then
-    for tool in chroot xbps-uchroot xbps-uunshare; do
-        real=\"$(command -v \"$tool\")\" || continue
-        printf '#!/bin/sh\\nexec env -u TMPDIR %s \"$@\"\\n' \"$real\" > \"$tmp/$tool\"
-        chmod 755 \"$tmp/$tool\"
-    done
-    PATH=\"$tmp:$PATH\"
-    HEKS_IMAGE_TMPDIR_SHIM=1
-    export PATH HEKS_IMAGE_TMPDIR_SHIM
-fi
-
-# checksum FILE: write FILE.sha256 beside it and print what it says.
-#
-# A medium or a rootfs handed to somebody else is only worth what can be
-# checked, and the check is the one `sha256sum -c' does: the digest names the
-# artefact's own file name, so it is written from the artefact's directory and
-# verifies wherever the two end up together.  Both artefacts get one, because the
-# tarball is what the medium installs and the ISO is what carries the tarball.
-checksum() {
-    local file=\"$1\" dir base
-    [ -f \"$file\" ] || {
-        echo \"no such artefact: $file\" >&2
-        return 1
-    }
-    dir=\"$(CDPATH= cd -- \"$(dirname \"$file\")\" && pwd)\"
-    base=\"$(basename \"$file\")\"
-    ( cd \"$dir\" && sha256sum \"$base\" > \"$base.sha256\" )
-    echo \"==> sha256\"
-    cat \"$dir/$base.sha256\"
-}
-")
-
 (define (image-rootfs-script)
-  "Return build-rootfs.sh: the installed system, as a tarball.
+  "Return @file{build-rootfs.sh}: the launcher of the installed system's build.
 
-This is the half void-mklive does not do: mkrootfs.sh builds a base from
-packages and stops, so the build unpacks it, installs the desktop with xbps,
-runs config.sh in the chroot and packs the result."
-  (format #f "#!/bin/bash
-# ====== Heks-Linux: the installed system ======
-#
-# auto-generated file, DO NOT EDIT!
+What the build does is @code{(heks-linux image build)}'s - mkrootfs, the unpacking,
+the packages, the payload and @file{config.sh} in the chroot, and then the packing -
+and this file is what finds an interpreter for it: see @code{image-build-launcher}
+for the four places it looks, and for why a build started as root may not assume
+the @env{PATH} the renderer had.
 
-~a
-arch=\"~a\"
-out=\"$here/~a-~a-rootfs.$arch.tar.xz\"
-work=\"$here/work-rootfs\"
-# Uncompressed on the way through: this file is unpacked seconds after it is
-# written, so the xz pass mkrootfs.sh runs by default is work deleted before the
-# build reads it - and `-9' on a couple of gigabytes is minutes of every core.
-# The artefact this build *keeps* is compressed at the other end, once.
-rootfs=\"$here/work-base.tar\"
-
-# The editor's build tree, kept between builds.  GNU Emacs from master is the
-# hour of this build, and a second build of a medium whose master has not moved
-# fetches the same commit: the tree is mounted into the target at the path the
-# recipe uses for an image, so `git reset --hard' leaves every object in place
-# and `make' compiles only what changed.  It lives beside the build rather than
-# in the target, which is also why the medium does not carry it and why the
-# recipe's clean leaves it alone.
-emacs_cache=\"$here/emacs-build\"
-emacs_tree=\"$work/var/tmp/heks-emacs-build\"
-
-# The three filesystems the configuration phase cannot run without, mounted into
-# the target and unmounted on the way out.  Recursive and slave, the way a
-# chroot is mounted: a plain bind of /dev leaves out /dev/pts and /dev/shm, and
-# without --make-rslave the target could unmount the host's own mounts from
-# inside.  The trap is what makes an aborted build clean up after itself.
-pseudofs=\"proc sys dev\"
-
-mount_pseudofs() {
-    for tree in $pseudofs; do
-        install -d \"$work/$tree\"
-        mount --rbind \"/$tree\" \"$work/$tree\"
-        mount --make-rslave \"$work/$tree\"
-    done
-    install -d \"$emacs_cache\" \"$emacs_tree\"
-    mount --bind \"$emacs_cache\" \"$emacs_tree\"
-}
-
-# unmount_tree PATH: unmount PATH and everything under it, and detach what `-R'
-# gave up on.  `-R' stops at the first child it cannot unmount - one mount in
-# /dev that this namespace does not know is enough - and leaves the whole tree
-# mounted, and the packing step's `rm -rf --one-file-system' then refuses to walk
-# into it: the build ends after four gigabytes of tarball are written, saying
-# `rm: skipping ...' and nothing else.  A detached mount is not a mountpoint, so
-# the directory underneath it is what gets deleted.
-unmount_tree() {
-    umount -R -f \"$1\" 2>/dev/null || true
-    if mountpoint -q \"$1\"; then
-        umount -l \"$1\" 2>/dev/null || true
-    fi
-}
-
-umount_pseudofs() {
-    unmount_tree \"$emacs_tree\"
-    for tree in $pseudofs; do
-        unmount_tree \"$work/$tree\"
-    done
-}
-trap umount_pseudofs EXIT
-trap 'exit 130' INT TERM
-
-[ -x \"$mklive/mkrootfs.sh\" ] || {
-    echo \"void-mklive is not here. Clone it first:\" >&2
-    echo \"  git clone https://github.com/void-linux/void-mklive $mklive\" >&2
-    exit 1
-}
-
-echo \"==> the base: mkrootfs.sh ($arch)\"
-# void-mklive's scripts open with `. ./lib.sh', so they run from their own
-# directory and not from wherever the caller stands.  Every path they are handed
-# is absolute for that reason.
-cd \"$mklive\"
-# void-mklive caches the packages it downloads under the current directory - by
-# default that is its own checkout, where a retry after a failure would fetch a
-# gigabyte again into a directory a re-clone would throw away.  Keep the cache
-# beside the build instead.
-export XBPS_CACHEDIR=\"--cachedir=$here/xbps-cache/$arch\"
-install -d \"$here/xbps-cache/$arch\"
-
-# Low priority: this build runs for an hour beside a desktop somebody is using.
-nice -n 19 ./mkrootfs.sh -b base-system -z none -r \"~a\" -o \"$rootfs\" \"$arch\"
-
-echo \"==> unpacking it\"
-# A mount from a build that died here is not deleted: rm would descend into it
-# and delete the host's own filesystem instead of the work directory.  It stops
-# the build with the one command that cleans it up.
-for tree in $pseudofs; do
-    if [ -e \"$work/$tree\" ] && mountpoint -q \"$work/$tree\"; then
-        echo \"FAILED: $work/$tree is still a mount from a build that did not finish\" >&2
-        echo \"  clean it up first: maak image-clean\" >&2
-        exit 1
-    fi
-done
-if [ -e \"$emacs_tree\" ] && mountpoint -q \"$emacs_tree\"; then
-    echo \"FAILED: $emacs_tree is still a mount from a build that did not finish\" >&2
-    echo \"  clean it up first: maak image-clean\" >&2
-    exit 1
-fi
-rm -rf --one-file-system \"$work\"
-install -d \"$work\"
-tar -xpf \"$rootfs\" -C \"$work\"
-cp /etc/resolv.conf \"$work/etc/resolv.conf\"
-
-# The three pseudo filesystems, mounted here and kept until the packing.  They
-# are not a convenience of the configuration phase: a package's post-install hook
-# is a program, and the kernel's own runs dracut, which reads /proc to see what
-# the machine has and needs /dev/fd for the process substitutions in its module
-# scripts.  Without them the hook still writes an initramfs - a warning, and an
-# image built for a machine with no devices - and the medium carries it.
-#
-# The editor's build tree is mounted with them and is the one mount that outlives
-# the build: it is a cache, and a second build pays the hour only when Emacs'
-# master has moved.
-echo \"==> the editor's build tree: $emacs_cache (kept between builds)\"
-mount_pseudofs
-
-# The initramfs's own settings, in the target before the kernel's hook reads
-# them.  The payload copy below lands after the packages are installed, which is
-# one kernel too late.
-install -D -m 644 \"$here/root/etc/dracut.conf.d/~a\" \\
-    \"$work/etc/dracut.conf.d/~a\"
-
-# mkrootfs.sh reconfigures the base itself and does not stop when a package
-# fails there, so the tarball it hands back can hold a package that was never
-# configured: the error scrolls past among a hundred lines of downloads, and the
-# image packed from it boots into a system whose post-install steps never ran.
-# 'uu' is xbps's word for unpacked and not configured.
-unconfigured=\"$(chroot \"$work\" xbps-query -l | awk '$1 == \"uu\" { print $2 }')\"
-[ -z \"$unconfigured\" ] || {
-    echo \"FAILED: the base rootfs never configured: $unconfigured\" >&2
-    exit 1
-}
-
-echo \"==> the packages xbps does not put in a base\"
-# A repository publishes its packages before the index that names them, so for
-# the minutes in between the index a mirror serves still names the version it
-# has just replaced while that version's files are already gone, and xbps stops
-# on
-#
-#   ERROR: [trans] failed to download `wireplumber-0.5.18_1' signature from
-#   `https://repo-default.voidlinux.org/current': Not Found
-#
-# which reads like a package that does not exist and is a mirror in the middle
-# of a publish.  Nothing in this description is wrong when it happens, and it
-# is not a reason to lose an hour of downloads, so the install is asked three
-# times, five seconds apart and then ten: an attempt drops the index the chroot
-# cached, which makes the next sync fetch the one written after the packages
-# were, and the artifacts already downloaded are reused.  A mirror that is
-# merely having a bad minute - the same host answered `502' to the Guix
-# download on the run that produced this - is what the wait is for.  A real
-# failure - a name xbps has never carried - is still a failure, and the message
-# below says which of the two it was.
-packages=\"$(tr '\\n' ' ' < \"$here/~a\")\"
-attempt=1
-while :; do
-    if chroot \"$work\" xbps-install -Suy --yes $packages; then
-        break
-    fi
-    if [ \"$attempt\" -ge 3 ]; then
-        echo \"FAILED: the packages did not install, three times.\" >&2
-        echo \"  If the error names a version the repository no longer carries, the\" >&2
-        echo \"  mirror is still mid-publish: wait a few minutes and build again.\" >&2
-        exit 1
-    fi
-    echo \"==> the index is dropped: asking the mirror again in $((attempt * 5))s\" >&2
-    rm -f \"$work\"/var/db/xbps/*-repodata*
-    sleep $((attempt * 5))
-    attempt=$((attempt + 1))
-done
-
-echo \"==> the packages this collection builds\"
-# The collection's programs and maak are Void packages, and `maak xbps-build'
-# leaves the .xbps files beside the build rather than in a repository anywhere:
-# they are installed here, into the target, so the medium carries the desktop's
-# programs and the system it installs keeps them with the distribution's own
-# package manager.  A build that did not run that task has nothing to install,
-# and this says so rather than packing a machine whose bar, dock and runner are
-# absent: `maak: command not found' is what a person met on a system installed
-# from a medium built that way.
-if [ -d \"$checkout/~a\" ] && [ -n \"$(ls \"$checkout/~a\"/*.xbps 2>/dev/null || true)\" ]; then
-    install -d \"$work/tmp/heks-xbps\"
-    cp \"$checkout/~a\"/*.xbps \"$work/tmp/heks-xbps/\"
-    # xbps-install takes a package name and looks it up in a repository: handed
-    # the path of a .xbps file it answers `not found in repository pool' and
-    # stops there.  So the files are indexed into a repository of their own -
-    # which is what xbps-rindex is for - and installed from it by name, one at a
-    # time: a failure names the package rather than the loop, and each one still
-    # gets its dependencies from the repositories the target is configured with.
-    #
-    # One name is asked for once.  `dist/xbps' can hold two versions of the same
-    # package - an older build that was never cleared away beside the new one -
-    # and a second `xbps-install' for a name the target already has answers
-    # `already installed' and does nothing: xbps takes the newest version its
-    # index carries, so the name is what to ask for, not the file.
-    chroot \"$work\" sh -c 'xbps-rindex -a /tmp/heks-xbps/*.xbps >/dev/null || exit 1
-        names=$(for package in /tmp/heks-xbps/*.xbps; do
-            # lambdock-2.3.8_1.x86_64.xbps is the package lambdock.
-            name=\"${package##*/}\"
-            printf \"%s\\n\" \"${name%-[0-9]*}\"
-        done | sort -u)
-        for name in $names; do
-            echo \"installing $name\"
-            xbps-install -R /tmp/heks-xbps -y \"$name\" || exit 1
-        done'
-    rm -rf \"$work/tmp/heks-xbps\"
-else
-    echo \"==> no collection packages: $checkout/~a is empty, so this image carries\" \\
-        \"no maak, no command line tool and no desktop program (balkr, gagn, gna,\" \\
-        \"hittir, kveld, loka, skyla, vindauga, lambdock)\" >&2
-    echo \"    build them first with: maak xbps-build\" >&2
-fi
-
-echo \"==> the payload\"
-# The whole overlay, the way mklive.sh is handed it: whatever config.sh reads has
-# been delivered here first, so the two cannot drift apart.
-cp -a \"$here/root/.\" \"$work/\"
-# `cp -a' carries the ownership of the account that rendered the overlay, and sudo
-# skips an include directory that is not root's - silently, toke.c: \"A missing or
-# insecure include dir is not a fatal error\".  A payload that ships the wheel rule
-# in a directory the install's account owns is a rule sudo never opens, and an
-# owner told they are not in the sudoers file with the file sitting right there.
-# The files the render writes under /etc are 0644 or 0755 and read by root, which
-# does not care who owns them; this one directory does.
-chown -R root:root \"$work/etc/sudoers.d\"
-install -D -m 644 \"$here/~a\" \"$work/usr/local/lib/heks-linux/~a\"
-
-echo \"==> config.sh, inside the target\"
-chroot \"$work\" /bin/bash /usr/local/lib/heks-linux/config.sh
-umount_pseudofs
-
-echo \"==> packing $out\"
-# One filesystem, so that nothing mounted inside the target can be packed into
-# the tarball: a rootfs that carries the build machine's /proc is a rootfs that
-# boots into a copy of somebody else's running system.
-# Compressed by every core, not one: the rootfs is a gigabyte and a half, and a
-# single xz thread on it is the difference between a few minutes and a quarter of
-# an hour.  `-6' is the ratio this artefact has always had - the medium carries
-# this file, so its size is the ISO's size.
-tar -C \"$work\" --one-file-system --xattrs -I 'xz -T0 -6' -cpf \"$out\" .
-rm -rf --one-file-system \"$work\" \"$rootfs\" \"$tmp\"
-checksum \"$out\"
-echo \"Heks GNU/Linux: $out\"
-"
-          (image-host-prelude)
-          (xbps-arch)
-          image-name (image-version)
-          (xbps-repository)
-          (image-dracut-conf-filename) (image-dracut-conf-filename)
-          (image-packages-filename)
-          (image-xbps-dir) (image-xbps-dir) (image-xbps-dir) (image-xbps-dir)
-          (image-config-script-filename) (image-config-script-filename)))
+The settings the program cannot read travel in the launcher: the artefact's name
+from the version this tree is at, the architecture and the repository from
+@code{(heks-linux platform)}, and the names of the files the description carries.
+Everything else - the work directory, the caches, the editor's build tree - is
+derived from the description's own directory, so a description that is moved still
+builds where it is."
+  (image-build-launcher
+   #:name (image-rootfs-script-filename)
+   #:src "root/usr/local/lib/heks-linux/src"
+   #:form
+   (format #f "((@ (heks-linux image build) build-rootfs-main) (cdr (command-line)) #:prefix ~s #:arch ~s #:repository ~s #:payload-dir ~s #:packages-file ~s #:collection-dir ~s #:config-script ~s #:dracut-conf ~s)"
+           (format #f "~a-~a" image-name (image-version))
+           (xbps-arch)
+           (xbps-repository)
+           (image-rootfs-payload-dir)
+           (image-packages-filename)
+           (image-xbps-dir)
+           (image-config-script-filename)
+           (image-dracut-conf-filename))))
 
 (define (image-iso-script)
-  "Return build-iso.sh: the live medium, built by mklive.sh.
+  "Return @file{build-iso.sh}: the launcher of the live medium's build.
 
-mklive.sh takes the package list as one argument, the payload as a directory to
-copy into the rootfs, and the services to enable at boot.  It runs no
-configuration phase, so the medium boots to a session that has been rendered by
-heks-render and not before: the medium is how the desktop is looked at, and the
-installer on it is what puts it on a disk."
-  (format #f "#!/bin/bash
-# ====== Heks-Linux: the live medium ======
-#
-# auto-generated file, DO NOT EDIT!
-
-~a
-# void-mklive makes its build directory in the current directory unless it is
-# told where, and the current directory is its own checkout: gigabytes that a
-# re-clone throws away.  Beside the build, like everything else.
-export ROOTDIR=\"$here\"
-arch=\"~a\"
-out=\"$here/~a-~a-live.$arch.iso\"
-
-[ -x \"$mklive/mklive.sh\" ] || {
-    echo \"void-mklive is not here. Clone it first:\" >&2
-    echo \"  git clone https://github.com/void-linux/void-mklive $mklive\" >&2
-    exit 1
-}
-
-# The medium is only worth booting if it can install: heks-install unpacks this
-# exact tarball, so a medium built without it is a look, not an installer.
-rootfs=\"$here/~a-~a-rootfs.$arch.tar.xz\"
-payload=\"$here/payload-iso\"
-if [ ! -r \"$rootfs\" ]; then
-    echo \"the medium cannot install without the rootfs\" >&2
-    echo \"  build it first: $here/~a\" >&2
-    exit 1
-fi
-rm -rf --one-file-system \"$payload\"
-cp -a \"$here/root/.\" \"$payload/\"
-# The medium's own half: the service that makes tty1 the installer, and the
-# quickstart.  build-rootfs.sh copies `root/' and never this, so nothing here
-# reaches an installed disk.
-cp -a \"$here/~a/.\" \"$payload/\"
-# Linked, not copied: the payload and the artefact are two names for one file on
-# one filesystem, and a copy here is a couple of gigabytes written twice - once
-# into the payload, and again by mklive into the medium's own tree.
-install -d \"$payload/usr/local/lib/heks-linux\"
-ln \"$rootfs\" \"$payload/usr/local/lib/heks-linux/$(basename \"$rootfs\")\"\n
-
-# mklive.sh writes a hybrid medium: GRUB's BIOS stage in the ISO's own boot
-# sector, and an EFI System Partition image beside it, which is what the
-# firmware of a modern machine boots.  Nothing here chooses between the two.
-# `. ./lib.sh', as above: mklive.sh runs from its own directory.
-cd \"$mklive\"
-# The cache this build and the rootfs build share, and that `-c' below points
-# mklive at: one directory of packages, so the second install of the same
-# packages is a copy out of it rather than a second download.
-install -d \"$here/xbps-cache/$arch\"
-
-# Low priority: the squashfs takes minutes of every core, and the machine this
-# runs on is somebody's desktop.
-#
-# The medium's own GRUB and ISOLINUX menus take their background from
-# void-mklive's SPLASH_IMAGE, and it is the picture the installed system's theme
-# draws: the same rain, one file, two boots.
-export SPLASH_IMAGE=\"$here/grub-splash.png\"
-
-# The medium asks its question on the console: dracut starts plymouthd whenever
-# the module is in the initramfs, whatever the theme, and the command line is
-# the switch - `getargbool 1 plymouth.enable'.  A medium is usually booted in a
-# virtual machine, which is the machine a splash cannot draw on.
-# `-c': the cache this build already filled.  Left to itself mklive caches beside
-# the script it runs from - a directory of its own, inside its own checkout - and
-# downloads the same packages a second time: on a build here that was 352
-# packages and 878 MB, of which 274 were already on disk.
-#
-# `-s' and `-i' are the two compressions this artefact is made of: the squashfs
-# the live system is unpacked from, and the initramfs that opens it.  Both are xz
-# unless HEKS_IMAGE_SQUASHFS_COMPRESSION or HEKS_IMAGE_INITRAMFS_COMPRESSION says
-# otherwise - xz is the smallest and the slowest, and a build machine that would
-# rather have a bigger ISO sooner runs
-#
-#   HEKS_IMAGE_SQUASHFS_COMPRESSION=gzip HEKS_IMAGE_INITRAMFS_COMPRESSION=lz4 maak image
-#
-# where each is measured in `docs/void-image.org'.
-nice -n 19 ./mklive.sh \\
-    -a \"$arch\" \\
-    -c \"$here/xbps-cache/$arch\" \\
-    -r \"~a\" \\
-    -b base-system \\
-    -p \"$(tr '\\n' ' ' < \"$here/~a\")\" \\
-    -I \"$payload\" \\
-    -C \"~a\" \\
-    -S \"~a\" \\
-    -s \"${HEKS_IMAGE_SQUASHFS_COMPRESSION:-xz}\" \\
-    -i \"${HEKS_IMAGE_INITRAMFS_COMPRESSION:-xz}\" \\
-    -k ~a \\
-    -l ~a.UTF-8 \\
-    -T \"Heks GNU/Linux ~a\" \\
-    -o \"$out\"
-
-rm -rf --one-file-system \"$payload\" \"$tmp\"
-checksum \"$out\"
-echo \"Heks GNU/Linux: $out\"
-"
-          (image-host-prelude)
-          (xbps-arch)
-          image-name (image-version)
-          image-name (image-version)
-          (image-rootfs-script-filename) (image-live-payload-dir)
-          (xbps-repository)
-          (image-packages-filename)
-          (image-kernel-arguments)
-          (string-join (image-live-services) " ")
-          (heks-linux-keyboard-layout)
-          (heks-linux-language)
-          (image-version)))
+mklive.sh takes the package list as one argument, the payload as a directory, and
+the services to enable at boot - and the program behind this launcher is what
+collects them: the payload's two halves, the rootfs tarball linked into it, the
+cache the rootfs build already filled.  The settings that are the renderer's - the
+title, the kernel arguments, the keyboard and the language - travel here."
+  (image-build-launcher
+   #:name (image-iso-script-filename)
+   #:src "root/usr/local/lib/heks-linux/src"
+   #:form
+   (format #f "((@ (heks-linux image build) build-iso-main) (cdr (command-line)) #:prefix ~s #:arch ~s #:repository ~s #:packages-file ~s #:payload-dir ~s #:live-dir ~s #:kernel-arguments ~s #:services ~s #:keymap ~s #:language ~s #:title ~s)"
+           (format #f "~a-~a" image-name (image-version))
+           (xbps-arch)
+           (xbps-repository)
+           (image-packages-filename)
+           (image-rootfs-payload-dir)
+           (image-live-payload-dir)
+           (image-kernel-arguments)
+           (string-join (image-live-services) " ")
+           (heks-linux-keyboard-layout)
+           (heks-linux-language)
+           (image-version))))
 
 (define (image-payload-script)
   "Return heks-render: the desktop's files, rendered on demand.
