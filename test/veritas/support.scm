@@ -150,13 +150,19 @@ therefore asserts the argument vector a program was handed rather than the text
 the program printed.  @var{body}, when given, is the shell the stub runs after
 recording the call, and the log's path is in @env{HEKS_SPEC_LOG} for it.
 
+The record is one @command{printf} and not two, and that matters where two stubs
+are children of one pipeline: a pipeline's stages run at the same time, and two
+processes appending a call each in two writes were two processes whose bytes could
+interleave - a case then read a call with another program's arguments in the middle
+of it, or a call with no name at all.  The trailing empty argument is what ends the
+record, so one write carries the name, the arguments and the end of the call.
+
 @example
 (stub! machine \"loginctl\" \"exit 1\")
 @end example"
   (render-script! machine name
                   (format #f "#!~a
-printf '%s\\0' ~a \"$@\" >> \"$HEKS_SPEC_LOG\"
-printf '\\0' >> \"$HEKS_SPEC_LOG\"
+printf '%s\\0' ~a \"$@\" \"\" >> \"$HEKS_SPEC_LOG\"
 ~a"
                           (find-bash)
                           (shell-word name)
