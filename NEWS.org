@@ -6,6 +6,49 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.5.0 — the machine catches up with the tree
+  :PROPERTIES:
+  :CUSTOM_ID: v11-5-0
+  :END:
+
+Released 2026-12-13.
+
+** `maak system-reconfigure`
+
+11.4.1 drew one link by hand on a machine that was missing it.  This is that link,
+and every other one the tree asks for, as a task: `maak system-reconfigure` reads
+what this machine should have started at boot - the services a Void machine links
+into runit's runlevel, the units a Debian machine enables, and the tty1 getty
+parked so greetd owns the console - and enables what is missing.
+
+It is idempotent because the answer is a file, not a daemon: runit starts what is
+linked into `/etc/runit/runsvdir/default/`, and `systemctl enable` writes a
+symlink in a `*.wants` directory and nothing else, so the probe reads exactly what
+the command it would run writes.  It is fast for the same reason: a machine that
+is already provisioned runs no command at all, and one that has drifted runs only
+what it lacks.  Root is asked once, before the first command, and `--dry-run`
+prints the plan instead - the shape a command that writes to `/etc` owes a person
+before they type a password.
+
+What it does not do is invent names for a machine that does not ship them: a
+payload-only service - `heks-snapshot`, `plymouth-quit` - is skipped where its
+`/etc/sv` directory is absent, and a unit with no file is skipped the same way, so
+a machine that installed the packages by hand gets the part that applies to it
+and no failure for the rest.
+
+** One list, two readers
+
+The two lists moved out of the image modules into `(heks-linux system)`:
+`image-services` and `debian-enabled-services` are now that module's
+`system-runit-services` and `system-systemd-units`.  A reconfigure reads the same
+list the build reads, and reads it without loading a build - which is the
+difference between a task that starts in a moment and one that pulls forty
+modules to look at thirteen names.
+
+The program is `heks-system`, and `maak system-reconfigure` runs it.  It is not
+installed as a launcher of its own: the task is the entry point, and a session
+that needs it can run the task.
+
 * 11.4.1 — `virtlogd` is a service on both targets
   :PROPERTIES:
   :CUSTOM_ID: v11-4-1

@@ -252,6 +252,10 @@ enables both in one command:
 sudo systemctl enable --now libvirtd virtlogd.socket
 #+end_src
 
+A machine that has been upgraded, or a service that joined this list after the
+install, is caught up with ~maak system-reconfigure~: it enables the units this
+machine lacks and nothing it already has.
+
 An account reaches the system daemon through libvirt's socket, which belongs to
 the =libvirt= group libvirt's own package creates - Debian's installer made your
 account, so it is the one thing this page has to ask for:
