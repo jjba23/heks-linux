@@ -451,7 +451,7 @@ the stubs recorded, and everything the program printed."
         (assert-true (holds? text "heks-linux capture")
           #:name "it names the module it runs")
         (assert-true
-          (holds? text "screenshots-dir . \\\"/tmp/shots\\\"")
+          (holds? text "screenshots-dir . \"/tmp/shots\"")
           #:name "and carries the settings this machine was rendered with")))
     (test "A Setting The Launcher Does Not Carry Keeps Its Default"
       ;; A launcher written by an older renderer has fewer keys than this module

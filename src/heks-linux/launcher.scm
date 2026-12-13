@@ -32,6 +32,7 @@
 (define-module (heks-linux launcher)
   #:declarative? #t
   #:use-module (ice-9 format)
+  #:use-module (heks-linux prelude)
   #:use-module (heks-linux user-settings)
   #:export (module-launcher
             machine-launcher
@@ -90,22 +91,28 @@ A @code{~} at the front of the clone path is expanded here, because it reaches t
 script as a literal: @code{src=\"$clone/src\"} does not expand a tilde inside a
 variable, and every command then looked for a directory called @code{~}.
 
+The expression is one single-quoted shell word and not a double-quoted one.  It is
+built from this tree's settings - a startup command, a sandbox grant, a path - and
+inside double quotes the launcher's own shell would read every @code{$}, backtick
+and lone backslash in it before Guile ever saw it: the value the program was
+configured with is not the value it would get.
+
 @example
 (module-launcher \"heks-audit\" \"heks-linux audit\")
 @end example"
   (string-append
    (launcher-head name)
-   (format #f "expr=~s
-" (module-main-expression module))
+   (format #f "expr=~a
+" (shell-single-quote (module-main-expression module)))
    ;; The probe loads the module the command lives in; it does not run the
    ;; command, so a failing audit is not run twice.
-   (format #f "if guile --no-auto-compile -L \"$src\" -c ~s >/dev/null 2>&1; then
+   (format #f "if guile --no-auto-compile -L \"$src\" -c ~a >/dev/null 2>&1; then
     exec guile --no-auto-compile -L \"$src\" -c \"$expr\" \"$@\"
 fi
 exec guix shell -m \"$clone/manifest.scm\" -- guile --no-auto-compile \\
     -L \"$src\" -c \"$expr\" \"$@\"
 "
-           (module-probe module))))
+           (shell-single-quote (module-probe module)))))
 
 (define* (machine-launcher name module
                            #:key (payload "/usr/local/lib/heks-linux/src")
@@ -128,15 +135,22 @@ launcher's arguments.  A program that takes a setting of its own - the bar's
 keyboard label is told which XKB codes are configured, because the module that runs
 on the machine cannot read the renderer's settings - passes the call it wants, with
 the value rendered from the module that owns it.
+
+Both strings are single-quoted shell words.  @var{form} carries settings, and a
+double-quoted word hands every @code{$} and backtick in them to the launcher's own
+shell: the program then receives what the shell made of the value rather than the
+value itself.
   "
   (string-append
    (launcher-head name)
-   (format #f "expr=~s
-probe=~s
-" (if form
-    (format #f "~a ~a" (module-load-expression module) form)
-    (module-main-expression module))
-           (module-probe module))
+   (format #f "expr=~a
+probe=~a
+"
+           (shell-single-quote
+            (if form
+              (format #f "~a ~a" (module-load-expression module) form)
+              (module-main-expression module)))
+           (shell-single-quote (module-probe module)))
    (format #f "for src in ~a \"$clone/src\"; do
     if [ -d \"$src/heks-linux\" ] \\
        && guile --no-auto-compile -L \"$src\" -c \"$probe\" >/dev/null 2>&1; then
