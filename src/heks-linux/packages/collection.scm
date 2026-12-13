@@ -1044,27 +1044,33 @@ first build bootstraps the masterdir beside the checkout and takes a while."
 ~a is left as it was: a set missing a program is a medium missing it"
                        (string-join failed " ")
                        (collection-xbps-directory))))
-      (run-step "install" (list "-d" (collection-xbps-directory)))
-      (let ((stale (filter (lambda (candidate)
-                             (string-suffix? ".xbps" candidate))
-                           (scandir (collection-xbps-directory)
-                                    (lambda (candidate)
-                                      (not (member candidate '("." ".."))))))))
-        (when (pair? stale)
-          (run-step "rm" (cons "-f" (map (lambda (candidate)
-                                           (format #f "~a/~a"
-                                                   (collection-xbps-directory)
-                                                   candidate))
-                                         stale)))))
-      (for-each (lambda (name)
-                  (let ((archive (xbps-built-archive name)))
-                    (unless archive
-                      (error (format #f "~a was not built: nothing in ~a/hostdir/binpkgs"
-                                     name (collection-void-checkout))))
+      ;; Every archive is found before anything is written: the output is
+      ;; emptied of the last set below, so a package the build left nothing for
+      ;; has to stop the collection here, while the old set is still whole.
+      (let ((archives (map (lambda (name)
+                             (or (xbps-built-archive name)
+                               (error (format #f "~a was not built: nothing in ~a/binpkgs"
+                                              name
+                                              (format #f "~a/hostdir"
+                                                      (collection-void-checkout))))))
+                           names)))
+        (run-step "install" (list "-d" (collection-xbps-directory)))
+        (let ((stale (filter (lambda (candidate)
+                               (string-suffix? ".xbps" candidate))
+                             (scandir (collection-xbps-directory)
+                                      (lambda (candidate)
+                                        (not (member candidate '("." ".."))))))))
+          (when (pair? stale)
+            (run-step "rm" (cons "-f" (map (lambda (candidate)
+                                             (format #f "~a/~a"
+                                                     (collection-xbps-directory)
+                                                     candidate))
+                                           stale)))))
+        (for-each (lambda (archive)
                     (run-step "cp" (list archive (collection-xbps-directory)))
                     (format #t "built ~a/~a\n"
                             (collection-xbps-directory)
-                            (basename archive))))
-                names)
+                            (basename archive)))
+                  archives))
       (format #t "the packages are in ~a: an image built from here carries them\n"
               (collection-xbps-directory)))))

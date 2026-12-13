@@ -476,7 +476,7 @@ the two readings cannot drift without the suite saying so."
 ;; The Void build
 ;; ===========================================
 
-(define* (void-build-machine name #:key (failing #f))
+(define* (void-build-machine name #:key (failing #f) (silent #f))
   "Return a machine standing in for a Void build of this collection.
 
 The checkout, the output directory and a fake @file{xbps-src} are the machine's:
@@ -494,6 +494,7 @@ if [ \"$1\" = binary-bootstrap ]; then
     exit 0
 fi
 ~a
+~a
 template=\"srcpkgs/$2/template\"
 version=$(sed -n 's/^version=//p' \"$template\")
 revision=$(sed -n 's/^revision=//p' \"$template\")
@@ -504,6 +505,10 @@ mkdir -p hostdir/binpkgs
                                        (if failing
                                          (format #f "if [ \"$2\" = ~a ]; then exit 1; fi"
                                                  failing)
+                                         ":")
+                                       (if silent
+                                         (format #f "if [ \"$2\" = ~a ]; then exit 0; fi"
+                                                 silent)
                                          ":")))))
     (make-directories checkout)
     (make-directories (machine-path machine "xbps"))
@@ -606,6 +611,27 @@ mkdir -p hostdir/binpkgs
           (assert-true (contains? (xbps-log machine)
                                   (format #f "pkg ~a" failing))
             #:name "The package that failed is the one that was asked for"))))
+    (test "A Package That Leaves No Archive Fails The Collection"
+      ;; The batch built everything and `dist/xbps' is about to be replaced: a
+      ;; package with no archive is the one moment where the set would go out
+      ;; with a program missing, so it stops here rather than being reported.
+      (let* ((silent (car (void-template-names)))
+             (machine (void-build-machine "void-build-silent" #:silent silent))
+             (checkout (machine-path machine "void-packages"))
+             (output (machine-path machine "xbps"))
+             (kept (format #f "~a/balkr-0.0.1_1.x86_64.xbps" output)))
+        (call-with-output-file kept (lambda (port) (display "the last good set" port)))
+        (parameterize ((collection-void-checkout checkout)
+                       (collection-xbps-directory output)
+                       (collection-xbps-static-directory
+                        (machine-path machine "no-static")))
+          (assert-equal #:expect 'failed
+            #:got (catch #t
+                         (lambda () (build-xbps) 'built)
+                         (lambda (key . args) 'failed))
+            #:name "A package with nothing to collect fails the build")
+          (assert-true (file-exists? kept)
+            #:name "Before dist/xbps is emptied of the set that was there"))))
     (test "A Host With No Checkout Is Told Which One To Make"
       (parameterize ((collection-void-checkout
                       (machine-path (test-machine "void-build-missing")
