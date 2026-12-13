@@ -5,27 +5,38 @@
 
 ;;; Commentary:
 ;;
-;; A machine's boot state, derived from the lists the mediums build from.
+;; A machine's system-wide state, derived from the lists the mediums build from.
 ;;
-;; The image enables a set of services and parks a getty, and that is the last
-;; moment anything looks at it.  A machine then drifts: a service joins the list
-;; after the machine was installed, an upgrade re-links the getty the build took
-;; away, and a name that lives in the payload rather than in a package arrives
-;; with the next unpack.  Nothing asks afterwards, and the failure is silent,
-;; which is the whole reason this module exists - `virt-manager' connected to a
-;; libvirtd that was running perfectly, and the first install died in createXML
-;; because the daemon it hands a guest's console to had never been linked.
+;; The image enables a set of services, parks a getty, puts the account in the
+;; groups a desktop needs and writes the two rules that make an administrator at
+;; the desk - and that is the last moment anything looks at it.  A machine then
+;; drifts: a service joins the list after the machine was installed, an upgrade
+;; re-links the getty the build took away, a group a package creates arrives
+;; after the account was made.  Nothing asks afterwards, and the failure is
+;; silent, which is the whole reason this module exists - `virt-manager'
+;; connected to a libvirtd that was running perfectly, and the first install died
+;; in createXML because the daemon it hands a guest's console to had never been
+;; linked.
 ;;
-;; So the question the build answers is asked again, of a running machine: one
-;; list per init system, a probe that is a file lookup for both, and the commands
-;; the probes say are missing.  It is idempotent by construction - the probes
-;; read exactly what `enable' writes - and it is fast because a machine that is
-;; already provisioned runs nothing at all.
+;; So the question the build answers is asked again, of a running machine, and
+;; the answers are the same four kinds:
 ;;
-;; The lists live here rather than in the two image modules so that a
-;; reconfigure does not load a build: `image-services' and
-;; `debian-enabled-services' are these two lists, so there is one answer to
-;; "what should be running" and no third place to forget it.
+;;   - services, one list per init system, enabled through that init system's own
+;;     command;
+;;   - the groups the account that administers the machine is in, per target,
+;;     because Void's administrator is in `wheel' and Debian's in `sudo';
+;;   - the two files that make that membership mean something: sudo's rule for
+;;     the group, and the polkit rule that stops asking the administrator for a
+;;     password on every lid close;
+;;   - and the getty greetd took the console from, parked the way the build parks
+;;     it.
+;;
+;; Every probe is a file, a directory listing or one `id', and every command is
+;; idempotent, so this is fast because there is nothing to do on a machine that
+;; already matches: no command runs, and no password is asked for.  What it does
+;; not touch is the machine's own policy - the firewall, the sysctl drop-in, the
+;; kernel command line.  Those are a machine's decisions once it is installed,
+;; and a reconfigure that overwrote them would be a reconfigure nobody dares run.
 
 ;;; Code:
 
@@ -33,18 +44,33 @@
   #:declarative? #t
   #:use-module (ice-9 format)
   #:use-module (ice-9 ftw)
+  #:use-module (ice-9 textual-ports)
   #:use-module (srfi srfi-1)
+  #:use-module ((srfi srfi-13) #:select (string-trim-both))
   #:use-module (heks-linux command)
   #:use-module (heks-linux greeter)
   #:use-module (heks-linux logging)
+  #:use-module (heks-linux polkit)
   #:use-module (heks-linux services)
   #:export (system-runit-services
             system-systemd-units
             system-nix-service
             system-getty-service
+            system-sudoers-filename
+            system-sudoers-path
+            system-sudoers
+            system-admin-groups
+            system-account
+            system-account-groups
             system-wanted-services
             system-service-enabled?
             system-pending-services
+            system-pending-groups
+            system-wanted-files
+            system-pending-files
+            system-stage-dir
+            system-staged-path
+            system-stage-files
             system-enable-command
             system-pending-commands
             system-elevated-commands
@@ -140,6 +166,106 @@
   (format #f "agetty-tty~a" (greeter-vt)))
 
 ;; ===========================================
+;; The account that administers the machine
+;; ===========================================
+
+;; sudo's rule for the administrator's group.  Void's sudo has the line commented
+;; out in its own @file{/etc/sudoers} and its installer writes this drop-in
+;; instead; Debian's sudo ships `%sudo ALL=(ALL:ALL) ALL` and makes the account a
+;; member, so this file is Void's answer and is not written on Debian.
+(define system-sudoers-filename
+  (make-parameter "10-heks-wheel"))
+
+(define (system-sudoers-path)
+  "Return the path the account's administration rule is installed at."
+  (format #f "/etc/sudoers.d/~a" (system-sudoers-filename)))
+
+(define (system-sudoers)
+  "Return @file{/etc/sudoers.d/10-heks-wheel}: who administers this machine.
+
+Not a @code{NOPASSWD} rule: sudo asks for the account's own password, which the
+installer sets.  That is what makes this an administration right rather than a
+machine anybody who walks up to the keyboard can change."
+  "# /etc/sudoers.d/10-heks-wheel -- written by Heks-Linux.
+#
+# The desktop's account is in wheel, and this is the half of that permission
+# sudoers has to agree with.  sudo asks for the account's own password, so this is
+# an administration right and not a machine anybody at the keyboard can change -
+# and it is not the only way in either: root has its own password.
+%wheel ALL=(ALL:ALL) ALL
+")
+
+;; The groups the account that administers this machine is in.  Each target's
+;; list is its own, and the difference is not a preference:
+;;
+;;   - the administrator's group is the distribution's: Void's is `wheel' and
+;;     Debian's is `sudo', and `(heks-linux polkit)' names both because the rule
+;;     is one file for two machines;
+;;   - `socklog' is Void's, because Void's log is a daemon whose files are
+;;     `root:socklog' - Debian's is the journal and a group there would be a name
+;;     nothing reads;
+;;   - `video', `audio', `input', `kvm', `plugdev' and `libvirt' are the
+;;     hardware and the virtual machines, and both distributions have them.
+;;
+;; A group the machine does not have is filtered out by `system-pending-groups'
+;; rather than failed: `plugdev' is missing on a machine whose packages did not
+;; arrive, and the account still belongs in the others.
+(define* (system-admin-groups #:key (init (init-system)))
+  "Return the groups the administering account should be in on this target."
+  (case init
+    [(runit)
+     '("wheel" "video" "audio" "input" "kvm" "plugdev" "socklog" "libvirt")]
+    [(systemd)
+     '("sudo" "video" "audio" "input" "kvm" "plugdev" "libvirt")]
+    [else '()]))
+
+(define (system-account)
+  "Return the account this task provisions.
+
+@env{SUDO_USER} first: a person who ran the whole program as root is still the
+account the desktop belongs to, and root is not in the groups a session needs."
+  (or (getenv "SUDO_USER")
+    (and=> (getpwuid (getuid)) passwd:name)
+    (getenv "USER")))
+
+(define* (system-account-groups #:optional (user (system-account)))
+  "Return the groups @var{user} is in now, as names.
+
+One @command{id} rather than a parse of @file{/etc/group}: the question is what
+the kernel and PAM say about this account, which includes anything NSS answers
+and excludes a group whose membership is written but not in effect."
+  (and user
+    (let ((answering (command-output (list "id" "-nG" user))))
+      (if answering
+        (remove (lambda (name) (string=? "" name))
+                (string-split answering #\space))
+        '()))))
+
+(define* (system-pending-groups #:key (root "") (init (init-system))
+                                (groups (system-account-groups)))
+  "Return the groups this account should be in and is not.
+
+A group the machine does not declare is not one to join, so the list is filtered
+by @file{/etc/group}: the answer to \"does this machine have a `libvirt' group\"
+is whether the package that makes it arrived."
+  (let ((there (system-group-names root)))
+    (remove (lambda (group)
+              (or (not (member group there))
+                (member group groups)))
+            (system-admin-groups #:init init))))
+
+(define (system-group-names root)
+  "Return every group name @file{/etc/group} under @var{root} declares."
+  (let ((file (format #f "~a/etc/group" root)))
+    (if (file-exists? file)
+      (filter-map (lambda (line)
+                    (let ((name (car (string-split line #\:))))
+                      (and (not (string=? "" name)) name)))
+                  (string-split (call-with-input-file file get-string-all)
+                                #\newline))
+      '())))
+
+;; ===========================================
 ;; What the machine should have
 ;; ===========================================
 
@@ -163,10 +289,14 @@ the way @code{detected-init-system} takes one."
                (any (lambda (directory)
                       (file-exists?
                        (format #f "~a~a/~a" root directory unit)))
-                    '("/usr/lib/systemd/system" "/lib/systemd/system"
-                      "/etc/systemd/system")))
+                    systemd-unit-directories))
              system-systemd-units)]
     [else '()]))
+
+;; Where a unit file lives: Debian's own under `/lib' on an older machine and
+;; `/usr/lib' on a newer one, and anything the administrator wrote by hand.
+(define systemd-unit-directories
+  '("/usr/lib/systemd/system" "/lib/systemd/system" "/etc/systemd/system"))
 
 ;; ===========================================
 ;; What the machine has
@@ -177,26 +307,126 @@ the way @code{detected-init-system} takes one."
 ;; writes a symlink in a `*.wants' directory and nothing else.  Asking the file
 ;; rather than asking a daemon is what makes this fast, and what lets the answer
 ;; be produced for a scratch root in a test.
+;;
+;; The systemd probe reads every unit directory and not only `/etc': a preset
+;; that ran on the package's behalf - Debian's own bluetooth is one - leaves the
+;; wants link beside the vendor's unit file, and a machine whose service is
+;; already enabled by the package is one this task should not touch.
 (define* (system-service-enabled? service #:key (root "") (init (init-system)))
   "Return @code{#t} when @var{service} is enabled at boot on this machine."
   (case init
     [(runit)
      (file-exists? (format #f "~a/etc/runit/runsvdir/default/~a" root service))]
     [(systemd)
-     (let ((directory (format #f "~a/etc/systemd/system" root)))
-       (any (lambda (entry)
-              (and (string-suffix? ".wants" entry)
-                (file-exists? (format #f "~a/~a/~a" directory entry service))))
-            (catch #t
-                   (lambda () (scandir directory))
-                   (lambda arguments '()))))]
+     (any (lambda (directory)
+            (any (lambda (entry)
+                   (and (string-suffix? ".wants" entry)
+                     (file-exists?
+                      (format #f "~a~a/~a/~a" root directory entry service))))
+                 (system-directory-entries
+                  (format #f "~a~a" root directory))))
+          systemd-unit-directories)]
     [else #f]))
+
+;; `scandir` answers #f for a directory that is not there rather than throwing,
+;; and a missing unit directory is a directory with no units in it.
+(define (system-directory-entries path)
+  "Return the entries of @var{path}, or @code{()} when there is no such directory."
+  (catch #t
+         (lambda () (or (scandir path) '()))
+         (lambda arguments '())))
 
 (define* (system-pending-services #:key (root "") (init (init-system)))
   "Return the services this machine should have enabled and does not."
   (remove (lambda (service)
             (system-service-enabled? service #:root root #:init init))
           (system-wanted-services #:root root #:init init)))
+
+;; ===========================================
+;; The files, and what the machine already says
+;; ===========================================
+
+(define* (system-wanted-files #:key (init (init-system)))
+  "Return @code{(PATH CONTENTS MODE)} for every file this machine should carry.
+
+Two files, and both are the administrator's: sudo's rule for Void's `wheel'
+group, and the polkit rule that answers the three families of action an
+administrator does all day without a dialog.  Debian's half of the first is a
+group and a rule the distribution already ships, so only the second is written
+there."
+  (append
+   (if (eq? init 'runit)
+     (list (list (system-sudoers-path) (system-sudoers) #o440))
+     '())
+   (list (list (polkit-rules-path) (polkit-wheel-rules) #o644))))
+
+(define* (system-pending-files #:key (root "") (init (init-system)))
+  "Return the files this machine should carry and does not, or has differently.
+
+The comparison is the contents, not the date: these files are the tree's text,
+a machine that carries the same bytes is one this task leaves alone, and a
+machine whose file was edited says which one in the plan."
+  (filter (lambda (file)
+            (not (system-file-current? (format #f "~a~a" root (car file))
+                                       (cadr file))))
+          (system-wanted-files #:init init)))
+
+(define (system-file-current? path contents)
+  "Return @code{#t} when @var{path} holds @var{contents}.
+
+The comparison is the bytes.  What it cannot read it compares by size: sudo's
+drop-in is `root:root' and mode 0440, so the account that runs this cannot open
+it - and a task that decided a file it cannot read was stale would rewrite
+root's file on every run, which is a reconfigure nobody would run twice.  A file
+whose size is not the tree's text is still one the install command replaces."
+  (catch 'system-error
+         (lambda ()
+           (and (file-exists? path)
+             (string=? (call-with-input-file path get-string-all) contents)))
+         (lambda arguments
+           (and (file-exists? path)
+             (= (stat:size (stat path)) (string-length contents))))))
+
+;; A file under `/etc' is installed by root and rendered by nobody: the text is
+;; written where the account can, and the one privileged command is `install'.
+;; The directory is the user's own cache and not a fixed name under `/tmp': a
+;; polkit rule is code, and a predictable path another account can write is a way
+;; to have root install that account's rule.
+(define system-stage-dir
+  (make-parameter
+   (format #f "~a/.cache/heks-linux/system" (or (getenv "HOME") "/tmp"))))
+
+(define (system-staged-path dir path)
+  "Return where @var{path}'s new contents are written before root installs them."
+  (format #f "~a/~a" dir (basename path)))
+
+(define (system-make-directory! dir)
+  "Make @var{dir} and its parents, and say nothing when it is already there."
+  (let ((parent (dirname dir)))
+    (unless (or (string=? parent dir) (file-exists? parent))
+      (system-make-directory! parent)))
+  (catch 'system-error
+         (lambda () (mkdir dir #o700) #t)
+         (lambda arguments #f)))
+
+(define* (system-stage-files files #:key (dir (system-stage-dir)))
+  "Write @var{files} into @var{dir} and return their paths, one per file.
+
+The staging is the account's work and needs no root; the installing is the one
+command per file that does."
+  (system-make-directory! dir)
+  (chmod dir #o700)
+  (map (lambda (file)
+         (let ((staged (system-staged-path dir (car file))))
+           (call-with-output-file staged
+                                  (lambda (port) (display (cadr file) port)))
+           (chmod staged #o600)
+           staged))
+       files))
+
+;; ===========================================
+;; The plan
+;; ===========================================
 
 (define* (system-enable-command service #:key (init (init-system)))
   "Return the argv that enables @var{service} at boot and starts it now.
@@ -216,15 +446,32 @@ unit enabled and not started is the state this module exists to end."
     [else
       (error "system-enable-command: unknown init system:" init)]))
 
-(define* (system-pending-commands #:key (root "") (init (init-system)))
+(define* (system-pending-commands #:key (root "") (init (init-system))
+                                  (groups (system-account-groups))
+                                  (user (system-account))
+                                  (stage (system-stage-dir)))
   "Return one argv per thing this machine should have and does not.
 
-The services come first, through @code{system-enable-command}, and then - on
-runit - the console greetd took: the build parks its getty with a @file{down}
-file and takes the link away, and both are checked here because
-@command{xbps-reconfigure -fa} re-links every getty whose @file{down} file is
-gone, which is a login prompt drawn under the greeter's box."
+The files come first, because sudo's rule is what makes the rest of a run
+possible for an account that is in `wheel' and cannot use it yet; then the
+groups, then the services, then - on runit - the console greetd took: the build
+parks its getty with a @file{down} file and takes the link away, and both are
+checked here because @command{xbps-reconfigure -fa} re-links every getty whose
+@file{down} file is gone, which is a login prompt drawn under the greeter's box.
+
+@var{groups} is what the account has now and @var{user} is the account, so a run
+from
+a test can name both instead of asking the machine, and @var{stage} is where the
+files' new text was written."
   (append
+   (map (lambda (file)
+          (list "install" "-D" "-m" (format #f "~o" (caddr file))
+                (system-staged-path stage (car file))
+                (car file)))
+        (system-pending-files #:root root #:init init))
+   (map (lambda (group)
+          (list "usermod" "-aG" group user))
+        (system-pending-groups #:root root #:init init #:groups groups))
    (map (lambda (service)
           (system-enable-command service #:init init))
         (system-pending-services #:root root #:init init))
@@ -253,9 +500,9 @@ gone, which is a login prompt drawn under the greeter's box."
   "Return @var{commands} with the escalation command in front of each.
 
 The escalation is @command{sudo}, because both targets ship it and the installer
-writes the rule that lets `wheel' use it; @option{-n} because the password is
-asked once, before the first command, and a prompt in the middle of a run is a
-run that half happened.  Root runs them as they are."
+writes the rule that lets the administrator's group use it; @option{-n} because
+the password is asked once, before the first command, and a prompt in the middle
+of a run is a run that half happened.  Root runs them as they are."
   (if root?
     commands
     (map (lambda (argv) (append '("sudo" "-n") argv)) commands)))
@@ -266,8 +513,15 @@ run that half happened.  Root runs them as they are."
 @command{sudo true} is the prompt and nothing else: it asks only when the answer
 is not already cached, so a machine that has just been asked is not asked again."
   (format (current-error-port)
-          "heks-system: root is needed to enable these; asking once~%")
+          "heks-system: root is needed to provision this machine; asking once~%")
   (zero? (command-run '("sudo" "true"))))
+
+(define (system-target-label init)
+  "Return the target and init system @var{init} names, for a person to read."
+  (case init
+    [(runit) "Void (runit)"]
+    [(systemd) "Debian (systemd)"]
+    [else (format #f "~a" init)]))
 
 (define (system-report port commands)
   "Print @var{commands} as the plan they are, one line each."
@@ -276,59 +530,106 @@ is not already cached, so a machine that has just been asked is not asked again.
   (for-each (lambda (argv) (format port "  ~a~%" (command-line-text argv)))
             commands))
 
-(define* (system-reconfigure #:key (root "") (init (init-system))
-                             (dry-run? #f) (port (current-output-port)))
-  "Enable everything this machine should have and does not.
+(define* (system-run! commands #:key (port (current-output-port)))
+  "Run @var{commands} with root, and return the ones that failed."
+  (let loop ((remaining (system-elevated-commands commands))
+             (failed '()))
+    (if (null? remaining)
+      failed
+      (loop (cdr remaining)
+            (if (zero? (command-run (car remaining)))
+              failed
+              (append failed (list (car remaining))))))))
 
-Returns @code{#t} when the machine is provisioned afterwards, @code{#f} when a
-command failed or root was refused.  @var{dry-run?} prints the plan and runs none
-of it, which is what a command that writes to @file{/etc} owes a person before
-they type their password."
-  (let ((commands (system-pending-commands #:root root #:init init)))
+(define (system-remind-groups port added)
+  "Say that a new group needs a session started after it."
+  (unless (null? added)
+    (format port "heks-system: the account is in ~a now; log out and back in~%"
+            (string-join added ", "))))
+
+(define* (system-reconfigure #:key (root "") (init (init-system))
+                             (dry-run? #f)
+                             (groups (system-account-groups))
+                             (user (system-account))
+                             (port (current-output-port)))
+  "Provision everything this machine should have system-wide and does not.
+
+The services, the account's groups, the two rules an administrator is answered
+by, and the console greetd took.  Returns @code{#t} when the machine matches the
+tree afterwards, @code{#f} when a command failed or root was refused.
+
+@var{dry-run?} prints the plan and runs none of it - and stages none of it
+either, so the answer a person reads is the answer they would get - which is what
+a command that writes to @file{/etc} owes them before they type a password.
+
+@var{groups} and @var{user} are the account the machine is provisioned for, and
+they default to asking it; a test names both so the answer does not depend on the
+machine the suite runs on."
+  (let* ((files (system-pending-files #:root root #:init init))
+         (commands (system-pending-commands #:root root #:init init
+                                            #:groups groups
+                                            #:user user))
+         (added (system-pending-groups #:root root #:init init
+                                       #:groups groups)))
+    (format port "heks-system: ~a, account ~a~%"
+            (system-target-label init)
+            (or user "unknown"))
     (cond
       [(null? commands)
        (format port "heks-system: nothing to do, this machine matches the tree~%")
        #t]
       [dry-run?
         (system-report port commands)
+        (system-remind-groups port added)
         #t]
-      [(and (not (system-root?)) (not (system-ask-root!)))
-       (format (current-error-port)
-               "heks-system: root was refused; nothing was changed~%")
-       #f]
       [else
+        ;; The files are the account's to write and the plan above is what root
+        ;; runs, so staging comes first: the install commands copy from there.
+        (system-stage-files files)
         (system-report port commands)
-        (let loop ((remaining (system-elevated-commands commands))
-                   (failed '()))
-          (if (null? remaining)
-            (begin
-              (if (null? failed)
+        (if (or (system-root?) (system-ask-root!))
+          (let ((failed (system-run! commands #:port port)))
+            (if (null? failed)
+              (begin
                 (format port "heks-system: this machine matches the tree~%")
+                (system-remind-groups port added)
+                #t)
+              (begin
                 (format (current-error-port)
                         "heks-system: ~a of these did not work, the first being ~a~%"
                         (length failed)
-                        (command-line-text (car failed))))
-              (null? failed))
-            (loop (cdr remaining)
-                  (if (zero? (command-run (car remaining)))
-                    failed
-                    (append failed (list (car remaining)))))))])))
+                        (command-line-text (car failed)))
+                #f)))
+          (begin
+            (format (current-error-port)
+                    "heks-system: root was refused; nothing was changed~%")
+            #f))])))
 
 (define (usage port)
-  (format port "heks-system - enable what this machine should have started at boot
+  (format port "heks-system - provision this machine the way the tree declares
 
 Usage: heks-system [OPTIONS]
 
-  -n, --dry-run    Print the commands and change nothing
+  -n, --dry-run    Print the plan and change nothing
   -h, --help       This text
 
-The list is the one the mediums build from: the services a Void machine links
-into runit's runlevel and the units a Debian machine enables, filtered by what
-this machine actually ships.  A machine that is already provisioned runs no
-command at all.
+What it checks, on Void and on Debian:
 
-Exit status: 0 when the machine is provisioned, 1 when a command failed or root
-was refused, 2 for a usage error.
+  services   the ones this machine should have enabled at boot, through its own
+             init system, filtered by what the machine actually ships
+  groups     the groups the account that administers it belongs in, filtered by
+             the ones /etc/group declares
+  rules      sudo's drop-in for Void's wheel group, and the polkit rule that
+             stops asking the administrator for a password
+  console    the tty1 getty greetd took, parked so the prompt owns the screen
+
+Every probe is a file, a directory listing or one id, so a machine that already
+matches runs no command and asks for no password.  The machine's own policy - the
+firewall, the sysctl drop-in - is not touched: that belongs to whoever installed
+it.
+
+Exit status: 0 when the machine matches the tree, 1 when a command failed or
+root was refused, 2 for a usage error.
 "))
 
 (define (main args)

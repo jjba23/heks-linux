@@ -545,28 +545,18 @@ table inet filter {
 ;;
 ;; A drop-in in sudo's own include directory is the file this tree owns, and
 ;; @file{/etc/sudoers} includes it; no package ships a file by this name, so an
-;; upgrade cannot take the rule away.
+;; upgrade cannot take the rule away.  The text and the path are
+;; (heks-linux system)'s, so `maak system-reconfigure' writes the same file to a
+;; machine that is already installed; the names below are what this module and
+;; its spec call them by.
 (define image-wheel-sudoers-filename
-  (make-parameter "10-heks-wheel"))
+  system-sudoers-filename)
 
-(define (image-wheel-sudoers-path)
-  "Return the path the account's administration rule is installed at."
-  (format #f "/etc/sudoers.d/~a" (image-wheel-sudoers-filename)))
+(define image-wheel-sudoers-path
+  system-sudoers-path)
 
-(define (image-wheel-sudoers)
-  "Return @file{/etc/sudoers.d/10-heks-wheel}: who administers this machine.
-
-Not a @code{NOPASSWD} rule: sudo asks for the account's own password, which the
-installer sets.  That is what makes this an administration right rather than a
-machine anybody who walks up to the keyboard can change."
-  "# /etc/sudoers.d/10-heks-wheel -- written by Heks-Linux.
-#
-# The desktop's account is in wheel, and this is the half of that permission
-# sudoers has to agree with.  sudo asks for the account's own password, so this is
-# an administration right and not a machine anybody at the keyboard can change -
-# and it is not the only way in either: root has its own password.
-%wheel ALL=(ALL:ALL) ALL
-")
+(define image-wheel-sudoers
+  system-sudoers)
 
 ;; The home a machine can log into before it has a store to render one with.
 ;; `heks-setup' writes every file of the desktop and needs Guix first, and Guix

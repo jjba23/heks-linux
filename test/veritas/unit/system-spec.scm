@@ -7,30 +7,35 @@
 ;;
 ;; Unit tests for (heks-linux system).
 ;;
-;; The module answers two questions about a machine - which services it should
-;; have enabled at boot, and which of those it already has - and the second one
-;; is a file lookup for both init systems, so the cases are a made-up root and
-;; the commands the module says are missing.  No machine is touched: a scratch
-;; directory standing in for @file{/etc} is the whole fixture.
+;; The module answers two questions about a machine - what it should have
+;; system-wide, and which of that it already has - and every probe is a file, a
+;; directory listing or one `id', so the cases are a made-up root and the commands
+;; the module says are missing.  No machine is touched: a scratch directory
+;; standing in for @file{/etc} is the whole fixture.
 ;;
 ;; The case worth having is the idempotent one.  A reconfigure that re-runs
 ;; `systemctl enable --now libvirtd.service' on a machine that has had it since
 ;; the install is a command that costs a second per service and prints nothing,
-;; and it hides the day it stops being a no-op.  So a machine whose links are
-;; all there is asserted to produce no command at all, and a machine that has
-;; drifted is asserted to produce exactly the ones it is missing.
+;; and it hides the day it stops being a no-op.  So a machine whose links, groups
+;; and files all match is asserted to produce no command at all, and a machine
+;; that has drifted is asserted to produce exactly the ones it is missing.
 ;;
-;; The other case that earns its keep is the service the machine does not ship:
-;; a payload-only name like `heks-snapshot' on a machine that never ran this
-;; tree's build is not a service to enable, and a reconfigure that failed on it
-;; would fail on the first machine it was not written on.
+;; The other cases that earn their keep are the ones where the two targets
+;; differ: Debian's administrator is in `sudo' and Void's in `wheel', `socklog' is
+;; a group Void's log has and Debian's journal does not, and sudo's drop-in is
+;; Void's answer while Debian ships the rule already.  And the names a machine
+;; does not ship - a payload-only service, a group the packages never created, a
+;; unit with no file - are skipped rather than failed: a reconfigure that fails
+;; where a package is missing is one nobody can run.
 
 ;;; Code:
 
 (define-module (veritas unit system-spec)
   #:use-module (veritas veritas)
+  #:use-module (heks-linux polkit)
   #:use-module (heks-linux system)
   #:use-module (ice-9 format)
+  #:use-module (ice-9 ftw)
   #:use-module (srfi srfi-1)
   #:export (spec))
 
@@ -39,19 +44,38 @@
 ;; and two cases that drew the same number would write into one tree.
 (define scratch-counter 0)
 
-(define (machine . paths)
-  "Return a scratch root in which every one of PATHS exists.
+(define* (machine #:key (dirs '()) (files '()) (groups '()))
+  "Return a scratch root holding DIRS, FILES and an @file{/etc/group} of GROUPS.
 
-PATHS are relative to the root and are directories, which is all a probe that
-asks `file-exists?' needs: the link `enable' writes and the directory a package
-ships answer the same question."
+DIRS are directories and FILES are @code{(path . contents)} pairs, both relative
+to the root.  GROUPS become @file{/etc/group} entries, which is the file the
+module asks whether a group exists."
   (set! scratch-counter (+ scratch-counter 1))
   (let ((root (format #f "/tmp/heks-system-spec-~a-~a"
                       (getpid) scratch-counter)))
     (for-each (lambda (path)
                 (system* "mkdir" "-p" (format #f "~a/~a" root path)))
-              paths)
+              dirs)
+    (for-each (lambda (file)
+                (let ((path (format #f "~a/~a" root (car file))))
+                  (system* "mkdir" "-p" (dirname path))
+                  (call-with-output-file path
+                                         (lambda (port) (display (cdr file) port)))))
+              (if (null? groups)
+                files
+                (append files
+                        (list (cons "etc/group"
+                                    (group-file groups))))))
     root))
+
+(define (group-file groups)
+  "Return what @file{/etc/group} holds for GROUPS."
+  (string-append
+   (string-join (map (lambda (group index)
+                       (format #f "~a:x:~a:" group (+ 1000 index)))
+                     groups (iota (length groups)))
+                "\n")
+   "\n"))
 
 (define (mentions? commands path)
   "Return @code{#t} when one of COMMANDS names PATH."
@@ -65,15 +89,49 @@ ships answer the same question."
   "Return @code{#t} when @var{text} has @var{fragment} in it."
   (not (eq? #f (string-contains text fragment))))
 
+;; What a Void machine ships: the package directories, and the two wants a
+;; package cannot make - sudo's drop-in and the polkit rule.
+(define void-groups
+  '("wheel" "video" "audio" "input" "kvm" "plugdev" "libvirt"))
+
+(define (void-services)
+  '("etc/sv/dbus" "etc/sv/libvirtd" "etc/sv/virtlogd" "etc/sv/greetd"
+    "etc/sv/agetty-tty1"))
+
+(define (void-links)
+  '("etc/runit/runsvdir/default/dbus"
+    "etc/runit/runsvdir/default/greetd"))
+
+(define (polkit-file)
+  (cons "etc/polkit-1/rules.d/49-heks-wheel.rules" (polkit-wheel-rules)))
+
+(define (sudoers-file)
+  (cons "etc/sudoers.d/10-heks-wheel" (system-sudoers)))
+
 (define (runit-cases)
-  "Return the cases for a Void machine."
-  (let* ((root (machine "etc/sv/dbus" "etc/sv/libvirtd" "etc/sv/virtlogd"
-                        "etc/sv/greetd" "etc/sv/agetty-tty1"
-                        "etc/runit/runsvdir/default/dbus"
-                        "etc/runit/runsvdir/default/greetd"
-                        "etc/runit/runsvdir/default/agetty-tty1"))
-         (commands (system-pending-commands #:root root #:init 'runit)))
+  "Return the cases for a Void machine that has drifted."
+  (let* ((root (machine #:dirs (append (void-services)
+                                       (void-links)
+                                       '("etc/runit/runsvdir/default/agetty-tty1"))
+                        #:groups void-groups))
+         (commands (system-pending-commands #:root root #:init 'runit
+                                            #:groups '("wheel" "video")
+                                            #:user "joe" #:stage "/stage")))
     (list
+     (assert-true (wants? commands (list "install" "-D" "-m" "440"
+                                         "/stage/10-heks-wheel"
+                                         "/etc/sudoers.d/10-heks-wheel"))
+       #:name "sudo's drop-in is installed, because the account is in wheel")
+     (assert-true (wants? commands (list "install" "-D" "-m" "644"
+                                         "/stage/49-heks-wheel.rules"
+                                         "/etc/polkit-1/rules.d/49-heks-wheel.rules"))
+       #:name "And so is the polkit rule, so the administrator is not asked")
+     (assert-true (wants? commands (list "usermod" "-aG" "kvm" "joe"))
+       #:name "The account joins the group the monitor needs")
+     (assert-true (wants? commands (list "usermod" "-aG" "libvirt" "joe"))
+       #:name "And the one libvirt's socket belongs to")
+     (assert-true (not (wants? commands (list "usermod" "-aG" "wheel" "joe")))
+       #:name "The group the account is in already is not asked for again")
      (assert-true (wants? commands (list "ln" "-sfn" "/etc/sv/libvirtd"
                                          "/etc/runit/runsvdir/default/"))
        #:name "A service with no link is linked, through Void's own command")
@@ -82,12 +140,8 @@ ships answer the same question."
        #:name "And so is the log daemon libvirtd connects to")
      (assert-true (not (mentions? commands "/etc/sv/dbus"))
        #:name "A service that is already linked is not linked again")
-     (assert-true (not (mentions? commands "/etc/sv/greetd"))
-       #:name "And one that is linked and shipped is not asked about twice")
      (assert-true (not (mentions? commands "heks-snapshot"))
        #:name "A service this machine does not ship is skipped, not failed")
-     (assert-true (not (mentions? commands "nix-daemon"))
-       #:name "So is nix-daemon on a machine without Nix")
      (assert-true (wants? commands
                           (list "touch"
                                 (format #f "~a/etc/sv/agetty-tty1/down" root)))
@@ -97,60 +151,118 @@ ships answer the same question."
                                 "/etc/runit/runsvdir/default/agetty-tty1"))
        #:name "And its link comes out, so a login prompt cannot come back"))))
 
-(define (provisioned-cases)
-  "Return the cases for a machine that has nothing to change."
-  (let*
-    ((root (machine "etc/sv/dbus" "etc/sv/libvirtd" "etc/sv/virtlogd"
-                    "etc/sv/greetd" "etc/sv/agetty-tty1/down"
-                    "etc/runit/runsvdir/default/dbus"
-                    "etc/runit/runsvdir/default/libvirtd"
-                    "etc/runit/runsvdir/default/virtlogd"
-                    "etc/runit/runsvdir/default/greetd"))
-     (commands (system-pending-commands #:root root #:init 'runit)))
+(define (unshipped-group-cases)
+  "Return the cases for a group the machine does not have."
+  (let* ((root (machine #:dirs (void-services)
+                        #:groups '("wheel" "video" "audio" "input" "kvm"
+                                   "libvirt")))
+         (commands (system-pending-commands #:root root #:init 'runit
+                                            #:groups '()
+                                            #:user "joe" #:stage "/stage")))
     (list
-     (assert-equal #:expect '() #:got commands
-       #:name "A machine that is provisioned has no command left to run"))))
+     (assert-true (not (mentions? commands "socklog"))
+       #:name "A group /etc/group does not name is not one to join")
+     (assert-true (wants? commands (list "usermod" "-aG" "kvm" "joe"))
+       #:name "And the ones it does name are"))))
 
 (define (systemd-cases)
   "Return the cases for a Debian machine."
-  (let* ((root (machine "usr/lib/systemd/system/bluetooth.service"
-                        "etc/systemd/system/multi-user.target.wants/bluetooth.service"
-                        "usr/lib/systemd/system/virtlogd.socket"))
-         (commands (system-pending-commands #:root root #:init 'systemd)))
+  (let* ((root (machine #:dirs '("usr/lib/systemd/system/bluetooth.service"
+                                 "etc/systemd/system/multi-user.target.wants"
+                                 "usr/lib/systemd/system/virtlogd.socket")
+                        #:files (list (cons (format #f "etc/systemd/system/~a/bluetooth.service"
+                                                    "multi-user.target.wants")
+                                            ""))
+                        #:groups '("sudo" "video" "audio" "input" "kvm"
+                                   "libvirt")))
+         (commands (system-pending-commands #:root root #:init 'systemd
+                                            #:groups '("sudo" "video")
+                                            #:user "joe" #:stage "/stage")))
     (list
-     (assert-true (wants? commands
-                          (list "systemctl" "enable" "--now"
-                                "virtlogd.socket"))
+     (assert-true (wants? commands (list "systemctl" "enable" "--now"
+                                         "virtlogd.socket"))
        #:name "A unit that is not enabled is enabled and started")
      (assert-true (not (mentions? commands "bluetooth.service"))
-       #:name "A unit that is already in a wants directory is left alone")
+       #:name "A unit a preset already linked is left alone")
      (assert-true (not (mentions? commands "libvirtd.service"))
-       #:name "A unit the machine does not have is skipped, not failed"))))
+       #:name "A unit the machine does not have is skipped, not failed")
+     (assert-true (not (wants? commands (list "usermod" "-aG" "sudo" "joe")))
+       #:name "The account is already in the distribution's administrator group")
+     (assert-true (wants? commands (list "usermod" "-aG" "kvm" "joe"))
+       #:name "A group it is not in is one it joins, the same as on Void")
+     (assert-true (wants? commands (list "install" "-D" "-m" "644"
+                                         "/stage/49-heks-wheel.rules"
+                                         "/etc/polkit-1/rules.d/49-heks-wheel.rules"))
+       #:name "The polkit rule is written here too")
+     (assert-true (not (mentions? commands "10-heks-wheel"))
+       #:name "sudo's drop-in is not: Debian's own rule names the sudo group"))))
+
+(define (provisioned-cases)
+  "Return the cases for a machine that matches the tree already."
+  (let*
+    ((root (machine #:dirs (append (void-services)
+                                   (append (void-links)
+                                           '("etc/runit/runsvdir/default/libvirtd"
+                                             "etc/runit/runsvdir/default/virtlogd"))
+                                   '("etc/sv/agetty-tty1/down"))
+                    #:files (list (polkit-file) (sudoers-file))
+                    #:groups void-groups))
+     (commands (system-pending-commands #:root root #:init 'runit
+                                        #:groups void-groups
+                                        #:user "joe" #:stage "/stage")))
+    (list
+     (assert-equal #:expect '() #:got commands
+       #:name "A machine that matches the tree has no command left to run"))))
+
+(define (same-bytes-cases)
+  "Return the cases for a file that is there with other contents."
+  (let* ((root (machine #:dirs '("etc/sudoers.d" "etc/polkit-1/rules.d")
+                        #:files (list (cons "etc/sudoers.d/10-heks-wheel"
+                                            "# edited by hand\n")
+                                      (polkit-file))
+                        #:groups void-groups))
+         (files (system-pending-files #:root root #:init 'runit)))
+    (list
+     (assert-equal #:expect (list (system-sudoers-path))
+       #:got (map car files)
+       #:name "A file whose bytes differ is the one the plan names")
+     (assert-true (null? (system-pending-files #:root root #:init 'systemd))
+       #:name "And Debian's plan has no sudoers file at all"))))
 
 (define (dry-run-cases)
   "Return the cases for the plan without the changes."
-  (let* ((root (machine "etc/sv/libvirtd" "etc/sv/greetd"))
-         (printed (with-output-to-string
-                    (lambda ()
-                      (system-reconfigure #:root root #:init 'runit
-                                          #:dry-run? #t))))
-         (again (with-output-to-string
-                  (lambda ()
-                    (system-reconfigure #:root root #:init 'runit
-                                        #:dry-run? #t)))))
+  (let* ((root (machine #:dirs (void-services) #:groups void-groups))
+         (plan (lambda ()
+                 (with-output-to-string
+                   (lambda ()
+                     (system-reconfigure #:root root #:init 'runit
+                                         #:groups '("wheel")
+                                         #:user "joe"
+                                         #:dry-run? #t)))))
+         (printed (plan))
+         (again (plan)))
     (list
+     (assert-true (contains? printed "Void (runit)")
+       #:name "A dry run says which machine it thinks this is")
      (assert-true (contains? printed "ln -sfn /etc/sv/libvirtd")
-       #:name "A dry run prints the command it would run")
+       #:name "It prints the commands it would run")
      (assert-true (contains? printed "commands to run")
        #:name "And how many there are, so a run is not a surprise")
+     (assert-true (contains? printed "log out and back in")
+       #:name "It says that a new group needs a session that was started after it")
      (assert-true (string=? printed again)
        #:name "It changes nothing, so the second run prints the same plan"))))
 
 (define system-suite
   (suite "The Machine Is Caught Up With The Tree"
-    (test "A Void Machine Gets The Links It Is Missing" (runit-cases))
-    (test "A Debian Machine Gets The Units It Is Missing" (systemd-cases))
+    (test "A Void Machine Gets The Links, Groups And Rules It Is Missing"
+      (runit-cases))
+    (test "A Group The Machine Does Not Have Is Not Joined"
+      (unshipped-group-cases))
+    (test "A Debian Machine Gets The Units And Groups It Is Missing"
+      (systemd-cases))
     (test "A Provisioned Machine Runs Nothing" (provisioned-cases))
+    (test "A File With Other Bytes Is The One Rewritten" (same-bytes-cases))
     (test "A Dry Run Says What Would Happen" (dry-run-cases))))
 
 (define (spec)

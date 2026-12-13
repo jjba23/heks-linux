@@ -2645,21 +2645,28 @@ so a pipeline can hold the answer."
   (run-heks-command "describe" '()))
 
 (define (system-reconfigure . arguments)
-  "Enable everything this machine should have started at boot, and nothing twice.
+  "Provision this machine system-wide the way the tree declares, and only what it lacks.
 
-The list is the mediums' own: the services a Void machine links into runit's
-runlevel, the units a Debian machine enables, the getty parked so greetd owns the
-console - read from `(heks-linux system)', which is where both image modules get
-them.  A machine that was installed from a medium and then upgraded can be a
-machine whose boot state stopped matching the tree when a service joined the list
-and it was never re-installed: `libvirtd' running and `virtlogd' never linked is
-that, and what it looks like is `virt-manager' failing to create a guest.
+Four kinds of state, all of them the mediums' own: the services a Void machine
+links into runit's runlevel and the units a Debian machine enables; the groups the
+administering account belongs in, per target, because Void's administrator is in
+`wheel' and Debian's in `sudo'; the two rules that make that membership mean
+something - sudo's drop-in and the polkit rule that stops asking the administrator
+for a password; and the tty1 getty parked so greetd owns the console.  The lists
+and the text come from `(heks-linux system)', which is where both image modules
+get them.
 
-Idempotent and fast, in that order: the answer is probed from the files `enable'
-writes, so a machine that is already provisioned runs no command and asks for no
-password, and one that has drifted runs only what it is missing.  With
-@code{--dry-run} the plan is printed and nothing is changed - the same argument
-`heks-system' gives, passed through."
+Idempotent and fast, in that order: every probe is a file, a directory listing or
+one `id`, so a machine that already matches runs no command and asks for no
+password, and one that has drifted runs only what it is missing.  Root is asked
+once, before the first command, and only when there is one.  With @code{--dry-run}
+the plan is printed and nothing is changed - the same argument `heks-system'
+gives, passed through, so it is typed as @code{maak system-reconfigure --
+--dry-run}.
+
+What it does not touch is the machine's own policy: the firewall, the sysctl
+drop-in, the kernel command line.  Those are decisions of whoever installed the
+machine, and a reconfigure that overwrote them is one nobody would run twice."
   (run-heks-command "system" arguments))
 
 (define (profile)
