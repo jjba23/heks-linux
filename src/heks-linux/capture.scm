@@ -1568,7 +1568,7 @@ the encoder is a person debugging the wrong program."
         0))))
 
 (define* (capture-wait-for-shot before
-                                #:key (tries 20) (pause 0.02) (slowest 0.1))
+                                #:key (tries 30) (pause 0.02) (slowest 0.1))
   "Return the picture that appeared in the screenshots directory, or @code{#f}.
 
 niri writes the file itself, at the path its own configuration names, and tells
@@ -1579,7 +1579,9 @@ as the marker it was compared to.
 The file lands in tens of milliseconds, so the first looks are @var{pause} apart
 and the wait backs off to @var{slowest}: a fixed tenth of a second was the
 granularity a window screenshot was rounded up to, and the directory is read once
-per look rather than once per hundred milliseconds for the whole of @var{tries}."
+per look rather than once per hundred milliseconds for the whole of @var{tries}.
+@var{tries} of them is about three seconds, which is what the fixed tenth of a
+second gave before: the patience is the same, only the first look is sooner."
   (let loop ((remaining tries) (pause pause))
     (let ((new (remove (lambda (path) (member path before))
                        (capture-files (capture-screenshots-dir) ".png"))))
