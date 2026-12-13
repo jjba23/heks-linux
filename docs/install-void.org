@@ -501,9 +501,11 @@ session will not start.
 An upgrade can undo one of these - a package that re-links a service, a getty
 @command{xbps-reconfigure -fa} put back - and the list grows with the tree, so a
 machine installed before a service existed does not have it.  ~maak
-system-reconfigure~ is the same list asked of the running machine: it enables
-what is missing, leaves what is there, and runs no command at all on a machine
-that already matches.
+system-reconfigure~ is the same list asked of the running machine: it enables what
+is missing, leaves what is there, puts the account in the groups this desktop
+needs (the ~libvirt~ one among them, which is what makes ~virt-manager~ a command
+rather than a password prompt), writes sudo's drop-in and the polkit rule, and
+runs no command at all on a machine that already matches.
 
 * 11. The machine's identity, and its hardening
 

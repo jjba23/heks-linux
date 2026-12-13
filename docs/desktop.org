@@ -200,8 +200,10 @@ ln -sfn /etc/sv/virtlogd /etc/runit/runsvdir/default/
 
 Both links, and every other service on this desktop, are asked of a running
 machine by ~maak system-reconfigure~: the list is the mediums' own, so a service
-that joined it after your install is one command away, and a machine that
-already matches runs nothing.
+that joined it after your install is one command away.  It is also where the
+account is put in the ~libvirt~ group the socket belongs to - the difference
+between ~virt-manager~ connecting and ~virt-manager~ asking for a password - and
+a machine that already matches runs nothing at all.
 
 Two things let an account use the system daemon, and both are the
 administrator's: the ~libvirt~ group, which is what owns libvirt's socket - the

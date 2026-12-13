@@ -6,6 +6,54 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.6.0 — the reconfigure knows what a machine needs besides services
+  :PROPERTIES:
+  :CUSTOM_ID: v11-6-0
+  :END:
+
+Released 2026-12-13.
+
+** Groups, the two administrator rules, and a target that says which it is
+
+`maak system-reconfigure` asked one question - is every service enabled - and a
+machine can be wrong system-wide in three more ways than that.  It now provisions
+four kinds of state, all of them what the mediums declare:
+
+- **services**, as before: the ones a Void machine links into runit's runlevel and
+  the units a Debian machine enables, filtered by what the machine actually ships;
+- **groups**: the groups the administering account belongs in - `wheel` on Void and
+  `sudo` on Debian, plus `video`, `audio`, `input`, `kvm`, `plugdev`, `libvirt`,
+  and `socklog` where Void's log has it - filtered by what `/etc/group` declares,
+  because a group whose package never arrived is not one to join;
+- **rules**: sudo's drop-in for Void's `wheel` group, and polkit's rule that stops
+  asking the administrator for a password on every lid close.  Both are staged by
+  the account and installed by one command each, and the plan appears in
+  `--dry-run` before any password is typed;
+- **the console**: the tty1 getty greetd took, parked with the `down` file and
+  relieved of its link, because `xbps-reconfigure -fa` re-links every getty whose
+  `down` file is gone.
+
+Two things it learned from being run on a machine that had been installed for a
+month.  A machine's account can be missing `libvirt` - the very group
+`virt-manager` needs and the installer is supposed to have added - and the plan
+says so in one line.  And sudo's drop-in is `root:root` mode 0440, which the
+account running the task cannot read: a file it cannot read is compared by size
+rather than declared stale, because a task that rewrote root's file on every run
+is one nobody would run twice.
+
+The first line of a run names the machine it decided it is - `Void (runit)` or
+`Debian (systemd)` - and the last says what to do about a new group, which is to
+log out and back in.
+
+** What it still does not touch
+
+The machine's own policy: the firewall's ruleset, the sysctl drop-in, the kernel
+command line.  Those are the decisions of whoever installed the machine, and a
+reconfigure that overwrote them would be a reconfigure nobody dares run.  A
+service the machine does not ship, a group `/etc/group` does not name and a unit
+with no file are skipped rather than failed, for the same reason: this is a task
+for a machine that is running, not a check that it is the medium.
+
 * 11.5.0 — the machine catches up with the tree
   :PROPERTIES:
   :CUSTOM_ID: v11-5-0
