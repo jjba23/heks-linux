@@ -15,6 +15,7 @@
   #:use-module (veritas veritas)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux dconf)
+  #:use-module (json)
   #:use-module (ice-9 popen)
   #:use-module (ice-9 rdelim)
   #:use-module (ice-9 textual-ports)
@@ -319,6 +320,28 @@ with a regular file?"
         #:got (serialize-toml (list (cons 'display
                                           '((columns . (20 38 42))))))
         #:name "A list of numbers is an array, not the word a list prints as"))
+
+    (test "JSON Escapes Every Control Character"
+      ;; The break: the escaper remembered a quote, a backslash, a newline and a
+      ;; tab, so a carriage return - or any other C0 character - was written raw
+      ;; and the document was not JSON at all.  `heks-describe --json',
+      ;; `maak surfaces --json' and `heks-pins --json' are the readers, and a
+      ;; parser reading the answer back is the assertion.
+      (let ((value (string-append "a" (string #\")
+                                  "b" (string #\\)
+                                  "c" (string #\newline)
+                                  (string #\return)
+                                  (string #\tab)
+                                  (string (integer->char 1)))))
+        (assert-equal #:expect value
+          #:got (let ((document
+                       (catch #t
+                              (lambda ()
+                                (json-string->scm
+                                 (to-json (list (cons 'value value)))))
+                              (lambda (key . args) #f))))
+                  (and document (assoc-ref document "value")))
+          #:name "What a JSON parser reads back is the string that went in")))
 
     (test "KDL Writes A Node Around Its Declarations"
       (assert-equal #:expect "layout {\n  gaps 10\n}"

@@ -111,6 +111,10 @@ observed rather than baked in when the module loaded."
 (define i18n-ready?
   #f)
 
+;; `G_` is the name the extraction tool looks for (`xgettext --keyword=G_`), so it
+;; keeps its underscore: renaming it would stop every translated sentence in this
+;; tree from reaching the catalogue.
+;; sift:disable-next-line naming-convention
 (define (G_ msg)
   "Translate @var{msg} with the current text domain.
 
@@ -1198,15 +1202,27 @@ directory that is not there is the normal case and is not said.
               module-name)))
 
 (define (json-escape text)
-  "Return @var{text} with the characters JSON wants escaped, and no others."
+  "Return @var{text} with every character JSON wants escaped, and no others.
+
+JSON carries no raw control character below U+0020, so each one is written as the
+escape that spells it - the short ones JSON names, and a u-escape for the rest.  A
+carriage return left raw is a document no parser reads, and the readers here are
+@code{heks-describe --json}, @code{maak surfaces --json}, @code{heks-pins --json}
+and @code{heks-users --json}."
   (list->string
    (append-map (lambda (char)
-                 (case char
-                   [(#\") (list #\\ #\")]
-                   [(#\\) (list #\\ #\\)]
-                   [(#\newline) (list #\\ #\n)]
-                   [(#\tab) (list #\\ #\t)]
-                   [else (list char)]))
+                 (let ((code (char->integer char)))
+                   (cond
+                     [(char=? char #\") (list #\\ #\")]
+                     [(char=? char #\\) (list #\\ #\\)]
+                     [(char=? char #\newline) (list #\\ #\n)]
+                     [(char=? char #\return) (list #\\ #\r)]
+                     [(char=? char #\tab) (list #\\ #\t)]
+                     [(char=? char #\backspace) (list #\\ #\b)]
+                     [(char=? char #\page) (list #\\ #\f)]
+                     [(< code #x20)
+                      (string->list (format #f "\\u~4,'0X" code))]
+                     [else (list char)])))
                (string->list text))))
 
 (define (json-object? object)
