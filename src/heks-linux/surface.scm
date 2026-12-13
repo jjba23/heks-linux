@@ -141,7 +141,12 @@ binding is a fact about the compositor's table rather than about the file."
                  #:module 'gna
                  #:installer 'install-gna-config
                  #:readers '(("gna" . "gna"))
-                 #:reach '("gna --toggle" "gna --show"))
+                 ;; The do-not-disturb chord is the session's verb rather than
+                 ;; gná's own command: the daemon is gná when the machine has it
+                 ;; and mako when it does not, and the verb is what picks.  It is
+                 ;; listed here because the chord does reach gná - its `--dnd
+                 ;; toggle' - on a machine whose daemon is gná.
+                 #:reach '("gna --toggle" "gna --show" "heks-session-start dnd"))
         (surface 'welcome
                  #:module 'welcome
                  #:installer 'install-welcome-config
