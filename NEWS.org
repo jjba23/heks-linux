@@ -6,6 +6,50 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.2.0 — the build tasks are programs, and the compiler has nothing to say
+  :PROPERTIES:
+  :CUSTOM_ID: v11-2-0
+  :END:
+
+** `maak compile` and `maak xbps-build` build no shell
+
+Both rendered a shell script: a `compile_group` function, a `for` loop over the
+packages, a `wait` per worker, a globbing loop over the bytecode caches.  They
+are programs of this tree now - `(heks-linux compile)` and `(heks-linux packages
+collection)`'s `build-xbps` - with every command an argv, and specs that run
+them against stubs instead of reading the text back.
+
+Two things a person can notice.  `maak compile` asks what is out of date inside
+the shell that compiles, which is the only place that can answer: a cache is laid
+out per ABI, and the runner's Guile is not the compiler's, so the old check
+recompiled every module on every reconfigure and now says "every module is up to
+date" on a tree that has not changed.  And the Void build prints the steps it
+runs, in the `$ program arguments` shape the rest of this tree's builds print.
+
+The worker's bytecode is merged into the shared cache by renaming each file over
+its target rather than copying into it: the process doing the merge has this
+tree's own `.go` files mapped, and a copy truncates a file a running program is
+still executing.
+
+** The Debian job runs the layer-shell recipe instead of a copy of it
+
+`.github/workflows/debian.yml` carried the seven commands of the recipe, with a
+`shortcut:` comment explaining that rendering the launcher needed libraries
+trixie does not carry.  It has not needed them since 11.1.0, so the job runs the
+module: a build user, because the recipe refuses to run as root, and the tag, the
+configure line, the prefix and the version floor coming from one place.  The pin
+moved into the recipe's own module with it, so a machine with guile and two
+modules runs the build with no arguments.
+
+** The compiler's warning list is empty
+
+`maak compile` printed fifty warnings on this tree: unused `#:use-module` forms,
+unused variables, and six `format` templates that were `string-append`s.  All of
+them are gone, and the one the compiler could not see right - `(ice-9 match)`'s
+own expansion, read as an unused variable - is a `case` now.  There is no warning
+budget: the compile fails on an error, and a warning is something to fix when you
+see it.
+
 * 11.1.1 — the suite answers the machine it runs on
   :PROPERTIES:
   :CUSTOM_ID: v11-1-1
