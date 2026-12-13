@@ -99,7 +99,22 @@
             version-at-least?
             check-debian-library-floors
             build-each
-            build-debs))
+            build-debs
+            collection-void-checkout
+            collection-xbps-directory
+            collection-xbps-static-directory
+            void-template-names
+            void-template-field
+            xbps-step
+            xbps-step-directory
+            xbps-step-argv
+            xbps-run
+            xbps-copy-steps
+            xbps-bootstrap-steps
+            xbps-build-step
+            xbps-built-archive
+            xbps-static-path!
+            build-xbps))
 
 ;; ===========================================
 ;; Where the packagings live
@@ -859,3 +874,197 @@ medium.  A package that fails is one package's failure, not the batch's: see
                                 (cons name (lambda () (build-deb package))))))
                           (collection-packages)))
   (format #t "\nthe packages are in ~a\n" debian-build-directory))
+
+;; ===========================================
+;; Building the Void packages
+;; ===========================================
+
+(define collection-void-checkout
+  (make-parameter "dist/void-packages"))
+
+(define collection-xbps-directory
+  (make-parameter "dist/xbps"))
+
+;; The static xbps this tree keeps beside the image build: `build-rootfs.sh' puts
+;; it on its own PATH and so does this build, for the same reason - a host that
+;; is not Void carries none of these tools, and both need xbps, the image build
+;; to install packages into a target and this one to make the chroot a package is
+;; built in.
+(define collection-xbps-static-directory
+  (make-parameter "dist/image/xbps-static/usr/bin"))
+
+(define (void-template-names)
+  "Return the packages `packaging/void' holds a template for, sorted."
+  (map (lambda (path) (basename (dirname path))) (template-paths)))
+
+(define (void-template-field name field)
+  "Return what @var{name}'s Void template assigns to @var{field}, or @code{#f}."
+  (let ((entry (assoc field (template-fields (slurp (collection-template-path name))))))
+    (and entry (cdr entry))))
+
+;; A step is the directory to run in and the argv to run there, so the order of
+;; the build is a list a case reads instead of a script it has to believe.  `#f'
+;; as the directory is the one this build was started in.
+(define (xbps-step directory argv)
+  "Return one step of the Void build: where it runs, and what it runs."
+  (cons directory argv))
+
+(define (xbps-step-directory step)
+  "Return the directory step @var{step} runs in, or @code{#f}."
+  (car step))
+
+(define (xbps-step-argv step)
+  "Return the argv step @var{step} runs."
+  (cdr step))
+
+(define (xbps-run step)
+  "Run one step, and answer its exit status.
+
+No shell: the package name and the paths are arguments, and the line this build
+used to render was one a shell read back."
+  (let ((directory (xbps-step-directory step)))
+    (if directory
+      (in-directory directory (lambda () (apply system* (xbps-step-argv step))))
+      (apply system* (xbps-step-argv step)))))
+
+(define (xbps-copy-steps name)
+  "Return the steps that put @var{name}'s template in the checkout to build.
+
+It is the copy that is built: `xbps-src' reads `srcpkgs/<name>/template', and a
+checkout that still held one from an earlier run would build that instead of the
+recipe this repository carries.
+  "
+  (let ((target (format #f "~a/srcpkgs/~a" (collection-void-checkout) name)))
+    (list (xbps-step #f (list "install" "-d" target))
+          (xbps-step #f (list "cp" (collection-template-path name)
+                              (format #f "~a/template" target))))))
+
+(define (xbps-bootstrap-steps)
+  "Return the step that makes the masterdir, or nothing when it is already there.
+
+The masterdir is the chroot every build happens in - a base Void with the
+compilers.  Making it downloads a few hundred megabytes, so it is made once and
+reused, and a build after the first one starts with the packages.
+  "
+  (if (file-exists? (format #f "~a/masterdir" (collection-void-checkout)))
+    '()
+    (list (xbps-step (collection-void-checkout)
+                     (list "./xbps-src" "binary-bootstrap")))))
+
+(define (xbps-build-step name)
+  "Return the step that builds @var{name}.
+
+One package per invocation: `xbps-src pkg a b c' builds `a' and reads the next
+word as `a''s build profile, which is the bug that made the batch a loop rather
+than one command.
+  "
+  (xbps-step (collection-void-checkout) (list "./xbps-src" "pkg" name)))
+
+(define (xbps-built-archive name)
+  "Return the archive the build of @var{name} left, or @code{#f}.
+
+The archive @var{name}'s template names, not the last one in the directory: a
+shell glob sorts by name, and @code{balkr-0.8.7} sorts after @code{balkr-0.12.0},
+so taking the last archive shipped the bar from an older release on every medium
+built after the bump.
+  "
+  (let* ((version (void-template-field name "version"))
+         (revision (or (void-template-field name "revision") "1"))
+         (binpkgs (format #f "~a/hostdir/binpkgs" (collection-void-checkout)))
+         (prefix (format #f "~a-~a_~a." name version revision)))
+    (and version
+      (file-exists? binpkgs)
+      (let ((match (find (lambda (candidate)
+                           (and (string-prefix? prefix candidate)
+                             (string-suffix? ".xbps" candidate)))
+                         (sort (scandir binpkgs
+                                        (lambda (candidate)
+                                          (not (member candidate '("." "..")))))
+                               string<?))))
+        (and match (format #f "~a/~a" binpkgs match))))))
+
+(define (xbps-static-path!)
+  "Put the static xbps this tree keeps on @env{PATH}.
+
+A host that is not Void carries none of these tools, and both this build and the
+image's need xbps: the image's to install packages into a target, this one to
+make the chroot a package is built in.
+  "
+  (let ((static (format #f "~a/~a" (getcwd) (collection-xbps-static-directory))))
+    (when (file-exists? static)
+      (setenv "PATH" (format #f "~a:~a" static (getenv "PATH"))))))
+
+(define (build-xbps)
+  "Build every package in `packaging/void' into `dist/xbps'.
+
+The templates - every program in `collection-desktop-names', the Guile libraries
+they need and Maak - are copied into the void-packages checkout at
+`dist/void-packages', a masterdir is bootstrapped the first time, and
+`xbps-src pkg' builds them.  What comes out is copied to `dist/xbps', which is
+what `maak install-collection' installs and where `maak image' looks: an image
+built after this build carries the shell, the dock, the keyboard window and the
+task runner on the medium, and in the system the medium installs, instead of
+fetching them from a store once the disk is written.
+
+xbps-src is Void's build system and refuses to run as root, so this asks for no
+password: it bootstraps and builds as the user who ran it, inside the namespace
+`xbps-src` makes for the chroot.  What it does need is xbps on the host, which a
+machine that is not Void does not carry - see `xbps-static-path!`.  A host with
+no checkout is told which one to make rather than failing inside the build, and
+one where the namespace cannot be made is told by `xbps-src` itself, in its own
+words, at its first step.
+
+`dist/xbps' is replaced rather than added to, so a package the collection no
+longer builds is not one a medium built here carries, whatever an older build
+left behind.  A package that fails is one package's failure and not the batch's
+- every package is attempted and the summary names the ones that did not - but a
+batch with a failure in it leaves the set where it was: a set missing a program
+is a medium that installs a desktop without it."
+  (unless (file-exists? (format #f "~a/xbps-src" (collection-void-checkout)))
+    (error (format #f "xbps-src is not here. Fetch it with:
+    git clone --depth 1 https://github.com/void-linux/void-packages ~a
+
+then run again - `maak xbps-build', or `maak image', which runs it for you; the
+first build bootstraps the masterdir beside the checkout and takes a while."
+                   (collection-void-checkout))))
+  (xbps-static-path!)
+  (let ((names (void-template-names)))
+    (for-each (lambda (name)
+                (format #t "==> ~a\n" name)
+                (for-each xbps-run (xbps-copy-steps name)))
+              names)
+    (for-each xbps-run (xbps-bootstrap-steps))
+    (let ((failed (filter-map (lambda (name)
+                                (format #t "==> ~a\n" name)
+                                (and (not (zero? (xbps-run (xbps-build-step name))))
+                                  name))
+                              names)))
+      (unless (null? failed)
+        (error (format #f "these packages did not build: ~a
+~a is left as it was: a set missing a program is a medium missing it"
+                       (string-join failed " ")
+                       (collection-xbps-directory))))
+      (run-step "install" (list "-d" (collection-xbps-directory)))
+      (let ((stale (filter (lambda (candidate)
+                             (string-suffix? ".xbps" candidate))
+                           (scandir (collection-xbps-directory)
+                                    (lambda (candidate)
+                                      (not (member candidate '("." ".."))))))))
+        (when (pair? stale)
+          (run-step "rm" (cons "-f" (map (lambda (candidate)
+                                           (format #f "~a/~a"
+                                                   (collection-xbps-directory)
+                                                   candidate))
+                                         stale)))))
+      (for-each (lambda (name)
+                  (let ((archive (xbps-built-archive name)))
+                    (unless archive
+                      (error (format #f "~a was not built: nothing in ~a/hostdir/binpkgs"
+                                     name (collection-void-checkout))))
+                    (run-step "cp" (list archive (collection-xbps-directory)))
+                    (format #t "built ~a/~a\n"
+                            (collection-xbps-directory)
+                            (basename archive))))
+                names)
+      (format #t "the packages are in ~a: an image built from here carries them\n"
+              (collection-xbps-directory)))))

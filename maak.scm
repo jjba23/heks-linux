@@ -11,7 +11,7 @@
                    codeberg-repository-row codeberg-repository-rows codeberg-token
                    collection-debs-built? collection-debs-current?
                    collection-packages-built? collection-packages-current? compile
-                   compile-script compile-source-files coverage-report deb-build
+                   coverage-report deb-build
                    deb-changelog-version deb-template-packages default deploy
                    describe diagrams docs docs-keybindings docs-surfaces doctor
                    fetch-skill
@@ -56,17 +56,14 @@
                    reload-palette-surfaces render-configs repl
                    run-heks-command run-heks-expression
                    run-heks-install-config-script run-heks-install-config-scripts
-                   slurp spec-name? spec-names split-into-groups surfaces
+                   slurp spec-name? spec-names surfaces
                    template-field test test-spec thermal
                    time-machine-manifest-container-shell update update-apt
                    update-flatpak update-guix update-nix update-xbps
-                   users users-check validate xbps-build xbps-build-script
+                   users users-check validate xbps-build
                    xbps-package-built? xbps-template-packages)
   #:declarative? #t
   #:use-module (maak maak)
-  ;; A compile asks Guile where it keeps a module's bytecode, which is the one
-  ;; thing that decides whether the file has to be compiled again.
-  #:use-module ((system base compile) #:select (compiled-file-name))
   ;; A release finds a version by a pattern rather than by a
   ;; line number.
   #:use-module (ice-9 regex)
@@ -320,10 +317,10 @@ is written.  It is the same process as the render rather than a crossing of its
 own."
   (time-machine-manifest-shell
    (list "guile" "-L" "./src" "-c"
-         (format #f (string-append
-                     "'(begin ~a ((@(heks-linux prelude) render-surfaces!) (quote ~s))"
-                     " ((@(heks-linux prelude) run-scripts) ~a)"
-                     " ((@(heks-linux prelude) render-surfaces!) (quote ~s)))'")
+         (format #f
+                 "'(begin ~a ((@(heks-linux prelude) render-surfaces!) (quote ~s)) \
+((@(heks-linux prelude) run-scripts) ~a) \
+((@(heks-linux prelude) render-surfaces!) (quote ~s)))'"
                  (if locale?
                    "((@(heks-linux prelude) install-locale-catalogue))"
                    "")
@@ -378,119 +375,6 @@ nothing to reload."
                      (lambda (key . args) #f)))
             (palette-reload-commands)))
 
-;;; How many `guild compile' workers one compile may run at once.  Measured
-;;; rather than guessed: on twelve cores, eight workers took 2.6s and twelve took
-;;; 1.9s, because each worker parses its file and the modules it imports from
-;;; scratch.  The cap only keeps a very wide machine from starting a Guile per
-;;; core for twenty-odd files.
-(define compile-worker-limit
-  16)
-
-(define (compile-source-files)
-  "Return the project's module files, sorted, as paths from the project root."
-  (map (lambda (name)
-         (~ "./src/heks-linux/~a" name))
-       (scandir "src/heks-linux"
-                (lambda (name)
-                  (string-suffix? ".scm" name)))))
-
-(define (split-into-groups files groups)
-  "Split @var{files} into at most @var{groups} contiguous groups of equal size.
-A group is one worker's queue: the worker compiles its files in that order, so
-the split is contiguous rather than round-robin to keep related modules together."
-  (let ((size (ceiling (/ (length files) groups))))
-    (let loop
-      ((rest files)
-       (acc '()))
-      (if (null? rest)
-        (reverse acc)
-        (let ((count (min size
-                          (length rest))))
-          (loop (drop rest count)
-                (cons (take rest count) acc)))))))
-
-(define (compile-script groups)
-  "Return a POSIX shell script that compiles @var{groups} in parallel.
-
-Each group is one worker with a bytecode cache of its own, under a temporary
-directory, and it compiles its files one `guild compile' at a time.
-
-Both details are load-bearing.  A compiling Guile *loads* the modules it
-imports while other workers may be writing their bytecode, and a worker reading
-a half-written @file{.go} fails the run; a private cache makes every read see
-either a finished file or no file at all.  One file per invocation, rather than
-one invocation per group, is what keeps a worker from compiling a module in the
-same call that loads it: `guild compile a.scm b.scm' where one depends on the
-other is the other way to get an unbound-variable error out of a cold cache.
-
-The script merges what the workers produced into the shared cache before it
-exits, so the tree is still compiled for everything that runs afterwards, and it
-exits non-zero if any worker did."
-  (let* ((workers (let loop
-                    ((rest groups)
-                     (index 1)
-                     (acc '()))
-                    (if (null? rest)
-                      (reverse acc)
-                      (loop (cdr rest)
-                            (+ index 1)
-                            (cons (format #f
-                                          "compile_group \"$work/~a\" ~a & pid~a=$!"
-                                          index
-                                          (string-join (car rest) " ") index) acc)))))
-         (waited (map (lambda (index)
-                        (format #f "wait $pid~a || fail=1" index))
-                      (iota (length groups) 1))))
-    (string-join (append (list "work=$(mktemp -d)"
-                               "cache=${XDG_CACHE_HOME:-$HOME/.cache}/guile/ccache"
-                               ;; The cache mirrors the source tree without its
-                               ;; leading slash, so the script needs the project
-                               ;; root in that form to find what to merge.
-                               "project=$(pwd -P)"
-                               "project=${project#/}"
-                               "fail=0"
-                               "compile_group() {"
-                               "  dir=$1"
-                               "  shift"
-                               "  for file in \"$@\"; do"
-                               (string-append "    XDG_CACHE_HOME=\"$dir\" guild compile"
-                                              " -L ./src -W3 \"$file\" || return 1")
-                               "  done"
-                               "}") workers waited
-                         (list "for dir in \"$work\"/*/; do"
-                               "  for abi in \"$dir\"guile/ccache/*/; do"
-                               "    [ -d \"$abi$project/src\" ] || continue"
-                               "    name=${abi%/}"
-                               "    name=${name##*/}"
-                               "    mkdir -p \"$cache/$name/$project/src\""
-                               "    cp -a \"$abi$project/src/.\" \"$cache/$name/$project/src/\""
-                               "  done"
-                               "done"
-                               "rm -rf \"$work\""
-                               "exit $fail")) "\n")))
-
-(define (compiled-form-of file)
-  "Return the bytecode file Guile reads for @var{file}, whether or not it exists."
-  (compiled-file-name file))
-
-(define (compile-targets)
-  "Return the module files whose bytecode is missing or out of date.
-
-A file is out of date when its compiled form is older than the newest source in
-the tree, and not merely when it is older than itself.  A macro change is a
-change to every file that expands it, and Guile does not record what a compiled
-file was built from - so one edit recompiles the tree rather than leaving a stale
-importer behind.  Nothing edited means nothing to compile, which is the state a
-reconfigure is usually in: that is the six seconds it used to spend proving it."
-  (let* ((files (compile-source-files))
-         (newest (apply max
-                        (map (lambda (file) (stat:mtime (stat file))) files))))
-    (filter (lambda (file)
-              (let ((go (compiled-form-of file)))
-                (or (not (file-exists? go))
-                  (< (stat:mtime (stat go)) newest))))
-            files)))
-
 (define (compile)
   "Compile the project's source that is out of date, in parallel workers.
 
@@ -500,27 +384,19 @@ reconfigure writes.  Every file goes through a compiler that parses it and its
 imports from scratch - work that splits cleanly - so the files are cut into
 groups and compiled side by side, and the task fails if any worker did.
 
+All of it is @code{(heks-linux compile)}'s: which files are out of date, the
+groups, the workers, and the merge of the caches they wrote.  No shell string is
+built here, and the question of what to compile is asked inside the shell that
+does the compiling - which is the only place that can answer it, because a cache
+is laid out per ABI and this process's Guile is not the compiler's.
+
 It asks for the render shell, not the development one: what compiling needs is
 the compiler and the libraries the modules import, and see
 @file{manifest-render.scm} for why the difference matters to a machine that is
-rendering its own home.
-
-What it no longer does is compile a tree that has not changed: a reconfigure runs
-this first, and a reconfigure whose sources are untouched has nothing to compile."
-  (let ((stale (compile-targets)))
-    (if (null? stale)
-      (log-info "compile: every module is up to date")
-      (let* ((workers (max 1
-                           (min compile-worker-limit
-                                (current-processor-count)
-                                (length stale))))
-             (groups (split-into-groups stale workers)))
-        (log-info "compile: ~a of ~a module(s) need it"
-                  (length stale)
-                  (length (compile-source-files)))
-        (time-machine-render-shell (list "sh" "-c"
-                                         (format #f "'~a'"
-                                                 (compile-script groups))))))))
+rendering its own home."
+  (time-machine-render-shell
+   (list "guile" "--no-auto-compile" "-L" "./src" "-c"
+         "((@ (heks-linux compile) main) (command-line))")))
 
 ;; The shell a render runs in.  Named rather than spelled at each call site, so
 ;; the spec can read which manifest a render asks for; see
@@ -533,10 +409,17 @@ this first, and a reconfigure whose sources are untouched has nothing to compile
 
 The pin is the project's own @file{channels.scm}, and the manifest is
 @code{render-manifest}: the compiler, the modules' libraries and @command{msgfmt},
-not the test suite and the editor."
-  (time-machine-manifest-shell cmd-parts
-                               #:manifest (render-manifest)
-                               #:verbose? verbose?))
+not the test suite and the editor.
+
+@var{cmd-parts} is an argv - a program and one string per argument - and it
+reaches @command{guix} as an argv rather than as a joined line, so a caller can
+pass a list of file names without any of them being re-read by a shell.  That is
+what makes it the right way to run a program of this tree: the compile hands over
+the files it found, and a path with a space in it is still one argument."
+  (run (append (list "guix" "time-machine" "--channels=channels.scm" "--"
+                     "shell" "-m" (render-manifest) "--")
+               cmd-parts)
+       #:verbose? verbose?))
 
 ;;; Run @var{cmd-parts} in the pinned manifest shell, but inside a Guix
 ;;; container.  A plain `guix shell' (even with --pure) inherits the caller's
@@ -1797,17 +1680,6 @@ from a medium carry the same files."
 (define xbps-templates-dir
   "packaging/void")
 
-(define xbps-src-dir
-  "dist/void-packages")
-
-;;; The static xbps this tree keeps beside the image build.  `build-rootfs.sh' puts
-;;; it on its own PATH and so does this task, for the same reason: a host that is
-;;; not Void carries none of these tools, and both of them need xbps - the image
-;;; build to install packages into a target, this one to build the chroot a
-;;; package is built in.
-(define xbps-static-dir
-  "dist/image/xbps-static/usr/bin")
-
 ;;; Where the built packages land.  Under `dist/', which git ignores: a package
 ;;; is an artefact, not a source file.
 (define xbps-repository-dir
@@ -1844,115 +1716,6 @@ ends the header."
                                              xbps-templates-dir name)))))
           string<?)
     '()))
-
-(define (xbps-build-script)
-  "Return the shell that builds `packaging/void/'s packages with xbps-src.
-
-It is one script rather than a task per package because the expensive part is
-the build environment, not the packages: the masterdir is bootstrapped once and
-the three builds share it.  A template is copied into the checkout before its
-build, so the copy in this repository is what is built and not whatever the
-checkout's srcpkgs happened to hold from an earlier run."
-  (format #f "set -eu
-source=~a
-out=~a
-templates=~a
-
-# xbps-src is Void's build system and needs Void's tools on the host, which a
-# machine that is not Void does not carry.  The static build this tree keeps
-# beside the image build is what that build already puts on its own PATH, for the
-# same reason, and it is the same tools - including the two that make the chroot
-# a package build happens in.
-if [ -d ~a ]; then
-    PATH=\"$(pwd)/~a:$PATH\"
-    export PATH
-fi
-
-for package in ~a; do
-    echo \"==> $package\"
-    install -d \"$source/srcpkgs/$package\"
-    cp \"$templates/$package/template\" \"$source/srcpkgs/$package/template\"
-done
-
-# The masterdir is the chroot every build happens in: a base Void with the
-# compilers.  Making it downloads a few hundred megabytes, so it is made once and
-# reused, and a build after the first one starts here.
-if [ ! -d \"$source/masterdir\" ]; then
-    echo '==> bootstrapping the masterdir (once, a few hundred megabytes)'
-    ( cd \"$source\" && ./xbps-src binary-bootstrap )
-fi
-
-# One `xbps-src pkg' per package, in the order the templates give: the command
-# takes a single package name and reads the one after it as that package's build
-# profile, so `xbps-src pkg a b c d' builds `a' and silently leaves the rest -
-# which is what the copy loop below then reports as a package that did not build.
-# The masterdir is the expensive part and it is made once, above.
-#
-# A package that fails is one package's failure, not the batch's: the loop goes
-# on and the summary names every one, so a build takes one pass rather than one
-# pass per broken package.  It is the rule `maak deb-build' follows, for the
-# reason that made it worth having - on Debian 13 it was loka, twentieth of
-# thirty, that used to hide the ten after it.
-failed=
-for package in ~a; do
-    if ( cd \"$source\" && ./xbps-src pkg \"$package\" ); then
-        :
-    else
-        echo \"==> $package did not build\"
-        failed=\"$failed $package\"
-    fi
-done
-
-# `dist/xbps' is what an image installs, so a failure leaves it exactly as it was
-# rather than half-replaced: a directory of archives is a set, and a set with one
-# program missing is a medium that installs a desktop without it.  The build
-# above already said which package failed, and its log says why.
-if [ -n \"$failed\" ]; then
-    echo \"\" >&2
-    echo \"these packages did not build:$failed\" >&2
-    echo 'dist/xbps is left as it was: a set missing a program is a medium missing it' >&2
-    exit 1
-fi
-
-# `dist/xbps' is what an image installs, so it is replaced rather than added to.
-# Every build above has succeeded by the time this line runs, so a failed build
-# leaves the previous set where it was; a package that has left the collection -
-# or an older version of one that is still in it - is gone from here, and no
-# medium built afterwards can carry it.  A tree that was only added to kept such
-# a package for ever, and the medium installed it by name because nothing on the
-# way knew it was stale.
-rm -f \"$out\"/*.xbps
-install -d \"$out\"
-for package in ~a; do
-    # The archive the template names, not the last one in the directory: a
-    # shell glob sorts by name, and `balkr-0.8.7' sorts after `balkr-0.12.0',
-    # so taking the last archive shipped the bar from an older release on every
-    # medium built after the bump.  The version and the revision are the ones
-    # the build above was asked for, and an archive of another one is not the
-    # package this task promised.
-    template=\"$templates/$package/template\"
-    version=$(sed -n 's/^version=//p' \"$template\")
-    revision=$(sed -n 's/^revision=//p' \"$template\")
-    built=$(ls \"$source\"/hostdir/binpkgs/\"$package-${version}_${revision:-1}\".*.xbps \
-        2>/dev/null | head -1 || true)
-    if [ -z \"$built\" ]; then
-        echo \"FAILED: $package ${version}_${revision:-1}\" \
-             \"not built: nothing in $source/hostdir/binpkgs\" >&2
-        echo 'the log above says why; the build directory is beside the checkout' >&2
-        exit 1
-    fi
-    cp \"$built\" \"$out/\"
-    echo \"built $out/$(basename \"$built\")\"
-done
-echo \"the packages are in $out: an image built from here carries them\"
-"
-          xbps-src-dir
-          xbps-repository-dir
-          xbps-templates-dir
-          xbps-static-dir xbps-static-dir
-          (string-join (xbps-template-packages) " ")
-          (string-join (xbps-template-packages) " ")
-          (string-join (xbps-template-packages) " ")))
 
 (define (xbps-package-built? package version revision)
   "Return @code{#t} when `dist/xbps' holds PACKAGE at VERSION_REVISION.
@@ -1994,23 +1757,13 @@ The directory is replaced rather than added to, so a package the collection no
 longer builds - whelk, when the desktop moved to the collection - is not one a
 medium built here carries, whatever an older build left behind.
 
-xbps-src is Void's build system and refuses to run as root, so this asks for no
-password: it bootstraps and builds as the user who ran it, inside the namespace
-`xbps-src` makes for the chroot.  What it does need is xbps on the host, which a
-machine that is not Void does not carry - so the static build this tree keeps
-beside the image build goes on the `PATH` first, the same tools the image build
-puts there for its own reasons.  A host with no checkout is told which one to
-make rather than failing inside the build, and one where the namespace cannot be
-made is told by `xbps-src` itself, in its own words, at its first step."
-  (unless (file-exists? (format #f "~a/xbps-src" xbps-src-dir))
-    (error (~ "xbps-src is not here. Fetch it with:
-    git clone --depth 1 https://github.com/void-linux/void-packages ~a
-
-then run again - `maak xbps-build', or `maak image', which runs it for you; the
-first build bootstraps the masterdir beside the checkout and takes a while."
-              xbps-src-dir)))
-  (run (list "sh" "-c" (xbps-build-script))
-       #:verbose? #t))
+The build itself is @code{(heks-linux packages collection)}'s @code{build-xbps}:
+the steps are argv a case can read, not a rendered shell script.  This task is
+what asks for it, in the pinned shell, and what a pipeline runs."
+  (time-machine-render-shell
+   (list "guile" "--no-auto-compile" "-L" "./src" "-c"
+         "((@ (heks-linux packages collection) build-xbps))")
+   #:verbose? #t))
 
 (define (collection-packages-built?)
   "Return @code{#t} when `maak xbps-build' left packages in `dist/xbps'."
@@ -2221,9 +1974,8 @@ copies the same program onto a machine whose layout is already there."
   ;; believing it has snapshots because the service is there.
   (unless (zero? (status:exit-val (system* "mountpoint" "-q" "/.snapshots")))
     (format (current-error-port)
-            (string-append
-             "warning: /.snapshots is not a mounted subvolume, so every snapshot "
-             "will fail until this machine has the layout - docs/snapshots.org~%"))))
+            "warning: /.snapshots is not a mounted subvolume, so every snapshot \
+will fail until this machine has the layout - docs/snapshots.org~%")))
 
 (define (gc-snapshots)
   "Delete the oldest BTRFS snapshots of the root subvolume.
@@ -2636,11 +2388,11 @@ The name is the file's own: `test-spec docs-spec'."
                 (string-join (spec-names) ", "))))
     (time-machine-manifest-container-shell
      (list "sh" "-c"
-           (format #f (string-append
-                       "'cache=$(mktemp -d)\n"
-                       "XDG_CACHE_HOME=$cache GUILE_LOAD_COMPILED_PATH=$cache "
-                       "GUILE_AUTO_COMPILE=0 "
-                       "guile -L ./src -L ./test -L . -c \"((@ (veritas unit ~a) spec))\"'")
+           (format #f
+                   "'cache=$(mktemp -d)
+XDG_CACHE_HOME=$cache GUILE_LOAD_COMPILED_PATH=$cache \
+GUILE_AUTO_COMPILE=0 \
+guile -L ./src -L ./test -L . -c \"((@ (veritas unit ~a) spec))\"'"
                    name))
      #:container? #f
      #:verbose? #t)))
@@ -3659,9 +3411,8 @@ over general advice, and the narrowest rule here wins over the broadest.
                              (display agents-header port)
                              (for-each (lambda (skill)
                                          (format port
-                                                 (string-append
-                                                  "~%## ~a~%~%`~a` at `~a`, `~a`, "
-                                                  "~a licensed.~%~%")
+                                                 "~%## ~a~%~%`~a` at `~a`, `~a`, ~a licensed.~%~
+                             ~%"
                                                  (list-ref skill 0)
                                                  (list-ref skill 1)
                                                  (list-ref skill 2)

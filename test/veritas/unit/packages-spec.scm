@@ -20,13 +20,16 @@
 
 (define-module (veritas unit packages-spec)
   #:use-module (veritas veritas)
+  #:use-module (veritas support)
   #:use-module (heks-linux packages)
   #:use-module (heks-linux packages collection)
   #:use-module (heks-linux packages apt)
   #:use-module (heks-linux packages xbps)
   #:use-module (heks-linux packages flatpak)
   #:use-module (heks-linux packages nix)
+  #:use-module (ice-9 format)
   #:use-module (ice-9 popen)
+  #:use-module (ice-9 textual-ports)
   #:use-module (ice-9 rdelim)
   #:use-module (srfi srfi-1)
   #:export (spec))
@@ -469,8 +472,157 @@ the two readings cannot drift without the suite saying so."
       (assert-true (contains? (backend-names apt-backend) "pkexec")
         #:name "pkexec is in the apt list"))))
 
+;; ===========================================
+;; The Void build
+;; ===========================================
+
+(define* (void-build-machine name #:key (failing #f))
+  "Return a machine standing in for a Void build of this collection.
+
+The checkout, the output directory and a fake @file{xbps-src} are the machine's:
+the build is a program that runs another program, so the only way to see what it
+asked for is to record the argv it was given and read the archives it left
+behind.
+  "
+  (let* ((machine (test-machine name))
+         (checkout (machine-path machine "void-packages"))
+         (stub (render-script! machine "xbps-src"
+                               (format #f "#!~a
+printf '%s\\n' \"$*\" >> ~a
+if [ \"$1\" = binary-bootstrap ]; then
+    mkdir -p masterdir
+    exit 0
+fi
+~a
+template=\"srcpkgs/$2/template\"
+version=$(sed -n 's/^version=//p' \"$template\")
+revision=$(sed -n 's/^revision=//p' \"$template\")
+mkdir -p hostdir/binpkgs
+: > \"hostdir/binpkgs/$2-${version}_${revision}.x86_64.xbps\""
+                                       (find-bash)
+                                       (machine-path machine "xbps.log")
+                                       (if failing
+                                         (format #f "if [ \"$2\" = ~a ]; then exit 1; fi"
+                                                 failing)
+                                         ":")))))
+    (make-directories checkout)
+    (make-directories (machine-path machine "xbps"))
+    (rename-file stub (format #f "~a/xbps-src" checkout))
+    machine))
+
+(define (xbps-log machine)
+  "Return the calls @var{machine}'s fake @command{xbps-src} recorded."
+  (let ((path (machine-path machine "xbps.log")))
+    (if (file-exists? path)
+      (filter (lambda (line) (not (string-null? line)))
+              (string-split (call-with-input-file path get-string-all) #\newline))
+      '())))
+
+(define (void-build-steps-cases)
+  (suite "The Void Build Is Steps"
+    (test "A Template Is Copied In Before Its Package Is Built"
+      (parameterize ((collection-void-checkout "/tmp/void-build-steps"))
+        (assert-equal #:expect
+          (list (cons #f (list "install" "-d"
+                               "/tmp/void-build-steps/srcpkgs/balkr"))
+                (cons #f (list "cp" "packaging/void/balkr/template"
+                               "/tmp/void-build-steps/srcpkgs/balkr/template")))
+          #:got (xbps-copy-steps "balkr")
+          #:name "The copy is `install -d' and `cp', one argv each")
+        (assert-equal #:expect
+          (cons "/tmp/void-build-steps" '("./xbps-src" "pkg" "balkr"))
+          #:got (xbps-build-step "balkr")
+          #:name "And the build is one `xbps-src pkg', in the checkout")
+        (assert-equal #:expect 1
+          #:got (length (xbps-bootstrap-steps))
+          #:name "A checkout with no masterdir is bootstrapped once")))
+    (test "A Checkout That Has A Masterdir Is Not Bootstrapped"
+      (let* ((machine (void-build-machine "void-build-masterdir"))
+             (checkout (machine-path machine "void-packages")))
+        (make-directories (format #f "~a/masterdir" checkout))
+        (parameterize ((collection-void-checkout checkout))
+          (assert-equal #:expect '()
+            #:got (xbps-bootstrap-steps)
+            #:name "The second build starts with the packages"))))
+    (test "The First Step Is The Bootstrap And Then One Build Per Package"
+      (let* ((machine (void-build-machine "void-build-order"))
+             (checkout (machine-path machine "void-packages"))
+             (output (machine-path machine "xbps")))
+        (parameterize ((collection-void-checkout checkout)
+                       (collection-xbps-directory output)
+                       (collection-xbps-static-directory
+                        (machine-path machine "no-static")))
+          (build-xbps)
+          (assert-equal #:expect (cons "binary-bootstrap" (void-template-names))
+            #:got (map (lambda (line)
+                         (if (string-prefix? "pkg " line)
+                           (substring line (string-length "pkg "))
+                           line))
+                       (xbps-log machine))
+            #:name "Every template is copied, the masterdir made once, every package built")
+          (assert-equal #:expect '()
+            #:got (remove (lambda (name)
+                            (let ((version (void-template-field name "version"))
+                                  (revision (or (void-template-field name "revision")
+                                              "1")))
+                              (file-exists? (format #f "~a/~a-~a_~a.x86_64.xbps"
+                                                    output
+                                                    name
+                                                    version
+                                                    revision))))
+                          (void-template-names))
+            #:name "And the archive each template names is in dist/xbps"))))
+    (test "The Output Is Replaced And Not Added To"
+      (let* ((machine (void-build-machine "void-build-replace"))
+             (checkout (machine-path machine "void-packages"))
+             (output (machine-path machine "xbps"))
+             (stale (format #f "~a/whelk-0.1_1.x86_64.xbps" output)))
+        (call-with-output-file stale (lambda (port) (display "an old build" port)))
+        (parameterize ((collection-void-checkout checkout)
+                       (collection-xbps-directory output)
+                       (collection-xbps-static-directory
+                        (machine-path machine "no-static")))
+          (build-xbps)
+          (assert-true (not (file-exists? stale))
+            #:name "A package the collection no longer builds is gone"))))
+    (test "A Failure Leaves The Set Where It Was"
+      (let* ((failing (car (void-template-names)))
+             (machine (void-build-machine "void-build-failure" #:failing failing))
+             (checkout (machine-path machine "void-packages"))
+             (output (machine-path machine "xbps"))
+             (kept (format #f "~a/balkr-0.0.1_1.x86_64.xbps" output)))
+        (call-with-output-file kept (lambda (port) (display "the last good set" port)))
+        (parameterize ((collection-void-checkout checkout)
+                       (collection-xbps-directory output)
+                       (collection-xbps-static-directory
+                        (machine-path machine "no-static")))
+          (assert-equal #:expect 'failed
+            #:got (catch #t
+                         (lambda () (build-xbps) 'built)
+                         (lambda (key . args) 'failed))
+            #:name "A package that did not build fails the build")
+          (assert-true (file-exists? kept)
+            #:name "And dist/xbps is left as it was, not half-replaced")
+          (assert-true (contains? (xbps-log machine)
+                                  (format #f "pkg ~a" failing))
+            #:name "The package that failed is the one that was asked for"))))
+    (test "A Host With No Checkout Is Told Which One To Make"
+      (parameterize ((collection-void-checkout
+                      (machine-path (test-machine "void-build-missing")
+                                    "no-void-packages")))
+        (assert-equal #:expect 'failed
+          #:got (catch #t
+                       (lambda () (build-xbps) 'built)
+                       (lambda (key . args) 'failed))
+          #:name "The build refuses, rather than failing inside a build it cannot do")))))
+
 (define (spec)
-  (veritas-run (protocol-cases)
+  ;; Sequential, and not for speed: the Void build's cases run a program that
+  ;; changes directory and sets a parameter, and neither is fiber-local - a case
+  ;; in one suite would read a relative template path from inside another case's
+  ;; checkout.  `veritas-run' orders the suites; the flag says none of them may
+  ;; run beside another.
+  (veritas-run #:concurrent? #f (protocol-cases)
     (declaration-cases)
     (argument-cases)
     (void-list-cases)
@@ -479,4 +631,5 @@ the two readings cannot drift without the suite saying so."
     (bar-menu-cases)
     (clipboard-cases)
     (direnv-cases)
-    (desktop-command-cases)))
+    (desktop-command-cases)
+    (void-build-steps-cases)))

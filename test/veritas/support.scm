@@ -48,6 +48,8 @@
             machine-calls
             machine-calls-until
             machine-run
+            find-bash
+            make-directories
             source-tree))
 
 (define-record-type <test-machine>
