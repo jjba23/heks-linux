@@ -296,8 +296,9 @@ Inside that shell you have ~guile~, ~guile-veritas~, ~guile-scriba~,
 tree with no extra setup.
 
 If you prefer not to leave a shell open, note that every Maak task already wraps
-itself in the manifest via ~time-machine-manifest-shell~, so
-~maak compile~ just works from the repository root.
+itself in the manifest it needs - the development one, `manifest.scm`, or the
+render one, `manifest-render.scm`, for what a reconfigure runs - so
+`maak compile` just works from the repository root.
 
 ** A quick sanity check
 
@@ -316,9 +317,10 @@ maak compile
 
 ~maak compile~ byte-compiles the tree in parallel workers - one ~guild compile~
 per file, each in a bytecode cache of its own, merged into the shared cache when
-every worker is done - inside the manifest environment. Warnings are worth
-fixing, not silencing: the compiler is what catches a missing ~#:use-module~
-before your users do.
+every worker is done - inside the render manifest. The steps are
+~(heks-linux compile)~'s, so what a run does is a list of argv a spec can read:
+warnings are worth fixing, not silencing, and the compiler is what catches a
+missing ~#:use-module~ before your users do.
 
 Guile caches bytecode in ~~/.cache/guile~. If you rename a parameter, change an
 exported macro, or see changes that refuse to appear, wipe the cache:
