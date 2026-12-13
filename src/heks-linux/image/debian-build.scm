@@ -1,0 +1,329 @@
+;; heks-linux
+;;
+;; SPDX-License-Identifier: MIT
+;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
+
+;;; Commentary:
+;;
+;; The Debian medium's build, as a program.
+;;
+;; `image/debian.scm' rendered two shell scripts: `build-iso.sh', which dropped a
+;; live-build stamp, ran `lb build' through `tee', found the ISO it left and
+;; renamed it; and `build-iso-container.sh', which found podman or docker and ran
+;; the first one inside Debian.  A person runs one of the two, an hour of build
+;; later, from a shell that type-checks nothing, and the only reader of the text
+;; was a spec that could say it still held a word.
+;;
+;; This module is the same work with each step an argument vector, and the two
+;; scripts are launchers that hand over to it.  What a case can see now is the
+;; order the steps run in and the words each program is given: the flag a wrong
+;; container run costs an hour to notice is a case that fails in a second.
+;;
+;; It imports `(heks-linux command)' and no other module of this tree's, for the
+;; reason `(heks-linux layer-shell-build)' does: the container the second script
+;; runs in is Debian with guile, live-build and the description's own `src`, and
+;; nothing else.
+;;
+;; What did not move is `auto/config'.  It is live-build's configuration file -
+;; `lb config noauto' and a dozen options - and live-build is what runs it, from a
+;; directory of its own naming, before it assembles anything.  A launcher there
+;; would be a program asking for an interpreter to reach the program live-build
+;; started, for no reader's benefit: the file stays shell, the spec checks what it
+;; says, and `docs/debian-image.org' says so to a person.
+
+;;; Code:
+
+(define-module (heks-linux image debian-build)
+  #:declarative? #t
+  #:use-module (ice-9 format)
+  #:use-module (ice-9 ftw)
+  #:use-module (srfi srfi-1)
+  #:use-module (heks-linux command)
+  #:export (debian-build-main
+            debian-container-build-main
+            debian-build-script-filename
+            debian-container-engines
+            debian-hybrid-isos
+            debian-container-engine
+            debian-container-setup-script
+            debian-guile-package))
+
+;; The build script's name inside the description, which is also the file the
+;; container runs: one build with two ways to reach it.
+(define debian-build-script-filename
+  "build-iso.sh")
+
+;; The engines a machine that is not Debian can run live-build in, in the order
+;; they are asked for.  podman is this desktop's own and docker is the shim that
+;; answers on a machine that has it instead.
+(define debian-container-engines
+  '("podman" "docker"))
+
+;; The one package the container needs that a Debian host has already: the build
+;; behind the launcher is this tree's Scheme, so the container installs an
+;; interpreter beside live-build.  It is a package name and not a version - the
+;; suite the medium is built for is Debian 13's, and that is what carries it.
+(define debian-guile-package
+  "guile-3.0")
+
+;; ===========================================
+;; Saying what is happening
+;; ===========================================
+
+(define (debian-say port line)
+  "Write one step of the build to @var{port}, with the prefix the record uses."
+  (format port "==> ~a~%" line))
+
+(define (debian-stop port line)
+  "Write @var{line} to @var{port} and leave the program failing.
+
+A build is a program a task waits for, so the status is how it says a step did not
+work; the sentence is for the person reading the terminal it was started from."
+  (format port "~a~%" line)
+  (exit 1))
+
+(define (debian-directory args)
+  "Return the description's directory from @var{args}, or the working one.
+
+The launcher hands its own directory over, because the description is the
+directory the script is in whatever a person's `cd' was, and a bare program with no
+argument builds where it stands - which is what `lb build' means."
+  (if (and (pair? args) (string? (car args)) (not (string-null? (car args))))
+    (car args)
+    "."))
+
+;; ===========================================
+;; The build
+;; ===========================================
+
+(define (debian-hybrid-isos dir)
+  "Return live-build's ISOs in @var{dir}, as file names, sorted.
+
+live-build writes @file{live-image-<arch>.hybrid.iso} and the description renames
+it, because that name says nothing about which release it is.  The first name is
+the build's, which is the file the shell's `head -1' chose."
+  (sort (filter (lambda (name)
+                  (and (string-prefix? "live-image-" name)
+                    (string-suffix? ".hybrid.iso" name)))
+                (if (file-exists? dir)
+                  (scandir dir)
+                  '()))
+        string<?))
+
+(define (debian-build-tool! port)
+  "Refuse to start without live-build, naming what installs it.
+
+`lb' is Debian's own build tool: a machine that is not Debian carries none of it,
+and the description has a launcher of its own for that machine - so the answer here
+is the command that installs it, not a stack trace three steps later."
+  (unless (command-on-path? "lb")
+    (debian-stop port
+                 "live-build is not installed: sudo apt-get install live-build")))
+
+(define (debian-build-drop-stamp! port dir)
+  "Drop live-build's stamp for the ISO stage when the ISO is not beside it.
+
+live-build remembers a finished stage with a file in @file{.build/}, and this build
+is what takes the artefact out of the directory that stamp is about: a second build
+would find @code{binary_iso} done, skip @command{xorriso} and finish with nothing
+to name.  So a stamp with no ISO beside it goes, and the stage runs again from the
+binary tree that is still there - minutes, rather than the hour the chroot costs."
+  (unless (pair? (debian-hybrid-isos dir))
+    (debian-say port "no ISO beside the stamp: the binary stage runs again")
+    (command-run (list "rm" "-f" (format #f "~a/.build/binary_iso" dir)))))
+
+(define (debian-build-tee-argv log)
+  "Return the argv that runs @code{lb build} with its output in @var{log}.
+
+A shell, because a build's progress belongs on the terminal and in a file at the
+same time and a process has one standard output.  The line is a constant and the
+command is handed to it as arguments - the shape `command-capture' uses - so no
+word of it is read by the shell.
+
+@example
+(debian-build-tee-argv \"/tmp/description/build.log\")
+@end example"
+  (list "sh" "-c" "log=$1; shift; exec \"$@\" 2>&1 | tee \"$log\""
+        "heks-debian-build" log "lb" "build"))
+
+(define (debian-build-checksum! dir name)
+  "Write @var{name}'s SHA-256 beside it, naming the file and not its path.
+
+`sha256sum -c' reads the name out of the file, so writing the path this render
+happened to have would tie the pair to one machine's directory: the point of a
+checksum beside an artefact is that the two can be handed over together."
+  (let* ((path (format #f "~a/~a" dir name))
+         (sum (command-output (list "sha256sum" path))))
+    (unless sum
+      (debian-stop (current-output-port)
+                   (format #f "the checksum of ~a could not be written" path)))
+    (call-with-output-file (format #f "~a.sha256" path)
+                           (lambda (port)
+                             (format port "~a  ~a~%"
+                                     (car (string-split sum #\space))
+                                     name)))))
+
+(define (debian-build-hand-back! port dir)
+  "Give the trees the renderer owns back to the account that started the build.
+
+live-build runs as root and writes root's files into the description, and the next
+`maak image-debian-render' runs as the person, not as root: the two trees the
+renderer replaces are handed back, so a second build is a render away rather than
+an `rm' that is refused.  The build's own stages stay root's.
+
+@env{SUDO_UID} is how a sudo'd build knows who started it, and a build run from a
+root shell has nobody to hand them to.  A `chown' that fails is said and not fatal:
+the artefact is built, and the next render can be made to work by hand."
+  (let ((uid (getenv "SUDO_UID")))
+    (when (and uid (not (string-null? uid)))
+      (let ((status (command-run
+                     (list "chown" "-R"
+                           (format #f "~a:~a" uid (or (getenv "SUDO_GID") uid))
+                           (format #f "~a/auto" dir)
+                           (format #f "~a/config" dir)))))
+        (unless (zero? status)
+          (debian-say port "the renderer's trees are still root's: chown them by hand"))))))
+
+(define* (debian-build-main args #:key iso-name (port (current-output-port)))
+  "Build the Debian medium and leave the ISO named after this tree.
+
+@var{args} is @code{(command-line)}'s tail: the description's directory, which the
+launcher hands over as its own.  @var{iso-name} is the name the artefact is handed
+over as - `heks-linux-<version>-debian-<arch>.iso' - and it comes from the module
+that owns the version, because a file called `live-image-amd64.hybrid.iso' says
+nothing about which release it is.
+
+What it cannot do is say whether the medium works: live-build is a Debian archive,
+a chroot and @command{xorriso}, and an hour.  What it can do is stop in the first
+second when the tool is missing, and name the log when the build leaves no
+artefact.
+
+@example
+(debian-build-main '(\"/home/me/project/dist/image-debian\")
+                   #:iso-name \"heks-linux-11.3.0-debian-amd64.iso\")
+@end example"
+  (let ((dir (debian-directory args)))
+    (unless iso-name
+      (error "debian-build-main: the artefact needs a name" iso-name))
+    (debian-build-tool! port)
+    (debian-build-drop-stamp! port dir)
+    (debian-say port "building: live-build's stages land beside the description")
+    (unless (zero? (command-run-in dir
+                                   (debian-build-tee-argv
+                                    (format #f "~a/build.log" dir))))
+      (debian-stop port (format #f "live-build stopped: the log is ~a/build.log" dir)))
+    (let ((built (debian-hybrid-isos dir)))
+      (when (null? built)
+        (debian-stop port
+                     (format #f "the build finished without an ISO: the log is ~a/build.log"
+                             dir)))
+      (let ((artefact (format #f "~a/~a" dir iso-name)))
+        (command-run (list "mv" (format #f "~a/~a" dir (car built)) artefact))
+        (debian-build-checksum! dir iso-name)
+        (format port "the medium is ~a~%" artefact)
+        (format port "its checksum is beside it: sha256sum -c ~a.sha256~%" iso-name)))
+    (debian-build-hand-back! port dir)))
+
+;; ===========================================
+;; The same build, in Debian
+;; ===========================================
+
+(define (debian-container-engine)
+  "Return the container engine this machine has, or @code{#f}.
+
+podman first and docker second: they take the same command line, and podman is the
+one this desktop carries."
+  (find command-on-path? debian-container-engines))
+
+(define (debian-container-setup-script)
+  "Return the one shell line the container runs before the build.
+
+It is a constant and the build's own path is an argument after it, so no word of
+the script is built from data.  The shell installs what live-build and the launcher
+need - an interpreter, because the build behind the launcher is this tree's
+program - and hands over to the same `build-iso.sh' a Debian host runs.
+@env{DEBIAN_FRONTEND} is there so a package's configuration question does not wait
+for nobody to answer it.
+
+The interpreter is the container's and not the host's: the description is mounted
+where it is, and what it carries is the program.
+
+@example
+(debian-container-setup-script)
+@end example"
+  (format #f "set -eu
+export DEBIAN_FRONTEND=noninteractive
+apt-get update
+apt-get install -y live-build ca-certificates ~a
+exec sh \"$1\""
+          debian-guile-package))
+
+(define* (debian-container-build-argv #:key engine dir image build-script uid gid)
+  "Return the argv that builds the description at @var{dir} in @var{engine}.
+
+The container is privileged because live-build is what it is: it debootstraps a
+chroot, mounts filesystems inside it and writes a disk image.  The description is
+mounted at the absolute path it has on this machine, so the artefact lands in
+@file{dist/image-debian} rather than in a container that is deleted afterwards, and
+@option{--security-opt label=disable} is what lets an SELinux machine mount a
+checkout it labels itself.
+
+@command{lb} is installed in the container on every run rather than kept in a built
+image: it is a couple of megabytes against an hour of build, and an image somebody
+has to remember to refresh is a second live-build to keep in step.
+
+@example
+(debian-container-build-argv #:engine \"podman\" #:dir \"/home/me/project/dist/image-debian\"
+                             #:image \"docker.io/library/debian:trixie\"
+                             #:build-script \"build-iso.sh\" #:uid \"1000\" #:gid \"1000\")
+@end example"
+  (append
+   (list engine "run" "--rm" "--privileged" "--security-opt" "label=disable"
+         "-e" (format #f "SUDO_UID=~a" uid)
+         "-e" (format #f "SUDO_GID=~a" gid)
+         "-v" (format #f "~a:~a" dir dir)
+         "-w" dir
+         image
+         "sh" "-c" (debian-container-setup-script)
+         "heks-debian-container")
+   (list (format #f "~a/~a" dir build-script))))
+
+(define* (debian-container-build-main args #:key image
+                                      (build-script debian-build-script-filename)
+                                      (port (current-output-port)))
+  "Build the Debian medium on a machine that is not Debian.
+
+@var{args} is @code{(command-line)}'s tail: the description's directory, which the
+launcher hands over as its own.  @var{image} is the container's Debian, at the
+suite the medium is built for, and it comes from the module that owns that suite.
+
+live-build is Debian's build tool and a machine that is not Debian carries no
+@command{lb}, which made this medium the one artefact in this tree that could only
+be built from one distribution.  A container is the whole of the answer and nothing
+else changes: Debian at the suite the medium is for, live-build installed in it, and
+@file{build-iso.sh} itself run inside it - so there is one build with two ways to
+reach it, and a spec that can see both.
+
+@example
+(debian-container-build-main '(\"/home/me/project/dist/image-debian\")
+                             #:image \"docker.io/library/debian:trixie\")
+@end example"
+  (let ((dir (debian-directory args))
+        (engine (debian-container-engine)))
+    (unless image
+      (error "debian-container-build-main: the container needs an image" image))
+    (unless engine
+      (format port "neither podman nor docker is installed: this build runs live-build in one~%")
+      (format port "of them.  On Debian, install live-build itself and run it here:~%")
+      (format port "    sudo apt-get install live-build~%")
+      (exit 1))
+    (debian-say port (format #f "building in a Debian container, with ~a" engine))
+    (exit (command-run (debian-container-build-argv
+                        #:engine engine
+                        #:dir dir
+                        #:image image
+                        #:build-script build-script
+                        #:uid (or (getenv "SUDO_UID") "")
+                        #:gid (or (getenv "SUDO_GID") ""))))))
+
+;;; debian-build.scm ends here

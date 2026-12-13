@@ -20,6 +20,7 @@
 
 (define-module (veritas unit image-debian-spec)
   #:use-module (veritas veritas)
+  #:use-module (veritas support)
   #:use-module (heks-linux image)
   #:use-module (heks-linux emacs)
   #:use-module (heks-linux greeter)
@@ -28,6 +29,7 @@
   #:use-module (heks-linux packages apt)
   #:use-module (ice-9 ftw)
   #:use-module (ice-9 format)
+  #:use-module (ice-9 textual-ports)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-13)
   #:export (spec))
@@ -296,43 +298,190 @@
                                 "\"sudo\"")
           #:name "So a Debian administrator is not asked for the power menu")))))
 
+(define (tree-source)
+  "Return the checkout's @file{src} directory, as an absolute path.
+
+A launcher finds its program in the description it ships in, so a case that runs
+one has to build that half: the machine's copy of the description gets a symlink
+to the tree the case itself is reading.
+"
+  (let ((directory (source-tree "heks-linux/image")))
+    (if (string-prefix? "/" directory)
+      directory
+      (format #f "~a/~a" (getcwd) directory))))
+
+(define (described-machine name script)
+  "Return a machine running @var{script} as the description renders it.
+
+The program travels at @file{config/includes.chroot/usr/local/lib/heks-linux/src}
+- the path the medium's own payload has - so the launcher is run on a machine
+whose description carries the modules, which is the machine it is written for.
+The answer is @code{(machine . launcher-path)}.
+"
+  (let* ((machine (test-machine name))
+         (payload (format #f "~a/config/includes.chroot/usr/local/lib/heks-linux"
+                          (machine-bin machine))))
+    (make-directories payload)
+    (symlink (tree-source) (format #f "~a/src" payload))
+    (cons machine (render-script! machine script (described script)))))
+
 (define (build-cases)
-  (suite "The build script"
-    (test "It Leaves One Artefact And Its Checksum"
+  (suite "The build script is a program"
+    (test "The Launcher Names The Program It Ships With"
+      ;; The file a person runs is the launcher and nothing else: what the build
+      ;; does is (heks-linux image debian-build)'s, and a launcher that named a
+      ;; module the description does not carry would be a build that stops in its
+      ;; first second.
       (let ((script (described (debian-build-filename))))
-        (assert-true (contains? script "lb build")
-          #:name "The build is live-build's")
-        (assert-true (contains? script "sha256sum")
-          #:name "The ISO is written with a checksum beside it")
-        (assert-true (contains? script (debian-image-name))
-          #:name "And named after this tree, not after live-build's default")
-        (assert-true (contains? script "SUDO_UID")
-          #:name "The trees the renderer replaces are handed back to its user")
-        ;; The artefact leaves the directory live-build writes it in, and
-        ;; live-build remembers a finished stage with a file in .build/.  A
-        ;; second build that finds binary_iso stamped and no ISO there skips the
-        ;; stage and finishes with nothing to name - which is a build with no
-        ;; medium, hours in.
-        (assert-true (contains? script ".build/binary_iso")
-          #:name "And a stage whose ISO left the directory is built again")))
+        (assert-true (string-prefix? "#!" script)
+          #:name "Written as a program, which is what live-build is run from")
+        (assert-true (contains? script "heks-linux image debian-build")
+          #:name "And it names the module the build lives in")
+        (assert-true (contains? script
+                                "config/includes.chroot/usr/local/lib/heks-linux/src")
+          #:name "At the path the description carries the modules at")
+        (assert-true (contains? (debian-build-script) "HEKS_GUILE")
+          #:name "With a way to say which interpreter to use")))
+    (test "It Builds, Names The Artefact, And Writes Its Checksum"
+      (let* ((described (described-machine "debian-build" (debian-build-filename)))
+             (machine (car described))
+             (dir (machine-bin machine))
+             (code (cdr described))
+             (run (machine-run machine code '()
+                               #:stubs `(("lb" "echo live-build ran
+touch live-image-amd64.hybrid.iso")
+                                         ("rm" "exit 0")
+                                         ("chown" "exit 0"))
+                               #:env '("SUDO_UID=1000" "SUDO_GID=1000"))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The build finishes")
+        (assert-equal #:expect
+          (list (list "rm" "-f" (format #f "~a/.build/binary_iso" dir))
+                (list "lb" "build")
+                (list "chown" "-R" "1000:1000"
+                      (format #f "~a/auto" dir) (format #f "~a/config" dir)))
+          #:got (machine-calls machine)
+          #:name "The stamp, live-build, and the trees handed back - in that order")
+        (assert-true (contains? (call-with-input-file (format #f "~a/build.log" dir)
+                                                    get-string-all)
+                                "live-build ran")
+          #:name "live-build's output is kept in the log beside the artefact")
+        (assert-true (file-exists? (format #f "~a/~a" dir (debian-image-name)))
+          #:name "The ISO is named after this tree, not after live-build's default")
+        (assert-true (file-exists? (format #f "~a/~a.sha256" dir (debian-image-name)))
+          #:name "With its checksum beside it")
+        (assert-true (contains? (call-with-input-file
+                                  (format #f "~a/~a.sha256" dir (debian-image-name))
+                                  get-string-all)
+                                (debian-image-name))
+          #:name "Which names the artefact's own file, so the two verify together")
+        (assert-true (contains? (cdr run)
+                                (format #f "~a/~a" dir (debian-image-name)))
+          #:name "And the build says where the medium is")))
+    (test "A Stamp With An ISO Beside It Is Trusted"
+      ;; The stamp is dropped for one reason: the ISO left the directory and
+      ;; live-build's `binary_iso' stamp did not, so a build that trusted it would
+      ;; skip xorriso and finish with nothing to name.  An ISO that is still there
+      ;; is a stage that did what it says, and a build that threw the stamp away
+      ;; anyway would run the binary stage - minutes - for nothing.
+      (let* ((described (described-machine "debian-stamped" (debian-build-filename)))
+             (machine (car described))
+             (dir (machine-bin machine)))
+        (call-with-output-file (format #f "~a/live-image-amd64.hybrid.iso" dir)
+                               (lambda (port) (display "a medium" port)))
+        (let ((run (machine-run machine (cdr described) '()
+                                #:stubs '(("lb" "exit 0")
+                                          ("rm" "exit 0")
+                                          ("chown" "exit 0"))
+                                #:env '("SUDO_UID=1000" "SUDO_GID=1000"))))
+          (assert-equal #:expect 0
+            #:got (car run)
+            #:name "The build finishes")
+          (assert-true (not (any (lambda (call) (equal? (car call) "rm"))
+                                 (machine-calls machine)))
+            #:name "And the stamp the build already had is left alone"))))
+    (test "A Build That Left No ISO Stops, And Says Where The Reason Is"
+      ;; live-build can finish having written no ISO - a stage it believed was
+      ;; done, a mirror that hung up, a disk that filled - and a build that ends
+      ;; zero without an artefact is the failure this case is about.
+      (let* ((described (described-machine "debian-no-iso" (debian-build-filename)))
+             (machine (car described))
+             (run (machine-run machine (cdr described) '()
+                               #:stubs '(("lb" "exit 0")
+                                         ("rm" "exit 0")
+                                         ("chown" "exit 0")))))
+        (assert-equal #:expect 1
+          #:got (car run)
+          #:name "It fails")
+        (assert-true (contains? (cdr run) "without an ISO")
+          #:name "And says the build finished without one")
+        (assert-true (contains? (cdr run) "build.log")
+          #:name "And names the log that says why")))
+    (test "A Machine Without live-build Is Refused, And Told What Carries It"
+      (let* ((described (described-machine "debian-no-lb" (debian-build-filename)))
+             (machine (car described))
+             (run (machine-run machine (cdr described) '()
+                               #:without '("lb")
+                               #:stubs '(("rm" "exit 0")))))
+        (assert-equal #:expect 1
+          #:got (car run)
+          #:name "It fails")
+        (assert-true (contains? (cdr run) "sudo apt-get install live-build")
+          #:name "With the command that installs it on the machine it runs on")))
     (test "It Builds On A Machine That Is Not Debian"
-      ;; live-build is Debian's tool and a machine that is not Debian carries
-      ;; no lb.  The same rendered description is what a container runs, so the
+      ;; live-build is Debian's tool and a machine that is not Debian carries no
+      ;; lb.  The same rendered description is what a container runs, so the
       ;; medium is built from any system that has podman - which this desktop
       ;; already carries - rather than only from Debian.
-      (let ((script (described (debian-container-build-filename))))
-        (assert-true (contains? script "podman")
-          #:name "podman is asked first")
-        (assert-true (contains? script "docker")
-          #:name "docker is the second engine, and podman's own shim")
-        (assert-true (contains? script (debian-container-image))
-          #:name "The container is Debian at the suite the medium is built for")
-        (assert-true (contains? script "--privileged")
-          #:name "Privileged, because live-build mounts and writes a disk image")
-        (assert-true (contains? script "apt-get install")
+      (let* ((described (described-machine "debian-container"
+                                           (debian-container-build-filename)))
+             (machine (car described))
+             (dir (machine-bin machine))
+             (run (machine-run machine (cdr described) '()
+                               #:stubs '(("podman" "exit 0"))
+                               #:env '("SUDO_UID=1000" "SUDO_GID=1000")))
+             (call (car (machine-calls machine))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The container build finishes")
+        (assert-equal #:expect
+          (list "podman" "run" "--rm" "--privileged" "--security-opt"
+                "label=disable" "-e" "SUDO_UID=1000" "-e" "SUDO_GID=1000"
+                "-v" (format #f "~a:~a" dir dir) "-w" dir
+                (debian-container-image) "sh" "-c")
+          #:got (take call 17)
+          #:name "podman runs Debian privileged, in the description, on the same build")
+        (assert-true (contains? (list-ref call 17) "apt-get install")
           #:name "live-build is installed in the container, not on the host")
-        (assert-true (contains? script (debian-build-filename))
-          #:name "And the same build script runs inside it")))))
+        (assert-true (contains? (list-ref call 17) "guile-3.0")
+          #:name "With the interpreter the build is a program of")
+        (assert-equal #:expect (format #f "~a/~a" dir (debian-build-filename))
+          #:got (last call)
+          #:name "And the same build script runs inside it")))
+    (test "docker Is The Second Engine, And Neither Is A Sentence"
+      (let* ((described (described-machine "debian-docker"
+                                           (debian-container-build-filename)))
+             (machine (car described))
+             (run (machine-run machine (cdr described) '()
+                               #:without '("podman")
+                               #:stubs '(("docker" "exit 0")))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "A machine with docker builds")
+        (assert-equal #:expect "docker"
+          #:got (car (car (machine-calls machine)))
+          #:name "By running docker"))
+      (let* ((described (described-machine "debian-no-engine"
+                                           (debian-container-build-filename)))
+             (machine (car described))
+             (run (machine-run machine (cdr described) '()
+                               #:without '("podman" "docker"))))
+        (assert-equal #:expect 1
+          #:got (car run)
+          #:name "A machine with neither fails")
+        (assert-true (contains? (cdr run) "neither podman nor docker")
+          #:name "And says what the two engines are for")))))
 
 (define (render-cases)
   (suite "The description is written, not described"

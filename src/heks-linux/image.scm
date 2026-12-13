@@ -69,6 +69,7 @@
   #:use-module (heks-linux waybar)
   #:use-module (heks-linux balkr)
   #:use-module (heks-linux capture)
+  #:use-module (heks-linux command)
   #:use-module (heks-linux gagn)
   #:use-module (heks-linux gna)
   #:use-module (heks-linux hittir)
@@ -167,6 +168,8 @@
             image-config-script
             image-rootfs-script
             image-iso-script
+            image-build-launcher
+            image-guile-program
             image-payload-script
             image-required-paths
             image-required-commands
@@ -1688,6 +1691,94 @@ log \"ready: the session, the disk tools and the commands that set the desktop u
              (snapshot-filename)
              user
              (image-verify-lines)))))
+
+;; ===========================================
+;; The build scripts' launchers
+;; ===========================================
+
+(define (image-guile-program)
+  "Return the @command{guile} on this machine's @env{PATH}, as an absolute path.
+
+It is the interpreter that runs the renderer, so a description rendered here finds
+the same one when the build it describes is started, even as root - see
+@code{image-build-launcher} for why that matters.  @code{#f} when there is none,
+and the launcher has two more answers before it gives up."
+  (command-output (list "sh" "-c" "command -v guile")))
+
+(define* (image-build-launcher #:key name src form)
+  "Return the shell that runs a build program of this tree, as its launcher.
+
+What a person runs to build a medium - @file{build-rootfs.sh}, @file{build-iso.sh} -
+is no longer a script: the steps are argument vectors in a module of this tree,
+@code{(heks-linux image build)} for the two Void artefacts and
+@code{(heks-linux image debian-build)} for the Debian one.  This file is what finds
+an interpreter for that program, and it is shell for that reason alone.  It is the
+program that runs when nothing else works, and a task starts it as root, which
+means its @env{PATH} is root's and not the one the renderer had.
+
+So it asks four places, in this order:
+
+@itemize
+@item @env{HEKS_GUILE}, which a person or a task sets to say which interpreter to
+  use - the one escape hatch a machine needs when none of the rest is right.
+@item the @command{guile} that rendered the description, by the absolute path it
+  had.  A store path does not care whose @env{PATH} it is on, which is what makes
+  a build started through @code{sudo} work on a machine whose root account has no
+  Guile of its own - a Guix machine's, or a distribution's where Guix was
+  installed into one account.
+@item @command{guile} on @env{PATH}, for a description carried to another machine.
+@item the project's manifest shell, when there is a checkout beside the
+  description.
+@end itemize
+
+@var{src} is the payload's @file{src} inside the description, relative to the
+directory the launcher is in: the modules travel with the build, so a description
+copied somewhere else still runs.  @var{form} is the call, rendered with the
+settings the module cannot read - the artefact's name, the container's image - and
+it is one single-quoted shell word, so the launcher's shell reads none of it.
+
+@example
+(image-build-launcher #:name \"build-iso.sh\"
+                      #:src \"config/includes.chroot/usr/local/lib/heks-linux/src\"
+                      #:form \"((@ (heks-linux image debian-build) debian-build-main) (cdr (command-line)))\")
+@end example"
+  (format #f "#!/usr/bin/env bash
+# ====== Heks-Linux: ~a ======
+#
+# auto-generated file, DO NOT EDIT!
+#
+# The build is a program of this tree; this file is what finds an interpreter for
+# it.  It is started as root by `maak', so it may not assume the PATH that
+# rendered it: HEKS_GUILE, then the interpreter that rendered this description,
+# then the one on PATH, then the project's manifest shell.
+
+set -eu
+here=$(CDPATH= cd -- \"$(dirname -- \"$0\")\" && pwd -P)
+src=\"$here/~a\"
+expr=~a
+rendered=~a
+
+if [ -n \"${HEKS_GUILE:-}\" ]; then
+    interpreter=$HEKS_GUILE
+elif [ -x \"$rendered\" ]; then
+    interpreter=$rendered
+elif command -v guile >/dev/null 2>&1; then
+    interpreter=guile
+elif command -v guix >/dev/null 2>&1 && [ -f \"$here/../../manifest.scm\" ]; then
+    exec guix shell -m \"$here/../../manifest.scm\" -- \\
+        guile --no-auto-compile -L \"$src\" -c \"$expr\" \"$here\" \"$@\"
+else
+    echo \"~a: no Guile to run this build with\" >&2
+    echo 'Install guile, or set HEKS_GUILE to the one to use.' >&2
+    exit 2
+fi
+
+exec \"$interpreter\" --no-auto-compile -L \"$src\" -c \"$expr\" \"$here\" \"$@\"
+"
+          name src
+          (shell-single-quote form)
+          (shell-single-quote (or (image-guile-program) "/nonexistent/guile"))
+          name))
 
 ;; ===========================================
 ;; The two artefacts

@@ -35,8 +35,8 @@
   #:use-module (ice-9 format)
   #:use-module (ice-9 ftw)
   #:use-module (srfi srfi-1)
-  #:use-module (srfi srfi-13)
   #:use-module (heks-linux image)
+  #:use-module (heks-linux image debian-build)
   #:use-module (heks-linux emacs)
   #:use-module (heks-linux greeter)
   #:use-module (heks-linux packages)
@@ -103,7 +103,7 @@
   (make-parameter "auto/config"))
 
 (define debian-build-filename
-  (make-parameter "build-iso.sh"))
+  (make-parameter debian-build-script-filename))
 
 ;; The same build for a machine that is not Debian: live-build is Debian's own
 ;; tool, and a container is the whole of the answer.
@@ -398,69 +398,22 @@ lb config noauto \\
           image-name))
 
 (define (debian-build-script)
-  "Return @file{build-iso.sh}: one build, one artefact, one checksum.
+  "Return @file{build-iso.sh}: the launcher of the medium's build.
 
-live-build works in the directory it is run in and leaves its stages there, so
-the script builds beside the description and copies the artefact out under this
-tree's own name - a file called @file{live-image-amd64.hybrid.iso} says nothing
-about which release it is.  The checksum is written beside it, the way the Void
-artefacts are, so what is handed over is what can be checked.
+What the build does is @code{(heks-linux image debian-build)}'s - one live-build
+run, the ISO it leaves named after this tree, and a checksum beside it - and this
+file is what finds an interpreter for that program.  It has to, and it is shell
+for that reason: it is what a person runs, and a task starts it as root, so it may
+not assume the @env{PATH} the renderer had.  See @code{image-build-launcher} for
+the four places it looks.
 
-live-build remembers a finished stage with a file in @file{.build/}, and this
-script is what takes the ISO out of the directory that stamp is about: a second
-build would find @code{binary_iso} done, skip @command{xorriso} and finish with
-nothing to name.  So a stamp with no ISO beside it is dropped before the build,
-and the stage runs again from the binary tree that is still there - minutes,
-rather than the hour the chroot costs."
-  (format #f "#!/bin/sh
-# ====== Heks-Linux: build the Debian medium ======
-#
-# auto-generated file, DO NOT EDIT!
-#
-# live-build writes its stages into this directory (chroot/, binary/, cache/),
-# which is why the whole of `dist/' is ignored by git.  The build needs root:
-# it debootstraps a chroot and mounts filesystems inside it.
-
-set -eu
-
-here=$(CDPATH= cd -- \"$(dirname -- \"$0\")\" && pwd -P)
-cd \"$here\"
-
-command -v lb >/dev/null 2>&1 || {
-    echo 'live-build is not installed: sudo apt-get install live-build' >&2
-    exit 1
-}
-
-# The artefact left this directory last time and live-build's stamp for the
-# stage that wrote it did not: a build that trusts the stamp skips xorriso and
-# finishes with no ISO to name.  Dropping it builds the ISO again from the
-# binary tree that is still here.
-[ -e \"$here\"/live-image-*.hybrid.iso ] || rm -f \"$here/.build/binary_iso\"
-
-lb build 2>&1 | tee \"$here/build.log\"
-
-built=$(ls \"$here\"/live-image-*.hybrid.iso 2>/dev/null | head -1)
-[ -n \"$built\" ] || {
-    echo \"the build finished without an ISO: the log is $here/build.log\" >&2
-    exit 1
-}
-
-artefact=\"$here/~a\"
-mv \"$built\" \"$artefact\"
-( cd \"$here\" && sha256sum \"$(basename \"$artefact\")\" \\
-    > \"$(basename \"$artefact\").sha256\" )
-echo \"the medium is $artefact\"
-echo \"its checksum is beside it: sha256sum -c $(basename \"$artefact\").sha256\"
-
-# live-build runs as root and writes root's files into the description, and the
-# next `maak image-debian-render' runs as the person, not as root: the two trees
-# the renderer replaces are handed back, so a second build is a render away
-# rather than an rm that is refused.  The build's own stages stay root's.
-if [ -n \"${SUDO_UID:-}\" ]; then
-    chown -R \"$SUDO_UID:${SUDO_GID:-$SUDO_UID}\" \"$here/auto\" \"$here/config\"
-fi
-"
-          (debian-image-name)))
+The description is the directory the file is in, so the build works from a
+checkout, from @file{dist/image-debian}, or from a copy somebody was handed."
+  (image-build-launcher
+   #:name (debian-build-filename)
+   #:src "config/includes.chroot/usr/local/lib/heks-linux/src"
+   #:form (format #f "((@ (heks-linux image debian-build) debian-build-main) (cdr (command-line)) #:iso-name ~s)"
+                 (debian-image-name))))
 
 (define (debian-container-image)
   "Return the image the medium is built in on a machine that is not Debian.
@@ -477,64 +430,19 @@ description."
 live-build is Debian's own build tool and a machine that is not Debian carries
 no @command{lb}, which made this medium the one artefact in this tree that could
 only be built from one distribution.  A container is the whole of the answer and
-nothing else changes: Debian at the suite the medium is for, live-build
-installed in it, and @file{build-iso.sh} itself run inside it, so there is one
-build with two ways to reach it.
+nothing else changes: Debian at the suite the medium is for, live-build installed
+in it, and @file{build-iso.sh} itself run inside it, so there is one build with
+two ways to reach it.
 
-The container is privileged because live-build is what it is: it debootstraps a
-chroot, mounts filesystems inside it and writes a disk image.  The description is
-mounted at the absolute path it has on this machine, so the artefact lands in
-@file{dist/image-debian} rather than in a container that is deleted afterwards,
-and @option{--security-opt label=disable} is what lets an SELinux machine mount a
-checkout it labels itself.
-
-@command{lb} is installed in the container on every run rather than kept in a
-built image: it is a couple of megabytes against an hour of build, and an image
-somebody has to remember to refresh is a second live-build to keep in step."
-  (format #f "#!/bin/sh
-# ====== Heks-Linux: build the Debian medium in a container ======
-#
-# auto-generated file, DO NOT EDIT!
-#
-# The same build, in a Debian container: for a machine that is not Debian and so
-# carries no live-build.  It needs root, the way build-iso.sh does - live-build
-# mounts filesystems and writes a disk image - so it runs through sudo.
-
-set -eu
-
-here=$(CDPATH= cd -- \"$(dirname -- \"$0\")\" && pwd -P)
-cd \"$here\"
-
-engine=
-for candidate in podman docker; do
-    if command -v \"$candidate\" >/dev/null 2>&1; then
-        engine=$candidate
-        break
-    fi
-done
-[ -n \"$engine\" ] || {
-    echo 'neither podman nor docker is installed: this build runs live-build in one' >&2
-    echo 'of them.  On Debian, install live-build itself and run it here:' >&2
-    echo '    sudo apt-get install live-build' >&2
-    exit 1
-}
-
-# The build inside the container runs as root and leaves root's files in the
-# description; build-iso.sh hands the renderer's two trees back to whoever
-# started the build, and inside a container the only thing that knows who that is
-# is the SUDO_UID sudo set outside it.
-exec \"$engine\" run --rm --privileged --security-opt label=disable \\
-    -e SUDO_UID=\"${SUDO_UID:-}\" -e SUDO_GID=\"${SUDO_GID:-}\" \\
-    -v \"$here:$here\" -w \"$here\" \\
-    ~a \\
-    sh -c 'set -eu
-export DEBIAN_FRONTEND=noninteractive
-apt-get update
-apt-get install -y live-build ca-certificates
-sh ~a'
-"
-          (debian-container-image)
-          (debian-build-filename)))
+The launcher, because what the container runs is a program of this tree: the
+engine, the flags each container needs and the one shell line that installs
+live-build are @code{(heks-linux image debian-build)}'s, and this file finds an
+interpreter for them the way @file{build-iso.sh} does."
+  (image-build-launcher
+   #:name (debian-container-build-filename)
+   #:src "config/includes.chroot/usr/local/lib/heks-linux/src"
+   #:form (format #f "((@ (heks-linux image debian-build) debian-container-build-main) (cdr (command-line)) #:image ~s)"
+                 (debian-container-image))))
 
 ;; ===========================================
 ;; The payload the medium carries
