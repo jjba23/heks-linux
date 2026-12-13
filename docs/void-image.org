@@ -992,8 +992,14 @@ belongs to one service of its own, the build's last phase fails on a missing fil
 and a musl target is refused before a write.
 
 What the suite cannot do is build the image: it runs the two build programs
-against stubs that record their argument vectors, and the first real check of
-this build is a VM that boots it.
+against stubs that record their argument vectors.  The build itself has run, once,
+on the tree that released 11.3.0 - `build-rootfs.sh` produced
+=heks-linux-11.3.0-rootfs.x86_64.tar.xz= (4.98 GB) and `build-iso.sh` produced
+=heks-linux-11.3.0-live.x86_64.iso= (7.54 GB), each with its =SHA-256= beside it,
+and =sha256sum -c= accepted both.  So the two programs are known to make the two
+artefacts; what is still open is a boot - no machine here has started the medium or
+unpacked the tarball onto a disk, and that is what a VM with a serial console
+would answer.
 
 * Customizing the medium
 :PROPERTIES:

@@ -6,6 +6,35 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.3.2 — the build that ran, and the launcher that got faster with it
+  :PROPERTIES:
+  :CUSTOM_ID: v11-3-2
+  :END:
+
+The 11.3.0 tree was built: `build-rootfs.sh` produced
+`heks-linux-11.3.0-rootfs.x86_64.tar.xz` (4.98 GB) and `build-iso.sh` produced
+`heks-linux-11.3.0-live.x86_64.iso` (7.54 GB), each with its `SHA-256` beside it,
+and `sha256sum -c` accepted both.  11.3.0's notes said no medium had been built
+because none had; this is the release where that sentence stopped being the whole
+truth, and `docs/void-image.org` now says which artefact came out of which program.
+What is still unproven is a boot: nothing here has started the medium, and a VM
+with a serial console is what would answer it.
+
+Two things the build itself showed, and one it would have shown if it had been
+watched:
+
+- The checksum step now says what it is doing *before* it does it.  Hashing a
+  seven-gigabyte ISO is a minute of a terminal showing nothing, at the end of an
+  hour's build, and the step used to announce itself afterwards.  Both media's
+  programs do this.
+- The checkout launcher - the one `maak install-*` writes for a machine whose tree
+  is a checkout, and every `heks-*` command goes through it - had the same double
+  interpreter start 11.3.1 removed from the installed one.  It is one start now,
+  with the same `78` guard and the same fallback.
+- The window screenshot waits as long as it used to for the compositor's file -
+  about three seconds - but looks every twenty milliseconds at first instead of a
+  fixed hundred, so the picture is taken when it lands.
+
 * 11.3.1 — the capture keys answer sooner
   :PROPERTIES:
   :CUSTOM_ID: v11-3-1
