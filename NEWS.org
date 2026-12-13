@@ -6,6 +6,55 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.3.0 — the media's build scripts are programs
+  :PROPERTIES:
+  :CUSTOM_ID: v11-3-0
+  :END:
+
+** Both media build themselves with Scheme, not with a rendered shell
+
+The four scripts a person runs to build a medium - the Void installed system and
+its live ISO, the Debian medium and the same build in a container - were strings
+of shell: `mkrootfs.sh` and xbps one line after another, a retry loop around an
+install, a `trap` that unmounted what the build had mounted, mklive's command line
+assembled from a dozen interpolations.  Nothing type-checked any of it, and the
+only reader was a shell: a broken one costs a couple of hours and a dozen
+gigabytes to find out.
+
+They are `(heks-linux image build)` and `(heks-linux image debian-build)` now:
+every step an argument vector, the settings the program cannot read handed over by
+the launcher, and a spec that runs both launchers against stubs that record each
+program's argv - the flags mklive is given, the mount that is up before the
+configuration phase and down before `tar --one-file-system` runs, the retry that
+drops a mid-publish index, the container's privileged run.  The two things the
+shell did with a `trap` are a `dynamic-wind` and the mount namespace the build
+re-execs itself into.
+
+What a person notices is where the scripts are.  `dist/image/build-rootfs.sh` and
+its three siblings still exist and are still what you run, but they are launchers
+that find an interpreter and hand over, and `maak image-check` and `maak
+image-debian-check` check them the way their launchers will - by loading the
+program out of the rendered payload - instead of parsing a line of bash.
+
+Two consequences worth knowing before a build.  The first: a launcher needs an
+interpreter, and a build runs as root, whose `PATH` is not the one the renderer
+had - so the launcher asks `HEKS_GUILE`, then the `guile` that rendered the
+description by its absolute path (which is what makes `maak image` work under
+`sudo` on a machine whose root has no Guile of its own), then `guile` on `PATH`,
+then the project's manifest shell, and only then says what is missing.  The
+second: the Debian build in a container installs `guile-3.0` beside `live-build`,
+because the program it runs is this tree's.
+
+What did not move is `config.sh`, the half of the Void build that runs *inside*
+the target, and `auto/config`, which is live-build's own file and which
+live-build runs itself.  Both are shell because they are about the machine being
+built rather than about the build, and `docs/void-image.org` and
+`docs/debian-image.org` say so where a person changing them will read it.
+
+No medium was built for this release.  What is claimed is the steps; the first
+real check of either build is still a VM that boots it, and 11.3.0 is the release
+that made that sentence less necessary, not one that replaced it.
+
 * 11.2.1 — the Void build refuses before it empties the set
   :PROPERTIES:
   :CUSTOM_ID: v11-2-1

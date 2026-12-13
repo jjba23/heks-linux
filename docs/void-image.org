@@ -107,8 +107,8 @@ the build finishes, beside the path of the artefact it belongs to.
   generate: a verbose boot, the splash, a rescue shell, the firmware's settings,
   a restart, a power off, and a screen with the name in block letters and a frame
   of the rain.  The medium's own GRUB and ISOLINUX menus take the same picture
-  through void-mklive's =SPLASH_IMAGE=, which =build-iso.sh= points at the file
-  the payload installed, so the two boots look like the same system.  Nothing in
+  through void-mklive's =SPLASH_IMAGE=, which the build points at the file the
+  payload installed, so the two boots look like the same system.  Nothing in
   the theme is on the encrypted volume: GRUB reads it before anything is unlocked.
 - *What the system says it is*: =/etc/os-release= names it =Heks GNU/Linux=,
   with =ID=heks= and =ID_LIKE=void= - a tool that has never heard of this system
@@ -186,7 +186,7 @@ a login prompt that cannot start.
   # medium with no bar, no dock and no runner.
   git clone --depth 1 https://github.com/void-linux/void-packages dist/void-packages
 
-  maak image-check   # render, then parse every script with bash -n
+  maak image-check   # render, then load the build program and parse what is still shell
   maak image         # the collection's packages, then both artefacts
 #+end_src
 
@@ -204,8 +204,8 @@ before anything is downloaded:
 |-------------------------+---------------------------------------------------------------|
 | =packages.txt=          | every package the image carries, one per line                  |
 | =config.sh=             | the whole build inside the image, one phase per question       |
-| =build-rootfs.sh=       | =mkrootfs.sh=, then xbps, then =config.sh= in the chroot      |
-| =build-iso.sh=          | =mklive.sh= with the same packages, the payload and the rootfs |
+| =build-rootfs.sh=       | the launcher of the installed system's build: =mkrootfs.sh=, then xbps, then =config.sh= in the chroot |
+| =build-iso.sh=          | the launcher of the medium's build: =mklive.sh= with the same packages, the payload and the rootfs |
 | =root/etc/greetd/config.toml= | the login prompt's own file, for the live medium         |
 | =root/…/greetd.toml=    | the same file where =config.sh= reads it                       |
 | =root/…/tuigreet.toml=  | the prompt's own settings, installed at =/etc/tuigreet/config.toml= |
@@ -242,8 +242,8 @@ before anything is downloaded:
 | =live/…/heks-live-gui=  | the launcher of the menu the medium's window on tty2 draws      |
 | =live/etc/issue=        | the banner the medium's other consoles print                   |
 
-The rootfs tarball itself is not a rendered file - it is the artefact
-=build-rootfs.sh= produces - and =build-iso.sh= copies it into the medium's
+The rootfs tarball itself is not a rendered file - it is the artefact the
+installed system's build produces - and the medium's build links it into the
 payload before calling =mklive.sh=, because =heks-install= unpacks exactly that
 file and a medium without it cannot install.
 
@@ -279,18 +279,20 @@ few minutes.
 
 ** The stages, in order
 
-Two scripts, eight stages, one of them the expensive one:
+Two programs, eight stages, one of them the expensive one - the steps are
+=(heks-linux image build)=, `build-rootfs-main' for the first six and
+`build-iso-main' for the last two:
 
 | Stage                        | What happens                                                                | Where                    |
 |------------------------------+-----------------------------------------------------------------------------+--------------------------|
-| 1. the base                  | =mkrootfs.sh -b base-system -z none= writes an uncompressed base tarball     | =build-rootfs.sh=        |
-| 2. the disk packages         | the base is unpacked into =dist/image/work-rootfs=, =/proc=, =/sys= and =/dev= are mounted inside it | =build-rootfs.sh=        |
-| 3. the desktop packages      | =xbps-install -Suy= the whole list into that chroot, from the package cache  | =build-rootfs.sh=        |
-| 4. the collection's packages | =dist/xbps/*.xbps= indexed with =xbps-rindex= and installed by name          | =build-rootfs.sh=        |
+| 1. the base                  | =mkrootfs.sh -b base-system -z none= writes an uncompressed base tarball     | =build-rootfs-main=      |
+| 2. the disk packages         | the base is unpacked into =dist/image/work-rootfs=, =/proc=, =/sys= and =/dev= are mounted inside it | =build-rootfs-main=      |
+| 3. the desktop packages      | =xbps-install -Suy= the whole list into that chroot, from the package cache  | =build-rootfs-main=      |
+| 4. the collection's packages | =dist/xbps/*.xbps= indexed with =xbps-rindex= and installed by name          | =build-rootfs-main=      |
 | 5. the configuration phase   | =config.sh= in the chroot: the machine's identity, the account, the payload, **GNU Emacs from master**, the three git checkouts in parallel | =config.sh=              |
-| 6. the artefact              | =tar -I 'xz -T0 -6'= of the finished system, and its SHA-256                  | =build-rootfs.sh=        |
-| 7. the live rootfs           | =mklive.sh= installs the same package list a second time, offline from the same cache, with the payload and the rootfs tarball linked into it | =build-iso.sh=           |
-| 8. the medium                | =mksquashfs= of the live rootfs, GRUB's two loaders, =xorriso=, and its SHA-256 | =mklive.sh=, =build-iso.sh= |
+| 6. the artefact              | =tar -I 'xz -T0 -6'= of the finished system, and its SHA-256                  | =build-rootfs-main=      |
+| 7. the live rootfs           | =mklive.sh= installs the same package list a second time, offline from the same cache, with the payload and the rootfs tarball linked into it | =build-iso-main=         |
+| 8. the medium                | =mksquashfs= of the live rootfs, GRUB's two loaders, =xorriso=, and its SHA-256 | =mklive.sh=, =build-iso-main= |
 
 Stages 3, 4 and 7 are package installs, and they are what the caches below are
 for.  Stage 5 is the hour: GNU Emacs from master, compiled with every core and
@@ -989,8 +991,9 @@ rendered as its owner, the medium's console
 belongs to one service of its own, the build's last phase fails on a missing file,
 and a musl target is refused before a write.
 
-What the suite cannot do is build the image: the shell scripts are parsed with
-=bash -n=, not run.  The first real check of this build is a VM that boots it.
+What the suite cannot do is build the image: it runs the two build programs
+against stubs that record their argument vectors, and the first real check of
+this build is a VM that boots it.
 
 * Customizing the medium
 :PROPERTIES:
@@ -1000,16 +1003,27 @@ What the suite cannot do is build the image: the shell scripts are parsed with
 Everything the medium is, is rendered before it is built: ~maak image-render~
 writes =dist/image/= - =packages.txt=, =config.sh=, =build-rootfs.sh=,
 =build-iso.sh=, the =root/= overlay that becomes the payload, and the =live/=
-half only a medium carries - and ~maak image-check~ parses every script with
-=bash -n= before ~maak image~ spends two hours on them.  So customizing is one
-of three moves, in increasing order of effort:
+half only a medium carries - and ~maak image-check~ loads the build program out of
+the payload and parses the shell that is still shell before ~maak image~ spends
+two hours on them.  So customizing is one of three moves, in increasing order of
+effort:
 
 1. *a parameter*, changed in a checkout - the table below;
 2. *an environment variable*, for a single build of an unchanged tree - the two
    compressions;
-3. *the rendered script itself*, when what you want is one medium and not a
-   fork: =dist/image/build-iso.sh= is ordinary shell, and running it (or copying
-   its =mklive.sh= invocation) builds exactly what it says.
+3. *the program that builds it*, when what you want is one medium and not a
+   fork: =build-rootfs.sh= and =build-iso.sh= are launchers of
+   =(heks-linux image build)=, and =src/heks-linux/image/build.scm= is every
+   step of the build as an argument vector - mkrootfs's flags, the packages, the
+   packing, mklive's own command line - with a spec that runs it against stubs.
+
+What is *not* the program's is =config.sh=, the half that runs inside the target:
+one =xbps-install=, three heredocs into files, a =useradd= and the readiness check
+that runs as the built account.  It is about the machine being built rather than
+about the build, and the only reader that could check it is the chroot that does
+not exist until the build makes it - so it stays shell, and ~maak image-check~
+parses it with =bash -n=.  The services' =run= scripts and =heks-setup= in the
+payload are the same kind of file and are checked the same way.
 
 | What you want to change            | Where it is                                                  |
 |------------------------------------+--------------------------------------------------------------|
@@ -1037,9 +1051,10 @@ Two rules that are not preferences:
   worth trying in a VM first.
 
 A medium of one's own, by hand, from the tree's own payload, is mklive with five
-arguments - and it is worth reading =dist/image/build-iso.sh= once, because it is
-the same command with the caching, the low priority and the checksum the tree
-adds:
+arguments - and it is worth reading =build-iso-main= in
+=src/heks-linux/image/build.scm= once, because it is the same command with the
+caching, the low priority and the checksum the tree adds - the file a person runs
+only finds an interpreter for it:
 
 #+begin_src shell
   cd void-mklive

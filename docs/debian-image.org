@@ -80,15 +80,18 @@ the ~PATH~ it runs ~build-iso.sh~, and where it is not it runs
 ~build-iso-container.sh~, which is a Debian container of the suite the medium is
 for - ~debian:trixie~ - with ~live-build~ installed in it, ~dist/image-debian~
 mounted at the path it has on this machine, and the same ~build-iso.sh~ run
-inside it.  The container is privileged, because the build is what it is: it
+inside it.  Both files are launchers of =(heks-linux image debian-build)=: the
+steps of the build are Scheme, and the launcher is what finds an interpreter for
+them - which is also why the container installs ~guile-3.0~ beside ~live-build~.  The container is privileged, because the build is what it is: it
 debootstraps a chroot, mounts filesystems inside it and writes a disk image.
 Either way it goes through ~sudo~ - and either way the password, on a machine
 that wants one, is asked for once, before the ~.deb~ files are built rather than
 after them, and renewed until the build ends - and either way what comes out is
 the description in ~dist/image-debian~ turned into one ISO.
 
-~maak image-debian~ renders that description first and checks it - every
-generated script parsed, the package list present - and only then builds.  It
+~maak image-debian~ renders that description first and checks it - the build
+program loaded out of the description, ~auto/config~ parsed, the package list
+present - and only then builds.  It
 runs ~maak deb-build~ before either of those when ~dist/deb~ is empty or older
 than the versions its changelogs name, so the medium carries its own bar, dock
 and runner without a step to remember.  That step is Debian's
@@ -116,11 +119,11 @@ it and ~sha256sum -c~ reads it.
 | 2. bootstrap             | ~lb config~ then ~debootstrap~ - the suite, from the mirror, into ~chroot/~ |
 | 3. chroot                | Debian's packages into ~chroot/~, then ~config/hooks/normal/0100-heks-services.hook.chroot~: the daemons a package installs but does not start.  Then ~0500-heks-emacs.hook.chroot~: **GNU Emacs from master**, about an hour |
 | 4. binary                | the live system, the kernel and initramfs, the squashfs, GRUB and the installer medium |
-| 5. artefact              | ~xorriso~ writes the ISO, ~build-iso.sh~ names it after this tree and writes its SHA-256 |
+| 5. artefact              | ~xorriso~ writes the ISO, ~debian-build-main~ names it after this tree and writes its SHA-256 |
 
 The ISO is the one output a build does not leave where live-build put it:
-~build-iso.sh~ moves it to the artefact name above, and takes live-build's stamp
-for that stage with it.  So a build after a successful one runs ~xorriso~ again -
+~debian-build-main~ moves it to the artefact name above, and drops live-build's
+stamp for that stage when the ISO it is about has left the directory.  So a build after a successful one runs ~xorriso~ again -
 minutes over the binary tree that is still there - rather than finding the stage
 done and finishing with no ISO to name.
 
@@ -167,9 +170,10 @@ medium.  A machine that only wants the desktop does not need the medium at all:
 | no ~maak~ on the installed machine          | the medium was built where Debian's packaging tools are not, so ~dist/deb~ was empty and no collection package travelled with it, ~maak~ included: run ~maak deb-build~ on a Debian machine and build the medium again |
 
 ~maak image-debian-check~ is what to run first after changing anything: it
-renders the description and parses every script it wrote - ~sh -n~ on
-~auto/config~, on ~build-iso.sh~ and on ~build-iso-container.sh~ - without
-downloading a package.  That is also what CI does.
+renders the description, loads =(heks-linux image debian-build)= out of it - which
+is what both launchers do at startup, and what the container runs - and parses
+~auto/config~ with ~sh -n~, without downloading a package.  That is also what CI
+does.
 
 Both media can be built at once, and that is how a release is made:
 
@@ -197,7 +201,7 @@ that surprises people:
 
 | *Task*                | *What it does*                                                     | *Root?* |
 |-----------------------+--------------------------------------------------------------------+---------|
-| ~maak image-debian-check~ | Renders the description and parses what it wrote, without building.  | No  |
+| ~maak image-debian-check~ | Renders the description, loads the build program out of it and parses ~auto/config~, without building. | No  |
 | ~maak image-debian~       | The same, then ~live-build~ - here, or in a Debian container: a Debian release's worth of packages, a chroot of a couple of gigabytes, and the ISO. | Yes |
 
 * What the medium carries
@@ -312,18 +316,28 @@ Two honest limitations, in the spirit of the
   desktop is what ~heks-setup~ renders afterwards.  A medium that booted into
   the finished desktop would be carrying Guix, Nix and an hour of rendered files
   for every machine that ever boots it.
-- *It is exercised less than the Void build.*  The description is rendered and
-  parsed by ~maak image-debian-check~ on every test run, so the scripts are
-  known to be the scripts; a full ~lb build~ is a Debian-sized download that CI
-  does not do, and the first release of a page is not a promise that every
-  Debian suite builds it.  If a name in the apt list has left a release, the
+- *It is exercised less than the Void build.*  The description is rendered by
+  ~maak image-debian-check~ on every test run and the build program is loaded out
+  of it, and =test/veritas/unit/image-debian-spec.scm= runs both launchers against
+  stubs that record what each program is handed - so the steps are known to be the
+  steps.  What no case can do is build the medium: a full ~lb build~ is a
+  Debian-sized download that CI does not do, and the first release of a page is
+  not a promise that every Debian suite builds it.  If a name in the apt list has left a release, the
   build says so by name.
 
 * Changing it
 
-Everything the build is comes from ~src/heks-linux/image/debian.scm~: the suite,
-the mirror, the archive areas, the package list, the payload and the container
-the build runs in where live-build is not.  Change one, run
-~maak image-debian-check~, and read the rendered files in ~dist/image-debian~ -
-~build-iso.sh~ and ~build-iso-container.sh~ are what a machine will run, and one
-of the two is what builds the medium there.
+Everything the build *is* comes from ~src/heks-linux/image/debian.scm~: the
+suite, the mirror, the archive areas, the package list, the payload and the
+container the build runs in where live-build is not.  What the build *does* is
+~src/heks-linux/image/debian-build.scm~, every step an argument vector; the two
+files in ~dist/image-debian~ are launchers of it, and one of the two is what
+builds the medium on a given machine.  Change one, run
+~maak image-debian-check~, and read the rendered files.
+
+Two files stay shell, and they are live-build's own rather than this tree's:
+~auto/config~, which live-build runs itself before it assembles anything, and
+nothing else - the hooks under ~config/hooks/normal/~ are this tree's and run
+inside the chroot, where a launcher would ask for an interpreter the chroot does
+not have yet.  ~maak image-debian-check~ parses ~auto/config~ and the hook files
+are checked by the same render that writes them.
