@@ -1,0 +1,153 @@
+;; heks-linux
+;;
+;; SPDX-License-Identifier: MIT
+;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
+
+;;; Commentary:
+;;
+;; Unit tests for (heks-linux upgrade).
+;;
+;; The module is two answers: what a machine runs to upgrade itself, and the files
+;; that make it run without anybody there.  Both are data, so the cases are argv
+;; lists and rendered text rather than a machine being upgraded - the one thing a
+;; test must never do.
+;;
+;; What is worth asserting: that the privileged half and the account's half never
+;; claim each other's work (a root run must not `guix pull' into a user's profile,
+;; and the session must not try `xbps-install'), that a manager the settings leave
+;; out is a manager that is not run, and that the schedule asks for the one program
+;; on both init systems.  The collection is the case with a condition: its install
+;; runs only when there are archives to install, because an install of nothing is
+;; a failure report about a machine that did nothing wrong.
+
+;;; Code:
+
+(define-module (veritas unit upgrade-spec)
+  #:use-module (veritas veritas)
+  #:use-module (heks-linux services)
+  #:use-module (heks-linux upgrade)
+  #:use-module (ice-9 format)
+  #:use-module (srfi srfi-1)
+  #:export (spec))
+
+(define (contains? text fragment)
+  "Return @code{#t} when @var{text} has @var{fragment} in it."
+  (not (eq? #f (string-contains text fragment))))
+
+(define (wants? commands argv)
+  "Return @code{#t} when @var{commands} holds a command with ARGV's words."
+  (not (eq? #f (member argv commands))))
+
+(define (names commands)
+  "Return the program each of @var{commands} starts."
+  (map car commands))
+
+(define (system-cases)
+  "Return the cases for the half a root service runs."
+  (let ((commands (upgrade-system-commands
+                   #:managers '(xbps apt)
+                   #:manager 'xbps
+                   #:collection-files '("/repo/dist/xbps/balkr-1.2.1_1.x86_64.xbps"))))
+    (list
+     (assert-true (wants? commands '("xbps-install" "-Suy"))
+       #:name "Void's own upgrade is one command")
+     (assert-true (wants? commands '("apt-get" "update"))
+       #:name "Debian's is two, the index first")
+     (assert-true (wants? commands '("apt-get" "upgrade" "-y"))
+       #:name "And then the upgrade, without a question")
+     (assert-true
+       (wants? commands
+               (list "xbps-install" "--yes"
+                     "/repo/dist/xbps/balkr-1.2.1_1.x86_64.xbps"))
+       #:name "The collection is installed from the archives this tree built")
+     (assert-true (not (member "guix" (names commands)))
+       #:name "Nothing here pulls a Guix profile: that is the account's half")
+     (assert-true (not (member "nix" (names commands)))
+       #:name "And nothing here touches a Nix profile either"))))
+
+(define (system-without-collection-cases)
+  "Return the cases for a root run with no archives to install."
+  (let ((commands (upgrade-system-commands #:managers '(xbps)
+                                           #:collection-files '())))
+    (list
+     (assert-true (wants? commands '("xbps-install" "-Suy"))
+       #:name "The system upgrade still runs")
+     (assert-true (not (member "xbps-install" (cdr (names commands))))
+       #:name "And the collection's install is not one of the commands"))))
+
+(define (user-cases)
+  "Return the cases for the half the session runs."
+  (let ((commands (upgrade-user-commands
+                   #:managers '(guix nix flatpak)
+                   #:pins? #t
+                   #:collection '("maak" "xbps-build"))))
+    (list
+     (assert-equal #:expect '("heks-pins" "--update") #:got (car commands)
+       #:name "The pins move first, so the pulls below read the new ones")
+     (assert-true (wants? commands '("guix" "pull" "--channels=channels.scm"))
+       #:name "The pins are the channels file, and pulling reads it")
+     (assert-true (wants? commands '("guix" "upgrade"))
+       #:name "And the profile moves with them")
+     (assert-true (wants? commands (list "maak" "xbps-build"))
+       #:name "The collection is built here, where its checkout is")
+     (assert-true (not (member "xbps-install" (names commands)))
+       #:name "Installing is not the account's: a build needs no root"))))
+
+(define (settings-cases)
+  "Return the cases for a machine that turns a manager off."
+  (list
+   (assert-true (null? (upgrade-user-commands #:managers '() #:pins? #f
+                                              #:collection #f))
+     #:name "A machine that asked for nothing gets nothing")
+   (assert-equal #:expect '(("guix" "pull" "--channels=channels.scm")
+                            ("guix" "upgrade")
+                            ("guix" "gc"))
+     #:got (upgrade-user-commands #:managers '(guix) #:pins? #f
+                                  #:collection #f)
+     #:name "And one that asked for Guix gets only Guix")
+   (assert-true (upgrade-enabled?)
+     #:name "The schedule is on unless a machine says otherwise")))
+
+(define (schedule-cases)
+  "Return the cases for the files that run it unattended."
+  (list
+   (let ((text (parameterize ((init-system 'runit)) (upgrade-runit-service))))
+     (assert-true (contains? text "heks-upgrade --system")
+       #:name "runit's loop runs the root half")
+     (assert-true (contains? text "sleep 86400")
+       #:name "And sleeps a day between runs"))
+   (let ((text (parameterize ((init-system 'systemd))
+                 (upgrade-systemd-timer))))
+     (assert-true (contains? text "OnUnitActiveSec=1d")
+       #:name "systemd's timer counts the day from the last run")
+     (assert-true (contains? text "Persistent=true")
+       #:name "And catches up a day the machine was off"))
+   (let ((entries (parameterize ((init-system 'runit)) (upgrade-schedule))))
+     (assert-true (not (eq? #f (assoc "/etc/sv/heks-upgrade/run" entries)))
+       #:name "The runit schedule is where runit reads it")
+     (assert-true (not (eq? #f (assoc "/etc/sv/heks-upgrade/log/run" entries)))
+       #:name "With the log service the other services of this tree have"))))
+
+(define (due-cases)
+  "Return the cases for the once-a-day stamp the session keeps."
+  (list
+   (assert-true (upgrade-due? 1000000 #f)
+     #:name "A machine that has never run it is due")
+   (assert-equal #:expect #f #:got (upgrade-due? 1000000 1000000)
+     #:name "One that ran a moment ago is not")
+   (assert-true (upgrade-due? (+ 1000000 (* 25 3600)) 1000000)
+     #:name "And one that ran more than a day ago is")))
+
+(define upgrade-suite
+  (suite "The Machine Upgrades Itself"
+    (test "The Root Half Upgrades The System And Installs The Collection"
+      (system-cases))
+    (test "With Nothing Built, There Is No Collection Step"
+      (system-without-collection-cases))
+    (test "The Account's Half Moves The Pins And The Profiles" (user-cases))
+    (test "A Machine That Turned A Manager Off Is Obeyed" (settings-cases))
+    (test "The Schedule Names One Program On Both Init Systems" (schedule-cases))
+    (test "The Stamp Is What Makes It Once A Day" (due-cases))))
+
+(define (spec)
+  (veritas-run upgrade-suite))

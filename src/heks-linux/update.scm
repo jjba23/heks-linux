@@ -50,6 +50,8 @@
             manager-programs
             manager-check
             manager-commands
+            manager-root?
+            manager-available?
             run-manager
             update-all
             update-check

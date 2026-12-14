@@ -6,6 +6,68 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.8.0 — the machine upgrades itself
+  :PROPERTIES:
+  :CUSTOM_ID: v11-8-0
+  :END:
+
+Released 2026-12-14.
+
+** `heks-upgrade`: once a day, by itself, on by default
+
+The tree has had one task per manager since the beginning - `maak update-xbps`,
+`update-apt`, `update-guix`, `update-nix` - and `maak update` runs them one after
+another for the person at the keyboard.  What it had no answer for is the machine
+nobody types on: its packages should arrive whether or not anybody remembers, the
+pins this tree holds should move when upstream moves, and the collection should be
+rebuilt and installed with them.
+
+So there is a program and a schedule, and they are two halves because two accounts
+do the work:
+
+- `--system`, as root, once a day: the distribution's own upgrade
+  (`xbps-install -Suy`, or `apt-get update` and `apt-get upgrade -y`) and the
+  collection's archives installed from `dist/xbps` (or `dist/deb`).
+- `--user`, as the account, at login once a day: `heks-pins --update` first, so
+  the pulls below read the new pins; then `guix pull` with the pinned channels,
+  `guix upgrade` and `guix gc`; `nix profile upgrade --all` with its history and
+  store cleanup; Flatpak; and `maak xbps-build`, which rebuilds the collection for
+  the root half to install.
+
+The split is not a preference.  `guix pull` and `nix profile upgrade` write
+per-account profiles, and `xbps-src` refuses to run as root - a single root
+service switching to the account for those would have to guess that account's
+`PATH`, and a service that guesses is a service that stops.
+
+The order of one night: the account's half builds the collection at login, the root
+half installs what was built at the hour the settings name.
+
+** On by default, and one line off
+
+The Void medium carries the program and the service, and `image-services` enables
+it like every other service of this tree, so a machine installed from the medium
+upgrades itself from its first day.  A machine that would rather decide sets
+`(upgrade-enabled? #f)` in `~/.config/heks-linux/upgrade-settings.scm`: the program
+is still installed and no schedule is.  `upgrade-hour`, `upgrade-managers`,
+`upgrade-pins?` and `upgrade-collection?` are the rest of the file, and
+`heks-upgrade --check` prints both halves and runs none of it.
+
+GNU Emacs is deliberately not in the manager list: its update is a twenty-minute
+rebuild from master, which is `maak update-emacs` and not a thing to do at four in
+the morning on a battery.
+
+** What it does not do
+
+It does not install a package the machine did not already have, it does not touch
+the firewall, the kernel command line or any file this tree renders, and it does
+not merge a configuration file the distribution's packages have changed - that
+stays `xbps-install -Suy`'s question, exactly as it is by hand.  Both halves log
+every command before running it, and a command that fails does not stop the ones
+after it: one manager's failure is not the next one's, and the exit status is 1 so
+a runit service or a script sees it.
+
+The page is [[file:docs/upgrades.org][The machine upgrades itself]].
+
 * 11.7.1 — the Nix inputs after all, and a spec that read from the wrong tree
   :PROPERTIES:
   :CUSTOM_ID: v11-7-1

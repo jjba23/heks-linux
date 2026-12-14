@@ -54,6 +54,10 @@
     ;; and two schedules - the runit loop and the systemd timer - which is the
     ;; question that page exists to answer.
     "docs/snapshots.org"
+    ;; The upgrade page maps both targets for the same reason the snapshot one
+    ;; does: one program, two schedules - the runit loop and the systemd timer -
+    ;; and the difference is the question the page exists to answer.
+    "docs/upgrades.org"
     ;; The sandbox page compares its backends, and one of them is another
     ;; target's: `systemd-run' hardens what systemd runs, which is Debian, and it
     ;; is named there to say why it lost rather than to instruct a Void machine to

@@ -64,6 +64,7 @@
   #:use-module (heks-linux session)
   #:use-module (heks-linux system)
   #:use-module (heks-linux snapshots)
+  #:use-module (heks-linux upgrade)
   #:use-module (heks-linux ssh)
   #:use-module (heks-linux user-settings)
   #:use-module (heks-linux virtual-machine)
@@ -3196,6 +3197,20 @@ build fails at the render and not an hour into mkrootfs.sh."
                         #:dir (format #f "~a/root/etc/sv/~a"
                                       dir (snapshot-filename))
                         #:contents (snapshot-runit-service)
+                        #:perms 493)
+  ;; The upgrade that needs nobody there, carried the same way: the program in
+  ;; the payload's bin, the runit service beside the snapshot's, and the service
+  ;; itself on the list `image-services' enables.  A machine installed from this
+  ;; medium upgrades itself once a day until somebody says
+  ;; `(upgrade-enabled? #f)'.
+  (install-config-file! #:name (upgrade-filename)
+                        #:dir (format #f "~a/~a" dir (image-payload-dir))
+                        #:contents (upgrade-program)
+                        #:perms 493)
+  (install-config-file! #:name "run"
+                        #:dir (format #f "~a/root/etc/sv/~a"
+                                      dir (upgrade-filename))
+                        #:contents (upgrade-runit-service)
                         #:perms 493)
   ;; The getty on the prompt's console is parked with a `down' file, and that is
   ;; the half that survives the installer: `xbps-reconfigure -fa' re-runs

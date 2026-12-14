@@ -129,6 +129,10 @@
             ;; service and not enabled: it is the disk-locking daemon qemu.conf
             ;; has to ask for by name (`lock_manager'), and it asks for none.
             "libvirtd" "virtlogd"
+            ;; The unattended upgrade: the machine that upgraded itself is the
+            ;; one this release is about, and it is on unless the machine says
+            ;; otherwise in @file{upgrade-settings.scm}.
+            "heks-upgrade"
             "heks-snapshot" "plymouth-quit" "greetd")
           logging-services))
 

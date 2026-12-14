@@ -47,6 +47,7 @@
                    install-polkit
                    install-rmpc install-shell-emacs install-skyla install-ssh
                    install-snapshots
+                   install-upgrade
                    install-tela-icons
                    install-theme install-unsloth install-vindauga install-vm-guest
                    install-wallpaper-files install-wallpapers install-xbps
@@ -1988,6 +1989,35 @@ copies the same program onto a machine whose layout is already there."
     (format (current-error-port)
             "warning: /.snapshots is not a mounted subvolume, so every snapshot \
 will fail until this machine has the layout - docs/snapshots.org~%")))
+
+(define (install-upgrade)
+  "Install `heks-upgrade' and the schedule that upgrades this machine once a day.
+
+The two halves it runs are separate because two accounts do the work: the
+schedule installed here is root's - the distribution's upgrade and the archives
+this tree built - and the account's half (the pins, Guix, Nix, Flatpak and the
+collection's build) is a line the session runs at login, once a day.  A machine
+installed from the medium this tree builds carries both already.
+
+What is installed is rendered first, into `dist/upgrade': `bin/heks-upgrade' is
+the program, and `etc/' holds the loop service under runit or the oneshot unit and
+its timer under systemd, with the link that starts whichever it is.  Nothing here
+calls `systemctl' or `sv': the same two copies install it on both targets, and a
+schedule that would be installed by asking the manager to enable it would need a
+command the manager may not have yet.
+
+A machine that would rather upgrade by hand sets `(upgrade-enabled? #f)' in
+~/.config/heks-linux/upgrade-settings.scm before running this: the program is
+still installed, and no schedule is."
+  (run-heks-expression "'((@ (heks-linux upgrade) render-upgrade))'")
+  (run (list "install" "-D" "-m" "755" "dist/upgrade/bin/heks-upgrade"
+             "/usr/local/bin/heks-upgrade")
+       #:sudo? #t
+       #:verbose? #t)
+  (when (file-exists? "dist/upgrade/etc")
+    (run (list "cp" "-a" "dist/upgrade/etc/." "/etc/")
+         #:sudo? #t
+         #:verbose? #t)))
 
 (define (gc-snapshots)
   "Delete the oldest BTRFS snapshots of the root subvolume.

@@ -26,6 +26,7 @@
   #:use-module (heks-linux launcher)
   #:use-module (heks-linux power-menu)
   #:use-module (heks-linux session-start)
+  #:use-module (heks-linux upgrade)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux services)
   #:use-module (heks-linux ssh)
@@ -515,6 +516,11 @@ presence check looks at its first word."
    ;; start a second watcher.
    (list (session-installed-command (session-clipboard-startup)))
    (map session-installed-command (heks-linux-session-startups))
+   ;; The account's half of the unattended upgrade: the pins, Guix, Nix, Flatpak
+   ;; and the collection's build, once a day, chosen and stamped by the program
+   ;; itself - a login is not an upgrade, and four logins are one.
+   (list (session-installed-command
+          (command-line-text (list (upgrade-filename) "--user" "--daily"))))
    (list (session-installed-command (session-password-startup))
          ;; The greeting is a line of its own already: it chooses between heill
          ;; and the notification in the same sentence, so guarding it on `sh'

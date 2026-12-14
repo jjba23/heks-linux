@@ -1,0 +1,111 @@
+#+title: The machine upgrades itself
+#+options: toc:nil
+
+[[file:../README.org][← Back to the README]]
+
+[[file:installation.org][Installation]] ·
+[[file:snapshots.org][BTRFS and snapshots]] ·
+[[file:index.org][The manual]]
+
+This desktop's packages come from four places - Void's or Debian's own
+repositories, the collection this repository builds, a Guix channel and a Nix
+flake - and the pins that say which commit of each are files in the checkout.  A
+machine that only upgrades when somebody remembers is a machine that is behind by
+the time anybody does, so `heks-upgrade` upgrades it once a day, on by default,
+and one line in a settings file turns it off.
+
+* Two halves, because two accounts do the work
+
+| Half      | Runs as   | When                     | What it upgrades |
+|-----------+-----------+--------------------------+------------------|
+| `--system` | root      | once a day at the hour the settings name | the distribution's own packages (`xbps-install -Suy`, or `apt-get update` and `apt-get upgrade -y`), and the collection's archives installed from `dist/xbps` |
+| `--user`   | the account | at login, once a day     | the pins (`heks-pins --update`), then Guix (`guix pull` with the pinned channels, `guix upgrade`, `guix gc`), Nix (`nix profile upgrade --all`, history, store GC), Flatpak, and the collection's build (`maak xbps-build`) |
+
+The split is not a preference.  `guix pull` writes a per-account profile,
+`nix profile upgrade` does the same, and `xbps-src` - which builds the collection
+- refuses to run as root.  A single root service that switched to the account for
+those would have to guess that account's `PATH`, and a service that guesses is a
+service that stops.
+
+So the order of one night is: the account's half builds the collection (at login),
+and the root half installs what was built (at four in the morning, or the next
+time the machine boots).
+
+* What runs, and what it leaves alone
+
+`heks-upgrade --check` prints both halves and runs none of it:
+
+#+begin_src shell
+  heks-upgrade --check
+#+end_src
+
+The managers are `upgrade-managers`, which defaults to `xbps apt flatpak guix
+nix`; a manager whose programs are not on `PATH` is skipped, so the same list is
+right on both distributions.  GNU Emacs is deliberately not among them: its update
+is a twenty-minute rebuild from master, which is a thing to ask for - `maak
+update-emacs` - and not a thing to do at four in the morning on a battery.
+
+What it does not do: it does not install a package you did not already have, it
+does not touch the firewall, the kernel command line or any file this tree
+renders, and it does not merge - a configuration file the distribution packages
+have changed is `xbps-install -Suy`'s question, exactly as it would be without
+this.
+
+* Turning it off, or changing what it does
+
+#+begin_src scheme
+  ;; ~/.config/heks-linux/upgrade-settings.scm
+  (upgrade-enabled? #f)         ; no schedule at all; the program stays
+  (upgrade-hour 2)              ; the hour the root half runs, counted from boot
+  (upgrade-managers '(xbps))    ; one manager, and no pins
+  (upgrade-pins? #f)            ; leave channels.scm and flake.lock where they are
+  (upgrade-collection? #f)      ; do not rebuild this tree's own packages
+#+end_src
+
+The file is read by `maak install-upgrade` and by `maak reconfigure`, so a change
+lands on the next install or render; nothing re-renders a schedule behind your
+back.
+
+Installing or reinstalling it by hand, on a machine the medium did not build:
+
+#+begin_src shell
+  maak install-upgrade
+#+end_src
+
+* What the schedule is, on each init system
+
+Void runs runit, which has no cron: the schedule is a service that waits the
+configured hour after the boot, runs, and sleeps a day - runsv restarts it if it
+ever dies.  Debian runs systemd: a oneshot unit, and a timer that counts the day
+from the last run and catches up a day the machine was off.  A machine installed
+from this tree's Void medium carries both already; on Debian - whose medium
+carries the desktop and not the services - `maak install-upgrade` is what writes
+them.  Both are rendered by
+`(heks-linux upgrade)` and installed as files, so what would run can be read
+before it does.
+
+The account's half has no service on either target: it is one line in the
+session's startup list, and the program itself keeps the stamp that makes four
+logins one upgrade.
+
+* What a run looks like afterwards
+
+The root half appends to `/var/log/heks-upgrade.log` and the account's to
+`$XDG_STATE_HOME/heks-linux/upgrade/last.log`; both name every command before
+running it, and a command that fails does not stop the ones after it - one
+manager's failure is not the next one's.  `heks-upgrade` exits 1 when anything
+failed, so a script or a runit service sees it.
+
+A machine that upgraded itself overnight is read about in the morning, which is
+what those two files are for.
+
+* What this is not
+
+It is not `unattended-upgrades` with a security-only filter: every manager here
+updates everything it manages, which on a rolling release is what a machine needs
+and what a Debian stable machine would not want without reading first.  The switch
+in the settings file is the answer for the second machine.
+
+And it is not a reason to stop upgrading by hand: `maak update` runs the same
+managers, concurrently, with a table that says what each is doing - which is what
+a person at the keyboard wants, and what a log cannot give.
