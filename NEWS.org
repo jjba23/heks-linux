@@ -6,6 +6,31 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.15.0 — an interrupted build's mounts come off, and the build is isolated as it says
+
+Released 2026-12-14.
+
+** `maak image-clean` detaches a busy mount instead of stopping at it
+
+An interrupted `maak image` left the host's `/dev`, `/proc` and `/sys` bound into
+`dist/image/work-rootfs`, and `maak image-clean` stopped there: `umount -R -f` on
+a bind mount a leftover process still has open answers `target is busy`, the
+script ran under `set -e`, and the tree stayed where it was.  It now asks the
+ordinary way and then detaches lazily (`umount -R -l`), which takes the mount out
+of the removal's way at once; what is *still* mounted after that stops the task
+before anything is deleted, naming the mounts and the processes holding them
+(`fuser -m`), because that is a machine to look at rather than one to scrub.
+
+** The build's isolation was never on**
+
+`build-isolate!` re-executes a build under `unshare --mount` and finds the
+launcher to re-exec in `HEKS_IMAGE_SELF` - which nothing set.  Every real build
+took the "no mount namespace on this host" path, mounted the host's devices into
+its work directory, and a build killed at the wrong moment left them there: the
+case that tests the isolation handed the variable over itself, so the suite never
+saw it.  The launcher names itself now (`HEKS_IMAGE_SELF="$here/$(basename "$0")"`),
+and a case runs the launcher with a stub interpreter to read what it exported.
+
 * 11.14.2 — the case that played two machines plays them both
 
 Released 2026-12-14.
