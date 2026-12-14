@@ -819,6 +819,34 @@ touch live-image-amd64.hybrid.iso")
                                    (equal? call (list "lb" "clean" "--all")))
                                  calls))
             #:name "And live-build's stages are kept for the quick next build"))))
+    (test "A Build That live-build Fails In Stops, And Says So"
+      ;; The tee that keeps the build's output in a file must not swallow
+      ;; live-build's status: a shell's pipeline answers the status of its last
+      ;; program, and `tee' exits zero whatever it was handed - so a stage that
+      ;; failed came back as a build that "finished without an ISO", a different
+      ;; failure with a different answer.
+      (let* ((described (described-machine "debian-lb-fails"
+                                           (debian-build-filename)))
+             (machine (car described))
+             (dir (machine-bin machine))
+             (run (machine-run machine (cdr described) '()
+                               #:stubs '(("findmnt" "echo rw,relatime")
+                                         ("lb" "echo 'E: a stage failed'
+exit 1")
+                                         ("rm" "exit 0")
+                                         ("chown" "exit 0"))
+                               #:env '("SUDO_UID=1000" "SUDO_GID=1000"))))
+        (assert-equal #:expect 1
+          #:got (car run)
+          #:name "The build fails")
+        (assert-true (contains? (cdr run) "live-build stopped")
+          #:name "And says that live-build stopped")
+        (assert-true (not (contains? (cdr run) "finished without an ISO"))
+          #:name "Not that it finished without an ISO")
+        (assert-true (contains? (call-with-input-file
+                                 (format #f "~a/build.log" dir) get-string-all)
+                                "a stage failed")
+          #:name "And what live-build said is still in the log")))
     (test "A Build That Left No ISO Stops, And Says Where The Reason Is"
       ;; live-build can finish having written no ISO - a stage it believed was
       ;; done, a mirror that hung up, a disk that filled - and a build that ends

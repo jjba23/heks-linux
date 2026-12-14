@@ -404,10 +404,16 @@ same time and a process has one standard output.  The line is a constant and the
 command is handed to it as arguments - the shape `command-capture' uses - so no
 word of it is read by the shell.
 
+@code{pipefail} is why the shell is bash: a pipeline answers the status of its
+last program, and @file{tee} exits zero whatever it was handed - so a stage that
+failed came back as a build that finished without an ISO, which is a different
+failure with a different answer.  bash is on Debian and on every machine that
+runs live-build in a container.
+
 @example
 (debian-build-tee-argv \"/tmp/description/build.log\")
 @end example"
-  (list "sh" "-c" "log=$1; shift; exec \"$@\" 2>&1 | tee \"$log\""
+  (list "bash" "-o" "pipefail" "-c" "log=$1; shift; \"$@\" 2>&1 | tee \"$log\""
         "heks-debian-build" log "lb" "build"))
 
 (define* (debian-build-checksum! dir name #:key (port (current-output-port)))
