@@ -78,6 +78,9 @@
             upgrade-schedule
             upgrade-enable-link
             upgrade-due?
+            upgrade-root-filesystem
+            upgrade-live-medium?
+            upgrade-refuses?
             render-upgrade
             upgrade-main))
 
@@ -326,6 +329,10 @@ midnight, so a laptop that is asleep at four still gets one when it wakes.
 is caught up on the next boot."
   (format #f "[Unit]
 Description=Heks GNU/Linux: upgrade this machine, once a day
+# Not while the machine is running from a medium: the live system is the same
+# rootfs as the machine installed from it, and this timer is what would upgrade
+# a squashfs in RAM.  On a disk the condition is one the kernel never sets.
+ConditionKernelCommandLine=!boot=live
 
 [Timer]
 OnBootSec=~amin
@@ -381,6 +388,49 @@ that asks for it."
 has never run it.  Seconds, because the arithmetic is the whole of the answer."
   (or (not last) (>= (- now last) upgrade-day)))
 
+;; The filesystem the machine's root is on, as @command{stat} names it: the
+;; question "is this a medium or a disk" is asked of the root and not of the
+;; kernel command line, because the two media spell their own command lines
+;; differently - Debian's live-boot says `boot=live' and void-mklive's dracut
+;; module says `rd.overlayfs=1' - and both mount an overlay over a squashfs.
+;; A machine on a disk answers with the filesystem it was installed on.
+(define upgrade-root-filesystem
+  (make-parameter (command-output (list "stat" "-f" "-c" "%T" "/"))))
+
+;; What a medium's root is: the overlay both media mount, and the layers under
+;; it named too, because a medium that mounted its squashfs read-only and put a
+;; tmpfs over part of it is the same machine.
+(define upgrade-live-filesystems
+  '("overlay" "aufs" "squashfs" "tmpfs"))
+
+(define (upgrade-live-medium?)
+  "Return @code{#t} when this machine is running from a medium rather than a disk.
+
+@code{#f} when the root filesystem could not be read: a machine whose root cannot
+be named is not one to decide about from a failed probe, and the two media both
+run this program on a root that answers."
+  (let ((filesystem (upgrade-root-filesystem)))
+    (and filesystem
+      (not (eq? #f (member filesystem upgrade-live-filesystems))))))
+
+(define (upgrade-refuses? port)
+  "Return @code{#t} when this run must not upgrade anything, saying why on @var{port}.
+
+An unattended upgrade on a live medium writes into an overlay in RAM: what it
+installs is gone at the next boot, and on a stick with a small overlay a full
+distribution upgrade is how the machine fills its memory.  Void's medium leaves
+the service out for the same reason; Debian's shares its rootfs with the machine
+installed from it, so the check is here - once, for both halves and for either
+init system - rather than in a unit one of them does not have.
+
+It is not a failure: the run did what it should have done, which is nothing."
+  (if (upgrade-live-medium?)
+    (begin
+      (format port "heks-upgrade: this is a live medium: nothing it wrote would be there~%")
+      (format port "at the next boot, so there is nothing here to upgrade~%")
+      #t)
+    #f))
+
 (define (upgrade-stamp-path)
   "Return the file the account's half stamps the day it last ran."
   (let ((state (or (getenv "XDG_STATE_HOME")
@@ -419,6 +469,12 @@ one's - and the caller decides what the count means."
 A log that cannot be written is not a reason to refuse: the run still happens and
 its commands still print, because a machine that upgrades itself and cannot say so
 afterwards is better than one that does not upgrade."
+  (if (upgrade-refuses? port)
+    #t
+    (upgrade-system-on-disk #:port port)))
+
+(define* (upgrade-system-on-disk #:key (port (current-output-port)))
+  "Run the root half on a machine that keeps what it writes."
   (let* ((commands (upgrade-system-commands))
          (log (catch #t
                      (lambda () (open-file (upgrade-log-path) "a"))
@@ -438,6 +494,12 @@ afterwards is better than one that does not upgrade."
 the state directory, so logging in four times is one upgrade and not four.  The
 run happens in the checkout, because the pins it moves and the channels file Guix
 is told to read are both relative to it."
+  (if (upgrade-refuses? port)
+    #t
+    (upgrade-user-on-disk #:daily? daily? #:port port)))
+
+(define* (upgrade-user-on-disk #:key (daily? #f) (port (current-output-port)))
+  "Run the account half on a machine that keeps what it writes."
   (let ((stamp (upgrade-stamp-path)))
     (if (and daily?
           (not (upgrade-due? (current-time) (upgrade-stamp))))

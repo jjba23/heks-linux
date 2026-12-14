@@ -128,6 +128,34 @@
      (assert-true (not (eq? #f (assoc "/etc/sv/heks-upgrade/log/run" entries)))
        #:name "With the log service the other services of this tree have"))))
 
+(define (live-cases)
+  "Return the cases for a machine running from a medium.
+  ;; A live medium is the one place an unattended upgrade must not run: the root
+  ;; is a squashfs under an overlay in RAM, so what an upgrade writes is gone at
+  ;; the next boot - and on a stick with a small overlay it is a machine that
+  ;; fills its memory upgrading itself.  Void's medium leaves the service out; the
+  ;; Debian one shares its rootfs with the machine installed from it, so the
+  ;; timer's condition and this check are what keep the two apart."
+  (list
+   (let ((port (open-output-string)))
+     (assert-true (parameterize ((upgrade-root-filesystem "overlay"))
+                    (upgrade-refuses? port))
+       #:name "An overlay root is a medium, and the run refuses")
+     (assert-true (contains? (get-output-string port) "live medium")
+       #:name "Saying so, because a schedule that is silent looks like a machine
+               that upgraded"))
+   (let ((port (open-output-string)))
+     (assert-true (not (parameterize ((upgrade-root-filesystem "btrfs"))
+                         (upgrade-refuses? port)))
+       #:name "And a machine on a disk is left to upgrade itself")
+     (assert-equal #:expect ""
+       #:got (get-output-string port)
+       #:name "With nothing written about a medium"))
+   (assert-true (contains? (parameterize ((init-system 'systemd))
+                             (upgrade-systemd-timer))
+                           "ConditionKernelCommandLine=!boot=live")
+     #:name "The systemd timer is off on the medium and on a disk it is on")))
+
 (define (due-cases)
   "Return the cases for the once-a-day stamp the session keeps."
   (list
@@ -165,7 +193,8 @@
     (test "A Debian Machine Installs Its Own Archives" (debian-cases))
     (test "A Machine That Turned A Manager Off Is Obeyed" (settings-cases))
     (test "The Schedule Names One Program On Both Init Systems" (schedule-cases))
-    (test "The Stamp Is What Makes It Once A Day" (due-cases))))
+    (test "The Stamp Is What Makes It Once A Day" (due-cases))
+    (test "A Live Medium Does Not Upgrade Itself" (live-cases))))
 
 (define (spec)
   (veritas-run upgrade-suite))
