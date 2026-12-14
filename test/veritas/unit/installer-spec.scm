@@ -91,6 +91,41 @@ script whose shebang names it cannot start, so bash is spelled out from
           (if offline? "-offline" "")
           (if (string=? case-name "") "" (string-append "-" case-name))))
 
+(define (installer-change-answers-file)
+  "Return the wizard's answers, with the plan screen going back to one answer.
+
+The keyboard is the answer changed: it is asked again from the plan screen and
+then the plan is confirmed, which is what a person changing one line of the plan
+should have to do - not answer fifteen questions again."
+  (string-join
+   (list "en_US" ; the language, from the input
+         "" ; accessibility: the defaults
+         "" ; the welcome: read it
+         "install" ; the main menu
+         "uefi" ; the firmware
+         "luks-btrfs" ; the layout
+         "vda" ; the disk
+         "ERASE" ; the confirmation
+         "" ; no NetworkManager: read the notice
+         "secret1secret1" ; the passphrase
+         "secret1secret1"
+         "4" ; the swap file
+         "Europe/Madrid" ; the clock, from two zones
+         "es" ; the keyboard, from two keymaps
+         "box" ; the hostname
+         "joe" ; the account
+         "hunter2hunter2" ; its password
+         "hunter2hunter2"
+         "yes" ; administration
+         "rootpass123" ; root's password
+         "rootpass123"
+         "" ; the extras: the defaults
+         "keyboard" ; the plan: one answer, not the wizard again
+         "fr" ; the keyboard asked a second time
+         "install" ; the plan again, confirmed
+         "n") ; the last screen: stay on
+   "\n"))
+
 ;; Every fake install this file needs: its name, its firmware, and its answers.
 (define install-cases
   (list (list "uefi" 'uefi)
@@ -217,41 +252,6 @@ script whose shebang names it cannot start, so bash is spelled out from
          "rootpass123"
          "" ; the extras: the defaults
          "install" ; the plan
-         "n") ; the last screen: stay on
-   "\n"))
-
-(define (installer-change-answers-file)
-  "Return the wizard's answers, with the plan screen going back to one answer.
-
-The keyboard is the answer changed: it is asked again from the plan screen and
-then the plan is confirmed, which is what a person changing one line of the plan
-should have to do - not answer fifteen questions again."
-  (string-join
-   (list "en_US" ; the language, from the input
-         "" ; accessibility: the defaults
-         "" ; the welcome: read it
-         "install" ; the main menu
-         "uefi" ; the firmware
-         "luks-btrfs" ; the layout
-         "vda" ; the disk
-         "ERASE" ; the confirmation
-         "" ; no NetworkManager: read the notice
-         "secret1secret1" ; the passphrase
-         "secret1secret1"
-         "4" ; the swap file
-         "Europe/Madrid" ; the clock, from two zones
-         "es" ; the keyboard, from two keymaps
-         "box" ; the hostname
-         "joe" ; the account
-         "hunter2hunter2" ; its password
-         "hunter2hunter2"
-         "yes" ; administration
-         "rootpass123" ; root's password
-         "rootpass123"
-         "" ; the extras: the defaults
-         "keyboard" ; the plan: one answer, not the wizard again
-         "fr" ; the keyboard asked a second time
-         "install" ; the plan again, confirmed
          "n") ; the last screen: stay on
    "\n"))
 
