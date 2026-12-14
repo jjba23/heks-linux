@@ -6,6 +6,18 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.13.1 — the suite asks for the descriptors it needs
+
+Released 2026-12-14.
+
+The pipeline's gate had been failing without a test failing: one run aborted,
+another lost a descriptor, and the last said it plainly - `pipe: Too many open
+files`.  A run of the suite is every spec file at once, as fibers in one process,
+and the one the tree is at peaks at 1243 open descriptors, measured; a machine
+whose soft limit is 1024 runs out before it is half done.  `maak test` and `maak
+ci` raise the soft limit to 4096 before the suite starts, and a machine whose hard
+limit is lower runs it as it did before.
+
 * 11.13.0 — the Void medium's commands, the live media's own words, and a test that compares them
 
 Released 2026-12-14.

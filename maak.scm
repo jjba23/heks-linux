@@ -2411,22 +2411,21 @@ which Emacs theme the palette maps to."
   ;; writing one.  A worker that cannot write bytecode cannot hand another worker
   ;; a half-written cache entry - the failure that made a spec pass alone and
   ;; fail in the suite.
-  (time-machine-manifest-container-shell (list "env"
-                                               "VERITAS_SCAN_DIR=./test"
-                                               "GUILE_AUTO_COMPILE=0"
-                                               "guile"
-                                               "-L"
-                                               "./src"
-                                               "-L"
-                                               "./test"
-                                               ;; The task file is a module too,
-                                               ;; and its spec is what asks it
-                                               ;; what a channels file pins.
-                                               "-L"
-                                               "."
-                                               "-c"
-                                               "'((@ (veritas runner) run-tests))'")
-                                         #:verbose? #t)
+  ;;
+  ;; The file-descriptor limit is raised first because a run is every spec file at
+  ;; once, as fibers in one process: each one waiting on a command - and this suite
+  ;; waits on a great many - holds the pipe it reads, two descriptors a spec.  The
+  ;; run peaks at 1243 of them, measured on a tree of 83 spec files, and a machine
+  ;; whose soft limit is 1024 - what a container or a daemon hands a job - ran out
+  ;; before the suite was half done: "pipe: Too many open files".  `ulimit -S'
+  ;; raises the soft limit - the hard one is the machine's to set - so a job with a
+  ;; 1024 soft limit and a hard limit above it gets 4096, and a machine that cannot
+  ;; raise it runs the suite as it did before.
+  (time-machine-manifest-container-shell
+   (list "sh" "-c"
+         "'ulimit -S -n 4096 2>/dev/null || true
+VERITAS_SCAN_DIR=./test GUILE_AUTO_COMPILE=0 exec guile -L ./src -L ./test -L . -c \"((@ (veritas runner) run-tests))\"'")
+   #:verbose? #t)
   (coverage-report))
 
 (define (spec-name? name)
@@ -2636,7 +2635,11 @@ a new warning is a red pipeline rather than a number nobody watches."
   (time-machine-manifest-container-shell
    (list "sh" "-c"
          (string-append
-          "'cache=$(mktemp -d)\nVERITAS_SCAN_DIR=./test XDG_CACHE_HOME=$cache "
+          ;; The descriptor limit first: see `test'.  A pipeline job is a container
+          ;; with a soft limit of 1024, and this suite opens a pipe per command it
+          ;; runs - every spec file at once.
+          "'ulimit -S -n 4096 2>/dev/null || true\ncache=$(mktemp -d)\n"
+          "VERITAS_SCAN_DIR=./test XDG_CACHE_HOME=$cache "
           "GUILE_LOAD_COMPILED_PATH=$cache GUILE_AUTO_COMPILE=0 guile "
           "-L ./src -L ./test -L . "
           "-c \"((@ (veritas runner) run-tests))\"'"))
