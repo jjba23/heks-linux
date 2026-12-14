@@ -1997,10 +1997,12 @@ program the compositor starts and the program the tests run are the same one.
 Every choice that ends returns to the menu, because Cancel is how a person says
 \"not that one\" and a closed window would take the rest of the menu with it."
   (payload-launcher "heks-linux live-menu"
-                    #:form (format #f "(live-menu-main #:version \"~a\" #:theme \"~a/~a\")"
+                    #:form (format #f "(live-menu-main #:version \"~a\" #:theme \"~a/~a\" ~
+#:console ~s)"
                                    (image-version)
                                    (image-share-dir)
-                                   (image-dialog-theme-filename))))
+                                   (image-dialog-theme-filename)
+                                   (number->string (image-live-greeter-vt)))))
 
 ;; ===========================================
 ;; The modules a program on the medium loads

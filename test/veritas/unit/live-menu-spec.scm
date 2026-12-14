@@ -93,7 +93,8 @@ received.
 (define live-menu-test-suite
   (suite "live menu test suite"
     (test "The Window Offers What The Medium Can Do"
-      (assert-equal #:expect '("install" "terminal" "quickstart" "poweroff" "exit")
+      (assert-equal #:expect '("install" "session" "terminal" "quickstart"
+                               "poweroff" "exit")
         #:got (map car (live-menu-rows))
         #:name "the rows, in the order a person reads them")
       (assert-true (every (lambda (row)
@@ -107,6 +108,13 @@ received.
       (assert-equal #:expect '("heks-install")
         #:got (live-menu-command "install")
         #:name "the install is the wizard")
+      (assert-equal #:expect '("chvt" "7")
+        #:got (live-menu-command "session")
+        #:name "the desktop is a console away, and the row goes there")
+      (assert-equal #:expect '("chvt" "9")
+        #:got (parameterize ((live-menu-console "9"))
+                (live-menu-command "session"))
+        #:name "the console is a setting, not a number in two places")
       (assert-equal #:expect '("runuser" "-u" "anon" "--" "bash" "-l")
         #:got (live-menu-command "terminal")
         #:name "the shell is the medium's own account")

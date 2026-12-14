@@ -752,7 +752,8 @@ needs =TERM= set for =dialog= to draw at all.
 tty2 is the medium's window - Alt+F2, from the console - and it is not the
 desktop: that is the prompt on tty7 and the session behind it.  The window is
 what a person who came here to install does not have to remember: the wizard, a
-shell, the quickstart.  =cage= is the
+shell, the quickstart, and one console away from the desktop itself - the row that
+calls =chvt= for it, since nothing on tty2 says which console that is.  =cage= is the
 compositor, =kitty= is its one window, and the window runs =heks-live-gui=, a
 menu of what a person comes to a live medium for.  That menu is
 =((heks-linux live-menu))= - the same kind of module as every other surface here,
@@ -762,6 +763,7 @@ the launcher that puts the payload's modules on Guile's load path.
 | Choice     | What it is                                                    |
 |------------+---------------------------------------------------------------|
 | install    | =heks-install=, the same wizard the console runs               |
+| session    | =chvt 7=, the login prompt the medium's desktop session is behind |
 | terminal   | =runuser -u anon -- bash -l=, a shell in the live account      |
 | quickstart | =heks-help=, the page the medium carries                       |
 | poweroff   | =poweroff=                                                     |

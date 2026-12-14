@@ -33,6 +33,7 @@
             live-menu-prompt
             live-menu-title
             live-menu-command
+            live-menu-console
             live-menu-account
             live-menu-installer
             live-menu-help
@@ -54,24 +55,32 @@
 (live-menu-rows)
 @result{} ((\"install\" . \"Erase a disk and install Heks GNU/Linux\") ...)
 @end example"
-  '(("install" . "Erase a disk and install Heks GNU/Linux")
-    ("terminal" . "A shell in the live system")
-    ("quickstart" . "What this medium is, and what it asks")
-    ("poweroff" . "Power the machine off")
-    ("exit" . "Close this window")))
+  (list (cons "install" "Erase a disk and install Heks GNU/Linux")
+        ;; The medium carries the desktop's files and a prompt that logs in to a
+        ;; session with them, on a console of its own: the window is tty2 and
+        ;; that console is `live-menu-console', so the row is one console away
+        ;; and not a mystery.
+        (cons "session" (format #f "Look at the desktop: a session on console ~a"
+                                (live-menu-console)))
+        (cons "terminal" "A shell in the live system")
+        (cons "quickstart" "What this medium is, and what it asks")
+        (cons "poweroff" "Power the machine off")
+        (cons "exit" "Close this window")))
 
 (define (live-menu-prompt)
   "Return the sentence the menu opens with.
 
-It says the one thing a person needs before choosing: the medium installs the
-desktop, and it does not carry it, so nothing here is a session to try first.
+It says the two things a person can do before choosing: put the desktop on a
+disk, or look at it on the console the prompt logging in to it is on.
 
 @example
 (live-menu-prompt)
 @end example"
-  "This medium installs the desktop. It does not carry it.
+  (format #f "This medium puts the desktop on a disk, and carries the desktop's own
+files: console ~a is a login prompt for a session with them.
 
-Everything is here to put it on a disk - take your time.")
+Everything here is to install it - take your time."
+          (live-menu-console)))
 
 (define* (live-menu-title #:optional (version #f))
   "Return the title the window wears, naming @var{version} when it is given.
@@ -88,6 +97,12 @@ Everything is here to put it on a disk - take your time.")
 ;; medium, and both are parameters because a case plays a machine that has neither.
 (define live-menu-account
   (make-parameter "anon"))
+
+;; The virtual terminal the desktop's login prompt draws on: the medium gives it
+;; one of its own (`image-live-greeter-vt'), and the launcher hands it over rather
+;; than this module knowing the number.
+(define live-menu-console
+  (make-parameter "7"))
 
 (define live-menu-install-record
   (make-parameter "/var/log/heks-install.log"))
@@ -114,6 +129,7 @@ is the window closing, which the caller does.
 @end example"
   (case (string->symbol (or tag ""))
     [(install) (list (live-menu-installer))]
+    [(session) (list "chvt" (live-menu-console))]
     [(terminal) (list "runuser" "-u" (live-menu-account) "--" "bash" "-l")]
     [(quickstart) (list (live-menu-help))]
     [(poweroff) (list "poweroff")]
@@ -171,17 +187,19 @@ at all, because a shell that exits is a shell somebody finished.
       ;; nothing is said about it.
       'leave)))
 
-(define* (live-menu-main #:key (theme #f) (version #f))
+(define* (live-menu-main #:key (theme #f) (version #f) (console "7"))
   "Draw the medium's window until a choice closes it.
 
 @var{theme} is the palette the medium ships, or @code{#f} for @command{dialog}'s
-own colours; @var{version} names the medium in the title.  The window is the
-medium's alone - an installed machine renders a desktop instead - so nothing here
-reaches a disk.
+own colours; @var{version} names the medium in the title; @var{console} is the
+virtual terminal the session's login prompt draws on, which the row that looks at
+the desktop switches to.  The window is the medium's alone - an installed machine
+renders a desktop instead - so nothing here reaches a disk.
 
 @example
 (live-menu-main #:version \"10.7.0\")
 @end example"
+  (live-menu-console console)
   (let ((dialog (make-dialog #:backtitle (live-menu-title version)
                              #:theme (and theme (file-exists? theme) theme))))
     (let loop ((running #t))
