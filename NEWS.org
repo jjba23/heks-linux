@@ -6,6 +6,61 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.11.0 — the Debian medium's live session, and a build that ships it
+
+Released 2026-12-14.
+
+** The Debian medium logs its live user in
+
+The medium's first console answered `user (automatic login)` and then
+`Authentication failure`: live-config's getty generator logs the default account
+in, and the component that creates it - `0030-user-setup` - is the one live-config
+runs only when the `user-setup` package is installed, which `--apt-recommends
+false` kept out.  `user-setup` is named on the medium itself now, so the live user
+exists, with the password `live`, in the `sudo` group and with passwordless
+`sudo` - live-config's own defaults, and one name: the medium writes it into
+`/etc/live/config.conf`.
+
+** The console greetd declares has one owner
+
+Debian's systemd enables a getty on every console and Debian's greetd opens tty1,
+so two programs wrote to one screen and the prompt was a getty's login line.
+Void's medium stops its own getty for the console greetd takes; this one masks
+Debian's, `getty@tty1.service` to `/dev/null` in `/etc/systemd/system`.  The mask
+travels to the machine installed from the medium, where the prompt is the login.
+
+** The live account gets the home the medium carries
+
+The desktop's files - the compositor's settings, the bar's, the launcher's - are
+the medium's own payload, and the live account is a machine that can start a
+session before any store answers.  A live-config component of this tree's,
+`/usr/lib/live/config/0035-heks-live`, copies them into the account at boot,
+without clobbering a file it already has; a machine installed from the medium
+does not boot with `boot=live` and never runs it, because `heks-setup` hands them
+over there.
+
+** The live consoles name the account, and what to do next
+
+`/etc/issue` on the medium was the installed system's banner and named nobody.
+The live component writes one over it that says the live user, the password and
+that sudo takes none - the three things Void's medium prints on its consoles -
+and the quickstart says the same thing beside `heks-help` and the key that opens
+a terminal.
+
+** A render that changed the description is not a cached stage
+
+live-build remembers every stage with a stamp and skips a stage it has stamped
+whatever the description now says, so a render that added a package to the list
+or changed the payload was followed by a build that installed nothing and packed
+the rootfs the previous build had left: a medium whose banner named the new
+version and whose packages were the previous release's.  `build-iso.sh` now
+hashes the files live-build reads into `.heks-built` beside the description and
+drops the chroot, installer and binary stamps when the description is not the one
+they were written for.  The bootstrap and the chroot stay and `cache/` is
+untouched, so the packages that did not change are already installed; the Emacs
+hook asks the binary in the chroot before it compiles, so a reused chroot does
+not spend the hour again.
+
 * 11.10.2 — root is asked for only when it has to be asked
 
 Released 2026-12-14.

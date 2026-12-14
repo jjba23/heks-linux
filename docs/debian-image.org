@@ -40,9 +40,10 @@ the Void one.
 | *Question*          | *Answer*                                                                    |
 |---------------------+-----------------------------------------------------------------------------|
 | What boots?         | A Debian live system with the desktop's packages on it.                     |
+| What is the live session? | The login prompt, the live user ~user~ (~live~), and the LabWC session with the desktop's own files. |
 | What installs it?   | Debian's own installer, from the medium's boot menu.                        |
 | What finishes it?   | ~sudo heks-setup <account>~ on the installed machine: the stores, then the render. |
-| Where is the desktop? | Not on the medium: it is rendered on the machine, once, from the pinned checkout. |
+| Where is the desktop? | Its files are on the medium; its programs are the packages and the stores the installed machine fetches. |
 | Which Debian?       | 13 (~trixie~), the architecture this tree targets, with firmware for the network. |
 
 The reason the desktop is not baked in is the same reason the Void medium does
@@ -156,6 +157,19 @@ build again.  A description whose live-build configuration is missing - written
 by an older render - has its stage stamps cleared once with ~lb clean --all~,
 which keeps ~cache/~, before the build starts.
 
+live-build remembers every stage with a stamp in ~dist/image-debian/.build/~ and
+a build that finds one skips that stage whatever the description now says.  So
+~build-iso.sh~ hashes the files live-build reads - ~auto/config~, the package
+lists, the payload and the hooks - into ~.heks-built~ beside the description, and
+a build whose description is not the one those stamps were written for drops the
+chroot, installer and binary stamps first.  That is the build that would
+otherwise have added a package to the list and packed the rootfs the last build
+left: a medium whose banner named the new version and whose packages were the
+previous release's.  The bootstrap's stamp and the chroot stay, so the packages
+that did not change are already installed and ~cache/~ is untouched; the Emacs
+hook asks the binary in the chroot before it compiles, so an editor a last build
+installed is not built again.
+
 The description also tells live-build what not to download.  Two apt options are
 in ~auto/config~ for that reason:
 
@@ -226,12 +240,16 @@ that surprises people:
   needs to draw: the floating compositor, the Wayland portals, PipeWire,
   NetworkManager, the Mesa drivers, the greetd prompt, the capture stack,
   the command line, the toolchain and the fonts Debian carries.  It is the same
-  list ~maak install-apt~ installs plus ~sudo~ - a desktop's account is in
-  ~sudo~, a live user is nobody - written into the build from one place, so the
-  medium and the Debian page cannot disagree about what a session is.  Niri is
-  not in it because Debian 13 carries no Niri: the tiling session is built from
-  its own repository on the installed machine, and
-  [[file:install-debian.org::#debian-niri][the Debian page]] walks through it.
+  list ~maak install-apt~ installs plus ~sudo~ and ~user-setup~: a desktop's
+  account is in ~sudo~, a live user is nobody, and ~user-setup~ is the package
+  live-config's own ~0030-user-setup~ component creates that account with - it
+  exits at its first question when the package is not there, and the medium is
+  built with ~--apt-recommends false~, which keeps live-config's Recommends out.
+  Written into the build from one place, so the medium and the Debian page cannot
+  disagree about what a session is.  Niri is not in it because Debian 13 carries
+  no Niri: the tiling session is built from its own repository on the installed
+  machine, and [[file:install-debian.org::#debian-niri][the Debian page]] walks
+  through it.
 - The login prompt, and the sessions it offers: ~/etc/greetd/config.toml~ and
   ~/etc/tuigreet/config.toml~ rendered from the same modules the Void medium
   renders them with, and one ~/usr/share/wayland-sessions/heks-*.desktop~ per
@@ -240,6 +258,22 @@ that surprises people:
   creates, where Void's is ~_greeter~; and the session behind the prompt is
   LabWC, because Niri is not a package this medium could carry.  Niri is in the
   list all the same, greyed out by the prompt until a machine builds it.
+- One masked unit: ~getty@tty1.service~, by a link to ~/dev/null~ in
+  ~/etc/systemd/system~.  Debian's systemd enables a getty on every console and
+  Debian's greetd opens tty1, so both wrote to one screen and the prompt was a
+  getty's login line instead.  Void's medium stops its own getty for the console
+  greetd takes, for the same reason.  The mask is in the rootfs a machine is
+  installed from as well, where the prompt is the login.
+- The live session: the account ~user~ (password ~live~, passwordless ~sudo~,
+  live-config's own), the banner its consoles print - naming that account,
+  the installer on the boot menu and ~heks-help~ - and one live-config component
+  of this tree's, ~/usr/lib/live/config/0035-heks-live~, that runs at boot.  What
+  the component does is the live half of ~heks-setup~: it writes the live banner
+  over ~/etc/issue~ and copies the home the medium carries into the account, so
+  the prompt logs in to a session with the compositor's keys rather than to a
+  compositor with no keybindings.  A machine installed from the medium does not
+  boot with ~boot=live~ and never runs it: there ~heks-setup~ hands the same
+  files over, and the plain banner stays.
 - A second live-build hook enables the daemons a package ships but does not
   start: ~0100-heks-services.hook.chroot~ runs ~systemctl enable~ on each name
   in ~debian-enabled-services~ and asks ~is-enabled~ whether it took.  The two
@@ -290,10 +324,16 @@ carries none of it, and the spec asserts that it stays that way.
 
 * Using it
 
-Boot the medium, pick the installer from the menu, and install Debian the way
-Debian's installer asks you to - encryption included, since that is one thing
-Debian's installer does well and this tree's wizard is not on this medium.
-When the machine reboots into the Debian you installed:
+Booting the medium lands on the login prompt.  The live user is ~user~,
+password ~live~, with passwordless ~sudo~; ~heks-help~ opens the quickstart,
+~Ctrl+Alt+F2~ is a console of its own logged in as that account already, and the
+session the prompt starts is *Heks LabWC* with the desktop's own files - the
+medium carries them for the account and the live component copies them in.  The
+installer is Debian's, on the boot menu rather than behind the prompt: reboot,
+pick it, and install Debian the way Debian's installer asks you to - encryption
+included, since that is one thing Debian's installer does well and this tree's
+wizard is not on this medium.  When the machine reboots into the Debian you
+installed:
 
 #+begin_src shell
 sudo apt-get update
@@ -328,10 +368,18 @@ the steps in the order a person would check them.
 Two honest limitations, in the spirit of the
 [[file:void-image.org::#two-honest-limitations][Void image's own]]:
 
-- *It does not boot into Heks.*  The live system is Debian with a console; the
-  desktop is what ~heks-setup~ renders afterwards.  A medium that booted into
-  the finished desktop would be carrying Guix, Nix and an hour of rendered files
-  for every machine that ever boots it.
+- *It does not boot into the finished desktop.*  The live session is the prompt,
+  the session the medium's packages can start and the desktop's own files - the
+  compositor's keys, the bar's, the launcher's - which the medium carries and its
+  live component copies into the account.  The programs those files run are the
+  machines's packages, not the medium's: the collection's own are only there when
+  ~dist/deb~ was built before the medium, and what a store adds arrives with
+  ~heks-setup~ after the disk is written.  A medium that carried Guix, Nix and the
+  applications would be gigabytes for every machine that boots it.
+- *The live session is Debian's, not this tree's.*  There is no wizard of ours on
+  the medium and no installer behind the prompt: a disk is written by Debian's
+  installer from the boot menu, which is the half of the job Debian does better
+  than a partitioner we would have to keep.
 - *It is exercised less than the Void build.*  The description is rendered by
   ~maak image-debian-check~ on every test run and the build program is loaded out
   of it, and =test/veritas/unit/image-debian-spec.scm= runs both launchers against
