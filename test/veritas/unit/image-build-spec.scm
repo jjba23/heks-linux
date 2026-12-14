@@ -448,7 +448,31 @@ particular order.
               #:name "As does the medium's, with its own entry point")
             (assert-true (contains? (image-rootfs-script)
                                     "root/usr/local/lib/heks-linux/src")
-              #:name "Both load the payload they ship with")))))
+              #:name "Both load the payload they ship with")))
+    (test "The Launcher Names Itself, So Its Build Can Isolate Itself"
+      ;; `build-isolate!' re-execs the launcher it was started from, under
+      ;; `unshare --mount', and it finds that launcher in HEKS_IMAGE_SELF.  Nothing
+      ;; set it: every build printed "no mount namespace on this host" and mounted
+      ;; the host's /dev inside its work directory, where a build that was killed
+      ;; left it - which is the clean-up `maak image-clean' exists for.
+      (let* ((machine (description-machine "image-self"))
+             (dir (machine-bin machine))
+             (path (render-script! machine (image-rootfs-script-filename)
+                                   (image-rootfs-script)))
+             (printer (format #f "~a/print-self" dir)))
+        (call-with-output-file printer
+                               (lambda (port)
+                                 (format port "#!/bin/sh\nprintf '%s\\n' \"~a\"\n"
+                                         "${HEKS_IMAGE_SELF:-none}")))
+        (chmod printer #o755)
+        (let ((run (machine-run machine path '()
+                                #:env (list (format #f "HEKS_GUILE=~a" printer)))))
+          (assert-equal #:expect 0
+            #:got (car run)
+            #:name "The launcher runs the interpreter it was given")
+          (assert-equal #:expect (format #f "~a\n" path)
+            #:got (cdr run)
+            #:name "And hands it its own path, absolute, so unshare can re-exec it"))))))
 
 (define (spec)
   (veritas-run #:concurrent? #f (rootfs-cases) (iso-cases) (launcher-cases)))

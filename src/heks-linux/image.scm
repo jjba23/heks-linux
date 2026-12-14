@@ -1683,6 +1683,14 @@ src=\"$here/~a\"
 expr=~a
 rendered=~a
 
+# This file, by the absolute path it is, for the copy the build re-execs inside a
+# mount namespace of its own: `build-isolate!' starts this launcher again through
+# `unshare --mount', and it finds it here.  A build that is handed no launcher
+# cannot be isolated and says so - and then a build that is killed leaves the
+# host's /dev bound into its work directory.
+HEKS_IMAGE_SELF=\"$here/$(basename -- \"$0\")\"
+export HEKS_IMAGE_SELF
+
 if [ -n \"${HEKS_GUILE:-}\" ]; then
     interpreter=$HEKS_GUILE
 elif [ -x \"$rendered\" ]; then
