@@ -25,18 +25,22 @@
 ;;     command;
 ;;   - the groups the account that administers the machine is in, per target,
 ;;     because Void's administrator is in `wheel' and Debian's in `sudo';
-;;   - the two files that make that membership mean something: sudo's rule for
-;;     the group, and the polkit rule that stops asking the administrator for a
-;;     password on every lid close;
+;;   - the files that make that membership and the network mean something:
+;;     sudo's rule for the group, the polkit rule that stops asking the
+;;     administrator for a password on every lid close, and the host firewall -
+;;     written, and loaded with `nft -f', only when the machine's copy is not
+;;     the tree's;
 ;;   - and the getty greetd took the console from, parked the way the build parks
 ;;     it.
 ;;
 ;; Every probe is a file, a directory listing or one `id', and every command is
 ;; idempotent, so this is fast because there is nothing to do on a machine that
 ;; already matches: no command runs, and no password is asked for.  What it does
-;; not touch is the machine's own policy - the firewall, the sysctl drop-in, the
-;; kernel command line.  Those are a machine's decisions once it is installed,
-;; and a reconfigure that overwrote them would be a reconfigure nobody dares run.
+;; not touch is the machine's own policy beyond that ruleset - the sysctl drop-in
+;; and the kernel command line.  Those are a machine's decisions once it is
+;; installed, and a reconfigure that overwrote them would be a reconfigure nobody
+;; dares run.  A machine that has changed its firewall on purpose does not run
+;; this task, the way it does not run one that overwrote its own rules.
 
 ;;; Code:
 
@@ -59,6 +63,10 @@
             system-sudoers-filename
             system-sudoers-path
             system-sudoers
+            system-firewall-filename
+            system-firewall-path
+            system-firewall-conf
+            system-firewall-shipped?
             system-admin-groups
             system-account
             system-account-groups
@@ -154,6 +162,10 @@
     "power-profiles-daemon.service"
     "libvirtd.service"
     "virtlogd.socket"
+    ;; The host firewall: Debian's package ships the unit and leaves it
+    ;; disabled, so a machine with the package and no enable has the ruleset on
+    ;; disk and an empty kernel.
+    "nftables.service"
     ;; The unattended upgrade: the medium carries the unit and the timer (see
     ;; (heks-linux image debian)), and this is what enables them.
     "heks-upgrade.timer"))
@@ -200,6 +212,92 @@ machine anybody who walks up to the keyboard can change."
 # an administration right and not a machine anybody at the keyboard can change -
 # and it is not the only way in either: root has its own password.
 %wheel ALL=(ALL:ALL) ALL
+")
+
+;; The host firewall.
+;;
+;; A desktop with no rules accepts an inbound connection to every port anything
+;; on it happens to be listening on - an editor's language server, a dev server,
+;; a container's published port, a music daemon - and on the network the machine
+;; is on now, those are reachable by whoever else is on it.  What is below is the
+;; smallest ruleset that is both closed and unsurprising: replies to what this
+;; machine asked for, loopback, the ICMP a network needs to work at all, the
+;; DHCP, mDNS and SSDP a laptop needs before it has an address, and the DHCP a
+;; guest on libvirt's NAT bridge sends to this machine's own server.
+;;
+;; What is deliberately *not* here.  No rule for SSH: no image this tree builds
+;; starts sshd, so an inbound rule for it is a hole in front of a program that is
+;; not running, kept open for the day somebody starts it.  No @code{forward}
+;; chain either - podman installs its own chains for the traffic it forwards, and
+;; a second policy in front of them is a container whose published port is
+;; reachable on the host and not from the network.  A machine that runs a server
+;; writes its own rule for it, in a file that sorts after this one.
+;;
+;; The text is here and not in `(heks-linux image)' because two writers need it:
+;; the image installs it into the medium and the system this tree installs, and
+;; `heks-system' puts it on a machine that was installed before it - a guest that
+;; could not get an address was a ruleset one line older than this.
+(define system-firewall-filename
+  (make-parameter "nftables.conf"))
+
+(define (system-firewall-path)
+  "Return the path the firewall ruleset is installed at.
+
+@file{/etc/nftables.conf} is where Void's @code{nftables} package puts its own
+and where its runit service reads it - and Debian's package and systemd unit
+read the same path - so a machine that enabled the service before this rule
+arrived has it replaced by the same file."
+  (format #f "/etc/~a" (system-firewall-filename)))
+
+(define (system-firewall-conf)
+  "Return @file{/etc/nftables.conf}: this machine's host firewall."
+  "# /etc/nftables.conf -- written by Heks-Linux.
+#
+# A stateful host firewall.  Everything arriving unasked is dropped, which is
+# what a machine that has never opened an inbound port should answer; what is
+# accepted below is the traffic that makes a network work rather than the
+# traffic that serves something.
+
+flush ruleset
+
+table inet filter {
+  chain input {
+    type filter hook input priority filter; policy drop;
+
+    # What this machine asked for, and the ICMP errors that belong to it.  The
+    # related half is what lets an FTP data channel or an ICMP error through
+    # without a rule of their own.
+    ct state established,related accept
+    # A packet that is none of the states tracked: not part of any connection.
+    ct state invalid drop
+
+    # This machine talking to itself.  Without it, a local service is a service
+    # no local program can reach.
+    iif lo accept
+
+    # The ICMP a network needs: echo for `ping', and the errors that make path
+    # MTU discovery and traceroute work instead of hang.
+    meta l4proto { icmp, ipv6-icmp } accept
+
+    # A laptop has to join a network before it can use one.
+    udp sport 67 udp dport 68 accept          # DHCPv4 reply
+    udp sport 547 udp dport 546 accept         # DHCPv6 reply
+    udp dport 5353 accept                      # mDNS, so .local resolves
+    udp dport 1900 accept                      # SSDP, so media servers appear
+
+    # A guest has to join one too, and libvirt's NAT network keeps its DHCP
+    # server - dnsmasq - on this machine, listening on the virtual bridge.  The
+    # request a guest broadcasts arrives through this machine's own input chain,
+    # so a policy drop leaves the guest asking nobody: what it says is IP
+    # configuration could not be reserved.  The bridge only: the wire is still
+    # closed.
+    iifname \"virbr*\" udp dport { 67, 547 } accept
+
+    # Nothing else arrives unasked.  Dropped rather than rejected, so scanning
+    # this machine learns nothing from the answer it does not get.
+    counter drop
+  }
+}
 ")
 
 ;; The groups the account that administers this machine is in.  Each target's
@@ -305,6 +403,22 @@ the way @code{detected-init-system} takes one."
 (define systemd-unit-directories
   '("/usr/lib/systemd/system" "/lib/systemd/system" "/etc/systemd/system"))
 
+(define* (system-firewall-shipped? #:key (root "") (init (init-system)))
+  "Return @code{#t} when this machine ships the service that reads the ruleset.
+
+A machine whose package list never carried @code{nftables} has nothing to load
+the rules with, and a reconfigure that ran `nft' there would fail where it can
+least be helped.  The ruleset file is written all the same: the day the package
+arrives, the rules are already in the file its service reads."
+  (case init
+    [(runit) (file-exists? (format #f "~a/etc/sv/nftables" root))]
+    [(systemd)
+     (any (lambda (directory)
+            (file-exists?
+             (format #f "~a~a/nftables.service" root directory)))
+          systemd-unit-directories)]
+    [else #f]))
+
 ;; ===========================================
 ;; What the machine has
 ;; ===========================================
@@ -356,16 +470,16 @@ the way @code{detected-init-system} takes one."
 (define* (system-wanted-files #:key (init (init-system)))
   "Return @code{(PATH CONTENTS MODE)} for every file this machine should carry.
 
-Two files, and both are the administrator's: sudo's rule for Void's `wheel'
-group, and the polkit rule that answers the three families of action an
-administrator does all day without a dialog.  Debian's half of the first is a
-group and a rule the distribution already ships, so only the second is written
-there."
+Three files: sudo's rule for Void's `wheel' group, the polkit rule that answers
+the three families of action an administrator does all day without a dialog, and
+the host firewall.  Debian's half of the first is a group and a rule the
+distribution already ships, so it writes the other two."
   (append
    (if (eq? init 'runit)
      (list (list (system-sudoers-path) (system-sudoers) #o440))
      '())
-   (list (list (polkit-rules-path) (polkit-wheel-rules) #o644))))
+   (list (list (polkit-rules-path) (polkit-wheel-rules) #o644)
+         (list (system-firewall-path) (system-firewall-conf) #o644))))
 
 (define* (system-pending-files #:key (root "") (init (init-system)))
   "Return the files this machine should carry and does not, or has differently.
@@ -476,6 +590,17 @@ files' new text was written."
                 (system-staged-path stage (car file))
                 (car file)))
         (system-pending-files #:root root #:init init))
+   ;; The ruleset the file above carries is text until nft reads it: writing a
+   ;; machine's /etc/nftables.conf does not change what the kernel filters, and
+   ;; a guest whose DHCP request the old ruleset drops keeps being dropped.  The
+   ;; reload runs only when the file was written, and only where the nftables
+   ;; service exists to read it - a machine without the package has nothing to
+   ;; load the rules with.
+   (if (and (system-firewall-shipped? #:root root #:init init)
+         (member (system-firewall-path)
+                 (map car (system-pending-files #:root root #:init init))))
+     (list (list "nft" "-f" (system-firewall-path)))
+     '())
    (map (lambda (group)
           (list "usermod" "-aG" group user))
         (system-pending-groups #:root root #:init init #:groups groups))
@@ -561,9 +686,10 @@ is not already cached, so a machine that has just been asked is not asked again.
                              (port (current-output-port)))
   "Provision everything this machine should have system-wide and does not.
 
-The services, the account's groups, the two rules an administrator is answered
-by, and the console greetd took.  Returns @code{#t} when the machine matches the
-tree afterwards, @code{#f} when a command failed or root was refused.
+The services, the account's groups, the three files the tree writes - sudo's
+rule, the polkit rule, the host firewall - and the console greetd took.  Returns
+@code{#t} when the machine matches the tree afterwards, @code{#f} when a command
+failed or root was refused.
 
 @var{dry-run?} prints the plan and runs none of it - and stages none of it
 either, so the answer a person reads is the answer they would get - which is what
@@ -626,14 +752,15 @@ What it checks, on Void and on Debian:
              init system, filtered by what the machine actually ships
   groups     the groups the account that administers it belongs in, filtered by
              the ones /etc/group declares
-  rules      sudo's drop-in for Void's wheel group, and the polkit rule that
-             stops asking the administrator for a password
+  rules      sudo's drop-in for Void's wheel group, the polkit rule that stops
+             asking the administrator for a password, and the host firewall -
+             written, and loaded with nft, only when the machine's is not the
+             tree's
   console    the tty1 getty greetd took, parked so the prompt owns the screen
 
 Every probe is a file, a directory listing or one id, so a machine that already
-matches runs no command and asks for no password.  The machine's own policy - the
-firewall, the sysctl drop-in - is not touched: that belongs to whoever installed
-it.
+matches runs no command and asks for no password.  The sysctl drop-in and the
+kernel command line are not touched: those belong to whoever installed it.
 
 Exit status: 0 when the machine matches the tree, 1 when a command failed or
 root was refused, 2 for a usage error.

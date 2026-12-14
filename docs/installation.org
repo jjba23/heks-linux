@@ -556,13 +556,17 @@ are one line in a file that sorts after this one:
 
 The machine also arrives with a host firewall, =/etc/nftables.conf=, applied at
 boot by the =nftables= service.  It is a *closed* firewall: replies to what this
-machine asked for, loopback, the ICMP a network needs to work at all, and the
-DHCP, mDNS and SSDP a laptop needs before it has an address - and everything
-else arriving unasked is dropped.  A desktop with no rules accepts a connection
-to every port anything on it happens to be listening on: an editor's language
-server, a dev server, a container's published port, a music daemon.  Those are
-reachable by whoever else is on the coffee-shop network, and the failure is
-silent, which is what makes it worth a default.
+machine asked for, loopback, the ICMP a network needs to work at all, the
+DHCP, mDNS and SSDP a laptop needs before it has an address, and the DHCP
+requests the guests on the virtual bridge make to this machine's own server -
+and everything else arriving unasked is dropped.  A desktop with no rules
+accepts a connection to every port anything on it happens to be listening on: an
+editor's language server, a dev server, a container's published port, a music
+daemon.  Those are reachable by whoever else is on the coffee-shop network, and
+the failure is silent, which is what makes it worth a default.  A machine whose
+ruleset predates a rule is caught up with ~maak system-reconfigure~: it writes
+the tree's file when the machine's differs, loads it with ~nft -f~, and runs no
+command at all on a machine that already matches.
 
 There is no inbound rule for SSH, because no image this tree builds starts
 =sshd=: an open port in front of a program that is not running is a hole kept

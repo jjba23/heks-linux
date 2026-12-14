@@ -6,6 +6,69 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.10.0 — the installer's screens, the guest's network, and the encrypted disk
+  :PROPERTIES:
+  :CUSTOM_ID: v11-10-0
+  :END:
+
+Released 2026-12-14.
+
+** The encrypted volume is formatted without a second question
+
+`cryptsetup luksFormat` asks "Are you sure?" on the terminal even when
+`--key-file` answers the passphrase, and the install had already asked to erase
+the disk twice.  Under the log window that prompt could not be read, so the
+answer cryptsetup got was an abort: `cryptsetup luksFormat ... failed (exit 1)`
+on a disk with a partition table and no container.  It is run with
+`--batch-mode` now.
+
+** The log window wears the wizard's palette, and is as big as the screen
+
+The box that follows the install log is a second `dialog`, forked rather than
+drawn by the module's own helper, and it was the one box the theme never
+reached: the whole screen came up in dialog's default cyan on blue, with a box
+one line high because the record had just been truncated to nothing.  The theme
+travels to every child now, and the window is maximised.
+
+** Screen titles count steps, not boxes
+
+The titles counted every box drawn, and the total was shaved by the layout
+question: a second password box, a picker's search box or a question asked again
+walked the count past its own total, so a screen read `User (18/16)`.  The
+wizard has a list of its steps now; a box belongs to a step, a repeated box
+keeps its number, and the last screen is the last step.
+
+** A guest on the NAT bridge can ask this machine for an address
+
+The host firewall drops everything arriving unasked except the DHCP *reply* a
+client waits for, and libvirt's NAT network keeps its DHCP server - dnsmasq - on
+this machine: the request a guest broadcasts arrives through this machine's own
+input chain, so a QEMU/KVM guest asked and nobody answered.  What it said was
+`IP configuration could not be reserved (no available address, timeout, etc.)`.
+`/etc/nftables.conf` accepts DHCP on `virbr*` now, and only there.
+
+The file is `(heks-linux system)`'s now, so the medium, the system it installs
+and a machine catching up share one ruleset: `maak system-reconfigure` writes it
+when the machine's copy differs, loads it with `nft -f`, and does neither on a
+machine that already matches.  The Debian medium carries the ruleset too and
+enables `nftables.service` - Debian's package ships the unit disabled - and
+`system-wanted-services` names the unit on a Debian machine.
+
+** The accessibility checklist is as tall as its rows, and starts unchecked
+
+`dialog-checklist` passed a fixed width with an autosized height, and
+`dialog` 1.3 sizes that box to one visible row under a scroll bar, so the two
+answers - plain and contrast - took a scroll to see.  The box is autosized to
+the prompt and the rows, like a menu.  And the row state the installer passes
+is the word `off`, which was read as a truthy value, so both rows started
+checked; `on` and `off` are read as the states they are.
+
+** A wired join says what it is waiting for
+
+Picking a wired interface ran `nmcli` with the last screen still up and no word
+about the DHCP handshake it was doing.  An info box says the interface is coming
+up and the address is on its way, and the next box replaces it.
+
 * 11.9.6 — the Debian medium keeps live-build's own configuration
   :PROPERTIES:
   :CUSTOM_ID: v11-9-6

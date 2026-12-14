@@ -639,7 +639,12 @@ way, because it is the same layout."
        (list
         ;; The key comes from a file, never from the command line: `ps' is
         ;; world-readable, and a passphrase in argv is on the record.
-        (list "cryptsetup" "luksFormat" "--type" "luks2" "--pbkdf" "argon2id"
+        ;; --batch-mode stops cryptsetup's own "Are you sure?" on the terminal:
+        ;; under the log window that prompt cannot be read, so the answer it
+        ;; gets is an abort (exit 1) and the disk keeps a table with no
+        ;; container on it.
+        (list "cryptsetup" "luksFormat" "--batch-mode" "--type" "luks2"
+              "--pbkdf" "argon2id"
               "--pbkdf-memory" (number->string pbkdf-memory)
               "--pbkdf-parallel" "4" "--key-file" keyfile root-part)
         (list "cryptsetup" "open" "--key-file" keyfile root-part "cryptroot")
@@ -1042,16 +1047,61 @@ over, and a failure that reaches neither is a shell prompt with no reason on it.
     (when (state-ref 'contrast-screens)
       (installer-log-line "high contrast is on: white ink on black, no colour"))))
 
-(define (installer-screen! label)
+;; The steps of the wizard, in the order it asks them.  A screen's title is the
+;; step it belongs to and where that step sits in the list, so a question asked
+;; again - the second box of a password, an answer typed wrong, a network joined
+;; twice - keeps its place instead of counting up, and a step a machine skips
+;; (no encryption, no virtual machine, already online) is one the count does not
+;; invent an answer for.  Counting calls rather than steps is how a title came to
+;; read 18/16: the total was shaved by the layout while every re-asked box still
+;; added one.
+;;
+;; A step is a list of the titles its boxes wear: the target is one step whether
+;; it is a whole disk with its confirmation or three partitions, and a wireless
+;; network is the internet step one box further in.
+(define installer-screen-steps
+  '(("The language")
+    ("The screens")
+    ("Heks GNU/Linux")
+    ("Firmware")
+    ("The layout")
+    ("Where should it live?" "Which partition is /"
+     "Which partition is /boot" "Which partition is the ESP")
+    ("The internet" "Wireless")
+    ("Encryption")
+    ("The swap file")
+    ("The clock")
+    ("The keyboard")
+    ("Hostname")
+    ("User")
+    ("User password")
+    ("Administration")
+    ("Root account")
+    ("A few last things")
+    ("The virtual machine")
+    ("The plan")))
+
+(define (installer-step-of step)
+  "Return @code{(@var{position} . @var{total})} for @var{step}, or @code{#f}."
+  (let loop ((steps installer-screen-steps) (position 1))
+    (cond
+      [(null? steps) #f]
+      [(member step (car steps))
+       (cons position (length installer-screen-steps))]
+      [else (loop (cdr steps) (+ position 1))])))
+
+(define* (installer-screen! label #:key (step #f))
   "Return the title @var{label} wears, with how far along the wizard is.
 
-The list is the count as well as the order: every screen's title says how far
-along the wizard is, because a wizard that answers \"how much longer\" before it
-is asked is one a person finishes rather than one they abandon."
-  (let* ((count (+ 1 (or (state-ref 'ask-count) 0)))
-         (total (or (state-ref 'ask-total) 17))
-         (title (format #f "~a (~a/~a)" (installer-G label) count total)))
-    (state-set! 'ask-count count)
+@var{step} is the step the box belongs to when the box's own title is not one
+the list names - the confirmation that names the disk is the target step asked
+once more.  A title no step names is drawn without a count rather than with one
+that does not add up."
+  (let* ((place (installer-step-of (or step label)))
+         (name (installer-G label))
+         (title (if place
+                  (format #f "~a (~a/~a)" name (car place) (cdr place))
+                  name)))
     (state-set! 'screen-title title)
     title))
 
@@ -1072,22 +1122,26 @@ as it was, and its label is the sentence the catalogue translates."
                      #:default default)
       (installer-cancel))))
 
-(define* (installer-input label prompt #:key (default ""))
-  "Ask for a line on a screen titled @var{label} and answer it."
-  (or (dialog-input (installer-dialog) (installer-screen! label)
+(define* (installer-input label prompt #:key (default "") (step #f))
+  "Ask for a line on a screen titled @var{label} and answer it.
+
+@var{step} names the step of the wizard the box belongs to when the title is
+not one the step list names - a confirmation that names the disk is the target
+question asked once more."
+  (or (dialog-input (installer-dialog)
+                    (installer-screen! label #:step (or step label))
                     (installer-G prompt)
                     #:default default)
     (installer-cancel)))
 
-(define* (installer-checklist label prompt rows #:key (width 0))
+(define (installer-checklist label prompt rows)
   "Ask which of @var{rows} to keep, on a screen titled @var{label}."
   (let ((translated (map (lambda (row)
                            (list (first row) (installer-G (second row))
                                  (third row)))
                          rows)))
     (dialog-checklist (installer-dialog) (installer-screen! label)
-                      (installer-G prompt) translated
-                      #:width width)))
+                      (installer-G prompt) translated)))
 
 (define (installer-secret label prompt)
   "Ask for text that is not echoed, on a screen titled @var{label}."
@@ -1104,6 +1158,20 @@ msgids."
   (let ((dialog (installer-dialog)))
     (when dialog
       (dialog-msg dialog (installer-G label) (installer-G text)))))
+
+(define (installer-info text)
+  "Show @var{text} under the current screen's title while the next step runs.
+
+What it says is already translated and filled: an announcement built from an
+answer is the sentence's msgid with the answer in it, and translating the filled
+sentence would look up a msgid no catalogue carries.  A program run without a
+screen - the spec's phases - has nothing to draw on, and a step that is not
+announced is not a failure."
+  (let ((dialog (installer-dialog)))
+    (when dialog
+      (dialog-info dialog
+                   (or (state-ref 'screen-title) (installer-G "Heks GNU/Linux"))
+                   text))))
 
 (define (installer-yes? label text)
   "Ask @var{text} and answer whether the yes button was taken."
@@ -1400,8 +1468,7 @@ where it is."))
                  (list (list "plain" "Plain text: one line per question, no boxes"
                              (installer-on-off (state-ref 'plain-screens)))
                        (list "contrast" "High contrast: white ink on black"
-                             (installer-on-off (state-ref 'contrast-screens))))
-                 #:width 70)))
+                             (installer-on-off (state-ref 'contrast-screens)))))))
     (unless chosen (installer-cancel))
     (state-set! 'plain-screens (and (member "plain" chosen) #t))
     (state-set! 'contrast-screens (and (member "contrast" chosen) #t))
@@ -1596,9 +1663,6 @@ partitions you made yourself and writes nothing."
                       (installer-layouts))
                  #:default (symbol->string (state-ref 'layout)))))
     (state-set! 'layout (string->symbol choice))
-    (unless (state-ref 'layout-counted)
-      (state-set! 'ask-total (- (or (state-ref 'ask-total) 17) 1))
-      (state-set! 'layout-counted #t))
     (installer-log-line (format #f "the layout: ~a" choice))))
 
 (define (installer-partition-candidates)
@@ -1746,7 +1810,10 @@ nothing written and nothing said."
 This ERASES $wanted and everything on it: the partition table, every filesystem and the \
 data in them.  Type ERASE to continue."
                       (list (cons "$details" details)
-                            (cons "$wanted" wanted))))))
+                            (cons "$wanted" wanted)))
+                     ;; The box names the disk it erases; the count is the
+                     ;; target question's, which is the one it confirms.
+                     #:step "Where should it live?")))
         (if (string=? answer "ERASE")
           #t
           (begin
@@ -1917,6 +1984,13 @@ travels to the new system as well, so the machine is online when it boots.")
                      (state-set! 'online? #t))
                    (loop))]
                 [else
+                  ;; The join is a DHCP handshake with no question in it: a
+                  ;; lease takes seconds, and a lease that never comes takes
+                  ;; the client its whole timeout.  The box says what the
+                  ;; waiting is for instead of leaving the last question up.
+                  (installer-info
+                   (installer-G-format "Bringing $device up.  Waiting for an address."
+                                       (list (cons "$device" choice))))
                   (installer-forgive (list "nmcli" "device" "connect" choice))
                   (if (installer-wait-for-network)
                     (begin
@@ -2182,8 +2256,7 @@ reach a console of.")))
 
 The first is the cheap one; the three below it pull from the network, and the
 account's password is asked again by sudo while they run."
-                 (installer-extras-checklist)
-                 #:width 76)))
+                 (installer-extras-checklist))))
     (state-set! 'extras (or chosen '()))))
 
 (define (installer-dmi-text)
@@ -3653,9 +3726,6 @@ answers with."
   (state-set! 'admin #t)
   (state-set! 'extras '())
   (state-set! 'guest #f)
-  (state-set! 'ask-total 17)
-  (state-set! 'ask-count 0)
-  (state-set! 'layout-counted #f)
   (state-set! 'pbkdf-memory (installer-pbkdf-cost))
   (installer-mkdir-p (dirname (installer-log)))
   (installer-write-file (installer-log) "")

@@ -526,8 +526,9 @@ machine installed before a service existed does not have it.  ~maak
 system-reconfigure~ is the same list asked of the running machine: it enables what
 is missing, leaves what is there, puts the account in the groups this desktop
 needs (the ~libvirt~ one among them, which is what makes ~virt-manager~ a command
-rather than a password prompt), writes sudo's drop-in and the polkit rule, and
-runs no command at all on a machine that already matches.
+rather than a password prompt), writes sudo's drop-in, the polkit rule and the
+host firewall - loading the rules with ~nft -f~ when the machine's file differed
+from the tree's - and runs no command at all on a machine that already matches.
 
 * 11. The machine's identity, and its hardening
 
@@ -619,6 +620,14 @@ table inet filter {
     udp dport 5353 accept                      # mDNS, so .local resolves
     udp dport 1900 accept                      # SSDP, so media servers appear
 
+    # A guest has to join one too, and libvirt's NAT network keeps its DHCP
+    # server - dnsmasq - on this machine, listening on the virtual bridge.  The
+    # request a guest broadcasts arrives through this machine's own input chain,
+    # so a policy drop leaves the guest asking nobody: what it says is IP
+    # configuration could not be reserved.  The bridge only: the wire is still
+    # closed.
+    iifname "virbr*" udp dport { 67, 547 } accept
+
     # Nothing else arrives unasked.
     counter drop
   }
@@ -633,12 +642,14 @@ EOF
 There is no inbound rule for SSH, because nothing here starts =sshd=: a machine
 that runs a server adds its own rule, in a file that sorts after this one.
 
-Three of those files the medium writes itself, from ~(heks-linux image)~: the
-rule in step 8, the sysctl drop-in and the firewall.  A hand install writes the
-same three, and the only thing to keep in step with a future version of this tree
-is their text - which is why they are here as files and not as a render: the
-module that owns them reads the tree's logging library, and a first install has
-no reason to pull that in to print twenty lines.
+Three of those files the medium writes itself: the rule in step 8 and the sysctl
+drop-in from ~(heks-linux image)~, and the firewall from ~(heks-linux system)~ -
+the same module ~maak system-reconfigure~ writes it from, so a machine whose
+ruleset is older than the tree is caught up with one idempotent task.  A hand
+install writes the same three, and the only thing to keep in step with a future
+version of this tree is their text - which is why they are here as files and not
+as a render: the module that owns them reads the tree's logging library, and a
+first install has no reason to pull that in to print twenty lines.
 
 Check: ~cat /etc/os-release~ names Heks, ~cat /etc/issue~ is the banner a console
 prints, and ~sysctl net.ipv4.tcp_syncookies~ says ~1~.

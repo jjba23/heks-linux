@@ -254,9 +254,10 @@ sudo systemctl enable --now libvirtd virtlogd.socket
 
 A machine that has been upgraded, or a service that joined this list after the
 install, is caught up with ~maak system-reconfigure~: it enables the units this
-machine lacks and nothing it already has, and puts the account in the groups the
+machine lacks and nothing it already has, puts the account in the groups the
 desktop needs - the =libvirt= one included, so ~virt-manager~ asks for no
-password.
+password - and writes the host firewall, reloading the rules with ~nft -f~ when
+the machine's copy differed.
 
 The medium also carries the unattended upgrade, the same one the Void page
 describes: ~heks-upgrade~ in =/usr/local/bin=, a oneshot unit that runs its root

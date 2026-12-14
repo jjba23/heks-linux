@@ -32,6 +32,7 @@
   #:use-module (heks-linux dialog)
   #:use-module (ice-9 format)
   #:use-module (ice-9 ftw)
+  #:use-module (ice-9 regex)
   #:use-module (ice-9 textual-ports)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-13)
@@ -739,6 +740,19 @@ set -uo pipefail
                           commands)
           #:name "And the file is shredded as soon as the volume exists")))
 
+    (test "The Container Is Formatted Without Asking The Terminal"
+      ;; cryptsetup's own "Are you sure?" is asked on the terminal and answers
+      ;; with exit 1 when nobody types yes: under the log window the prompt is
+      ;; unreadable and the install stopped there.  --key-file answers the
+      ;; passphrase; --batch-mode is what stops the confirmation.
+      (let ((commands (installer-mount-commands 'uefi #:keyfile "/run/heks-key")))
+        (assert-true (any (lambda (argv)
+                            (and (member "luksFormat" argv)
+                              (member "--batch-mode" argv)
+                              #t))
+                          commands)
+          #:name "luksFormat is given --batch-mode, not the terminal's answer")))
+
     (test "The Swap File Is Made COW-Free Before Anything Is Written Into It"
       (let ((commands (installer-swap-commands "/mnt" #:size 4)))
         (assert-equal #:expect 5
@@ -1004,6 +1018,7 @@ set -uo pipefail
            "Password for $ssid."
            "Could not join $ssid."
            "$choice has no address yet."
+           "Bringing $device up.  Waiting for an address."
            "Nothing here matches %s."
            "%s (%s matches)"))))))
 
@@ -1547,6 +1562,29 @@ set -uo pipefail
                     "the clock: Europe/Madrid"
                     "the keyboard: es"
                     "administration for joe: yes"))))
+
+    (test "A Screen's Title Counts Steps And Never Past The Last One"
+      ;; The titles counted calls, not steps: the layout shaved the total and
+      ;; the second box of a password, a picker's search box and a question
+      ;; asked again still walked past it, which read as "User (18/16)".
+      (let* ((output (cdr (install-result 'uefi #:case-name "wizard"
+                                          #:offline? #t)))
+             (past (fold-matches "([0-9]+)/([0-9]+)" output '()
+                                 (lambda (match acc)
+                                   (if (> (string->number
+                                           (match:substring match 1))
+                                          (string->number
+                                           (match:substring match 2)))
+                                     (cons (match:substring match 0) acc)
+                                     acc)))))
+        (assert-equal #:expect '() #:got past
+          #:name "no screen says it is further along than the wizard is")
+        (assert-true (contains? output "Where should it live? (6/19)")
+          #:name "the disk is the sixth of the wizard's steps")
+        (assert-true (contains? output "Erase vda (6/19)")
+          #:name "and confirming it is the same step, not a new one")
+        (assert-true (contains? output "The plan (19/19)")
+          #:name "the last screen says it is the last screen")))
 
     (test "The Answers Are The Ones The Person Typed"
       (assert-equal #:expect "box\n"

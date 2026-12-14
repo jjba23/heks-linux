@@ -172,6 +172,43 @@ exit ~a"
             #:got (word-after (recorded-words machine) "--checklist" 10)
             #:name "a row that starts off says so"))))
 
+    (test "A Checklist Row Whose State Is The Word Off Starts Off"
+      ;; The installer builds its rows as strings - "on" and "off" - because
+      ;; a row's state is a word by the time `--checklist' reads it.  A word is
+      ;; not #f, so a state that is only compared for truthiness leaves both
+      ;; rows of "plain and contrast" checked; the wizard said off and showed on.
+      (let ((machine (test-machine "dialog-checklist-words")))
+        (screen-stub machine #:answer "")
+        (dialog-checklist (stub-dialog machine) "The screens" "Which?"
+                          '(("plain" "Plain text" "off")
+                            ("contrast" "High contrast" "on")))
+        (assert-equal #:expect "off"
+          #:got (word-after (recorded-words machine) "--checklist" 7)
+          #:name "off is a state, not a truthy string")
+        (assert-equal #:expect "on"
+          #:got (word-after (recorded-words machine) "--checklist" 10)
+          #:name "and on is still on")))
+
+    (test "A Checklist Is Auto-Sized To Its Rows"
+      ;; dialog 1.3 sizes a box whose height is zero to the prompt and the list,
+      ;; but only when the width is zero as well: a fixed width and an autosized
+      ;; height leaves one of two rows under a scroll bar.  The list height is
+      ;; the rows; the two zeros are what show the rows.
+      (let ((machine (test-machine "dialog-checklist-size")))
+        (screen-stub machine #:answer "")
+        (dialog-checklist (stub-dialog machine) "The screens" "Which?"
+                          '(("plain" "Plain text" "off")
+                            ("contrast" "High contrast" "off")))
+        (assert-equal #:expect "0"
+          #:got (word-after (recorded-words machine) "--checklist" 2)
+          #:name "the height is the prompt's and the list's, not a number")
+        (assert-equal #:expect "0"
+          #:got (word-after (recorded-words machine) "--checklist" 3)
+          #:name "and the width is left to the program, not to a constant")
+        (assert-equal #:expect "2"
+          #:got (word-after (recorded-words machine) "--checklist" 4)
+          #:name "the list is as tall as its rows")))
+
     (test "The Theme Is The Child's Environment And Not The Process's"
       (let ((machine (test-machine "dialog-theme")))
         (screen-stub machine #:answer "yes")
@@ -184,6 +221,48 @@ exit ~a"
             #:name "the box was drawn with the palette the medium ships")
           (assert-true (not (getenv "DIALOGRC"))
             #:name "and the wizard's own environment is unchanged"))))
+
+    (test "The Log Window Wears The Screen's Palette And Is The Screen's Size"
+      ;; The window the install speaks in is a second dialog, forked rather
+      ;; than drawn by `draw': the palette has to travel to it too, or the
+      ;; whole screen is dialog's own cyan-on-blue while the install runs.
+      (let* ((machine (test-machine "dialog-tail"))
+             (dialog (make-dialog #:program (format #f "~a/dialog" (machine-bin machine))
+                                  #:plain? #f
+                                  #:theme "/tmp/heks-theme.rc"))
+             (log (machine-file machine "log"))
+             (argv (dialog-tail-argv dialog "Installing Heks GNU/Linux" log)))
+        (assert-true (not (eq? #f (member "DIALOGRC=/tmp/heks-theme.rc" argv)))
+          #:name "it is drawn with the palette the medium ships")
+        (assert-equal #:expect "Installing Heks GNU/Linux"
+          #:got (word-after argv "--title" 1)
+          #:name "its title is the one the install gave it")
+        (assert-equal #:expect log
+          #:got (word-after argv "--tailboxbg" 1)
+          #:name "and it follows the record")
+        (assert-equal #:expect "-1"
+          #:got (word-after argv "--tailboxbg" 2)
+          #:name "at the size of the screen, not the empty record's one line")))
+
+    (test "An Info Box Says What Is Happening Without Waiting"
+      (let ((machine (test-machine "dialog-info")))
+        (screen-stub machine #:answer "")
+        (dialog-info (stub-dialog machine) "The internet" "Bringing eth0 up.")
+        (assert-equal #:expect "Bringing eth0 up."
+          #:got (word-after (recorded-words machine) "--infobox" 1)
+          #:name "the message is the box's text")
+        (assert-equal #:expect "0"
+          #:got (word-after (recorded-words machine) "--infobox" 2)
+          #:name "and the two zeros size it to that text")
+        (assert-equal #:expect "0"
+          #:got (word-after (recorded-words machine) "--infobox" 3)
+          #:name "without a fixed width that would cut it"))
+      (let ((port (open-output-string)))
+        (parameterize ((current-error-port port))
+          (dialog-info (plain-dialog) "The internet" "Bringing eth0 up."))
+        (assert-true (not (eq? #f (string-contains (get-output-string port)
+                                                   "Bringing eth0 up.")))
+          #:name "a plain console says the same line")))
 
     (test "A Plain Console Answers From The Line It Is Given"
       (assert-equal #:expect "existing"

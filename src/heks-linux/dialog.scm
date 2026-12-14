@@ -56,11 +56,13 @@
             set-dialog-plain!
             dialog-program
             dialog-msg
+            dialog-info
             dialog-yes?
             dialog-menu
             dialog-checklist
             dialog-input
             dialog-secret
+            dialog-tail-argv
             dialog-tail
             dialog-untail))
 
@@ -102,6 +104,25 @@ on the console, @code{#f} to draw a box, and @code{auto} - the default - to use
 ;; Drawing one
 ;; ===========================================
 
+(define (dialog-command dialog options)
+  "Return @var{options} as the argument vector that runs the handle's program.
+
+The theme reaches the child through @command{env} rather than through this
+process's own environment: a wizard running beside anything else is not a
+process to rewrite globally, and a setting that lasts as long as one child is
+what was meant.  Every child that draws takes that road - the box in a pipe and
+the log window forked beside it - or one of them draws in @command{dialog}'s own
+cyan on blue.
+
+@example
+(dialog-command dialog '(\"--msgbox\" \"hi\" \"0\" \"0\"))
+@end example"
+  (let ((argv (cons (dialog-program dialog) options))
+        (theme (dialog-theme dialog)))
+    (if theme
+      (cons "env" (cons (format #f "DIALOGRC=~a" theme) argv))
+      argv)))
+
 (define* (draw dialog options #:key (answer? #t))
   "Draw one box with @var{options} and answer @code{(@var{status} . @var{output})}.
 
@@ -111,26 +132,19 @@ so no screen can forget it.  @var{answer?} is @code{#t} for the screens that pri
 their answer, which is what @option{--stdout} is for: the box itself is drawn on
 the standard error and the answer travels on the standard output.
 
-The theme reaches the box through @command{env} rather than through this process's
-own environment: a wizard running beside anything else is not a process to rewrite
-globally, and a setting that lasts as long as one child is what was meant.
-
 A screen that could not start is a screen that was left, which is why a status
 other than zero is never an error here.
   "
-  (let ((theme (dialog-theme dialog))
-        (argv (append (list (dialog-program dialog))
-                      (if answer? (list "--stdout") '())
-                      (list "--backtitle" (dialog-backtitle dialog))
-                      options)))
-    (let* ((command (if theme
-                      (cons "env" (cons (format #f "DIALOGRC=~a" theme) argv))
-                      argv))
-           (result (command-capture command #:stderr #f)))
-      ;; The box ends its answer with a newline, which is a line break of the
-      ;; terminal and not part of the answer: a tag with a newline on it matches
-      ;; no row a caller offers.
-      (cons (car result) (string-trim-right (cdr result) #\newline)))))
+  (let* ((argv (dialog-command
+                dialog
+                (append (if answer? (list "--stdout") '())
+                        (list "--backtitle" (dialog-backtitle dialog))
+                        options)))
+         (result (command-capture argv #:stderr #f)))
+    ;; The box ends its answer with a newline, which is a line break of the
+    ;; terminal and not part of the answer: a tag with a newline on it matches
+    ;; no row a caller offers.
+    (cons (car result) (string-trim-right (cdr result) #\newline))))
 
 (define (took-it? status)
   "Return @code{#t} when @var{status} is @command{dialog}'s \"the button was taken\".
@@ -177,12 +191,13 @@ carriage return a raw terminal sends is dropped with the newline.
 ;; The screens
 ;; ===========================================
 
-(define* (dialog-msg dialog title text #:key (width 0) (height 0))
+(define (dialog-msg dialog title text)
   "Show @var{text} in a box titled @var{title} and wait for a key.
 
-@var{width} and @var{height} of zero let @command{dialog} size the box to the
-text.  A plain console prints the text and waits for a line, so the person who was
-reading it decides when to go on.
+The box is as large as the text: the two zeros are what ask @command{dialog} for
+that, and a width without a height sizes it to nothing.  A plain console prints
+the text and waits for a line, so the person who was reading it decides when to
+go on.
 
 @example
 (dialog-msg dialog \"The plan\" \"Install with this plan?\")
@@ -192,12 +207,26 @@ reading it decides when to go on.
       (format (current-error-port) "~%~a~%~%" text)
       (format (current-error-port) "~a" (dialog-G "press enter to continue "))
       (read-line))
-    (draw dialog (list "--title" title
-                       "--hline" (dialog-hline dialog)
-                       "--msgbox" text
-                       (number->string height)
-                       (number->string width))))
+    (draw dialog (sized (list "--title" title
+                              "--hline" (dialog-hline dialog)
+                              "--msgbox" text))))
   (values))
+
+(define (dialog-info dialog title text)
+  "Show @var{text} in a box titled @var{title} and return at once.
+
+The box says what is being waited for while the caller runs the command that
+takes the time; it stays on the screen until the next box draws over it.  A
+plain console prints the line, for the same reason.
+
+@example
+(dialog-info dialog \"The internet\" \"Bringing eth0 up.\")
+@end example"
+  (if (dialog-plain? dialog)
+    (format (current-error-port) "~%~a~%" text)
+    (draw dialog (sized (list "--title" title
+                              "--infobox" text))
+          #:answer? #f)))
 
 (define* (dialog-yes? dialog title text #:key (yes "Yes") (no "No"))
   "Ask @var{text} in a box titled @var{title} and answer whether it was taken.
@@ -263,20 +292,28 @@ and a scroll bar, and the disks a machine has are worth seeing all at once.
                                               ordered)))))
         (if (took-it? (car result)) (cdr result) #f)))))
 
-(define* (dialog-checklist dialog title prompt rows #:key (width 0) (height 0))
+(define (dialog-checklist dialog title prompt rows)
   "Ask which of @var{rows} to keep, in a box titled @var{title}.
 
 A row is @code{(@var{tag} @var{label} @var{on?})} and the answer is the list of
 tags left on - possibly empty, which is a person saying \"none of this\" rather
-than leaving the screen.  @code{#f} is the screen that was left.
-@var{width} narrows the box so a long label wraps instead of running off the edge.
+than leaving the screen.  @code{#f} is the screen that was left.  The state is
+@code{#t} or @code{#f}, or the word @command{dialog} itself takes, @code{on} or
+@code{off}.
+
+The box and its list are sized to the prompt and the rows, the way
+@code{dialog-menu}'s are: both zeros, or @command{dialog} sizes the box to a
+fixed width without the rows and leaves a two-row screen with one row and a
+scroll bar.
 
 @example
 (dialog-checklist dialog \"Extras\" \"What else?\"
                   '((\"apps\" \"The browser\" #t)))
 @end example"
   (define (on? row)
-    (and (>= (length row) 3) (third row) #t))
+    (and (>= (length row) 3)
+      (let ((state (third row)))
+        (if (string? state) (string=? state "on") (and state #t)))))
   (if (dialog-plain? dialog)
     (begin
       (format (current-error-port) "~%~a~%~a~%~%" title prompt)
@@ -298,9 +335,7 @@ than leaving the screen.  @code{#f} is the screen that was left.
     (let ((result (draw dialog
                         (append (list "--title" title
                                       "--hline" (dialog-hline dialog)
-                                      "--checklist" prompt
-                                      (number->string height)
-                                      (number->string width)
+                                      "--checklist" prompt "0" "0"
                                       (number->string (length rows)))
                                 (append-map (lambda (row)
                                               (list (first row) (second row)
@@ -375,6 +410,23 @@ looking at.
 ;; The window that follows the record
 ;; ===========================================
 
+(define* (dialog-tail-argv dialog title file #:key (begin-row 3) (begin-column 1))
+  "Return the argument vector @code{dialog-tail} runs for @var{file}.
+
+The box is maximised and drawn with the handle's palette: a box sized to the
+file is a one-line stripe when the record starts empty, which is exactly when
+the install opens its window, and a box without the palette is the whole screen
+in @command{dialog}'s own cyan on blue.
+
+@example
+(dialog-tail-argv dialog \"Installing\" \"/var/log/heks-install.log\")
+@end example"
+  (dialog-command dialog
+                  (list "--begin" (number->string begin-row)
+                        (number->string begin-column)
+                        "--title" title
+                        "--tailboxbg" file "-1" "-1")))
+
 (define* (dialog-tail dialog title file #:key (begin-row 3) (begin-column 1))
   "Draw @var{file} in a box that follows it, and answer the child's pid.
 
@@ -396,15 +448,11 @@ and collect it, and only a pid it knows how to wait for can be ended.
       (force-output)
       (let ((pid (primitive-fork)))
         (if (zero? pid)
-          (begin
+          (let ((argv (dialog-tail-argv dialog title file
+                                        #:begin-row begin-row
+                                        #:begin-column begin-column)))
             (catch #t
-                   (lambda ()
-                     (apply execlp (dialog-program dialog)
-                            (cons (dialog-program dialog)
-                                  (list "--begin" (number->string begin-row)
-                                        (number->string begin-column)
-                                        "--title" title
-                                        "--tailboxbg" file "0" "0"))))
+                   (lambda () (apply execlp (car argv) argv))
                    (lambda (key . args) (primitive-exit 1)))
             (primitive-exit 1))
           pid)))))

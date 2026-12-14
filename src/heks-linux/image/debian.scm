@@ -629,6 +629,13 @@ live root - and the script that builds it.
          ;; mediums - and, unlike sudoers, no package ships one by this name.
          (cons (format #f "config/includes.chroot~a" (polkit-rules-path))
                (polkit-wheel-rules))
+         ;; The host firewall: the same rules every other backend installs and
+         ;; `heks-system' writes on a machine that predates a rule.  Debian's
+         ;; package ships the unit disabled and an empty /etc/nftables.conf, so
+         ;; the medium carries the ruleset and the services hook enables the
+         ;; unit that loads it at boot.
+         (cons (format #f "config/includes.chroot~a" (system-firewall-path))
+               (system-firewall-conf))
          ;; The login prompt, and the sessions it offers.  Debian's greetd package
          ;; ships an agreety file, which is a shell and not this medium's desktop,
          ;; so the two files are rendered here - and every session entry is a

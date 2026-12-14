@@ -2729,11 +2729,12 @@ so a pipeline can hold the answer."
 Four kinds of state, all of them the mediums' own: the services a Void machine
 links into runit's runlevel and the units a Debian machine enables; the groups the
 administering account belongs in, per target, because Void's administrator is in
-`wheel' and Debian's in `sudo'; the two rules that make that membership mean
-something - sudo's drop-in and the polkit rule that stops asking the administrator
-for a password; and the tty1 getty parked so greetd owns the console.  The lists
-and the text come from `(heks-linux system)', which is where both image modules
-get them.
+`wheel' and Debian's in `sudo'; the three files that make that membership and the
+network mean something - sudo's drop-in, the polkit rule that stops asking the
+administrator for a password, and the host firewall, written and loaded with
+`nft -f' only when the machine's copy is not the tree's; and the tty1 getty
+parked so greetd owns the console.  The lists and the text come from
+`(heks-linux system)', which is where both image modules get them.
 
 Idempotent and fast, in that order: every probe is a file, a directory listing or
 one `id`, so a machine that already matches runs no command and asks for no
@@ -2743,9 +2744,10 @@ the plan is printed and nothing is changed - the same argument `heks-system'
 gives, passed through, so it is typed as @code{maak system-reconfigure --
 --dry-run}.
 
-What it does not touch is the machine's own policy: the firewall, the sysctl
-drop-in, the kernel command line.  Those are decisions of whoever installed the
-machine, and a reconfigure that overwrote them is one nobody would run twice."
+What it does not touch is the machine's own policy beyond that ruleset: the
+sysctl drop-in and the kernel command line.  A machine that changed its firewall
+on purpose does not run this task, the same way it would not run one that
+overwrote its own rules."
   (run-heks-command "system" arguments))
 
 (define (profile)

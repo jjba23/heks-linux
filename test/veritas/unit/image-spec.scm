@@ -2279,6 +2279,14 @@ package that reads it, and the service that applies it at boot."
           (assert-true (contains? (image-firewall-conf)
                                   "udp dport 5353 accept")
             #:name "mDNS, so the machine joins a network before it uses one")
+          ;; libvirt's NAT network keeps its DHCP server, dnsmasq, on this
+          ;; machine, and the request a guest broadcasts arrives through this
+          ;; machine's own input chain on the bridge - dropped by the policy, a
+          ;; QEMU/KVM guest answers "IP configuration could not be reserved" and
+          ;; never gets an address.
+          (assert-true (contains? (image-firewall-conf)
+                                  "iifname \"virbr*\" udp dport { 67, 547 } accept")
+            #:name "A guest on libvirt's bridge can ask this machine's DHCP server")
           (assert-true (not (contains? (image-firewall-conf) "ssh"))
             #:name "No inbound SSH rule: no image here starts sshd")
           (assert-true (not (eq? #f (member "nftables" (image-packages))))

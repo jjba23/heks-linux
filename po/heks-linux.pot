@@ -677,6 +677,9 @@ msgid ""
 "travels to the new system as well, so the machine is online when it boots."
 msgstr ""
 
+msgid "Bringing $device up.  Waiting for an address."
+msgstr ""
+
 msgid ""
 "$choice has no address yet.\n"
 "\n"

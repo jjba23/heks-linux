@@ -108,6 +108,9 @@ module asks whether a group exists."
 (define (sudoers-file)
   (cons "etc/sudoers.d/10-heks-wheel" (system-sudoers)))
 
+(define (firewall-file)
+  (cons "etc/nftables.conf" (system-firewall-conf)))
+
 (define (runit-cases)
   "Return the cases for a Void machine that has drifted."
   (let* ((root (machine #:dirs (append (void-services)
@@ -205,7 +208,7 @@ module asks whether a group exists."
                                            '("etc/runit/runsvdir/default/libvirtd"
                                              "etc/runit/runsvdir/default/virtlogd"))
                                    '("etc/sv/agetty-tty1/down"))
-                    #:files (list (polkit-file) (sudoers-file))
+                    #:files (list (polkit-file) (sudoers-file) (firewall-file))
                     #:groups void-groups))
      (commands (system-pending-commands #:root root #:init 'runit
                                         #:groups void-groups
@@ -219,7 +222,7 @@ module asks whether a group exists."
   (let* ((root (machine #:dirs '("etc/sudoers.d" "etc/polkit-1/rules.d")
                         #:files (list (cons "etc/sudoers.d/10-heks-wheel"
                                             "# edited by hand\n")
-                                      (polkit-file))
+                                      (polkit-file) (firewall-file))
                         #:groups void-groups))
          (files (system-pending-files #:root root #:init 'runit)))
     (list
@@ -228,6 +231,66 @@ module asks whether a group exists."
        #:name "A file whose bytes differ is the one the plan names")
      (assert-true (null? (system-pending-files #:root root #:init 'systemd))
        #:name "And Debian's plan has no sudoers file at all"))))
+
+(define (firewall-cases)
+  "Return the cases for the firewall the tree provisions.
+
+The ruleset is a file like the two rules above it, and it is also what the kernel
+is running: a machine whose file was the old one keeps the old rules until nft
+reads the new file, so writing it and loading it are two steps of one answer -
+and a machine that already holds the tree's ruleset has neither step to run."
+  (let* ((old "# /etc/nftables.conf -- the ruleset before the guests' DHCP\n")
+         (void-root (machine #:dirs (append (void-services)
+                                            '("etc/sv/nftables"))
+                             #:files (list (cons "etc/nftables.conf" old))
+                             #:groups void-groups))
+         (void-commands (system-pending-commands #:root void-root #:init 'runit
+                                                 #:groups void-groups
+                                                 #:user "joe" #:stage "/stage"))
+         (debian-root (machine
+                       #:dirs '("usr/lib/systemd/system/nftables.service"
+                                "usr/lib/systemd/system/multi-user.target.wants")
+                       #:files (list (cons "etc/nftables.conf" old))
+                       #:groups '("sudo")))
+         (debian-commands (system-pending-commands #:root debian-root
+                                                   #:init 'systemd
+                                                   #:groups '("sudo")
+                                                   #:user "joe" #:stage "/stage"))
+         (current-root (machine #:dirs (append (void-services)
+                                               '("etc/sv/nftables"))
+                                #:files (list (polkit-file) (sudoers-file)
+                                              (firewall-file))
+                                #:groups void-groups))
+         (current (system-pending-commands #:root current-root #:init 'runit
+                                           #:groups void-groups
+                                           #:user "joe" #:stage "/stage")))
+    (list
+     (assert-true (wants? void-commands
+                          (list "install" "-D" "-m" "644"
+                                "/stage/nftables.conf"
+                                (system-firewall-path)))
+       #:name "A Void machine's old ruleset is replaced by the tree's")
+     (assert-true (wants? void-commands
+                          (list "nft" "-f" (system-firewall-path)))
+       #:name "And the kernel is given the new one")
+     (assert-true (wants? debian-commands
+                          (list "install" "-D" "-m" "644"
+                                "/stage/nftables.conf"
+                                (system-firewall-path)))
+       #:name "A Debian machine gets the ruleset too")
+     (assert-true (wants? debian-commands
+                          (list "nft" "-f" (system-firewall-path)))
+       #:name "And loads it, the same way Void does")
+     (assert-true (wants? debian-commands
+                          (list "systemctl" "enable" "--now"
+                                "nftables.service"))
+       #:name "And the unit that loads it at boot is enabled")
+     (assert-true (not (mentions? current "nftables.conf"))
+       #:name "A machine whose ruleset matches the tree's is not rewritten")
+     (assert-true (not (mentions? current "nft"))
+       #:name "Nor is its kernel reloaded")
+     (assert-true (contains? (system-firewall-conf) "iifname \"virbr*\"")
+       #:name "The ruleset lets a guest on libvirt's bridge ask for an address"))))
 
 (define (dry-run-cases)
   "Return the cases for the plan without the changes."
@@ -263,6 +326,8 @@ module asks whether a group exists."
       (systemd-cases))
     (test "A Provisioned Machine Runs Nothing" (provisioned-cases))
     (test "A File With Other Bytes Is The One Rewritten" (same-bytes-cases))
+    (test "The Firewall Is Written And Loaded Only When It Differs"
+      (firewall-cases))
     (test "A Dry Run Says What Would Happen" (dry-run-cases))))
 
 (define (spec)

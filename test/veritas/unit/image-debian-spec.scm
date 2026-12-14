@@ -26,6 +26,7 @@
   #:use-module (heks-linux greeter)
   #:use-module (heks-linux image debian)
   #:use-module (heks-linux polkit)
+  #:use-module (heks-linux system)
   #:use-module (heks-linux packages apt)
   #:use-module (ice-9 ftw)
   #:use-module (ice-9 format)
@@ -308,7 +309,20 @@
                                  (format #f "config/includes.chroot~a"
                                          (polkit-rules-path)))
                                 "\"sudo\"")
-          #:name "So a Debian administrator is not asked for the power menu")))))
+          #:name "So a Debian administrator is not asked for the power menu")
+        ;; The host firewall is the same ruleset every backend carries, and
+        ;; Debian's package ships the unit that loads it disabled: the medium
+        ;; holds the file and the services hook enables the unit.
+        (assert-true (contains? (described
+                                 (format #f "config/includes.chroot~a"
+                                         (system-firewall-path)))
+                                "iifname \"virbr*\"")
+          #:name "And the host firewall, with the rule a guest's DHCP needs")
+        (assert-true (contains?
+                      (described
+                       "config/hooks/normal/0100-heks-services.hook.chroot")
+                      "nftables.service")
+          #:name "And the unit that loads it is one the medium enables")))))
 
 (define (tree-source)
   "Return the checkout's @file{src} directory, as an absolute path.
