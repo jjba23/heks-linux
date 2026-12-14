@@ -737,7 +737,15 @@ The clean step is part of the hook and not a second one: a medium that carries a
 compiler it used once is a medium with a gigabyte it does not need, and the
 dependencies a build brought are the ones a build can take away - the editor is
 installed into @file{/usr/local} and the package manager in the chroot never knew
-it existed."
+it existed.
+
+The first question is whether the chroot already carries the editor, and it is
+asked because the build drops the stages of a description that changed and keeps
+the chroot they were built in: the hooks run again over a chroot whose
+@file{/usr/local/bin/emacs} the last build installed, and the recipe is an hour of
+compiling what is already there.  The binary is asked by path for the reason
+below, and an editor that is already installed is the one this medium means to
+carry until a build says otherwise."
   (format #f "#!/bin/sh
 # ====== Heks-Linux: the Debian medium's editor ======
 #
@@ -745,16 +753,21 @@ it existed."
 
 set -eu
 
-/usr/local/lib/heks-linux/~a build
-/usr/local/lib/heks-linux/~a clean
 # The binary the recipe installed, by path: the chroot's PATH is live-build's,
 # and an editor found by name is an editor found on whichever machine ran it.
+if ~a/bin/emacs --version >/dev/null 2>&1; then
+    echo 'the editor is already in this chroot: nothing to build'
+else
+    /usr/local/lib/heks-linux/~a build
+    /usr/local/lib/heks-linux/~a clean
+fi
 ~a/bin/emacs --version >/dev/null 2>&1 || {
     echo 'the editor did not install' >&2
     exit 1
 }
 ~a/bin/emacs --version | head -n 1
 "
+          (emacs-prefix)
           (emacs-build-script-filename)
           (emacs-build-script-filename)
           (emacs-prefix)

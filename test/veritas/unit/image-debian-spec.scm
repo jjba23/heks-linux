@@ -687,6 +687,91 @@ touch live-image-amd64.hybrid.iso")
         (assert-true (contains? (cdr run) "neither podman nor docker")
           #:name "And says what the two engines are for")))))
 
+(define (stage-cases)
+  (suite "A description that changed is not a cached stage"
+    (test "A Render That Changed The Description Drops The Cached Stages"
+      ;; live-build remembers every stage with a stamp, and a build that finds
+      ;; `.build/chroot_install-packages.install' there skips the package install
+      ;; even when the render has just written a new package list.  A medium
+      ;; built that way is the last release's rootfs in a new file - the medium
+      ;; whose banner named a version its packages did not come from.  A stamp
+      ;; this tree did not build from the description it just rendered goes.
+      (let* ((described (described-machine "debian-changed" (debian-build-filename)))
+             (machine (car described))
+             (dir (machine-bin machine))
+             (stamp (lambda (name) (format #f "~a/.build/~a" dir name))))
+        (system* "mkdir" "-p" (format #f "~a/config/includes.chroot/etc" dir)
+                 (format #f "~a/.build" dir))
+        (call-with-output-file (format #f "~a/config/includes.chroot/etc/issue" dir)
+                               (lambda (port) (display "a banner" port)))
+        (for-each (lambda (name)
+                    (call-with-output-file (stamp name) (lambda (port) #t)))
+                  '("bootstrap" "config" "chroot_hooks" "installer_preseed"
+                    "chroot_install-packages.install"))
+        (let ((run (machine-run machine (cdr described) '()
+                                #:stubs '(("findmnt" "echo rw,relatime")
+                                          ("lb" "touch live-image-amd64.hybrid.iso")
+                                          ("chown" "exit 0"))
+                                #:env '("SUDO_UID=1000" "SUDO_GID=1000"))))
+          (assert-equal #:expect 0
+            #:got (car run)
+            #:name "The build finishes")
+          (assert-true (not (file-exists? (stamp "chroot_hooks")))
+            #:name "The chroot stage live-build would have skipped is dropped")
+          (assert-true (not (file-exists? (stamp "chroot_install-packages.install")))
+            #:name "And the package install the new list would not have run")
+          (assert-true (not (file-exists? (stamp "installer_preseed")))
+            #:name "And the installer's")
+          (assert-true (file-exists? (stamp "bootstrap"))
+            #:name "The bootstrap the chroot is built on stays")
+          (assert-true (contains? (cdr run) "the description changed")
+            #:name "And the build says why it is building again"))))
+    (test "A Description That Did Not Change Keeps Its Stages"
+      ;; The other half of the same question: a build that renders nothing new
+      ;; has nothing to install and a stage it can trust, and dropping it anyway
+      ;; would compile GNU Emacs from master for a medium that is already right.
+      (let* ((described (described-machine "debian-same" (debian-build-filename)))
+             (machine (car described))
+             (dir (machine-bin machine))
+             (args (cdr described))
+             (stubs '(("findmnt" "echo rw,relatime")
+                      ("lb" "touch live-image-amd64.hybrid.iso")
+                      ("chown" "exit 0")))
+             (stamps '("chroot_hooks" "chroot_install-packages.install")))
+        (system* "mkdir" "-p" (format #f "~a/config/includes.chroot/etc" dir)
+                 (format #f "~a/.build" dir))
+        (call-with-output-file (format #f "~a/config/includes.chroot/etc/issue" dir)
+                               (lambda (port) (display "a banner" port)))
+        (machine-run machine args '() #:stubs stubs
+                     #:env '("SUDO_UID=1000" "SUDO_GID=1000"))
+        (for-each (lambda (name)
+                    (call-with-output-file (format #f "~a/.build/~a" dir name)
+                                           (lambda (port) #t)))
+                  stamps)
+        (let ((run (machine-run machine args '() #:stubs stubs
+                                #:env '("SUDO_UID=1000" "SUDO_GID=1000"))))
+          (assert-equal #:expect 0
+            #:got (car run)
+            #:name "The build finishes")
+          (assert-true (every (lambda (name)
+                                (file-exists? (format #f "~a/.build/~a" dir name)))
+                              stamps)
+            #:name "And the stages the last build made are still there")
+          (assert-true (not (contains? (cdr run) "the description changed"))
+            #:name "With nothing said about building again"))))
+    (test "A Reused Chroot Does Not Build The Editor Twice"
+      ;; A chroot a build kept already carries the editor the last build put in
+      ;; it, and the recipe is an hour of compilation.  The hook asks the binary
+      ;; before it reaches for the source.
+      (let ((hook (described "config/hooks/normal/0500-heks-emacs.hook.chroot")))
+        (assert-true (contains? hook (format #f "~a/bin/emacs --version"
+                                             (emacs-prefix)))
+          #:name "It asks the editor the last build installed")
+        (assert-true (contains? hook "nothing to build")
+          #:name "And says it is leaving the build alone")
+        (assert-true (contains? hook " build")
+          #:name "The cold path is still there for a chroot without one")))))
+
 (define (render-cases)
   (suite "The description is written, not described"
     (test "Every File Is Written Under The Build Directory"
@@ -812,6 +897,6 @@ touch live-image-amd64.hybrid.iso")
 
 (define (spec)
   (veritas-run (config-cases) (package-cases) (payload-cases) (live-cases)
-    (build-cases)
+    (build-cases) (stage-cases)
     (render-cases)
     (deb-cases)))

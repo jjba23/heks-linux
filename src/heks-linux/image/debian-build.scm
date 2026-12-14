@@ -37,7 +37,9 @@
   #:declarative? #t
   #:use-module (ice-9 format)
   #:use-module (ice-9 ftw)
+  #:use-module (ice-9 textual-ports)
   #:use-module (srfi srfi-1)
+  #:use-module (srfi srfi-13)
   #:use-module (heks-linux command)
   #:export (debian-build-main
             debian-container-build-main
@@ -46,7 +48,12 @@
             debian-hybrid-isos
             debian-container-engine
             debian-container-setup-script
-            debian-guile-package))
+            debian-guile-package
+            debian-description-parts
+            debian-description-paths
+            debian-description-manifest
+            debian-build-cached-stages
+            debian-build-drop-changed-stages!))
 
 ;; The build script's name inside the description, which is also the file the
 ;; container runs: one build with two ways to reach it.
@@ -169,6 +176,108 @@ not paid for again."
     (unless (zero? (command-run-in dir (list "lb" "clean" "--all")))
       (debian-stop port "live-build could not clear its stale stages"))))
 
+;; What live-build reads out of the rendered description, as paths under it.
+;; `auto/config` is live-build's own configuration, and the three `config/` trees
+;; are this tree's: the package lists, the payload live-build copies onto the
+;; medium, and the hooks it runs inside the chroot.  Everything else under
+;; `config/` - `common`, `bootstrap`, `chroot`, `binary` - is live-build's,
+;; written by `lb config' from `auto/config'.
+(define debian-description-parts
+  '("auto/config" "config/package-lists" "config/includes.chroot"
+    "config/hooks/normal"))
+
+(define (debian-description-paths dir kind)
+  "Return every entry of @var{kind} the description at @var{dir} holds, sorted.
+
+@var{kind} is @command{find}'s spelling of what to look for: @code{f} for a file
+and @code{l} for a link.  Both are asked for, because a description is a
+directory of files and the units this medium masks are links to
+@file{/dev/null} - and @command{sha256sum} cannot read a link that points at a
+directory.  A part of the description that is not there yet is skipped: a machine
+part way through a render has some of them and not others."
+  (let ((parts (filter file-exists?
+                       (map (lambda (part) (format #f "~a/~a" dir part))
+                            debian-description-parts))))
+    (if (null? parts)
+      '()
+      (sort (command-lines
+             (append (list "find") parts
+                     (list "(" "-type" kind ")" "-print")))
+            string<?))))
+
+(define (debian-description-manifest dir)
+  "Return the digest of the description at @var{dir}, as text.
+
+The files' digests and the links' targets, which is the whole of what live-build
+reads out of the description.  @code{#f} when a file could not be read: a
+description that cannot be hashed is not one to drop a cache for."
+  (let* ((files (debian-description-paths dir "f"))
+         (links (debian-description-paths dir "l"))
+         (digests (if (null? files)
+                    ""
+                    (command-output (cons "sha256sum" (cons "--" files))))))
+    (and digests
+      (string-append
+       digests "\n"
+       (string-join (map (lambda (link)
+                           (format #f "link ~a -> ~a" link (readlink link)))
+                         links)
+                    "\n")
+       "\n"))))
+
+(define (debian-build-cached-stages dir)
+  "Return the stage stamps a changed description invalidates, as paths.
+
+Every stamp live-build wrote from the description: the chroot's stages, the
+installer's and the binary ones.  The bootstrap's stay - it is a suite unpacked
+from the Debian archive rather than this tree's text - and so does everything
+the chroot it unpacked into holds."
+  (let ((build (format #f "~a/.build" dir)))
+    (if (file-exists? build)
+      (map (lambda (name)
+             (format #f "~a/~a" build name))
+           (filter (lambda (name)
+                     (and (not (string-prefix? "bootstrap" name))
+                       (not (string=? "config" name))))
+                   (scandir build
+                            (lambda (name)
+                              (not (member name '("." "..")))))))
+      '())))
+
+(define* (debian-build-drop-changed-stages! port dir)
+  "Drop live-build's stages when the description is not the one they came from.
+
+live-build remembers every stage with a stamp in @file{.build/} and a build that
+finds one skips that stage whatever the description says: a render that added a
+package to the list, or changed the payload, was followed by a build that
+installed nothing and packed the rootfs the last build had left.  The medium that
+came out named the release in its banner and carried the packages of the one
+before it.
+
+So the description's own files are hashed beside it, and a build whose
+description is not the one those stages were built from drops them first.  What
+is dropped is the chroot, the installer and the binary stages - the bootstrap
+stays, and the chroot it unpacked into is still there, so the packages that did
+not change are already installed.  The Emacs hook is what costs an hour of that,
+and it asks the binary the last build put in the chroot before it builds.
+
+@file{cache/} is untouched: a second build of the same suite still fetches
+almost nothing."
+  (let* ((marker (format #f "~a/.heks-built" dir))
+         (manifest (debian-description-manifest dir))
+         (previous (if (file-exists? marker)
+                     (call-with-input-file marker get-string-all)
+                     #f)))
+    (when manifest
+      (unless (equal? previous manifest)
+        (let ((stages (debian-build-cached-stages dir)))
+          (unless (null? stages)
+            (debian-say port
+                        "the description changed: live-build's cached stages are dropped")
+            (command-run (cons "rm" (cons "-f" stages)))))
+        (call-with-output-file marker
+                               (lambda (out) (display manifest out)))))))
+
 (define (debian-build-drop-config-stamp! port dir)
   "Drop live-build's config stamp so @code{lb build} runs @code{lb config} again.
 
@@ -277,6 +386,7 @@ artefact.
       (lambda () #t)
       (lambda ()
         (debian-build-reset-stale-state! port dir)
+        (debian-build-drop-changed-stages! port dir)
         (debian-build-drop-config-stamp! port dir)
         (debian-build-drop-stamp! port dir)
         (debian-say port "building: live-build's stages land beside the description")
