@@ -717,58 +717,65 @@ Each row is one answer with what it holds now: the screen is a menu of these, so
 changing one is one question and not the wizard again.  What a row says is read
 from the answers, so a row whose question has nothing in it yet is the failure
 this case exists for - `#f` drawn where a person expects a value.
-  "
-  (installer-state
-   (list (cons 'layout 'existing)
-         (cons 'mode 'uefi)
-         (cons 'disk #f)
-         (cons 'root-part "/dev/vda3")
-         (cons 'boot-part "/dev/vda2")
-         (cons 'esp-part "/dev/vda1")
-         (cons 'online? #f)
-         (cons 'swap 4)
-         (cons 'timezone "Europe/Madrid")
-         (cons 'language "en_US")
-         (cons 'keymap "es")
-         (cons 'hostname "box")
-         (cons 'user "joe")
-         (cons 'admin #t)
-         (cons 'extras '("checkouts"))
-         (cons 'guest #f)))
-  (let* ((rows (installer-plan-rows))
-         (label (lambda (tag)
-                  (let ((row (assoc tag rows)))
-                    (and row (cadr row))))))
-    (assert-equal #:expect "Target: /dev/vda3"
-      #:got (label "target")
-      #:name "The target row names the partition the layout mounts")
-    (assert-equal #:expect "Timezone: Europe/Madrid"
-      #:got (label "clock")
-      #:name "A row is its question and the answer it holds")
-    (assert-equal #:expect "User password: set"
-      #:got (label "userpass")
-      #:name "A password is shown as set and never as anything it is")
-    (assert-equal #:expect #f
-      #:got (label "encryption")
-      #:name "A layout with no container has no passphrase row")
-    (assert-true (not (label "guest"))
-      #:name "A machine that is no guest has no guest tools row")
-    (assert-true (not (string-contains (apply string-append
-                                              (map (lambda (row) (cadr row)) rows))
-                                       "#f"))
-      #:name "No row is drawn with an answer nobody gave")
+
+The two machines this case plays are directories of its own: a machine whose
+firmware names no hypervisor, and one that is a QEMU guest.  The machine running
+the suite is whichever of the two it is, and a case that asked it would pass here
+and fail in a pipeline on a virtual machine."
+  (let* ((bare (format #f "/tmp/heks-installer-dmi-bare-~a" (getpid)))
+         (guest (format #f "/tmp/heks-installer-dmi-guest-~a" (getpid))))
+    (make-directory-tree! bare)
+    (make-directory-tree! guest)
+    (for-each (lambda (field)
+                (write-line-file (format #f "~a/~a" guest field)
+                                 "QEMU Standard PC"))
+              '("sys_vendor" "product_name"))
+    (installer-state
+     (list (cons 'layout 'existing)
+           (cons 'mode 'uefi)
+           (cons 'disk #f)
+           (cons 'root-part "/dev/vda3")
+           (cons 'boot-part "/dev/vda2")
+           (cons 'esp-part "/dev/vda1")
+           (cons 'online? #f)
+           (cons 'swap 4)
+           (cons 'timezone "Europe/Madrid")
+           (cons 'language "en_US")
+           (cons 'keymap "es")
+           (cons 'hostname "box")
+           (cons 'user "joe")
+           (cons 'admin #t)
+           (cons 'extras '("checkouts"))
+           (cons 'guest #f)))
+    (parameterize ((installer-dmi-dir bare))
+      (let* ((rows (installer-plan-rows))
+             (label (lambda (tag)
+                      (let ((row (assoc tag rows)))
+                        (and row (cadr row))))))
+        (assert-equal #:expect "Target: /dev/vda3"
+          #:got (label "target")
+          #:name "The target row names the partition the layout mounts")
+        (assert-equal #:expect "Timezone: Europe/Madrid"
+          #:got (label "clock")
+          #:name "A row is its question and the answer it holds")
+        (assert-equal #:expect "User password: set"
+          #:got (label "userpass")
+          #:name "A password is shown as set and never as anything it is")
+        (assert-equal #:expect #f
+          #:got (label "encryption")
+          #:name "A layout with no container has no passphrase row")
+        (assert-true (not (label "guest"))
+          #:name "A machine that is no guest has no guest tools row")
+        (assert-true (not (string-contains (apply string-append
+                                                  (map cadr rows))
+                                           "#f"))
+          #:name "No row is drawn with an answer nobody gave")))
     ;; The same screen on a machine the firmware names as a guest: the row is
     ;; there then, and it is the hypervisor's own name.
-    (let* ((dmi (format #f "/tmp/heks-installer-dmi-~a" (getpid))))
-      (for-each (lambda (field)
-                  (make-directory-tree! dmi)
-                  (write-line-file (format #f "~a/~a" dmi field)
-                                   "QEMU Standard PC"))
-                '("sys_vendor" "product_name"))
+    (parameterize ((installer-dmi-dir guest))
       (assert-true
-        (if (parameterize ((installer-dmi-dir dmi))
-              (let ((row (assoc "guest" (installer-plan-rows))))
-                (and row (string-contains (cadr row) "QEMU"))))
+        (if (let ((row (assoc "guest" (installer-plan-rows))))
+              (and row (string-contains (cadr row) "QEMU")))
           #t
           #f)
         #:name "A guest has the row, naming the hypervisor it is a guest of"))))

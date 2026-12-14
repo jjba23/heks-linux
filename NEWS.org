@@ -6,6 +6,16 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.14.2 — the case that played two machines plays them both
+
+Released 2026-12-14.
+
+The new plan-rows case asked the machine running it whether it was a guest, and
+the pipeline runs on a virtual machine: `A machine that is no guest has no guest
+tools row` passed on a desktop and failed in the gate.  The case gives itself a
+firmware directory for each machine it plays now, so what it asserts is the
+code's answer and not the host's.
+
 * 11.14.0 — the plan is a menu of the answers, and the medium's window shows the desktop
 
 Released 2026-12-14.
