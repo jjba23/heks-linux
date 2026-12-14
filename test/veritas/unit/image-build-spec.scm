@@ -345,7 +345,14 @@ esac" counter counter))
         (assert-equal #:expect
           (list "unshare" "--mount" "--propagation" "private" "--" path dir)
           #:got (last (calls-to machine '("unshare")))
-          #:name "Which is the same launcher, with the description it was given")))))
+          #:name "Which is the same launcher, with the description it was given")
+        ;; The isolated copy *is* the build.  A process that carried on after
+        ;; starting it built the image a second time, which is one build too many
+        ;; and, on the one machine where the namespace was really made, a
+        ;; `chroot' install counted one attempt more than the mirror asked for.
+        (assert-equal #:expect 2
+          #:got (length (machine-calls machine))
+          #:name "And the build that started it does nothing else: the probe, then the copy")))))
 
 (define (argument-value argv flag)
   "Return the word after @var{flag} in @var{argv}, or @code{#f}.

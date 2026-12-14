@@ -21,6 +21,14 @@ of the removal's way at once; what is *still* mounted after that stops the task
 before anything is deleted, naming the mounts and the processes running inside
 them, because that is a machine to look at rather than one to scrub.
 
+** The build that made its namespace built the image twice
+
+With the launcher's path handed over, a machine that can make the namespace took
+it: `unshare --mount` started the build again inside it - and the process that
+started it carried on as well, so the image was built twice and the `chroot`
+install was counted one attempt more than the mirror asked for.  The process that
+started the isolated copy exits when it has, which is what the copy is for.
+
 ** The build's isolation was never on**
 
 `build-isolate!` re-executes a build under `unshare --mount` and finds the

@@ -168,7 +168,12 @@ has nothing to re-exec and is told which of the two protections it is missing."
        (setenv "HEKS_IMAGE_ISOLATED" "1")
        (build-run! port (append (list "unshare" "--mount" "--propagation"
                                       "private" "--" self)
-                                args))]
+                                args))
+       ;; The isolated copy is the build.  Continuing here would build the image
+       ;; a second time - which is what happened the day the launcher named
+       ;; itself and a machine could make the namespace: one `chroot' install
+       ;; more than the mirror asked for, and an hour of work twice.
+       (exit 0)]
       [else
         (format port "~a~%" build-no-namespace-warning)])))
 
