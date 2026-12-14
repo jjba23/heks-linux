@@ -6,6 +6,57 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.8.1 — the collection's build builds what changed
+  :PROPERTIES:
+  :CUSTOM_ID: v11-8-1
+  :END:
+
+Released 2026-12-14.
+
+** Thirty packages, one of them changed
+
+`maak xbps-build' rebuilt all thirty packages of the collection every time,
+including when one template had moved and twenty-nine had not.  A package whose
+archive is already in `dist/xbps' for the release its template names - version and
+revision both - is now left alone, and the build says so:
+
+#+begin_src shell
+  ==> balkr (up to date, balkr-1.2.1_1.x86_64.xbps)
+  ==> gagn
+  ...
+  dist/xbps: 1 built, 29 already there
+#+end_src
+
+The set stays whole, which is what `maak install-collection' and a medium read:
+nothing is deleted until every archive the build was asked for exists, and an
+archive is only dropped when no template names it any more.
+
+** `maak xbps-build balkr` builds the bar alone
+
+The task takes names.  A bump of the bar is a build of the bar, and a name that is
+not a package in `packaging/void' is an error rather than a build that quietly
+built nothing.  A build of one package does not prune the other packages'
+archives.
+
+** What the packages share, and what they cannot
+
+Two caches, and only one of them was missing:
+
+- *The crate index and its downloads* were already shared: `xbps-src` points every
+  Rust build at `CARGO_HOME=/host/cargo`, which is `hostdir/cargo` in the
+  checkout - so the eight Rust programs of the collection download the same crates
+  once, not eight times.
+- *The compiled C objects* were not.  `XBPS_CCACHE=yes` puts them in
+  `hostdir/ccache`, bind-mounted into every chroot, and the task writes that line
+  into the checkout's `etc/conf` on the first build - once, and only when the file
+  does not already name it, because a machine that turned it off on purpose is a
+  machine whose choice that is not.
+
+What cannot be shared is compiled *Rust*: cargo keys its artifacts by crate,
+features and target, so a `CARGO_TARGET_DIR` shared by eight different programs is
+a directory that thrashes rather than a cache.  The honest answer there is sccache,
+which is a dependency this tree does not carry yet.
+
 * 11.8.0 — the machine upgrades itself
   :PROPERTIES:
   :CUSTOM_ID: v11-8-0

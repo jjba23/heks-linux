@@ -1755,7 +1755,7 @@ from the one the image is meant to carry."
                                   (template-field template "revision"))))
          (xbps-template-packages)))
 
-(define (xbps-build)
+(define (xbps-build . names)
   "Build the collection's Void packages into `dist/xbps'.
 
 The templates in `packaging/void/' - every program in
@@ -1770,12 +1770,24 @@ The directory is replaced rather than added to, so a package the collection no
 longer builds - whelk, when the desktop moved to the collection - is not one a
 medium built here carries, whatever an older build left behind.
 
+A package whose archive is already in `dist/xbps' for the release its template
+names is not built again: the collection is thirty packages, a change to one of
+them used to rebuild thirty, and `hostdir/ccache' is on so the C objects every
+package compiled are shared with the ones built after it.
+
+@var{names} builds only those packages - `maak xbps-build balkr' after a bump of
+the bar alone - and a name that is not a package in `packaging/void' is an error
+rather than a build that quietly did nothing.
+
 The build itself is @code{(heks-linux packages collection)}'s @code{build-xbps}:
 the steps are argv a case can read, not a rendered shell script.  This task is
 what asks for it, in the pinned shell, and what a pipeline runs."
   (time-machine-render-shell
    (list "guile" "--no-auto-compile" "-L" "./src" "-c"
-         "((@ (heks-linux packages collection) build-xbps))")
+         (format #f "((@ (heks-linux packages collection) build-xbps) #:names '~s)"
+                 (map (lambda (name)
+                        (if (symbol? name) (symbol->string name) name))
+                      names)))
    #:verbose? #t))
 
 (define (collection-packages-built?)

@@ -273,6 +273,14 @@ upgrades and removes them with the rest of the system:
 makes that safe - and the first run bootstraps a masterdir, a few hundred
 megabytes of base Void that later builds reuse.
 
+A second build is not a second build of everything: a package whose archive is
+already in ~dist/xbps~ for the release its template names is left alone, and
+~maak xbps-build balkr~ builds the bar alone after a bump of the bar alone.  The
+C objects every package compiles are shared through the checkout's
+~hostdir/ccache~ (one line this task writes into ~etc/conf~ on the first build),
+and the crate index and its downloads are shared through ~hostdir/cargo~, which
+~xbps-src~ points every Rust build at.
+
 One package that will not build does not take the rest of them with it: every
 template is attempted, the failures are named with the log that says why, and
 ~dist/xbps~ is replaced only when the set is whole - a directory of archives is

@@ -61,6 +61,7 @@
   #:use-module (srfi srfi-9)
   #:use-module (srfi srfi-13)
   #:use-module (heks-linux packages)
+  #:use-module (heks-linux prelude)
   #:use-module (heks-linux validation)
   #:export (collection-void-directory
             collection-debian-directory
@@ -113,6 +114,7 @@
             xbps-bootstrap-steps
             xbps-build-step
             xbps-built-archive
+            xbps-current-archive
             xbps-static-path!
             build-xbps))
 
@@ -983,6 +985,63 @@ built after the bump.
                                string<?))))
         (and match (format #f "~a/~a" binpkgs match))))))
 
+(define (xbps-current-archive name)
+  "Return the archive @var{name} already has in the output directory, or @code{#f}.
+
+Already built means the exact release the template names - version and
+revision both - sitting where `maak install-collection' reads from.  A build that
+re-makes what is already there is the whole cost of this task paid for nothing: the
+collection is thirty packages and a change to one of them used to rebuild
+thirty.
+
+The directory is the output one and not @file{hostdir/binpkgs}, because the output
+is the set a medium carries and the set this task promises is whole."
+  (let* ((version (void-template-field name "version"))
+         (revision (or (void-template-field name "revision") "1"))
+         (directory (collection-xbps-directory))
+         (prefix (format #f "~a-~a_~a." name version revision)))
+    (and version
+      (file-exists? directory)
+      (let ((match (find (lambda (candidate)
+                           (and (string-prefix? prefix candidate)
+                             (string-suffix? ".xbps" candidate)))
+                         (sort (scandir directory
+                                        (lambda (candidate)
+                                          (not (member candidate '("." "..")))))
+                               string<?))))
+        (and match (format #f "~a/~a" directory match))))))
+
+;; The one cache `xbps-src' shares across every package it builds: a directory on
+;; the host, bind-mounted into each chroot, that holds the compiled objects of
+;; every C file every package compiled before.  Rust's own is already shared -
+;; `CARGO_HOME' is @file{/host/cargo} in every build, which is
+;; @file{hostdir/cargo} here - so the crate index and its downloads are paid for
+;; once.  Turning this on is one line in the checkout's @file{etc/conf}, and the
+;; checkout is a directory this task owns.
+(define (xbps-ccache-conf!)
+  "Turn on @code{xbps-src}'s shared ccache in the checkout, once.
+
+Appending is what @command{xbps-src} documents: @file{etc/conf} is shell it
+sources, so a line is the whole change.  A checkout that already names it is left
+as it is, because a machine that turned it off on purpose is a machine whose
+choice this is not."
+  (let* ((conf (format #f "~a/etc/conf" (collection-void-checkout)))
+         (text (if (file-exists? conf)
+                 (call-with-input-file conf get-string-all)
+                 "")))
+    (unless (string-contains text "XBPS_CCACHE=yes")
+      (ensure-directory-tree! (dirname conf))
+      (call-with-output-file conf
+                             (lambda (port)
+                               (display text port)
+                               (unless (string-null? text) (display "\n" port))
+                               (display "\n# Set by heks-linux: share compiled C" port)
+                               (display " objects across every package\n" port)
+                               (display "XBPS_CCACHE=yes\n" port)))
+      (format #t "==> ccache: on, shared at ~a/hostdir/ccache\n"
+              (collection-void-checkout))))
+  #t)
+
 (define (xbps-static-path!)
   "Put the static xbps this tree keeps on @env{PATH}.
 
@@ -994,7 +1053,7 @@ make the chroot a package is built in.
     (when (file-exists? static)
       (setenv "PATH" (format #f "~a:~a" static (getenv "PATH"))))))
 
-(define (build-xbps)
+(define* (build-xbps #:key (names (void-template-names)))
   "Build every package in `packaging/void' into `dist/xbps'.
 
 The templates - every program in `collection-desktop-names', the Guile libraries
@@ -1028,49 +1087,94 @@ then run again - `maak xbps-build', or `maak image', which runs it for you; the
 first build bootstraps the masterdir beside the checkout and takes a while."
                    (collection-void-checkout))))
   (xbps-static-path!)
-  (let ((names (void-template-names)))
-    (for-each (lambda (name)
-                (format #t "==> ~a\n" name)
-                (for-each xbps-run (xbps-copy-steps name)))
-              names)
-    (for-each xbps-run (xbps-bootstrap-steps))
-    (let ((failed (filter-map (lambda (name)
-                                (format #t "==> ~a\n" name)
-                                (and (not (zero? (xbps-run (xbps-build-step name))))
-                                  name))
-                              names)))
-      (unless (null? failed)
-        (error (format #f "these packages did not build: ~a
+  (let* ((wanted (if (null? names) (void-template-names) names))
+         (unknown (remove (lambda (name) (member name (void-template-names)))
+                          wanted)))
+    (unless (null? unknown)
+      (error (format #f "not a package in packaging/void: ~a"
+                     (string-join unknown " "))))
+    (xbps-ccache-conf!)
+    (let* ((full? (null? (remove (lambda (name) (member name wanted))
+                                 (void-template-names))))
+           (done (filter xbps-current-archive wanted))
+           (pending (remove (lambda (name) (xbps-current-archive name)) wanted)))
+      (for-each (lambda (name)
+                  (format #t "==> ~a (up to date, ~a)\n" name
+                          (basename (xbps-current-archive name))))
+                done)
+      (when (pair? pending)
+        (for-each (lambda (name)
+                    (format #t "==> ~a\n" name)
+                    (for-each xbps-run (xbps-copy-steps name)))
+                  pending)
+        (for-each xbps-run (xbps-bootstrap-steps))
+        (let ((failed (filter-map (lambda (name)
+                                    (format #t "==> ~a\n" name)
+                                    (and (not (zero? (xbps-run (xbps-build-step name))))
+                                      name))
+                                  pending)))
+          (unless (null? failed)
+            (error (format #f "these packages did not build: ~a
 ~a is left as it was: a set missing a program is a medium missing it"
-                       (string-join failed " ")
-                       (collection-xbps-directory))))
-      ;; Every archive is found before anything is written: the output is
-      ;; emptied of the last set below, so a package the build left nothing for
-      ;; has to stop the collection here, while the old set is still whole.
-      (let ((archives (map (lambda (name)
-                             (or (xbps-built-archive name)
-                               (error (format #f "~a was not built: nothing in ~a/binpkgs"
-                                              name
-                                              (format #f "~a/hostdir"
-                                                      (collection-void-checkout))))))
-                           names)))
-        (run-step "install" (list "-d" (collection-xbps-directory)))
-        (let ((stale (filter (lambda (candidate)
-                               (string-suffix? ".xbps" candidate))
-                             (scandir (collection-xbps-directory)
-                                      (lambda (candidate)
-                                        (not (member candidate '("." ".."))))))))
-          (when (pair? stale)
-            (run-step "rm" (cons "-f" (map (lambda (candidate)
-                                             (format #f "~a/~a"
-                                                     (collection-xbps-directory)
-                                                     candidate))
-                                           stale)))))
-        (for-each (lambda (archive)
-                    (run-step "cp" (list archive (collection-xbps-directory)))
-                    (format #t "built ~a/~a\n"
-                            (collection-xbps-directory)
-                            (basename archive)))
-                  archives))
+                           (string-join failed " ")
+                           (collection-xbps-directory)))))
+        ;; Every archive is found before anything is written, so a package the
+        ;; build left nothing for stops the collection while the last set is
+        ;; still whole.
+        (let ((archives (map (lambda (name)
+                               (or (xbps-built-archive name)
+                                 (error (format #f "~a was not built: nothing in ~a/binpkgs"
+                                                name
+                                                (format #f "~a/hostdir"
+                                                        (collection-void-checkout))))))
+                             pending)))
+          (run-step "install" (list "-d" (collection-xbps-directory)))
+          ;; What is stale is an archive no template names any more - an older
+          ;; release of a package, or one this tree stopped building.  The rest
+          ;; of the set stays: a rebuild of one package is not a reason to copy
+          ;; twenty-nine archives again.
+          (let* ((keepers (filter-map xbps-current-archive (void-template-names)))
+                 (ours (map (lambda (name) (format #f "~a-" name)) wanted))
+                 (stale (remove (lambda (candidate)
+                                  (member (format #f "~a/~a"
+                                                  (collection-xbps-directory)
+                                                  candidate)
+                                          keepers))
+                                (filter (lambda (candidate)
+                                          (and (string-suffix? ".xbps" candidate)
+                                            ;; An older release of a package this
+                                            ;; build was asked about.  A build of
+                                            ;; one package does not touch the
+                                            ;; others' archives - the set
+                                            ;; `install-collection' reads stays
+                                            ;; whole - and a build of the whole
+                                            ;; collection also drops a package
+                                            ;; this tree stopped shipping.
+                                            (or (any (lambda (prefix)
+                                                       (string-prefix? prefix candidate))
+                                                     ours)
+                                              (and full?
+                                                (not (any (lambda (name)
+                                                            (string-prefix?
+                                                             (format #f "~a-" name)
+                                                             candidate))
+                                                          (void-template-names)))))))
+                                        (scandir (collection-xbps-directory)
+                                                 (lambda (candidate)
+                                                   (not (member candidate '("." "..")))))))))
+            (when (pair? stale)
+              (run-step "rm" (cons "-f" (map (lambda (candidate)
+                                               (format #f "~a/~a"
+                                                       (collection-xbps-directory)
+                                                       candidate))
+                                             stale)))))
+          (for-each (lambda (archive)
+                      (run-step "cp" (list archive (collection-xbps-directory)))
+                      (format #t "built ~a/~a\n"
+                              (collection-xbps-directory)
+                              (basename archive)))
+                    archives)))
+      (format #t "~a: ~a built, ~a already there\n"
+              (collection-xbps-directory) (length pending) (length done))
       (format #t "the packages are in ~a: an image built from here carries them\n"
               (collection-xbps-directory)))))

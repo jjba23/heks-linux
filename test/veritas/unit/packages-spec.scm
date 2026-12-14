@@ -650,6 +650,116 @@ mkdir -p hostdir/binpkgs
                        (lambda (key . args) 'failed))
           #:name "The build refuses, rather than failing inside a build it cannot do")))))
 
+(define (current-archive-name machine name)
+  "Return the archive @var{name}'s template names, as the output directory holds it."
+  (format #f "~a-~a_~a.x86_64.xbps"
+          name
+          (void-template-field name "version")
+          (or (void-template-field name "revision") "1")))
+
+(define* (void-incremental-machine name #:key (built '("balkr")))
+  "Return a machine whose output directory already holds BUILT's archives.
+
+A machine that has built the collection before is the interesting one: the build
+is what must not happen again, so the fixture is an output directory with the
+archives the templates name and a fake @command{xbps-src} that records what it was
+asked for.
+  "
+  (let* ((machine (void-build-machine name))
+         (output (machine-path machine "xbps")))
+    (for-each (lambda (package)
+                (call-with-output-file (format #f "~a/~a" output
+                                               (current-archive-name machine package))
+                                       (lambda (port) (display "the last build" port))))
+              built)
+    machine))
+
+(define (incremental-cases)
+  (suite "A Build Only Builds What Changed"
+    #:concurrent? #f
+    (test "A Package Already Built For Its Release Is Not Built Again"
+      (let* ((machine (void-incremental-machine "xbps-incremental"))
+             (output (machine-path machine "xbps")))
+        (parameterize ((collection-void-checkout
+                        (machine-path machine "void-packages"))
+                       (collection-xbps-directory output)
+                       (collection-xbps-static-directory
+                        (machine-path machine "no-static")))
+          (build-xbps)
+          (assert-true (not (member "pkg balkr" (xbps-log machine)))
+            #:name "The archive is there for the release the template names")
+          (assert-true (contains? (xbps-log machine) "pkg gagn")
+            #:name "And the ones that are not are still built")
+          (assert-true
+            (file-exists? (format #f "~a/~a" output
+                                  (current-archive-name machine "balkr")))
+            #:name "What was there stays in the set"))))
+    (test "An Older Release Of A Built Package Is Replaced"
+      (let* ((machine (void-incremental-machine "xbps-incremental-stale"))
+             (output (machine-path machine "xbps"))
+             (stale (format #f "~a/balkr-0.0.1_1.x86_64.xbps" output)))
+        (call-with-output-file stale (lambda (port) (display "an old balkr" port)))
+        (parameterize ((collection-void-checkout
+                        (machine-path machine "void-packages"))
+                       (collection-xbps-directory output)
+                       (collection-xbps-static-directory
+                        (machine-path machine "no-static")))
+          (build-xbps)
+          (assert-true (not (file-exists? stale))
+            #:name "The archive the template no longer names is gone")
+          (assert-true
+            (file-exists? (format #f "~a/~a" output
+                                  (current-archive-name machine "balkr")))
+            #:name "And the one it does name is there"))))
+    (test "A Build Of One Package Leaves The Rest Of The Set Alone"
+      (let* ((machine (void-incremental-machine "xbps-incremental-one"))
+             (output (machine-path machine "xbps"))
+             (other (format #f "~a/gagn-0.0.1_1.x86_64.xbps" output)))
+        (call-with-output-file other (lambda (port) (display "an old gagn" port)))
+        (parameterize ((collection-void-checkout
+                        (machine-path machine "void-packages"))
+                       (collection-xbps-directory output)
+                       (collection-xbps-static-directory
+                        (machine-path machine "no-static")))
+          (build-xbps #:names '("heill"))
+          (assert-equal #:expect '("pkg heill")
+            #:got (remove (lambda (line)
+                            (member line '("binary-bootstrap")))
+                          (xbps-log machine))
+            #:name "Only the named package is built")
+          (assert-true (file-exists? other)
+            #:name "And another package's archive is not pruned by it"))))
+    (test "A Name That Is Not A Package Is Refused"
+      (let* ((machine (void-incremental-machine "xbps-incremental-unknown"))
+             (outcome (catch #t
+                             (lambda ()
+                               (parameterize ((collection-void-checkout
+                                               (machine-path machine "void-packages"))
+                                              (collection-xbps-directory
+                                               (machine-path machine "xbps")))
+                                 (build-xbps #:names '("nosuchpackage")))
+                               'built)
+                             (lambda (key . args) 'refused))))
+        (assert-true (eq? 'refused outcome)
+          #:name "A build of nothing is an error, not a quiet success")))
+    (test "The Shared ccache Is Turned On In The Checkout, Once"
+      (let* ((machine (void-incremental-machine "xbps-ccache"))
+             (conf (format #f "~a/etc/conf" (machine-path machine "void-packages"))))
+        (parameterize ((collection-void-checkout
+                        (machine-path machine "void-packages"))
+                       (collection-xbps-directory
+                        (machine-path machine "xbps"))
+                       (collection-xbps-static-directory
+                        (machine-path machine "no-static")))
+          (build-xbps #:names '("heill"))
+          (let ((first (call-with-input-file conf get-string-all)))
+            (assert-true (not (eq? #f (string-contains first "XBPS_CCACHE=yes")))
+              #:name "xbps-src is told to share the compiled objects")
+            (build-xbps #:names '("heill"))
+            (assert-equal #:expect first
+              #:got (call-with-input-file conf get-string-all)
+              #:name "And a second build does not add a second line")))))))
+
 (define (spec)
   ;; Sequential, and not for speed: the Void build's cases run a program that
   ;; changes directory and sets a parameter, and neither is fiber-local - a case
@@ -666,4 +776,5 @@ mkdir -p hostdir/binpkgs
     (clipboard-cases)
     (direnv-cases)
     (desktop-command-cases)
-    (void-build-steps-cases)))
+    (void-build-steps-cases)
+    (incremental-cases)))
