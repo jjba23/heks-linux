@@ -90,7 +90,9 @@ host's into it, so on a ~nodev~ mount the chroot's device nodes cannot be opened
 and dpkg stops at ~cannot create /dev/null: Permission denied~.  ~debian-build-main~
 binds the description to itself and remounts that bind with ~dev~ for the length
 of the build, then unmounts it again: the bind has flags of its own, so the
-parent mount is not touched.
+parent mount is not touched.  A description a failed build left owned by root is
+handed back to the account before the render, so re-running ~maak image-debian~
+is enough to recover.
 
 The container is privileged, because the build is what it is: it debootstraps a
 chroot, mounts filesystems inside it and writes a disk image.  Either way it goes

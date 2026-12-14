@@ -1439,6 +1439,40 @@ the list is checked for its shape, not its contents.  No root."
 (define debian-image-description-dir
   "dist/image-debian")
 
+(define (file-tree-foreign-owner? uid path)
+  "Return @code{#t} when @var{path} or anything below it is not owned by @var{uid}.
+
+The walk does not follow symlinks: a link into root's own tree is a link, not a
+file this account has to remove."
+  (let ((info (catch 'system-error (lambda () (lstat path)) (lambda arguments #f))))
+    (and info
+      (or (not (= uid (stat:uid info)))
+        (and (eq? 'directory (stat:type info))
+          (any (lambda (name)
+                 (file-tree-foreign-owner? uid (format #f "~a/~a" path name)))
+               (scandir path
+                        (lambda (name)
+                          (not (member name '("." "..")))))))))))
+
+(define (image-debian-claim-render-trees!)
+  "Hand the Debian description's renderer trees back to this account when root's.
+
+live-build runs as root and writes in @file{auto/} and @file{config/}.  A build
+that stopped before handing them back leaves files this account cannot remove,
+and the next render is an `rm' refused before the build has begun; claiming the
+trees here means re-running the task is enough to recover."
+  (let ((trees (filter file-exists?
+                       (map (lambda (name)
+                              (format #f "~a/~a" debian-image-description-dir name))
+                            '("auto" "config")))))
+    (when (any (lambda (tree) (file-tree-foreign-owner? (getuid) tree)) trees)
+      (log-info "==> root: the description's auto/ and config/ are root's; handing them back")
+      (run (append (list "chown" "-R"
+                         (format #f "~a:~a" (getuid) (getgid)))
+                   trees)
+           #:sudo? #t
+           #:verbose? #t))))
+
 (define (image-debian-render)
   "Render the Debian medium's live-build description into `dist/image-debian'.
 
@@ -1520,7 +1554,8 @@ package; only `lb build' can."
 live-build is Debian's own tool: it debootstraps a chroot, mounts filesystems
 inside it and runs the package manager there, so a build with no root stops at
 its first mount.  The check runs first - this tree's own description, parsed -
-and then the build runs through sudo.
+and then the build runs through sudo.  A description a failed build left to root
+is handed back before the render, so re-running the task is enough to recover.
 
 The middle of it is the part to know before starting: it downloads a Debian
 release's worth of packages, writes a chroot of a couple of gigabytes beside the
@@ -1554,6 +1589,7 @@ than after them, and is not asked again however long live-build takes."
   ;; The cheap checks first, so a build this machine cannot start is refused in
   ;; the first seconds rather than after an hour of building packages - and the
   ;; password comes after them, so it is asked for a build that will happen.
+  (image-debian-claim-render-trees!)
   (image-debian-check)
   ;; The thunk is everything slow: the collection's packages, and then
   ;; live-build.  Root is asked for before either, and kept until the last one.
@@ -1621,6 +1657,7 @@ Deleting them would delete what they point at, so run this first: maak image-cle
         (xbps-build))
       (image-render)
       (build-collection-debs!)
+      (image-debian-claim-render-trees!)
       (image-debian-check)
       (run (list "sh" "-c"
                  (format #f "void=\"bash ~a/~a && bash ~a/~a\"; debian=\"bash ~a/~a\"

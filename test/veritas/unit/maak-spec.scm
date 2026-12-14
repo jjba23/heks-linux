@@ -324,6 +324,34 @@ fails `sha256sum' at install time, and the cheapest place to catch it is here."
     (test "A Render Asks For Its Own Manifest, Not The Development One"
       (render-shell-cases))))
 
+(define (description-tree-cases)
+  "Return the cases for the Debian description's renderer trees.
+
+live-build runs as root and writes in auto/ and config/.  A build that stopped
+before handing them back leaves files this account cannot remove, and the next
+render is an `rm' refused; the task claims them back before it renders."
+  (let* ((directory (format #f "/tmp/heks-maak-trees-~a" (getpid)))
+         (nested (format #f "~a/config/hooks/live" directory))
+         (path (format #f "~a/x.hook.chroot" nested)))
+    (catch #t (lambda () (mkdir directory)) (lambda arguments #f))
+    (system* "mkdir" "-p" nested)
+    (call-with-output-file path (lambda (port) (display "" port)))
+    (list
+     (assert-true (not ((@@ (maak) file-tree-foreign-owner?)
+                        (getuid) directory))
+       #:name "A tree this account owns is its own")
+     (assert-true ((@@ (maak) file-tree-foreign-owner?)
+                   (+ (getuid) 1) directory)
+       #:name "A file under another owner is found through the directories")
+     (assert-true (not ((@@ (maak) file-tree-foreign-owner?)
+                        (getuid) (format #f "~a/not-there" directory)))
+       #:name "A tree that is not there is not somebody else's"))))
+
+(define (description-trees)
+  (suite "The Debian Description's Renderer Trees" #:concurrent? #f
+    (test "A Tree Another Account Owns Is Found"
+      (description-tree-cases))))
+
 (define (the-applications)
   (suite "The Expression The Applications Are Installed With" #:concurrent? #f
     (test "The Halves Are Arguments Of The Call, Not Of The Module Form"
@@ -343,4 +371,4 @@ fails `sha256sum' at install time, and the cheapest place to catch it is here."
   ;; concurrently unless the suite carries the flag.
   (veritas-run #:concurrent? #f
     (nothing-to-ask) (answers) (asked-once) (render-shell)
-    (the-applications) (the-faces)))
+    (description-trees) (the-applications) (the-faces)))

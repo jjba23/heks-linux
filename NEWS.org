@@ -6,6 +6,22 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.9.5 — the Debian task doesn't leave the description to root
+  :PROPERTIES:
+  :CUSTOM_ID: v11-9-5
+  :END:
+
+Released 2026-12-14.
+
+** Re-running `maak image-debian` is enough to recover
+
+The hand-back 11.9.4 added only helps the next build; a design left root-owned
+by an earlier one still stopped the next render in its first `rm`.  `maak
+image-debian` and `maak images` now walk `auto/` and `config/` before rendering:
+when an entry is not the caller's, they `chown -R` the two trees back through the
+password the build asks for anyway.  The walk does not follow symlinks, and a
+description the account owns is left alone.
+
 * 11.9.4 — a failed Debian build hands the description back
   :PROPERTIES:
   :CUSTOM_ID: v11-9-4
