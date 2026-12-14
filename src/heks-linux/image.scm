@@ -126,6 +126,7 @@
             image-live-password
             image-live-greeter-vt
             image-live-greetd-config
+            image-tool-wrapper
             image-live-home-filename
             image-live-home-service
             image-rootfs-payload-dir
@@ -765,6 +766,7 @@ them there before the wizard draws its second screen."
      ("/usr/local/bin/heks-setup" . "the first setup")
      ("/usr/local/bin/heks-render" . "the renderer")
      ("/usr/local/bin/heks-snapshot" . "the snapshots")
+     ("/usr/local/bin/heks-upgrade" . "the unattended upgrade")
      ("/usr/local/bin/heks-help" . "the quickstart")
      ;; The store travels with the medium: the build runs Guix's own installer,
      ;; and these two files are what make it a store the machine can use - the
@@ -1591,13 +1593,11 @@ log \"the collection is in the home: the first login has a wallpaper\"
              user home user home)
      "\n"
      (format #f "phase \"the tools that finish the job\"
-# Four commands, and they are the whole of what the medium promises: render the
-# desktop, set the machine up from nothing, install this system on a disk, and
-# snapshot it before and after.  They travel with the installed system as well as
-# with the medium, so a disk made from this rootfs can make another one.
-for tool in ~a ~a ~a ~a; do
-    install -m 755 \"/usr/local/lib/heks-linux/$tool\" \"/usr/local/bin/$tool\"
-done
+# The commands are the payload's own wrappers and they arrived with it - see
+# `image-tool-wrapper'.  This phase used to publish them here, and the live
+# medium never runs this script: a medium that documents a command it does not
+# have is the quickstart naming a program that is not on the PATH.
+log 'the commands this medium documents are wrappers in the payload'
 
 phase \"is it ready?\"
 missing=0
@@ -1616,10 +1616,6 @@ check_command() {
 [ \"$missing\" -eq 0 ] || die \"$missing thing(s) missing from the image\"
 log \"ready: the session, the disk tools and the commands that set the desktop up are here\"
 "
-             (image-payload-script-filename)
-             (image-installer-filename)
-             (image-setup-filename)
-             (snapshot-filename)
              user
              (image-verify-lines)))))
 
@@ -1773,6 +1769,18 @@ title, the kernel arguments, the keyboard and the language - travel here."
            (heks-linux-keyboard-layout)
            (heks-linux-language)
            (image-version))))
+
+(define (image-tool-wrapper tool)
+  "Return the shell that runs @var{tool} out of the payload, as a command on PATH.
+
+The programs live in the payload and the names a person types are wrappers beside
+them: one program, one place, and the name is a line that says where it is.
+@file{heks-help} and @file{heks-session} are files of their own for the same
+reason."
+  (format #f "#!/bin/sh
+exec ~a/~a \"$@\"
+"
+          (image-payload-path) tool))
 
 (define (image-payload-script)
   "Return heks-render: the desktop's files, rendered on demand.
@@ -3468,16 +3476,20 @@ build fails at the render and not an hour into mkrootfs.sh."
                         #:dir (format #f "~a/~a/etc/runit/runsvdir/default"
                                       dir (image-live-payload-dir))
                         #:target "/etc/sv/plymouth-quit")
-  ;; `heks-install` is where the installer is on the installed system, so the
-  ;; medium gets the same name pointing into the payload it carries.
-  (install-config-file! #:name (image-installer-filename)
-                        #:dir (format #f "~a/~a/usr/local/bin"
+  ;; What the medium says it is, on the medium as well as on the machine
+  ;; installed from it: the payload's `root/' carries the files `config.sh'
+  ;; installs, and a live medium never runs that script.  Without these two the
+  ;; Void medium was the one place a person saw Void Linux's own os-release and
+  ;; tuigreet's default look, beside a Debian medium that says Heks.
+  (install-config-file! #:name "os-release"
+                        #:dir (format #f "~a/~a/etc" dir (image-live-payload-dir))
+                        #:contents (os-release (image-version))
+                        #:perms 420)
+  (install-config-file! #:name "config.toml"
+                        #:dir (format #f "~a/~a/etc/tuigreet"
                                       dir (image-live-payload-dir))
-                        #:contents (format #f "#!/bin/sh
-exec /usr/local/lib/heks-linux/~a \"$@\"
-"
-                                           (image-installer-filename))
-                        #:perms 493)
+                        #:contents (greeter-config)
+                        #:perms 420)
   ;; The quickstart and the one command that shows it belong to both systems:
   ;; the medium, where a person is most likely to be lost, and the installed
   ;; machine, where they are a file's width away from being lost again.
@@ -3504,6 +3516,20 @@ exec less ~a/quickstart.txt
 "
                                            (image-share-dir))
                         #:perms 493)
+  ;; The commands a person types, beside the programs they start: wrappers, and
+  ;; in the payload's own half so that a disk and a medium both have them.
+  ;; `config.sh' published four of them from a phase the live medium never runs,
+  ;; which is how a medium came to document `heks-setup' with no such command on
+  ;; its PATH - and `heks-upgrade', which is not one of the four, was on neither
+  ;; the disk nor the medium, while the runit service ran it by name.
+  (for-each (lambda (tool)
+              (install-config-file! #:name tool
+                                    #:dir (format #f "~a/root/usr/local/bin" dir)
+                                    #:contents (image-tool-wrapper tool)
+                                    #:perms 493))
+            (list (image-installer-filename) (image-setup-filename)
+                  (image-payload-script-filename) (snapshot-filename)
+                  (upgrade-filename)))
   ;; The program the prompt starts a session through.  It is placed by its
   ;; absolute path, so a session entry works whatever PATH greetd was given, and
   ;; it is what puts the account's own programs on the session's PATH without
