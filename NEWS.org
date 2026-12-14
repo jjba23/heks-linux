@@ -6,6 +6,56 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.17.1 — the Debian build recovers from one that was killed
+
+Released 2026-12-14.
+
+** A build that died leaves nothing behind that stops the next one
+
+`maak image-debian` stopped in `lb chroot_devpts` with `already locked`: every
+live-build stage that mounts something takes `.lock` in the description and
+removes it from an exit trap, and nothing runs the trap of a process the kernel
+killed.  The driver drops the lock before the first stage runs, detaches what the
+chroot's `proc`, `sys`, `dev/pts` and `tmp` were left mounted on - deepest first,
+and never the description's own directory, which in the container is the mount the
+build runs inside - and takes off the `dev` bind a killed build left on the
+description itself: the one mount that would have made the next build read `dev`
+and bind nothing.
+
+** The binary tree goes when the installer stage has to run again
+
+The build got through the chroot and stopped at `ln: failed to create symbolic
+link 'binary/dists/testing/trixie': File exists`.  live-build's
+`installer_debian-installer` makes `binary/dists/stable`, `testing` and
+`unstable` symlinks to the suite's own directory, and `binary/debian` a symlink
+to `binary`, with `ln -s` and no `-f`: it cannot run over the tree an earlier
+build assembled.  The driver drops `binary/` when that stage's stamp is gone -
+which is exactly when it will write there again - and keeps it when the stamp is
+there, so a rebuild that only has to run `xorriso` still starts from the squashfs
+and the images the last build left.  `docs/debian-image.org` says so, beside the
+paragraph on the dropped stamps.
+
+** `lb build`'s status is its own
+
+`lb build` ran through `tee` in a POSIX shell, so the status that reached the
+driver was `tee`'s: a build that failed an hour in was reported as `the build
+finished without an ISO`.  It runs under `bash -o pipefail` now, and a failure
+says `live-build stopped: the log is .../build.log`.
+
+** The dev bind is named only when it is this build's own
+
+The sentence after a busy unmount - `the dev bind mount is still there: umount
+<dir>` - named the wrong mount.  `debian-build-unbind-dev!` asked `mountpoint -q`
+whether the bind came off, and in the container that directory is the description
+mounted in, so it is a mountpoint before the build binds anything.  It asks the
+question the start of the build already asks - is the description `dev` where the
+mount above it is `nodev` - and names what is still mounted under the description
+instead.
+
+Also in this release: `VISION.md` is brought up to the tree of 11.17.0, and every
+open seam is filed as an issue - #60 is the front door, #44-#63 hang under it,
+and #64, the demo recorder, is the one 11.17.0 closed.
+
 * 11.17.0 — the demo GIF is a program, and the palette switch works again
 
 Released 2026-12-14.
