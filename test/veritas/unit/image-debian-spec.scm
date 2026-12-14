@@ -360,7 +360,8 @@ The answer is @code{(machine . launcher-path)}.
              (dir (machine-bin machine))
              (code (cdr described))
              (run (machine-run machine code '()
-                               #:stubs `(("lb" "echo live-build ran
+                               #:stubs `(("findmnt" "echo rw,relatime")
+                                         ("lb" "echo live-build ran
 touch live-image-amd64.hybrid.iso")
                                          ("rm" "exit 0")
                                          ("chown" "exit 0"))
@@ -370,11 +371,12 @@ touch live-image-amd64.hybrid.iso")
           #:name "The build finishes")
         (assert-equal #:expect
           (list (list "rm" "-f" (format #f "~a/.build/binary_iso" dir))
+                (list "findmnt" "-no" "OPTIONS" "-T" dir)
                 (list "lb" "build")
                 (list "chown" "-R" "1000:1000"
                       (format #f "~a/auto" dir) (format #f "~a/config" dir)))
           #:got (machine-calls machine)
-          #:name "The stamp, live-build, and the trees handed back - in that order")
+          #:name "The stamp, the mount check, live-build, and the trees handed back - in that order")
         (assert-true (contains? (call-with-input-file (format #f "~a/build.log" dir)
                                                       get-string-all)
                                 "live-build ran")
@@ -391,6 +393,55 @@ touch live-image-amd64.hybrid.iso")
         (assert-true (contains? (cdr run)
                                 (format #f "~a/~a" dir (debian-image-name)))
           #:name "And the build says where the medium is")))
+    (test "A Nodev Build Directory Is Bound With Dev"
+      ;; live-build debootstraps a chroot inside the description and does not
+      ;; bind the host's /dev into it: its /dev/null is a device node under the
+      ;; build directory.  On a nodev mount - this tree's /home - every postinst
+      ;; that opens /dev/null gets EACCES and dpkg stops before one package is
+      ;; configured.  The bind has flags of its own, so dev is cleared on the
+      ;; bind and the parent mount is left alone.
+      (let* ((described (described-machine "debian-nodev" (debian-build-filename)))
+             (machine (car described))
+             (dir (machine-bin machine))
+             (run (machine-run machine (cdr described) '()
+                               #:stubs '(("findmnt" "echo rw,nosuid,nodev")
+                                         ("mount" "exit 0")
+                                         ("umount" "exit 0")
+                                         ("lb" "touch live-image-amd64.hybrid.iso")
+                                         ("rm" "exit 0")
+                                         ("chown" "exit 0"))
+                               #:env '("SUDO_UID=1000" "SUDO_GID=1000")))
+             (calls (machine-calls machine)))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The build finishes")
+        (assert-true (not (eq? #f (member (list "mount" "--bind" dir dir) calls)))
+          #:name "The directory is bound on itself")
+        (assert-true (not (eq? #f (member (list "mount" "-o" "remount,bind,dev"
+                                                dir dir)
+                                          calls)))
+          #:name "And that bind is remounted with dev")
+        (assert-true (not (eq? #f (member (list "umount" dir) calls)))
+          #:name "And unmounted again when the build ends")))
+    (test "A Nodev Build That Stops Still Unmounts Its Bind"
+      (let* ((described (described-machine "debian-nodev-stop"
+                                           (debian-build-filename)))
+             (machine (car described))
+             (dir (machine-bin machine))
+             (run (machine-run machine (cdr described) '()
+                               #:stubs '(("findmnt" "echo rw,nodev")
+                                         ("mount" "exit 0")
+                                         ("umount" "exit 0")
+                                         ("lb" "exit 0")
+                                         ("rm" "exit 0")
+                                         ("chown" "exit 0"))
+                               #:env '("SUDO_UID=1000" "SUDO_GID=1000"))))
+        (assert-equal #:expect 1
+          #:got (car run)
+          #:name "A build that left no ISO stops")
+        (assert-true (not (eq? #f (member (list "umount" dir)
+                                          (machine-calls machine))))
+          #:name "And the bind is unmounted before it does")))
     (test "A Stamp With An ISO Beside It Is Trusted"
       ;; The stamp is dropped for one reason: the ISO left the directory and
       ;; live-build's `binary_iso' stamp did not, so a build that trusted it would
@@ -403,7 +454,8 @@ touch live-image-amd64.hybrid.iso")
         (call-with-output-file (format #f "~a/live-image-amd64.hybrid.iso" dir)
                                (lambda (port) (display "a medium" port)))
         (let ((run (machine-run machine (cdr described) '()
-                                #:stubs '(("lb" "exit 0")
+                                #:stubs '(("findmnt" "echo rw,relatime")
+                                          ("lb" "exit 0")
                                           ("rm" "exit 0")
                                           ("chown" "exit 0"))
                                 #:env '("SUDO_UID=1000" "SUDO_GID=1000"))))
@@ -420,7 +472,8 @@ touch live-image-amd64.hybrid.iso")
       (let* ((described (described-machine "debian-no-iso" (debian-build-filename)))
              (machine (car described))
              (run (machine-run machine (cdr described) '()
-                               #:stubs '(("lb" "exit 0")
+                               #:stubs '(("findmnt" "echo rw,relatime")
+                                         ("lb" "exit 0")
                                          ("rm" "exit 0")
                                          ("chown" "exit 0")))))
         (assert-equal #:expect 1

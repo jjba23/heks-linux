@@ -120,6 +120,38 @@ is the command that installs it, not a stack trace three steps later."
     (debian-stop port
                  "live-build is not installed: sudo apt-get install live-build")))
 
+(define (debian-build-nodev? dir)
+  "Return @code{#t} when @var{dir} is on a mount with @code{nodev}.
+
+live-build debootstraps a chroot inside the description and does not bind the
+host's @file{/dev} into it: the chroot's @file{/dev/null} is a device node under
+the build directory, and on a @code{nodev} mount every open of it is EACCES - dpkg
+stops at @code{cannot create /dev/null: Permission denied} before one package is
+configured.  The @file{/home} of this tree's own machines is mounted that way,
+which is where the checkout first met it."
+  (let ((options (command-output (list "findmnt" "-no" "OPTIONS" "-T" dir))))
+    (and options
+      (not (eq? #f (member "nodev" (string-split options #\,)))))))
+
+(define (debian-build-bind-dev! port dir)
+  "Bind @var{dir} on itself with @code{dev}, and return its mount.
+
+A bind mount has flags of its own, so remounting the bind with @code{dev} clears
+the @code{nodev} the parent mount carries for this build alone; the parent - the
+checkout's @file{/home} - is not remounted and every other process still sees it
+as it was."
+  (let ((bind (command-run (list "mount" "--bind" dir dir))))
+    (unless (zero? bind)
+      (debian-stop port
+                   (format #f "the build directory could not be bound with dev: ~a" dir)))
+    (let ((remount (command-run (list "mount" "-o" "remount,bind,dev" dir dir))))
+      (unless (zero? remount)
+        (command-run (list "umount" dir))
+        (debian-stop port
+                     (format #f "the build directory could not be remounted with dev: ~a"
+                             dir))))
+    dir))
+
 (define (debian-build-drop-stamp! port dir)
   "Drop live-build's stamp for the ISO stage when the ISO is not beside it.
 
@@ -211,10 +243,25 @@ artefact.
     (debian-build-tool! port)
     (debian-build-drop-stamp! port dir)
     (debian-say port "building: live-build's stages land beside the description")
-    (unless (zero? (command-run-in dir
-                                   (debian-build-tee-argv
-                                    (format #f "~a/build.log" dir))))
-      (debian-stop port (format #f "live-build stopped: the log is ~a/build.log" dir)))
+    (let* ((nodev? (debian-build-nodev? dir))
+           (status
+            (dynamic-wind
+              (lambda ()
+                (when nodev?
+                  (debian-say port
+                              "the build directory is on a nodev mount: binding it with dev")
+                  (debian-build-bind-dev! port dir)))
+              (lambda ()
+                (command-run-in dir
+                                (debian-build-tee-argv
+                                 (format #f "~a/build.log" dir))))
+              (lambda ()
+                (when nodev?
+                  (unless (zero? (command-run (list "umount" dir)))
+                    (debian-say port
+                                (format #f "the dev bind mount is still there: umount ~a" dir))))))))
+      (unless (zero? status)
+        (debian-stop port (format #f "live-build stopped: the log is ~a/build.log" dir))))
     (let ((built (debian-hybrid-isos dir)))
       (when (null? built)
         (debian-stop port

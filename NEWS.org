@@ -6,6 +6,23 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.9.3 — the Debian medium builds on a nodev home
+  :PROPERTIES:
+  :CUSTOM_ID: v11-9-3
+  :END:
+
+Released 2026-12-14.
+
+** The chroot's /dev is usable under /home again
+
+live-build debootstraps a chroot inside `dist/image-debian` and does not bind the
+host's `/dev` into it: the chroot's `/dev/null` is a device node under the build
+directory.  This tree's `/home` is mounted `nodev`, so every dpkg postinst that
+opened `/dev/null` got `Permission denied` and the Debian medium stopped before
+one package was configured.  `debian-build-main` sees the `nodev` mount, binds
+the description to itself and remounts that bind with `dev` for the length of the
+build, and unmounts it afterwards; the parent mount is left as it was.
+
 * 11.9.2 — the Void medium builds again
   :PROPERTIES:
   :CUSTOM_ID: v11-9-2

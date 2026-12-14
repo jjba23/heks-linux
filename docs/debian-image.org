@@ -82,12 +82,22 @@ for - ~debian:trixie~ - with ~live-build~ installed in it, ~dist/image-debian~
 mounted at the path it has on this machine, and the same ~build-iso.sh~ run
 inside it.  Both files are launchers of =(heks-linux image debian-build)=: the
 steps of the build are Scheme, and the launcher is what finds an interpreter for
-them - which is also why the container installs ~guile-3.0~ beside ~live-build~.  The container is privileged, because the build is what it is: it
-debootstraps a chroot, mounts filesystems inside it and writes a disk image.
-Either way it goes through ~sudo~ - and either way the password, on a machine
-that wants one, is asked for once, before the ~.deb~ files are built rather than
-after them, and renewed until the build ends - and either way what comes out is
-the description in ~dist/image-debian~ turned into one ISO.
+them - which is also why the container installs ~guile-3.0~ beside ~live-build~.
+
+The description lives under the checkout, and this tree's ~/home~ is mounted
+~nodev~.  live-build builds its chroot's own ~/dev~ rather than binding the
+host's into it, so on a ~nodev~ mount the chroot's device nodes cannot be opened
+and dpkg stops at ~cannot create /dev/null: Permission denied~.  ~debian-build-main~
+binds the description to itself and remounts that bind with ~dev~ for the length
+of the build, then unmounts it again: the bind has flags of its own, so the
+parent mount is not touched.
+
+The container is privileged, because the build is what it is: it debootstraps a
+chroot, mounts filesystems inside it and writes a disk image.  Either way it goes
+through ~sudo~ - and either way the password, on a machine that wants one, is
+asked for once, before the ~.deb~ files are built rather than after them, and
+renewed until the build ends - and either way what comes out is the description
+in ~dist/image-debian~ turned into one ISO.
 
 ~maak image-debian~ renders that description first and checks it - the build
 program loaded out of the description, ~auto/config~ parsed, the package list
