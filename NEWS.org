@@ -18,8 +18,8 @@ a bind mount a leftover process still has open answers `target is busy`, the
 script ran under `set -e`, and the tree stayed where it was.  It now asks the
 ordinary way and then detaches lazily (`umount -R -l`), which takes the mount out
 of the removal's way at once; what is *still* mounted after that stops the task
-before anything is deleted, naming the mounts and the processes holding them
-(`fuser -m`), because that is a machine to look at rather than one to scrub.
+before anything is deleted, naming the mounts and the processes running inside
+them, because that is a machine to look at rather than one to scrub.
 
 ** The build's isolation was never on**
 

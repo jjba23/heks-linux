@@ -1351,12 +1351,18 @@ left=\"$(mounted)\"
 if [ -n \"$left\" ]; then
     echo \"still mounted under $base:\" >&2
     printf '  %s\\n' $left >&2
-    if command -v fuser >/dev/null 2>&1; then
-        for target in $left; do
-            fuser -m \"$target\" 2>/dev/null | sed 's|^|  held by pid |' >&2 || true
-        done
-    fi
-    echo 'close or stop what is using them, then run maak image-clean again' >&2
+    # What is running in there: a chroot is a process with its cwd inside, and a
+    # build that was interrupted leaves one.  `fuser -m' names every process
+    # holding the filesystem the mount is a bind of - on a bind of /dev that is
+    # every process on the machine, which is a list nobody can act on.
+    for pid in /proc/[0-9]*; do
+        cwd=\"$(readlink \"$pid/cwd\" 2>/dev/null || true)\"
+        case \"$cwd\" in
+            \"$base\"|\"$base\"/*)
+                echo \"  ${pid#/proc/} is running in $cwd\" >&2 ;;
+        esac
+    done
+    echo 'stop what is using them, then run maak image-clean again' >&2
     exit 1
 fi
 

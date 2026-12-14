@@ -417,8 +417,8 @@ names the one command that clears it:
 mount cannot be forced, so the script detaches it lazily instead
 (=umount -R -l@=), which takes it out of the removal's way at once.  What is
 still mounted after that stops the task before anything is deleted, naming the
-mounts and the processes holding them: the deletion never runs on top of a live
-mount.  It touches the scratch directories only: the rootfs tarball and the ISO
+mounts and the processes running in there (a chroot is a process with its working
+directory inside): the deletion never runs on top of a live mount.  It touches the scratch directories only: the rootfs tarball and the ISO
 stay.
 
 * What the build does inside the image
