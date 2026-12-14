@@ -91,9 +91,13 @@ host's into it, so on a ~nodev~ mount the chroot's device nodes cannot be opened
 and dpkg stops at ~cannot create /dev/null: Permission denied~.  ~debian-build-main~
 binds the description to itself and remounts that bind with ~dev~ for the length
 of the build, then unmounts it again: the bind has flags of its own, so the
-parent mount is not touched.  A description a failed build left owned by root is
-handed back to the account before the render, so re-running ~maak image-debian~
-is enough to recover.
+parent mount is not touched.  live-build's chroot mounts its own ~proc~, ~sys~
+and ~dev/pts~ under the description, and a build that is killed leaves those
+mounted and leaves live-build's ~.lock~ beside them - the next build drops the
+lock and detaches what is mounted under the description before it starts, and
+takes the bind, and anything still stacked on it, off on the way out.  A
+description a failed build left owned by root is handed back to the account
+before the render, so re-running ~maak image-debian~ is enough to recover.
 
 The container is privileged, because the build is what it is: it debootstraps a
 chroot, mounts filesystems inside it and writes a disk image.  Either way it goes
@@ -195,7 +199,7 @@ medium.  A machine that only wants the desktop does not need the medium at all:
 | =live-build is not installed=                 | Debian without ~lb~: ~sudo apt-get install live-build~.  Elsewhere this is a container and the message names the engine |
 | =neither podman nor docker is installed=      | the container path with no engine: install one, or ~lb~ on Debian |
 | a name in the apt list has left the release   | ~lb build~ says so by name; the fix is a line in ~src/heks-linux/image/debian.scm~ |
-| the build died and left filesystems mounted   | ~dist/image-debian~ is bind-mounted into a privileged container: ~maak image-clean~ unmounts what a dead build left |
+| the build died and left filesystems mounted, or =lb chroot_devpts already locked= | the next ~maak image-debian~ drops live-build's ~.lock~ and detaches what the dead build left under ~dist/image-debian~ before it starts; mounts made in the container died with it, and on Debian they are detached this way |
 | nothing in the artefact directory changes     | the log is ~dist/image-debian/build.log~, and it is the whole of ~lb build~'s output |
 | no ~maak~ on the installed machine          | the medium was built where Debian's packaging tools are not, so ~dist/deb~ was empty and no collection package travelled with it, ~maak~ included: run ~maak deb-build~ on a Debian machine and build the medium again |
 

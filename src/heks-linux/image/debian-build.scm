@@ -126,6 +126,15 @@ is the command that installs it, not a stack trace three steps later."
     (debian-stop port
                  "live-build is not installed: sudo apt-get install live-build")))
 
+(define (debian-build-options path)
+  "Return the mount options of the filesystem at @var{path}, or @code{#f}."
+  (command-output (list "findmnt" "-no" "OPTIONS" "-T" path)))
+
+(define (debian-build-option? options name)
+  "Return whether @var{name} is one of the comma-separated mount @var{options}."
+  (and options
+    (not (eq? #f (member name (string-split options #\,))))))
+
 (define (debian-build-nodev? dir)
   "Return @code{#t} when @var{dir} is on a mount with @code{nodev}.
 
@@ -135,9 +144,97 @@ the build directory, and on a @code{nodev} mount every open of it is EACCES - dp
 stops at @code{cannot create /dev/null: Permission denied} before one package is
 configured.  The @file{/home} of this tree's own machines is mounted that way,
 which is where the checkout first met it."
-  (let ((options (command-output (list "findmnt" "-no" "OPTIONS" "-T" dir))))
-    (and options
-      (not (eq? #f (member "nodev" (string-split options #\,)))))))
+  (debian-build-option? (debian-build-options dir) "nodev"))
+
+(define (debian-build-mounts-under dir)
+  "Return the mountpoints strictly under @var{dir}, deepest first.
+
+@command{findmnt} lists every mount this namespace has; what a build that died
+left is the ones below the description's own directory.  The directory itself is
+left out on purpose: in the container it is the description mounted in, and a
+build that unmounted that would have deleted its own files out from under it."
+  (let* ((base (string-append dir "/"))
+         (targets (command-lines (list "findmnt" "--list" "--noheadings"
+                                       "--output" "TARGET"))))
+    (sort (filter (lambda (target) (string-prefix? base target)) targets)
+          (lambda (first second)
+            (> (string-length first) (string-length second))))))
+
+(define (debian-build-self-bind-left? dir)
+  "Return whether @var{dir} carries the dev bind a build that died left behind.
+
+The bind this build makes is the description bound on itself and remounted with
+@code{dev}, because the filesystem above it is @code{nodev} - this tree's
+@file{/home}.  A mount at @var{dir} that has dev while the mount above it does
+not is that bind, from a build that was killed before it could unmount it: left
+there, the next build would read the bind's own options, see dev and bind
+nothing."
+  (and (zero? (car (command-capture (list "mountpoint" "-q" dir))))
+    (not (debian-build-nodev? dir))
+    (debian-build-nodev? (dirname dir))))
+
+(define (debian-build-detach! port targets)
+  "Unmount @var{targets}, deepest first, and detach what a process still holds.
+
+@code{umount -R} stops at the first child it cannot unmount - a stage that was
+killed leaves a process holding the chroot's @file{proc} or @file{dev/pts} - so
+the tree above it stays mounted.  A detached mount is no longer a mountpoint and
+the directory underneath is what a later removal walks; that is the answer
+@code{maak image-clean} gives the Void build's work directory."
+  (unless (null? targets)
+    (debian-say port
+                (format #f "unmounting what a build that did not finish left: ~a"
+                        (string-join targets " ")))
+    (for-each (lambda (target)
+                (command-run (list "umount" "-R" "-f" target))
+                (when (zero? (car (command-capture
+                                   (list "mountpoint" "-q" target))))
+                  (command-run (list "umount" "-l" target))))
+              targets)))
+
+(define (debian-build-detach-leftovers! port dir)
+  "Detach what a build that did not finish left mounted at or under @var{dir}.
+
+@code{lb clean --all} and @code{lb chroot_cache restore} both @code{rm -rf
+chroot}, and a build that was killed leaves live-build's @file{proc},
+@file{sys}, @file{dev/pts} and @file{tmp} mounted inside it: the removal walks
+through the mounts, and the next @code{lb chroot_devpts} mounts devpts over a
+devpts that is still there."
+  (debian-build-detach! port
+                        (append (debian-build-mounts-under dir)
+                                (if (debian-build-self-bind-left? dir)
+                                  (list dir)
+                                  '()))))
+
+(define (debian-build-unbind-dev! port dir)
+  "Unmount the dev bind this build made, detaching what a failed build left under it.
+
+@code{lb build} that stops before its clean-exit handler leaves the chroot's
+mounts behind, and a plain @code{umount} of the description then answers
+@samp{target is busy}: a bind cannot come off while a mount is stacked on the
+directory it binds.  What is under it comes off first, then the bind, and one a
+process still holds is detached and named."
+  (debian-build-detach! port (debian-build-mounts-under dir))
+  (unless (zero? (command-run (list "umount" dir)))
+    (command-run (list "umount" "-l" dir))
+    (when (zero? (car (command-capture (list "mountpoint" "-q" dir))))
+      (debian-say port
+                  (format #f "the dev bind mount is still there: umount ~a" dir)))))
+
+(define (debian-build-stale-lock! port dir)
+  "Drop live-build's lock file when a build that did not finish left it.
+
+Every live-build stage that mounts or unmounts something takes @file{.lock} in
+the description and removes it from an exit trap, and a build that was killed - a
+container stopped, a machine that went down - leaves the file.  The next build
+then stops in the first stage that asks for it - @samp{lb chroot_devpts already
+locked} - before it has done anything.  live-build's lock is a file and not a
+held descriptor: it says that a stage is running only while one is, and this is
+the build that would start one."
+  (let ((lock (format #f "~a/.lock" dir)))
+    (when (file-exists? lock)
+      (debian-say port "a build that did not finish left its lock: dropping it")
+      (command-run (list "rm" "-f" lock)))))
 
 (define (debian-build-bind-dev! port dir)
   "Bind @var{dir} on itself with @code{dev}, and return its mount.
@@ -384,6 +481,12 @@ artefact.
     (dynamic-wind
       (lambda () #t)
       (lambda ()
+        ;; What a build that did not finish left in the description comes off
+        ;; before anything reads it: live-build's lock stops the first stage that
+        ;; mounts something, and its chroot's mounts are what the stamp drops
+        ;; would walk into.
+        (debian-build-stale-lock! port dir)
+        (debian-build-detach-leftovers! port dir)
         (debian-build-reset-stale-state! port dir)
         (debian-build-drop-changed-stages! port dir)
         (debian-build-drop-config-stamp! port dir)
@@ -404,10 +507,7 @@ artefact.
                                      (format #f "~a/build.log" dir))))
                   (lambda ()
                     (when nodev?
-                      (unless (zero? (command-run (list "umount" dir)))
-                        (debian-say port
-                                    (format #f "the dev bind mount is still there: umount ~a"
-                                            dir))))))))
+                      (debian-build-unbind-dev! port dir))))))
           (unless (zero? status)
             (debian-stop port (format #f "live-build stopped: the log is ~a/build.log"
                                       dir))))

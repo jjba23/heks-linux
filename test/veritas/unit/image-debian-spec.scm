@@ -510,14 +510,16 @@ touch live-image-amd64.hybrid.iso")
           #:got (car run)
           #:name "The build finishes")
         (assert-equal #:expect
-          (list (list "rm" "-f" (format #f "~a/.build/config" dir))
+          (list (list "findmnt" "--list" "--noheadings" "--output" "TARGET")
+                (list "rm" "-f" (format #f "~a/.build/config" dir))
                 (list "rm" "-f" (format #f "~a/.build/binary_iso" dir))
                 (list "findmnt" "-no" "OPTIONS" "-T" dir)
                 (list "lb" "build")
                 (list "chown" "-R" "1000:1000"
                       (format #f "~a/auto" dir) (format #f "~a/config" dir)))
           #:got (machine-calls machine)
-          #:name "The stamps, the mount check, live-build, then the trees handed back")
+          #:name
+          "What a dead build left, the stamps, the mount check, live-build, the hand-back")
         (assert-true (contains?
                       (call-with-input-file (format #f "~a/build.log" dir)
                                             get-string-all)
@@ -584,6 +586,156 @@ touch live-image-amd64.hybrid.iso")
         (assert-true (not (eq? #f (member (list "umount" dir)
                                           (machine-calls machine))))
           #:name "And the bind is unmounted before it does")))
+    (test "A Lock Left By A Killed Build Is Dropped Before The Build"
+      ;; live-build takes `.lock' in the build directory for every stage that
+      ;; mounts or unmounts something and removes it from an exit trap.  A build
+      ;; that was killed - a container stopped, a machine that went down - leaves
+      ;; the file, and the next build stops at `lb chroot_devpts install' with
+      ;; "already locked" before it has done anything.  It is the one piece of
+      ;; live-build's state nothing in this tree was dropping.
+      (let* ((described (described-machine "debian-stale-lock"
+                                           (debian-build-filename)))
+             (machine (car described))
+             (dir (machine-bin machine))
+             (lock (format #f "~a/.lock" dir)))
+        (call-with-output-file lock (lambda (port) (display "" port)))
+        (let* ((run (machine-run machine (cdr described) '()
+                                 #:stubs '(("findmnt" "echo rw,relatime")
+                                           ("lb" "touch live-image-amd64.hybrid.iso")
+                                           ("rm" "exit 0")
+                                           ("chown" "exit 0"))
+                                 #:env '("SUDO_UID=1000" "SUDO_GID=1000")))
+               (calls (machine-calls machine))
+               (drop-at (list-index (lambda (call)
+                                      (equal? call (list "rm" "-f" lock)))
+                                    calls))
+               (build-at (list-index (lambda (call)
+                                       (equal? call (list "lb" "build")))
+                                     calls)))
+          (assert-equal #:expect 0
+            #:got (car run)
+            #:name "The build finishes")
+          (assert-true (and drop-at build-at (< drop-at build-at))
+            #:name "The lock is dropped before live-build is asked to build")
+          (assert-true (contains? (cdr run) "lock")
+            #:name "And the build says that a lock was there"))))
+    (test "The Mounts A Killed Build Left Under The Description Come Off First"
+      ;; A build killed while live-build had its chroot's `proc', `sys' and
+      ;; `dev/pts' mounted leaves them under the description: `lb clean --all'
+      ;; runs `rm -rf chroot' through them, and `chroot_devpts' mounts devpts
+      ;; over a devpts that is still there.  They come off deepest first, and the
+      ;; description's own directory is not among them - in the container that
+      ;; directory is the description mounted in.
+      (let* ((described (described-machine "debian-left-mounts"
+                                           (debian-build-filename)))
+             (machine (car described))
+             (dir (machine-bin machine))
+             (chroot (format #f "~a/chroot" dir))
+             (pts (format #f "~a/dev/pts" chroot))
+             (proc (format #f "~a/proc" chroot))
+             (run (machine-run
+                   machine (cdr described) '()
+                   #:stubs
+                   `(("findmnt"
+                      ,(format #f "case \"$*\" in
+                                     *--output*) printf '%s\\n' '~a' '~a' '~a' '~a' '/proc' ;;
+                                     *) echo rw,relatime ;;
+                                   esac"
+                               pts proc chroot dir))
+                     ("mountpoint" "exit 1")
+                     ("umount" "exit 0")
+                     ("lb" "touch live-image-amd64.hybrid.iso")
+                     ("rm" "exit 0")
+                     ("chown" "exit 0"))
+                   #:env '("SUDO_UID=1000" "SUDO_GID=1000")))
+             (calls (machine-calls machine))
+             (pts-at (list-index (lambda (call)
+                                   (equal? call (list "umount" "-R" "-f" pts)))
+                                 calls))
+             (proc-at (list-index (lambda (call)
+                                    (equal? call (list "umount" "-R" "-f" proc)))
+                                  calls))
+             (build-at (list-index (lambda (call)
+                                     (equal? call (list "lb" "build")))
+                                   calls)))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The build finishes")
+        (assert-true (and pts-at proc-at (< pts-at proc-at))
+          #:name "The deepest mount comes off before the one it is under")
+        (assert-true (and proc-at (< proc-at build-at))
+          #:name "And live-build is asked to build only after them")
+        (assert-true (not (any (lambda (call)
+                                 (and (equal? (car call) "umount")
+                                   (member dir call)))
+                               calls))
+          #:name "And the description's own directory is not unmounted")))
+    (test "A Mount Left Under The Bind Does Not Keep It Mounted"
+      ;; `lb build' that stops before its clean-exit handler leaves the chroot's
+      ;; mounts behind, and a plain `umount' of the description then answers
+      ;; "target is busy": a bind cannot come off while a mount is stacked on the
+      ;; directory it binds.  The mount under it is detached first, so the bind
+      ;; does not outlive the build that made it.
+      (let* ((described (described-machine "debian-busy-bind"
+                                           (debian-build-filename)))
+             (machine (car described))
+             (dir (machine-bin machine))
+             (chroot (format #f "~a/chroot" dir))
+             (proc (format #f "~a/proc" chroot))
+             (run (machine-run
+                   machine (cdr described) '()
+                   #:stubs
+                   `(("findmnt"
+                      ,(format #f "case \"$*\" in
+                                     *--output*) printf '%s\\n' '~a' '~a' ;;
+                                     *) echo rw,nosuid,nodev ;;
+                                   esac"
+                               proc dir))
+                     ("mount" "exit 0")
+                     ("mountpoint" "exit 1")
+                     ("umount" "exit 0")
+                     ("lb" "exit 0")
+                     ("rm" "exit 0")
+                     ("chown" "exit 0"))
+                   #:env '("SUDO_UID=1000" "SUDO_GID=1000")))
+             (calls (machine-calls machine))
+             (proc-at (list-index (lambda (call)
+                                    (equal? call (list "umount" "-R" "-f" proc)))
+                                  calls))
+             (bind-at (list-index (lambda (call)
+                                    (equal? call (list "umount" dir)))
+                                  calls)))
+        (assert-equal #:expect 1
+          #:got (car run)
+          #:name "A build that left no ISO stops")
+        (assert-true (and proc-at bind-at (< proc-at bind-at))
+          #:name "The mount under the bind is detached before the bind is unmounted")))
+    (test "A Bind A Process Still Holds Is Detached Lazily, And Said"
+      ;; The kernel answers "target is busy" to a bind mount a process still has
+      ;; open, and a bind cannot be forced: `umount -l' takes it out of the way at
+      ;; once.  What is still a mountpoint after that is named, because it is a
+      ;; machine somebody has to look at.
+      (let* ((described (described-machine "debian-busy-detach"
+                                           (debian-build-filename)))
+             (machine (car described))
+             (dir (machine-bin machine))
+             (run (machine-run machine (cdr described) '()
+                               #:stubs '(("findmnt" "echo rw,nosuid,nodev")
+                                         ("mount" "exit 0")
+                                         ("mountpoint" "exit 0")
+                                         ("umount" "exit 1")
+                                         ("lb" "exit 0")
+                                         ("rm" "exit 0")
+                                         ("chown" "exit 0"))
+                               #:env '("SUDO_UID=1000" "SUDO_GID=1000")))
+             (calls (machine-calls machine)))
+        (assert-equal #:expect 1
+          #:got (car run)
+          #:name "A build that left no ISO stops")
+        (assert-true (not (eq? #f (member (list "umount" "-l" dir) calls)))
+          #:name "The bind is detached lazily when umount says it is busy")
+        (assert-true (contains? (cdr run) "still there")
+          #:name "And a bind that is still a mountpoint is named")))
     (test "A Stamp With An ISO Beside It Is Trusted"
       ;; The stamp is dropped for one reason: the ISO left the directory and
       ;; live-build's `binary_iso' stamp did not, so a build that trusted it would
