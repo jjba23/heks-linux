@@ -149,14 +149,38 @@ built from a path is what this build stopped writing.
   (list "env" (format #f "XDG_CACHE_HOME=~a" cache)
         "guild" "compile" "-L" "./src" "-W3" file))
 
+(define (compile-warning? output)
+  "Return @code{#t} when the compiler's @var{output} holds a warning."
+  (not (eq? #f (string-contains output "warning:"))))
+
+(define (compile-file? cache file)
+  "Compile @var{file} with @var{cache}, and answer whether it compiled clean.
+
+Clean means the compiler exited zero and said nothing: @command{guild compile}
+exits zero when it warns, and a warning is the compiler saying something in the
+file is wrong - a variable that is not bound, a format string it cannot read.  A
+gate that read only the status passed a tree whose code failed at run time.
+
+What the compiler said is printed on this process's standard error either way, so
+a warning is still read by the person at the terminal - it is now also the reason
+the compile is red.  The stub that stands in for the compiler in the spec prints
+its own line, and that is printed here too rather than swallowed."
+  (let* ((result (command-capture (compile-job-argv cache file)
+                                  #:stderr "/dev/fd/1"))
+         (output (cdr result)))
+    (unless (string-null? output)
+      (display output (current-error-port))
+      (force-output (current-error-port)))
+    (and (zero? (car result))
+      (not (compile-warning? output)))))
+
 (define (compile-group? cache files)
   "Compile @var{files} one at a time, and return @code{#t} when every one did.
 
 The first failure ends the group and not the run: the other workers are still
-compiling, and the summary at the end is the one place that says a worker did."
-  (every (lambda (file)
-           (zero? (command-run (compile-job-argv cache file))))
-         files))
+compiling, and the summary at the end is the one place that says a worker did.  A
+file the compiler warned about is one of the failures."
+  (every (lambda (file) (compile-file? cache file)) files))
 
 (define (compile-worker-argv cache files)
   "Return the argv that compiles @var{files} as one worker with @var{cache}.
@@ -220,12 +244,25 @@ there."
       '())))
 
 (define (compile-source-files)
-  "Return the project's module files, sorted, as paths from the project root."
-  (map (lambda (name)
-         (format #f "./src/heks-linux/~a" name))
-       (scandir "src/heks-linux"
-                (lambda (name)
-                  (string-suffix? ".scm" name)))))
+  "Return the project's module files, sorted, as paths from the project root.
+
+Every module of the tree, at whatever depth it sits.  The modules under
+@file{src/heks-linux/packages} and @file{src/heks-linux/image} are compiled by
+this same gate: a walk that stopped at the top level left the nine files the
+reconfiguration and the media builders live in out of every compile, so a
+mistyped variable in them was never read by anything."
+  (sort (let walk
+          ((directory "./src/heks-linux"))
+          (append-map (lambda (name)
+                        (let ((path (format #f "~a/~a" directory name)))
+                          (if (eq? 'directory (stat:type (stat path)))
+                            (walk path)
+                            (if (string-suffix? ".scm" name)
+                              (list path)
+                              '()))))
+                      (remove (lambda (name) (member name '("." "..")))
+                              (scandir directory))))
+        string<?))
 
 (define (compile-targets)
   "Return the module files whose bytecode is missing or out of date.

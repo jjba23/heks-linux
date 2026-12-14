@@ -60,12 +60,16 @@ spelling a version and hoping."
 ;; The stub writes what a compiler writes and nothing else: one `.go' under its
 ;; worker's own cache, in the layout the merge walks.  `$XDG_CACHE_HOME' is that
 ;; cache - the whole reason a job carries it as an environment word - and `$5' is
-;; the file, from `guild compile -L ./src -W3 FILE'.
+;; the file, from `guild compile -L ./src -W3 FILE'.  The bytecode goes beside
+;; the file it belongs to, at whatever depth that is: the module under
+;; `src/heks-linux/packages' is compiled into `packages/', which is where the
+;; next run looks for it.
 (define (guild-stub)
   "Return the body of the fake compiler, writing where the real one writes."
-  (format #f "dir=\"$XDG_CACHE_HOME/guile/ccache/~a/$(p=$(pwd -P); echo ${p#/})/src/heks-linux\"
-mkdir -p \"$dir\"
-printf 'bytecode of %s\\n' \"$5\" > \"$dir/$(basename \"$5\").go\""
+  (format #f "cache=\"$XDG_CACHE_HOME/guile/ccache/~a/$(p=$(pwd -P); echo ${p#/})/src\"
+go=\"$cache/${5#./src/}.go\"
+mkdir -p \"$(dirname \"$go\")\"
+printf 'bytecode of %s\\n' \"$5\" > \"$go\""
           (cache-abi)))
 
 (define (machine-cache-env machine)
@@ -104,7 +108,13 @@ the suite."
      (assert-true (if (every (lambda (file) (member file files)) (compile-targets))
                     #t
                     #f)
-       #:name "What needs compiling is a subset of what is there"))))
+       #:name "What needs compiling is a subset of what is there")
+     (assert-true
+       (if (and (member "./src/heks-linux/packages/nix.scm" files)
+             (member "./src/heks-linux/image/debian.scm" files))
+         #t
+         #f)
+       #:name "And the modules in packages/ and image/ are the tree's too"))))
 
 (define (group-cases)
   "Return the cases for the split, which is contiguous and as even as it can be."
@@ -243,6 +253,30 @@ if [ \"$5\" = ~a ]; then exit 1; fi"
      (assert-true (compiled? (format #f "~a/about.scm.go" (merged-cache machine)))
        #:name "What the other workers produced is still merged"))))
 
+(define (warning-cases)
+  "Return the cases for a compiler that warns, which is a red compile.
+
+@command{guild compile} exits zero when it warns, and the warning is the compiler
+saying something in the file is wrong - a variable that is not bound, a format
+string it cannot read.  A gate that read only the status passed a tree whose code
+failed at run time, which is how a missing import survived every compile this
+tree ran."
+  (let* ((machine (test-machine "compile-warning"))
+         (script (program machine))
+         (run (machine-run machine script '()
+                           #:stubs (list (list "guild"
+                                               (format #f "~a
+echo ';;; warning: possibly unbound variable' >&2" (guild-stub))))
+                           #:env (machine-cache-env machine))))
+    (list
+     (assert-equal #:expect 1
+       #:got (car run)
+       #:name "A warning makes the compile fail")
+     (assert-true (contains? (cdr run) "possibly unbound variable")
+       #:name "And what the compiler said is what is printed")
+     (assert-true (contains? (cdr run) "a worker did not finish")
+       #:name "Naming the compile that did not finish"))))
+
 (define (spec)
   (veritas-run
     (suite "The compile, as steps and not as a script" #:concurrent? #f
@@ -252,6 +286,7 @@ if [ \"$5\" = ~a ]; then exit 1; fi"
       (test "The Merge Is A Walk Of The Workers' Caches" (merge-cases))
       (test "A Run Compiles Every File Once And Merges The Caches" (build-cases))
       (test "A Tree That Is Compiled Is Not Compiled Again" (fresh-cases))
-      (test "A Worker That Failed Fails The Compile" (failure-cases)))))
+      (test "A Worker That Failed Fails The Compile" (failure-cases))
+      (test "A Warning From The Compiler Fails The Compile" (warning-cases)))))
 
 ;;; compile-spec.scm ends here
