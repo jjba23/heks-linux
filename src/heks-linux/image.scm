@@ -3335,11 +3335,12 @@ build fails at the render and not an hour into mkrootfs.sh."
    (lambda ()
      (install-image-home! #:dir (format #f "~a/~a/~a"
                                         dir (image-payload-dir) (image-home-dir)))))
-  ;; The wizard's own prose, in every language the catalogue carries.  `$"..."`
-  ;; is what its screens are written with: bash looks the string up in
-  ;; `heks-linux.mo' under the locale the person answered, and answers the
-  ;; English when the catalogue is not there - so a medium without these files is
-  ;; a medium in English, and one with them speaks what was picked.
+  ;; The wizard's own prose, in every language the catalogue carries: the
+  ;; screens are `G_' msgids like the rest of the tree's, looked up in
+  ;; `heks-linux.mo' under the locale the person answered - and answered in the
+  ;; English when the catalogue is not there, so a medium without these files is
+  ;; a medium in English, and one with them speaks what was picked.  They live in
+  ;; /usr/share/locale because a medium has no home directory to bind one from.
   (install-image-locales! #:dir (format #f "~a/root/usr/share/locale" dir))
   ;; The store's own settings, beside the package's: Void ships the build users
   ;; group and nothing else, and the two features every task that installs the
