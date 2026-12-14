@@ -591,16 +591,14 @@ refuses half its list."
         (if (null? missing)
           (format #t "\nThe nix profile carries every package in (heks-linux-nix).\n")
           (format (current-error-port)
-                  (string-append
-                   "~a did not install~%; the profile carries the rest, and "
-                   "maak install-nix-packages finishes it\n")
+                  "~a did not install~%; the profile carries the rest, and \
+maak install-nix-packages finishes it\n"
                   (string-join missing ", ")))
         missing))
     (begin
       (format (current-error-port)
-              (string-append
-               "nix is not installed: the tooling it carries is not either; "
-               "run maak install-nix-packages on a machine that has it\n"))
+              "nix is not installed: the tooling it carries is not either; \
+run maak install-nix-packages on a machine that has it\n")
       '())))
 
 (define nix-backend

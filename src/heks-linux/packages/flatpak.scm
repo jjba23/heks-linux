@@ -51,7 +51,6 @@
   #:use-module (heks-linux prelude)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-9)
-  #:use-module (srfi srfi-13)
   #:use-module (scriba scriba)
   #:use-module (scriba auto)
   #:export (flatpak-app flatpak-app?

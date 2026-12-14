@@ -50,7 +50,6 @@
   #:use-module (ice-9 ftw)
   #:use-module (ice-9 textual-ports)
   #:use-module (srfi srfi-1)
-  #:use-module ((srfi srfi-13) #:select (string-trim-both))
   #:use-module (heks-linux command)
   #:use-module (heks-linux greeter)
   #:use-module (heks-linux logging)
