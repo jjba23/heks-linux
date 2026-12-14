@@ -721,10 +721,16 @@ until Guix answers, which is the gap the Void medium closed at its own build."
   ;; the description is emptied before it is written: a file that stopped being
   ;; rendered - the settings of a program that has left the collection - is a
   ;; file the next medium would otherwise carry.  The top-level scripts are files
-  ;; rather than a tree, and each is overwritten in place.
+  ;; rather than a tree, and each is overwritten in place.  What is not ours is
+  ;; left alone: live-build writes config/common, bootstrap, chroot, binary and
+  ;; source from `auto/config' and symlinks its own hooks into config/hooks/live,
+  ;; and a render that removed those made `lb build' skip `lb config' and fall
+  ;; back to live-build's defaults while the stage stamps still spoke for the old
+  ;; tree.
   (for-each (lambda (subtree)
               (remove-directory-tree! (format #f "~a/~a" dir subtree)))
-            '("config" "auto"))
+            '("config/includes.chroot" "config/package-lists"
+              "config/hooks/normal" "auto"))
   (ensure-directory-tree! dir)
   (for-each (lambda (entry)
               (let ((path (car entry)))

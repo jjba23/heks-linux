@@ -152,6 +152,33 @@ as it was."
                              dir))))
     dir))
 
+(define (debian-build-reset-stale-state! port dir)
+  "Clear live-build's stages when the description has no config tree of its own.
+
+A description a render replaced before the renderer kept live-build's files has
+stage stamps and a chroot but no @file{config/common}: @code{lb build} would skip
+@command{lb config}, use live-build's defaults - the current testing suite, not
+the one the description names - and reuse the chroot a wrong suite touched.
+@command{lb clean --all} drops the stage files, the chroot and the binary tree
+and keeps @file{cache/}: the downloaded packages and the bootstrapped base are
+not paid for again."
+  (when (and (file-exists? (format #f "~a/.build/config" dir))
+          (not (file-exists? (format #f "~a/config/common" dir))))
+    (debian-say port
+                "the description has no live-build config: clearing stale stages, cache kept")
+    (unless (zero? (command-run-in dir (list "lb" "clean" "--all")))
+      (debian-stop port "live-build could not clear its stale stages"))))
+
+(define (debian-build-drop-config-stamp! port dir)
+  "Drop live-build's config stamp so @code{lb build} runs @code{lb config} again.
+
+The renderer writes @file{auto/config} and the description's own files on every
+render, and live-build remembers a configured tree with @file{.build/config}: a
+stamp that outlives the config tree makes @code{lb build} skip @command{lb
+config} and fall back to the defaults in live-build rather than the options the
+description names."
+  (command-run (list "rm" "-f" (format #f "~a/.build/config" dir))))
+
 (define (debian-build-drop-stamp! port dir)
   "Drop live-build's stamp for the ISO stage when the ISO is not beside it.
 
@@ -249,6 +276,8 @@ artefact.
     (dynamic-wind
       (lambda () #t)
       (lambda ()
+        (debian-build-reset-stale-state! port dir)
+        (debian-build-drop-config-stamp! port dir)
         (debian-build-drop-stamp! port dir)
         (debian-say port "building: live-build's stages land beside the description")
         (let* ((nodev? (debian-build-nodev? dir))

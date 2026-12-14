@@ -146,11 +146,15 @@ gzipped, and the packages it downloads are cached.
 
 ** What the build already saves, and what it cannot
 
-live-build caches its own work in the description's directory, and the build does
-not clear it: ~dist/image-debian/cache/~ holds the downloaded ~.deb~ files and the
-apt indices, and ~dist/image-debian/chroot/~ holds the bootstrapped suite.  A
-second build of the same suite fetches much less than the first, and deleting the
-directory is how you pay for the first build again.
+live-build caches its own work in the description's directory, and the render
+keeps what live-build writes there: ~dist/image-debian/cache/~ holds the
+downloaded ~.deb~ files and the apt indices, ~dist/image-debian/chroot/~ holds
+the bootstrapped suite, and ~config/common~ and its neighbours are the options
+~lb config~ wrote from ~auto/config~.  A second build of the same suite fetches
+much less than the first, and deleting the directory is how you pay for the first
+build again.  A description whose live-build configuration is missing - written
+by an older render - has its stage stamps cleared once with ~lb clean --all~,
+which keeps ~cache/~, before the build starts.
 
 The description also tells live-build what not to download.  Two apt options are
 in ~auto/config~ for that reason:

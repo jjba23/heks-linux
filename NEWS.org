@@ -6,6 +6,28 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.9.6 — the Debian medium keeps live-build's own configuration
+  :PROPERTIES:
+  :CUSTOM_ID: v11-9-6
+  :END:
+
+Released 2026-12-14.
+
+** `lb build` is no longer left with live-build's defaults
+
+The renderer emptied all of `dist/image-debian/config` before writing its own
+files, and live-build writes `config/common`, `bootstrap`, `chroot`, `binary` and
+`source` there from `auto/config`, and symlinks its hooks into
+`config/hooks/live`.  With those gone and `.build/config` still beside them,
+`lb build` skipped `lb config` and used live-build's defaults - the current
+testing suite, not trixie - so it dist-upgraded the chroot from testing, stopped
+at `base-files`' `/etc/issue` conffile prompt and finished with no ISO.
+
+The renderer removes only the trees it owns and keeps live-build's files,
+`debian-build-drop-config-stamp!` drops `.build/config` so `lb config` runs on
+every build, and a description from before this fix - stage stamps with no
+`config/common` - is cleared once with `lb clean --all`, which keeps `cache/`.
+
 * 11.9.5 — the Debian task doesn't leave the description to root
   :PROPERTIES:
   :CUSTOM_ID: v11-9-5

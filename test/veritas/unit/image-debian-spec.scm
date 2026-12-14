@@ -370,13 +370,14 @@ touch live-image-amd64.hybrid.iso")
           #:got (car run)
           #:name "The build finishes")
         (assert-equal #:expect
-          (list (list "rm" "-f" (format #f "~a/.build/binary_iso" dir))
+          (list (list "rm" "-f" (format #f "~a/.build/config" dir))
+                (list "rm" "-f" (format #f "~a/.build/binary_iso" dir))
                 (list "findmnt" "-no" "OPTIONS" "-T" dir)
                 (list "lb" "build")
                 (list "chown" "-R" "1000:1000"
                       (format #f "~a/auto" dir) (format #f "~a/config" dir)))
           #:got (machine-calls machine)
-          #:name "The stamp, the mount check, live-build, and the trees handed back - in that order")
+          #:name "The stamps, the mount check, live-build, and the trees handed back - in that order")
         (assert-true (contains? (call-with-input-file (format #f "~a/build.log" dir)
                                                       get-string-all)
                                 "live-build ran")
@@ -462,9 +463,69 @@ touch live-image-amd64.hybrid.iso")
           (assert-equal #:expect 0
             #:got (car run)
             #:name "The build finishes")
-          (assert-true (not (any (lambda (call) (equal? (car call) "rm"))
+          (assert-true (not (any (lambda (call)
+                                   (equal? call
+                                           (list "rm" "-f"
+                                                 (format #f "~a/.build/binary_iso" dir))))
                                  (machine-calls machine)))
             #:name "And the stamp the build already had is left alone"))))
+    (test "A Description Without Live-build's Config Is Cleared, Cache Kept"
+      ;; A render that replaced the whole config tree before the renderer kept
+      ;; live-build's own files left stage stamps and a chroot with no
+      ;; config/common: lb build would skip lb config and use the defaults -
+      ;; testing, not trixie - and reuse what the wrong suite touched.
+      (let* ((described (described-machine "debian-stale" (debian-build-filename)))
+             (machine (car described))
+             (dir (machine-bin machine)))
+        (system* "mkdir" "-p" (format #f "~a/.build" dir))
+        (call-with-output-file (format #f "~a/.build/config" dir)
+                               (lambda (port) (display "" port)))
+        (let* ((run (machine-run machine (cdr described) '()
+                                 #:stubs '(("findmnt" "echo rw,relatime")
+                                           ("lb" "case \"$1\" in
+                                                  clean) exit 0;;
+                                                  build) touch live-image-amd64.hybrid.iso;;
+                                                  esac")
+                                           ("rm" "exit 0")
+                                           ("chown" "exit 0"))
+                                 #:env '("SUDO_UID=1000" "SUDO_GID=1000")))
+               (calls (machine-calls machine))
+               (clean-at (list-index (lambda (call)
+                                       (equal? call (list "lb" "clean" "--all")))
+                                     calls))
+               (build-at (list-index (lambda (call)
+                                       (equal? call (list "lb" "build")))
+                                     calls)))
+          (assert-equal #:expect 0
+            #:got (car run)
+            #:name "The build finishes")
+          (assert-true (and clean-at build-at (< clean-at build-at))
+            #:name "The stale stages are cleared keeping the cache, before the build"))))
+    (test "A Configured Description Keeps Its Stage Stamps"
+      (let* ((described (described-machine "debian-configured"
+                                           (debian-build-filename)))
+             (machine (car described))
+             (dir (machine-bin machine)))
+        (system* "mkdir" "-p" (format #f "~a/.build" dir)
+                 (format #f "~a/config" dir))
+        (call-with-output-file (format #f "~a/.build/config" dir)
+                               (lambda (port) (display "" port)))
+        (call-with-output-file (format #f "~a/config/common" dir)
+                               (lambda (port) (display "# options" port)))
+        (let* ((run (machine-run machine (cdr described) '()
+                                 #:stubs '(("findmnt" "echo rw,relatime")
+                                           ("lb" "touch live-image-amd64.hybrid.iso")
+                                           ("rm" "exit 0")
+                                           ("chown" "exit 0"))
+                                 #:env '("SUDO_UID=1000" "SUDO_GID=1000")))
+               (calls (machine-calls machine)))
+          (assert-equal #:expect 0
+            #:got (car run)
+            #:name "The build finishes")
+          (assert-true (not (any (lambda (call)
+                                   (equal? call (list "lb" "clean" "--all")))
+                                 calls))
+            #:name "And live-build's stages are kept for the quick next build"))))
     (test "A Build That Left No ISO Stops, And Says Where The Reason Is"
       ;; live-build can finish having written no ISO - a stage it believed was
       ;; done, a mirror that hung up, a disk that filled - and a build that ends
@@ -594,6 +655,23 @@ touch live-image-amd64.hybrid.iso")
                                   (string-suffix? ".sh" path))
                                 (rendered-paths)))
           #:name "And every shell script in it parses")))
+    (test "A Render Keeps Live-build's Own Config"
+      ;; live-build writes config/common, bootstrap, chroot and binary from
+      ;; auto/config, and remembers them with .build/config.  A render that
+      ;; deleted the whole config tree left the stamp behind and lb build used
+      ;; its defaults - the testing suite, not the one the description names.
+      (let* ((dir (format #f "/tmp/heks-image-debian-config-spec-~a" (getpid)))
+             (common (format #f "~a/config/common" dir))
+             (stale (format #f "~a/config/includes.chroot/stale" dir)))
+        (system* "rm" "-rf" dir)
+        (system* "mkdir" "-p" (format #f "~a/config/includes.chroot" dir))
+        (call-with-output-file common (lambda (port) (display "# options" port)))
+        (call-with-output-file stale (lambda (port) (display "old" port)))
+        (install-debian-image-config #:dir dir)
+        (assert-true (file-exists? common)
+          #:name "live-build's generated config survives the render")
+        (assert-true (not (file-exists? stale))
+          #:name "And a stale payload file is still removed")))
     (test "The Medium Carries The First Login's Home"
       ;; The Void medium renders a home into its payload and its configuration
       ;; phase copies it into the account; this medium has no wizard of ours, so
