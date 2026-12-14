@@ -669,8 +669,14 @@ callers: the rows a person chooses from and the switch they get cannot disagree.
 It re-renders itself from inside itself, which is what a palette switch does: the
 launcher is written beside itself and renamed into place, so a running
 interpreter is never pulled out from under its own file.
+
+The form is named rather than left to the launcher's default: the default calls
+@code{main}, this module's entry point is @code{theme-menu-main}, and a launcher
+that calls a procedure nobody defines answers @samp{Unbound variable: main} on
+every palette the bar's glyph offers.
   "
-  (machine-launcher (theme-picker-filename) "heks-linux palette-picker"))
+  (machine-launcher (theme-picker-filename) "heks-linux palette-picker"
+                    #:form "(theme-menu-main (command-line))"))
 
 ;; The name the bar's palette glyph and the compositor's palette key open.
 (define theme-picker-filename

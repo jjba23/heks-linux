@@ -46,6 +46,8 @@
         #:name "The picker is a launcher, so it can be executable")
       (assert-true (launcher-mentions? "heks-linux palette-picker")
         #:name "And it runs this module")
+      (assert-true (launcher-mentions? "theme-menu-main (command-line)")
+        #:name "And the entry point is the procedure the module defines")
       (assert-equal #:expect
         (format #f "hittir --menu ~a/~a"
                 (theme-picker-dir)
