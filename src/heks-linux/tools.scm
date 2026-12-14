@@ -10,8 +10,9 @@
 ;; `maak audit' works from a checkout and needs the checkout.  A pipeline, a CI
 ;; job and a bug report want the same answer from anywhere, under the name the
 ;; documentation uses: `heks-audit', `heks-pins', `heks-update',
-;; `heks-describe' and `heks-profile'.  So each is a launcher that finds the
-;; source tree, gives Guile the modules, and hands the arguments through.
+;; `heks-describe', `heks-profile', `heks-users' and `heks-record-demo'.  So each
+;; is a launcher that finds the source tree, gives Guile the modules, and hands
+;; the arguments through.
 ;;
 ;; The launcher probes the plain `guile' once and falls back to the pinned
 ;; manifest shell: a machine that has the collection installed should start in a
@@ -39,7 +40,7 @@
 (define s
   (scriba-auto-logger))
 
-;; The six programs, as (NAME MODULE).  `main` is the convention every module
+;; The seven programs, as (NAME MODULE).  `main` is the convention every module
 ;; here follows: it takes `(command-line)' and exits with its status.
 (define heks-tools
   '((audit heks-linux audit)
@@ -47,7 +48,11 @@
     (update heks-linux update)
     (describe heks-linux describe)
     (profile heks-linux profile-command)
-    (users heks-linux users)))
+    (users heks-linux users)
+    ;; The demo GIF is recorded from a checkout rather than from a medium: the
+    ;; palette switch it drives renders the tree's surfaces with `maak
+    ;; install-theme' inside the checkout it was started from.
+    (record-demo heks-linux record-demo)))
 
 (define heks-tools-dir
   (make-parameter (format #f "~a/.local/bin" (or (getenv "HOME") "/tmp"))))

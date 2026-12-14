@@ -117,6 +117,9 @@
             capture-recorder
             capture-recorder-argv
             capture-settle-recorder
+            capture-spawn
+            capture-duration
+            capture-encode-gif
             capture-grim-argv
             capture-gif-frames-argv
             capture-gifski-argv

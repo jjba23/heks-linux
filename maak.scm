@@ -527,17 +527,18 @@ what to install instead of failing the first time a key is pressed."
 (define (record-demo)
   "Record the demo GIF from the running session into `dist/heks-demo.gif'.
 
-The script is the tour: palettes landing on the launcher, the wallpaper picker, the
-swatch picker and the dock's launchpad, with hittir's launcher left open at the end.  It
-needs a running session, so this
-task is a convenience rather than part of a build; run `scripts/record-demo.sh'
-itself for its flags - `--rehearse' walks the tour without recording and
-`--from' re-encodes a clip you kept."
+The tour is @code{(heks-linux record-demo)}'s - the program
+@code{maak install-heks-tools} also installs as @command{heks-record-demo} - so
+the task and the command are one program.  It needs a running session, so this is
+a convenience rather than part of a build; run the program itself for its flags:
+@option{--dry-run} prints the tour and its beats without touching the screen,
+@option{--rehearse} walks the tour without recording, and @option{--from}
+re-encodes a clip you kept.  @file{HACKING.org} has the rest."
   (mkdir-p "dist")
-  ;; --small: the README loads this file inline, so it asks the capture program
-  ;; for its 640 px, 12 fps preset; run the script itself for the high one.
-  (run (list "bash" "scripts/record-demo.sh" "--small" "--output" "dist/heks-demo.gif")
-       #:verbose? #t))
+  ;; --small: the README loads this file inline, so the encode is the capture
+  ;; program's 640 px, 12 fps preset; the program's own default is that preset.
+  (run-heks-command "record-demo"
+                    '("--small" "--output" "dist/heks-demo.gif")))
 
 (define (thermal . args)
   "Measure temperature under a load that is the same load every time.
