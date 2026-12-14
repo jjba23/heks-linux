@@ -352,7 +352,7 @@ esac" counter counter))
         ;; `chroot' install counted one attempt more than the mirror asked for.
         (assert-equal #:expect 2
           #:got (length (machine-calls machine))
-          #:name "And the build that started it does nothing else: the probe, then the copy")))))
+          #:name "And nothing runs after it: the probe, then the copy")))))
 
 (define (argument-value argv flag)
   "Return the word after @var{flag} in @var{argv}, or @code{#f}.
