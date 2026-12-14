@@ -332,7 +332,7 @@ chosen - Escape, or a click outside - switches nothing and is not an error.
               (let ((target (layout-row-index rows (layout-chosen-name choice))))
                 (if target
                   (let ((steps (layout-steps current target count)))
-                    (for-each (lambda (command) (command-capture command))
+                    (for-each command-capture
                               (layout-switch-commands (car steps) (cdr steps)))
                     (command-capture (layout-notify-command))
                     (exit 0))

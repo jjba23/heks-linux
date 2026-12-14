@@ -76,9 +76,7 @@ the two readings cannot drift without the suite saying so."
       (assert-true (every package-backend? backends)
         #:name
         "Each backend is a backend")
-      (assert-true (every (lambda (backend)
-                            (symbol? (package-backend-name backend)))
-                          backends)
+      (assert-true (every (compose symbol? package-backend-name) backends)
         #:name "Each backend has a symbolic name")
       (assert-true (every (lambda (backend)
                             (not (null? (package-backend-packages backend))))

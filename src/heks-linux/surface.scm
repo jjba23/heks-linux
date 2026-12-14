@@ -361,17 +361,17 @@ somewhere without its parent."
 
 (define (run-render surface directory)
   "Run @var{surface}'s installer with rendering on; return @code{(ok . output)}."
-  (let* ((port (catch #t
-                      (lambda ()
-                        (open-pipe* OPEN_READ
-                                    "guile"
-                                    "--no-auto-compile"
-                                    "-L"
-                                    (source-directory)
-                                    "-c"
-                                    (render-command surface directory)))
-                      (lambda (key . args)
-                        (cons #f (format #f "could not start guile: ~a" key))))))
+  (let ((port (catch #t
+                     (lambda ()
+                       (open-pipe* OPEN_READ
+                                   "guile"
+                                   "--no-auto-compile"
+                                   "-L"
+                                   (source-directory)
+                                   "-c"
+                                   (render-command surface directory)))
+                     (lambda (key . args)
+                       (cons #f (format #f "could not start guile: ~a" key))))))
     (if (pair? port)
       port
       (let ((output (catch #t
@@ -440,8 +440,7 @@ wallpaper surface retires the front end it replaced and writes no file of its ow
                    (list (first entry)
                          (second entry)
                          (call-with-input-file (third entry)
-                                               (lambda (port)
-                                                 (get-string-all port)))))
+                                               get-string-all)))
                  (read-manifest scratch))
             '()))))
 
@@ -570,7 +569,7 @@ reads it."
       path)))
 
 (define (file-cell writes)
-  (join-names (map (lambda (write) (home-relative (first write))) writes) " "))
+  (join-names (map (compose home-relative first) writes) " "))
 
 (define (surface-rows)
   "Return one row per surface: name, files, readers, program, key.

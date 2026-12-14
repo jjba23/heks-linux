@@ -263,7 +263,12 @@ and a machine that already holds the tree's ruleset has neither step to run."
                                 #:groups void-groups))
          (current (system-pending-commands #:root current-root #:init 'runit
                                            #:groups void-groups
-                                           #:user "joe" #:stage "/stage")))
+                                           #:user "joe" #:stage "/stage"))
+         (bare-root (machine #:files (list (cons "etc/nftables.conf" old))
+                             #:groups void-groups))
+         (bare (system-pending-commands #:root bare-root #:init 'runit
+                                        #:groups void-groups
+                                        #:user "joe" #:stage "/stage")))
     (list
      (assert-true (wants? void-commands
                           (list "install" "-D" "-m" "644"
@@ -290,7 +295,14 @@ and a machine that already holds the tree's ruleset has neither step to run."
      (assert-true (not (mentions? current "nft"))
        #:name "Nor is its kernel reloaded")
      (assert-true (contains? (system-firewall-conf) "iifname \"virbr*\"")
-       #:name "The ruleset lets a guest on libvirt's bridge ask for an address"))))
+       #:name "The ruleset lets a guest on libvirt's bridge ask for an address")
+     (assert-true (wants? bare
+                          (list "install" "-D" "-m" "644"
+                                "/stage/nftables.conf"
+                                (system-firewall-path)))
+       #:name "A machine with no nftables service is still given the file")
+     (assert-true (not (mentions? bare "nft"))
+       #:name "And no command that would fail for want of the package"))))
 
 (define (dry-run-cases)
   "Return the cases for the plan without the changes."

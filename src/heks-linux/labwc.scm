@@ -575,11 +575,11 @@ block, and its documented answer is the @code{XKB_DEFAULT_*} family the session
 exports.  The layout and the options are the same parameters Niri's
 @code{keyboard} block reads, with @code{ctrl:nocaps} composed in when the
 machine asks for it."
-  (let* ((options (lset-union string=?
-                              (if (labwc-caps-to-ctrl?)
-                                (list "ctrl:nocaps")
-                                '())
-                              (labwc-keyboard-options))))
+  (let ((options (lset-union string=?
+                             (if (labwc-caps-to-ctrl?)
+                               (list "ctrl:nocaps")
+                               '())
+                             (labwc-keyboard-options))))
     (string-join
      (append
       (list "# Heks-Linux LabWC session environment -- generated, do not edit."

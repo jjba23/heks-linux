@@ -461,7 +461,7 @@ written for."
              (runs (map (lambda (name) (run-command machine (list "delete" name)))
                         names)))
         (assert-equal #:expect (map (lambda (name) #t) names)
-          #:got (map (lambda (run) (failed? (car run))) runs)
+          #:got (map (compose failed? car) runs)
           #:name "Every one of them is refused, and the program says so")
         (assert-equal #:expect '()
           #:got (filter (lambda (line) (string-prefix? "btrfs subvolume delete" line))

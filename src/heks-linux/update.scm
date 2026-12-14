@@ -256,7 +256,7 @@ reading the file back."
     (format #f "\x1b;[~am~a\x1b;[0m" code text)
     text))
 
-(define (status-cell state line color?)
+(define (status-cell state _line color?)
   (case state
     [(waiting) (color "33" "waiting" #:enabled? color?)]
     [(running) (color "36" "running" #:enabled? color?)]
@@ -267,10 +267,10 @@ reading the file back."
 
 (define (clip text width)
   "Return @var{text} cut to @var{width} characters, with an ellipsis."
-  (let* ((text (string-trim-both (or text ""))))
-    (if (<= (string-length text) width)
-      text
-      (format #f "~a..." (substring text 0 (- width 3))))))
+  (let ((cut (string-trim-both (or text ""))))
+    (if (<= (string-length cut) width)
+      cut
+      (format #f "~a..." (substring cut 0 (- width 3))))))
 
 (define (render-table statuses order color? port)
   "Print the status table once."
@@ -407,8 +407,7 @@ printing rather than something worth hiding."
   "Return everything @var{manager}'s check commands printed, in order."
   (with-output-to-string
     (lambda ()
-      (for-each (lambda (argv)
-                  (display (run-check-command argv)))
+      (for-each (compose display run-check-command)
                 (manager-check manager)))))
 
 (define* (update-check #:key (only #f) (port (current-output-port)))

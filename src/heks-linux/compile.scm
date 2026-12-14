@@ -53,7 +53,7 @@
             compile-targets
             split-into-groups
             compile-job-argv
-            compile-group
+            compile-group?
             compile-worker-argv
             work
             compile-worker
@@ -149,7 +149,7 @@ built from a path is what this build stopped writing.
   (list "env" (format #f "XDG_CACHE_HOME=~a" cache)
         "guild" "compile" "-L" "./src" "-W3" file))
 
-(define (compile-group cache files)
+(define (compile-group? cache files)
   "Compile @var{files} one at a time, and return @code{#t} when every one did.
 
 The first failure ends the group and not the run: the other workers are still
@@ -181,7 +181,7 @@ where nobody else is looking.
 @var{args} is @code{(command-line)}'s tail: the worker's cache directory and then
 the files it was given.  It is the entry point of a worker process, which is a
 program and not a library call - see @code{compile-worker-argv}."
-  (exit (if (compile-group (car args) (cdr args)) 0 1)))
+  (exit (if (compile-group? (car args) (cdr args)) 0 1)))
 
 (define (compile-worker cache files)
   "Start a worker for @var{files} with @var{cache} as its cache, and return its pid.
@@ -243,7 +243,7 @@ shell that compiles, and not by the task runner: a cache is laid out per ABI, an
 the runner's Guile is not the compiler's."
   (let* ((files (compile-source-files))
          (newest (apply max
-                        (map (lambda (file) (stat:mtime (stat file))) files))))
+                        (map (compose stat:mtime stat) files))))
     (filter (lambda (file)
               (let ((go (compiled-file-name file)))
                 (or (not (file-exists? go))

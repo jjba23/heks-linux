@@ -118,7 +118,6 @@ whitespace.  It catches the mistake that actually happens - a bare symbol such
 as @code{Boxes}, or a half-copied entry with a space in it - without pretending
 to implement Flatpak's own naming rules, which also allow underscores in the
 first segment."
-
   (and (string? id)
     (> (string-length id) 0)
     (not (eq? #f
@@ -383,8 +382,7 @@ without the others."
               (unless (flatpak-remote-present? remote)
                 (run-flatpak (flatpak-remote-add-args remote))))
             (delete-duplicates (map flatpak-app-remote apps)))
-  (for-each (lambda (app)
-              (run-flatpak (flatpak-install-args app))) apps))
+  (for-each (compose run-flatpak flatpak-install-args) apps))
 
 (define (flatpakref-url? url)
   "Return @code{#t} when @var{url} can be a vendor's @file{.flatpakref}.
@@ -531,7 +529,7 @@ command goes through the runner the catalog uses, so one application that
   (load-local-overrides '(heks-linux packages flatpak)
                         'flatpak-settings)
   (let* ((grants (flatpak-grants))
-         (declared (filter (lambda (grant) (pair? (cdr grant))) grants))
+         (declared (filter (compose pair? cdr) grants))
          (installed (flatpak-installed-ids))
          ;; Built whole before the first command is run: an invalid row that
          ;; reached flatpak would take the application's restrictions away with

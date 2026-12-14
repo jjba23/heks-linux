@@ -107,9 +107,8 @@ against: a machine is asked one question, and the answer is one string."
                     (let ((path (format #f "~a/~a" dir field)))
                       (and (file-exists? path)
                         (call-with-input-file path
-                                              (lambda (port)
-                                                (string-trim-both
-                                                 (get-string-all port)))))))
+                                              (compose string-trim-both
+                                                       get-string-all)))))
                   virtual-machine-dmi-fields)
       " "))))
 

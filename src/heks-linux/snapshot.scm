@@ -502,7 +502,6 @@ root is not a thing a person meant to ask for."
 live in and @var{keep} is how many a cleanup keeps; both are rendered into the
 launcher, because a machine that moved the subvolume or changed the count has said
 so in one place and this program cannot read that place."
-
   (let ((command (and (pair? (cdr args)) (cadr args)))
         (rest (if (pair? (cdr args)) (cddr args) '())))
     (unless (snapshot-running-as-root?)

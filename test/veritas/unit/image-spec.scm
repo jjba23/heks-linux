@@ -1862,8 +1862,8 @@ are tested there.  What is asked here is the half that belongs to the image: the
 payload carries both files, the configuration phase installs the program and
 enables the service the way Void enables one, and the medium does none of it -
 its root is a squashfs with no BTRFS subvolume to snapshot."
-  (let* ((directory (install-image-config
-                     #:dir (format #f "/tmp/heks-image-snapshot-spec-~a" (getpid)))))
+  (let ((directory (install-image-config
+                    #:dir (format #f "/tmp/heks-image-snapshot-spec-~a" (getpid)))))
     (list (assert-true (not (eq? #f (member "heks-snapshot" image-services)))
             #:name "The installed system starts it at boot")
           (assert-true (contains? (image-config-script)
@@ -1894,8 +1894,8 @@ carries the program and the runit service, the configuration phase enables it
 for the system the medium installs, and mklive is never handed the name - it
 enables the services it is given before it copies the payload, and a medium has
 no installed system of its own to upgrade."
-  (let* ((directory (install-image-config
-                     #:dir (format #f "/tmp/heks-image-upgrade-spec-~a" (getpid)))))
+  (let ((directory (install-image-config
+                    #:dir (format #f "/tmp/heks-image-upgrade-spec-~a" (getpid)))))
     (list (assert-true (not (eq? #f (member (upgrade-filename) image-services)))
             #:name "The installed system starts it at boot")
           (assert-true (contains? (image-config-script)

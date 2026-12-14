@@ -321,14 +321,14 @@ Four formats are read: the root @file{channels.scm}, @file{flake.lock} and
 @file{manifest.scm}, and every @file{pom.xml} at the root or one level down - the
 shape of a Maven reactor.  @var{only} filters by kind when the caller asked for
 one family."
-  (let* ((pins (append (channel-pins (format #f "~a/channels.scm" directory))
-                       (flake-pins (format #f "~a/flake.lock" directory))
-                       (manifest-pins (format #f "~a/manifest.scm" directory))
-                       (maven-pins (format #f "~a/pom.xml" directory))
-                       (append-map (lambda (name)
-                                     (maven-pins
-                                      (format #f "~a/~a/pom.xml" directory name)))
-                                   (subdirectories directory)))))
+  (let ((pins (append (channel-pins (format #f "~a/channels.scm" directory))
+                      (flake-pins (format #f "~a/flake.lock" directory))
+                      (manifest-pins (format #f "~a/manifest.scm" directory))
+                      (maven-pins (format #f "~a/pom.xml" directory))
+                      (append-map (lambda (name)
+                                    (maven-pins
+                                     (format #f "~a/~a/pom.xml" directory name)))
+                                  (subdirectories directory)))))
     (if only
       (filter (lambda (pin)
                 (memq (pin-kind pin) only))
@@ -394,8 +394,7 @@ unknown rather than being guessed."
 
 (define (read-text file)
   (call-with-input-file file
-                        (lambda (port)
-                          (get-string-all port))))
+                        get-string-all))
 
 (define (write-text file text)
   "Write @var{text} to @var{file}, atomically and beside it."

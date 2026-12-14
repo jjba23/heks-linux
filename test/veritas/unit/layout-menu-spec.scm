@@ -47,10 +47,6 @@
   "Return the rows @var{listing} parses to, discarding the current index."
   (call-with-values (lambda () (keyboard-layouts listing)) list))
 
-(define (current-of listing)
-  "Return the index @var{listing} marks as in use."
-  (call-with-values (lambda () (keyboard-layouts listing)) (lambda (current rows) current)))
-
 (define layout-menu-test-suite
   (suite "layout menu test suite"
     (test "A Listing Is A Header And A Row Per Layout"

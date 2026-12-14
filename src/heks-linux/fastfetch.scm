@@ -42,32 +42,32 @@ modules and is only used by the commented-out image logo.
 @example
 (scm->json-string (fastfetch-conf) #:pretty #t)
 @end example"
-  (let* ((modules `(title separator
-                          ;; The name and the version come from /etc/os-release,
-                          ;; which the image writes as this system's own.
-                          ((type . os)
-                           (format . "{pretty-name} {version}"))
-                          host
-                          kernel
-                          uptime
-                          packages
-                          shell
-                          ((type . cpu) (key . "CPU Temp")
-                           (temp . #t)
-                           (format . "{temperature}"))
-                          gpu
-                          memory
-                          disk
-                          wm
-                          wmtheme
-                          theme
-                          icons
-                          terminal
-                          display
-                          battery
-                          locale
-                          break
-                          colors)))
+  (let ((modules `(title separator
+                         ;; The name and the version come from /etc/os-release,
+                         ;; which the image writes as this system's own.
+                         ((type . os)
+                          (format . "{pretty-name} {version}"))
+                         host
+                         kernel
+                         uptime
+                         packages
+                         shell
+                         ((type . cpu) (key . "CPU Temp")
+                          (temp . #t)
+                          (format . "{temperature}"))
+                         gpu
+                         memory
+                         disk
+                         wm
+                         wmtheme
+                         theme
+                         icons
+                         terminal
+                         display
+                         battery
+                         locale
+                         break
+                         colors)))
     `(($schema . "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json")
       (logo (type . small))
       ;; === Use this for images in fastfetch (works well with Kitty) ===

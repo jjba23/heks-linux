@@ -55,7 +55,6 @@
 Unlike the policy file this one is not derived from user settings, so it has no
 local override to load."
   (log-info s "Installing Containers Registries configuration")
-
   (install-config-file! #:name (containers-registries-config-filename)
                         #:dir (containers-config-dir)
                         #:contents "
@@ -65,7 +64,6 @@ unqualified-search-registries = [
        'registry.access.redhat.com',
        'registry.centos.org'
 ]")
-
   (log-success s "Installed Containers Registries configuration"))
 
 (define (install-containers-policy-config)

@@ -280,15 +280,13 @@ makes between a flag and a keyword."
       (assert-equal #:expect (list (heks-linux-mono-font))
         #:got
         (delete-duplicates
-         (map (lambda (edit)
-                (cadr (caddr edit)))
+         (map (compose cadr caddr)
               (match-edits (fontconfig-mono-alias-matches))))
         #:name "A monospace request should answer with the configured mono")
       (assert-equal #:expect (list (heks-linux-serif-font))
         #:got
         (delete-duplicates
-         (map (lambda (edit)
-                (cadr (caddr edit)))
+         (map (compose cadr caddr)
               (match-edits (fontconfig-serif-alias-matches))))
         #:name "A serif request should answer with the configured serif")
       (assert-true (every (lambda (alias)
@@ -394,7 +392,7 @@ makes between a flag and a keyword."
         "And the first edit written should be the first expected face")
       (assert-equal #:expect '("Adwaita Sans" "Helvetica Neue")
         #:got
-        (map (lambda (edit) (cadr (caddr edit)))
+        (map (compose cadr caddr)
              (parameterize ((fontconfig-sans-fallbacks '("Helvetica Neue"
                                                          "Adwaita Sans")))
                (fontconfig-family-matches-edits)))

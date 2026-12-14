@@ -29,21 +29,20 @@ current Heks Linux settings.
 (heks-linux-to-emacs-bridge)
 @result{} (progn (setopt heks-emacs-font-mono ...) ...)
 @end example"
-  (let* ((elisp `(progn (setopt heks-emacs-font-mono
-                                ,(heks-linux-mono-font))
-                        (setopt heks-emacs-font-sans
-                                ,(heks-linux-sans-font))
-                        (setopt heks-emacs-font-serif
-                                ,(heks-linux-serif-font))
-                        (setopt heks-emacs-theme
-                                (intern ,(format #f "~a"
-                                                 (heks-linux-emacs-theme))))
-                        (setopt heks-emacs-clone-dir
-                                ,(heks-linux-clone-dir))
-                        (setopt heks-emacs-notes-roam-dir
-                                ,(heks-linux-notes-roam-dir))
-                        (setopt heks-emacs-ews-music-directory "~/Muziek"))))
-    elisp))
+  `(progn (setopt heks-emacs-font-mono
+                  ,(heks-linux-mono-font))
+          (setopt heks-emacs-font-sans
+                  ,(heks-linux-sans-font))
+          (setopt heks-emacs-font-serif
+                  ,(heks-linux-serif-font))
+          (setopt heks-emacs-theme
+                  (intern ,(format #f "~a"
+                                   (heks-linux-emacs-theme))))
+          (setopt heks-emacs-clone-dir
+                  ,(heks-linux-clone-dir))
+          (setopt heks-emacs-notes-roam-dir
+                  ,(heks-linux-notes-roam-dir))
+          (setopt heks-emacs-ews-music-directory "~/Muziek")))
 
 (define (heks-linux-to-bash-bridge)
   "Generate a Bash script string containing exported environment variables derived

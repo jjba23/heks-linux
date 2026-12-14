@@ -54,11 +54,11 @@
 
 (define (profile-show name)
   "Print the profile called @var{name}, or the active one."
-  (let* ((path (if name
-                 (let ((candidate (assoc name
-                                         (profile-candidates))))
-                   (and candidate (cdr candidate)))
-                 (active-path))))
+  (let ((path (if name
+                (let ((candidate (assoc name
+                                        (profile-candidates))))
+                  (and candidate (cdr candidate)))
+                (active-path))))
     (cond
       [(not path)
        (format (current-error-port) "heks-profile: no profile named ~a~%" name)

@@ -657,7 +657,7 @@ element by element, each one a node of the same level.
   gaps 10
 }\"
 @end example"
-  (let* ((new-indent (format #f "~a~a" indent "  ")))
+  (let ((new-indent (format #f "~a~a" indent "  ")))
     (cond
       [(list? xs)
        (map (lambda (x)
@@ -907,7 +907,7 @@ palette switch must not stop because a machine has no dconf.
   (for-each (lambda (path)
               (catch #t
                      (lambda ()
-                       (zero? (status:exit-val (apply system* (list path)))))
+                       (zero? (status:exit-val (system* path))))
                      (lambda (key . args) #f)))
             paths))
 
@@ -1240,7 +1240,7 @@ symbols and the JSON library wants strings, and converting on the way out is one
 function instead of an agreement about spelling."
   (define (pad level)
     (if pretty? (make-string (* 2 level) #\space) ""))
-  (define (break level)
+  (define (break _level)
     (if pretty? "\n" ""))
   (cond
     [(eq? object #t) "true"]

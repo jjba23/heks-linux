@@ -186,10 +186,6 @@ palette in use - so a case that plays a machine writes them first.
   "Return @code{#t} when @var{machine} recorded a call to @var{program}."
   (and (member program (map car (machine-calls machine))) #t))
 
-(define (call-to machine program)
-  "Return the first call @var{machine} recorded to @var{program}, or @code{#f}."
-  (find (lambda (call) (equal? (car call) program)) (machine-calls machine)))
-
 (define (read-file path)
   "Return the text of @var{path}."
   (call-with-input-file path get-string-all))

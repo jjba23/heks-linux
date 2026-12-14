@@ -639,14 +639,17 @@ of a run is a run that half happened.  Root runs them as they are."
     commands
     (map (lambda (argv) (append '("sudo" "-n") argv)) commands)))
 
-(define (system-ask-root!)
-  "Ask for root once, in the foreground, where a password can be typed.
+(define (system-root-granted?)
+  "Return @code{#t} when this process may run the plan as root.
 
 @command{sudo true} is the prompt and nothing else: it asks only when the answer
-is not already cached, so a machine that has just been asked is not asked again."
-  (format (current-error-port)
-          "heks-system: root is needed to provision this machine; asking once~%")
-  (zero? (command-run '("sudo" "true"))))
+is not already cached, so a machine that has just been asked is not asked again.
+"
+  (or (system-root?)
+    (begin
+      (format (current-error-port)
+              "heks-system: root is needed to provision this machine; asking once~%")
+      (zero? (command-run '("sudo" "true"))))))
 
 (define (system-target-label init)
   "Return the target and init system @var{init} names, for a person to read."
@@ -662,7 +665,7 @@ is not already cached, so a machine that has just been asked is not asked again.
   (for-each (lambda (argv) (format port "  ~a~%" (command-line-text argv)))
             commands))
 
-(define* (system-run! commands #:key (port (current-output-port)))
+(define (system-run! commands)
   "Run @var{commands} with root, and return the ones that failed."
   (let loop ((remaining (system-elevated-commands commands))
              (failed '()))
@@ -720,8 +723,8 @@ machine the suite runs on."
         ;; runs, so staging comes first: the install commands copy from there.
         (system-stage-files files)
         (system-report port commands)
-        (if (or (system-root?) (system-ask-root!))
-          (let ((failed (system-run! commands #:port port)))
+        (if (system-root-granted?)
+          (let ((failed (system-run! commands)))
             (if (null? failed)
               (begin
                 (format port "heks-system: this machine matches the tree~%")

@@ -368,7 +368,7 @@ went to the build account's home and `heks-power` was never written at all."
                                (string-prefix?
                                 "#!"
                                 (call-with-input-file program
-                                                      (lambda (port) (read-line port)))))
+                                                      read-line)))
                              (list power menu))
                #:name "Both begin with a shebang, so a session can run them")
              ;; `heks-power' is a launcher now: the order the four answers are

@@ -57,8 +57,7 @@ does not match."
   (catch #t
          (lambda ()
            (call-with-input-file path
-                                 (lambda (port)
-                                   (get-string-all port))))
+                                 get-string-all))
          (lambda _ #f)))
 
 (define (remove-tree path)
@@ -151,8 +150,7 @@ writing."
   (let* ((files (audit-files reports))
          (targets (map second files))
          (home (or (getenv "HOME") ""))
-         (directories (delete-duplicates (map (lambda (target)
-                                                (dirname target))
+         (directories (delete-duplicates (map dirname
                                               targets)
                                          string=?))
          ;; The home directory itself is shared with the distribution's

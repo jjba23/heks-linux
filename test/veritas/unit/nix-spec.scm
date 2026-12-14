@@ -236,9 +236,7 @@
           #:got (length (delete-duplicates names))
           #:name "No attribute is declared twice")))
     (test "Every Entry Is Installable"
-      (assert-true (every (lambda (package)
-                            (nix-attribute?
-                             (nix-package-attribute package)))
+      (assert-true (every (compose nix-attribute? nix-package-attribute)
                           (heks-linux-nix))
         #:name "Every attribute passes the form check"))
     (test "The Language Servers Are Declared"

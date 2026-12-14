@@ -475,7 +475,7 @@ is told to read are both relative to it."
                (string->number
                 (call-with-input-file
                  path
-                 (lambda (port) (string-trim-both (get-string-all port))))))
+                 (compose string-trim-both get-string-all))))
              (lambda arguments #f)))))
 
 (define (upgrade-stamp!)

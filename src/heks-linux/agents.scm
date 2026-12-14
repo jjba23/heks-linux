@@ -259,11 +259,11 @@ one is opened in, and it defaults to @code{agent-workspace-root}'s answer.
 @result{} (\"kitty\" \"--class\" \"heks-agent\" \"--\" \"eca-cli\" \"--workspace\"
              \"/home/me/Hacking/heks-linux\")
 @end example"
-  (let* ((command (if (ai-agent-workspace? agent)
-                    (list (ai-agent-command agent)
-                          "--workspace"
-                          (or root (agent-workspace-root)))
-                    (list (ai-agent-command agent)))))
+  (let ((command (if (ai-agent-workspace? agent)
+                   (list (ai-agent-command agent)
+                         "--workspace"
+                         (or root (agent-workspace-root)))
+                   (list (ai-agent-command agent)))))
     (if (command-on-path? terminal)
       (cons* terminal "--class" "heks-agent" "--" command)
       command)))

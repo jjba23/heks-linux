@@ -243,7 +243,7 @@ program to - which is the one thing about the mode a case can check.
                                      #:env (list "ROFI_RETV=1" (source-env))
                                      #:stubs '(("setsid" "exit 0")))
                         (machine-calls-until machine
-                                             (lambda (calls) (pair? calls)))))
+                                             pair?)))
              (wallpaper (run-one "Wallpaper"))
              (reboot (run-one "Reboot")))
         (assert-equal #:expect (list (cons "setsid" (third desktop-row)))

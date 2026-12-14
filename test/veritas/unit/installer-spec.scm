@@ -65,13 +65,6 @@
   "Return a plan as the lines its commands spell."
   (string-join (map command-words commands) "\n"))
 
-(define (last-mkpart mode)
-  "Return the @code{parted} line that creates @var{mode}'s last partition."
-  (let ((lines (filter (lambda (argv)
-                         (member "mkpart" argv))
-                       (installer-mount-commands mode))))
-    (command-words (list-ref lines (- (length lines) 1)))))
-
 ;; ===========================================
 ;; The fake disk
 ;; ===========================================
@@ -368,9 +361,7 @@ set -uo pipefail
 
 (define* (install-result mode
                          #:key (admin "yes") (layout "luks-btrfs") (swap "4")
-                         (offline? #f) (case-name "")
-                         (payload-broken? #f) (no-kernel? #f)
-                         (no-password? #f) (mounted #f) (disk-size #f))
+                         (offline? #f) (case-name ""))
   "Return @var{mode}'s install run for these answers, as @code{(STATUS . OUTPUT)}."
   (let ((dir (scratch-of mode #:admin admin #:layout layout #:swap swap
                          #:offline? offline? #:case-name case-name)))
@@ -462,13 +453,9 @@ set -uo pipefail
       (call-with-input-file path get-string-all)
       "")))
 
-(define* (refused-run case-name mode #:key (mounted #f) (disk-size #f))
+(define (refused-run case-name mode)
   "Return @code{(STATUS . OUTPUT)} of CASE-NAME's run, which must not reach the disk."
-  (install-result mode #:case-name case-name
-                  #:payload-broken? (string=? case-name "broken-payload")
-                  #:no-kernel? (string=? case-name "no-kernel")
-                  #:no-password? (string=? case-name "no-password")
-                  #:mounted mounted #:disk-size disk-size))
+  (install-result mode #:case-name case-name))
 
 ;; ===========================================
 ;; The plan
@@ -1412,7 +1399,7 @@ set -uo pipefail
           #:name "Nothing on the disk was written")))
 
     (test "A Disk Something Is Using Is Refused, From Another Console"
-      (let ((run (refused-run "busy-disk" 'uefi #:mounted "/mnt/backup")))
+      (let ((run (refused-run "busy-disk" 'uefi)))
         (assert-true (not (zero? (car run)))
           #:name "The install does not go on")
         (assert-true (contains? (cdr run) "is in use")
@@ -1421,7 +1408,7 @@ set -uo pipefail
           #:name "And names the mountpoint it saw")))
 
     (test "A Disk Too Small For The System Is Refused Before The Copy"
-      (let ((run (refused-run "small-disk" 'uefi #:disk-size 4294967296)))
+      (let ((run (refused-run "small-disk" 'uefi)))
         (assert-true (not (zero? (car run)))
           #:name "The install does not go on")
         (assert-true (contains? (cdr run) "Use a bigger disk")

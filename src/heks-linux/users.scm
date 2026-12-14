@@ -144,7 +144,7 @@ machine other than the one it describes."
     (let loop ((entries dataset) (seen '()) (records '()) (problems '()))
       (if (null? entries)
         (values (reverse records) (reverse problems))
-        (let* ((entry (normalise-entry (car entries))))
+        (let ((entry (normalise-entry (car entries))))
           (cond
             [(not entry)
              (loop (cdr entries) seen records
@@ -175,8 +175,7 @@ is an empty declaration, because most machines have one account."
     (catch #t
            (lambda ()
              (call-with-input-file path
-                                   (lambda (port)
-                                     (validate-users (read port)))))
+                                   (compose validate-users read)))
            (lambda (key . args)
              (values '()
                      (list (format #f "~a: cannot be read as data" path)))))
@@ -622,8 +621,7 @@ command beside an account it will not touch without sudo."
               (unless (null? blocked)
                 (format (current-error-port)
                         "heks-users: run with sudo to write ~a's home~%"
-                        (string-join (map (lambda (record)
-                                            (symbol->string (car record)))
+                        (string-join (map (compose symbol->string car)
                                           blocked)
                                      ", ")))
               (exit (if (every report-clean? reports) 0 1)))]

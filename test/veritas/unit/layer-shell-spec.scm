@@ -43,19 +43,6 @@
   (filter (lambda (call) (string=? (car call) name))
           (machine-calls machine)))
 
-(define (call-to machine program)
-  "Return the first call @var{machine} recorded that names @var{program} anywhere.
-
-An install goes through @command{sudo}, so the program is the second word of the
-call; the escalation is part of the vector under test.
-  "
-  (find (lambda (call) (member program call))
-        (machine-calls machine)))
-
-(define (index-of-call machine predicate)
-  "Return the position of the first call @var{machine} matching @var{predicate}."
-  (list-index predicate (machine-calls machine)))
-
 ;; The pkg-config stub answers with the version of the library that is on the
 ;; linker's path: the one installed by an earlier run of this recipe (the marker
 ;; file the sudo stub creates), else the one the case says is there, else

@@ -156,7 +156,6 @@ does - without importing that helper, which is the module's and not the spec's."
               #:got (ssh-agent-socket)
               #:name
               "and the plain socket is exported")
-
             (ssh-agent-provider 'gcr)
             (assert-equal #:expect "gcr-ssh-agent.socket"
               #:got (ssh-agent-unit)

@@ -184,20 +184,16 @@ Four files are written from one call.  Local overrides are read from
                         #:dir (git-config-dir)
                         #:contents (mk-rec-kv-conf-lines (gitconfig)
                                                          #:template spaced-equal-conf-pair))
-
   (install-config-file! #:name (gitconfig-personal-filename)
                         #:dir (git-config-dir)
                         #:contents (mk-rec-kv-conf-lines (gitconfig-personal)
                                                          #:template spaced-equal-conf-pair))
-
   (install-config-file! #:name (gitconfig-work-filename)
                         #:dir (git-config-dir)
                         #:contents (mk-rec-kv-conf-lines (gitconfig-work)
                                                          #:template spaced-equal-conf-pair))
-
   (install-config-file! #:name (gitignore-global-filename)
                         #:dir (git-config-dir)
                         #:contents (mk-lines gitignore-global))
-
   (warn-about-missing-signing-key)
   (log-success s "Installed Git configuration ecosystem"))

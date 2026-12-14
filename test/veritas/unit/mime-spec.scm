@@ -181,7 +181,7 @@
       ;; An association is a promise the desktop keeps silently: `xdg-open'
       ;; reports nothing when the program is absent, which is why this is a test
       ;; and not a comment.
-      (let ((ids (append-map (lambda (row) (ids-in (cdr row)))
+      (let ((ids (append-map (compose ids-in cdr)
                              (section-entries "Default Applications"))))
         (for-each (lambda (id)
                     (let ((program (assoc-ref handler-programs id)))

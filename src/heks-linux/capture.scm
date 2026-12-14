@@ -965,7 +965,7 @@ this if a directory ever holds pictures this program did not name."
 
 A directory that cannot be made is a capture that would fail later with a message
 about a file rather than about a folder somebody can fix."
-  (for-each (lambda (directory) (ensure-directory-tree! directory))
+  (for-each ensure-directory-tree!
             (list (capture-screenshots-dir) (capture-gifs-dir)
                   (capture-videos-dir) (capture-state-dir))))
 

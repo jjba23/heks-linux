@@ -149,7 +149,7 @@ are the drift a page left behind shows, and both are here.
                           (append-map surface-files surfaces))
         #:name "A relative path would mean a different file per caller"))
     (test "A File Carries Its Mode"
-      (assert-true (every (lambda (write) (number? (cadr write)))
+      (assert-true (every (compose number? cadr)
                           (append-map surface-files surfaces))
         #:name "Every write states the permissions it wants"))))
 

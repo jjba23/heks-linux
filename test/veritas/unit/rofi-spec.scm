@@ -29,14 +29,6 @@
   "Return @code{#t} when @var{needle} appears inside @var{haystack}."
   (not (eq? #f (string-contains haystack needle))))
 
-(define (stages-in-order? script stages)
-  "Whether @var{stages} occur in @var{script} in that order."
-  (let loop ((rest stages) (at 0))
-    (if (null? rest)
-      #t
-      (let ((index (string-contains script (car rest) at)))
-        (and index (loop (cdr rest) index))))))
-
 (define rofi-suite
   (suite "Rofi Configuration and Theming"
     (test "A Launcher Click Replaces An Open Launcher"

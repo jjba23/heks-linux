@@ -60,7 +60,7 @@
   (suite "Reading"
     (test "A Profile Is Read As Data"
       (let ((path (scratch-profile
-                   '"((palette . rose-pine)\n  (tab-bar? . #f))\n")))
+                   "((palette . rose-pine)\n  (tab-bar? . #f))\n")))
         (call-with-values (lambda () (profile-read path))
           (lambda (data problems)
             (assert-equal #:expect '()

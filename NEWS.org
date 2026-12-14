@@ -6,6 +6,39 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.10.1 — the manual's copies, the docstrings, and a clean lint
+
+Released 2026-12-14.
+
+** The files the Void page tells a reader to type are the tree's text
+
+The firewall block in `docs/install-void.org` had drifted from
+`(heks-linux system)`'s ruleset - the comments were shorter, and a rule added
+to the module would not have reached a machine installed by hand.  The block is
+the module's text now, and a `docs-spec` case compares both heredocs on that
+page (the sysctl drop-in and the firewall) against the modules that write them,
+so neither copy can drift again.
+
+** Every exported procedure carries a docstring, and a case says so
+
+`docs-spec` reads every module under `src` and fails when an exported procedure
+has no docstring: the manual's promise is that a procedure says in its first
+line what it does, and the module is where its callers read it.
+
+** The lint sweep reaches zero warnings and pays off more of the rest
+
+Two long lines were wrapped, so the warning gate is at zero across the whole
+tree.  The info-level findings fixed on the way: dead definitions removed
+(`hot-reload-file-types` and six unused test helpers), two predicates named for
+the boolean they answer, eleven eta-reductions and twenty-two compositions
+written as the procedures they were wrapping, eighteen one-binding `let*` forms
+made `let`, nineteen blank lines inside bodies removed, a few unused positional
+arguments renamed where no docstring named them, and the unused keywords of
+`system-run!` and two test helpers dropped.  Unused keyword arguments are left
+alone where they are part of a settings interface, and the comment-semicolon
+and `wrap-in-let` suggestions are the tree's own prose style rather than
+findings.
+
 * 11.10.0 — the installer's screens, the guest's network, and the encrypted disk
   :PROPERTIES:
   :CUSTOM_ID: v11-10-0

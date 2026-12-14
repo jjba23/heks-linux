@@ -391,14 +391,13 @@ looking at.
 (dialog-secret dialog \"Encryption\" \"Passphrase for the disk.\")
 @end example"
   (if (dialog-plain? dialog)
-    (let ((answer (dynamic-wind
-                    echo-off
-                    (lambda ()
-                      (read-answer (format #f "~a " prompt) (current-input-port)))
-                    (lambda ()
-                      (echo-on)
-                      (format (current-error-port) "~%")))))
-      answer)
+    (dynamic-wind
+      echo-off
+      (lambda ()
+        (read-answer (format #f "~a " prompt) (current-input-port)))
+      (lambda ()
+        (echo-on)
+        (format (current-error-port) "~%")))
     (let ((result (draw dialog
                         (list "--insecure"
                               "--title" title

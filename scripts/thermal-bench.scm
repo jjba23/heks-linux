@@ -221,7 +221,7 @@
 (define column-counts (make-hash-table))
 
 (define (next-column base)
-  (let* ((count (1+ (or (hash-ref column-counts base) 0))))
+  (let ((count (1+ (or (hash-ref column-counts base) 0))))
     (hash-set! column-counts base count)
     (if (= count 1) base (format #f "~a_~a" base count))))
 
@@ -394,11 +394,9 @@
       (die "--interval takes whole seconds, at least one"))
     (unless (and (integer? workers) (>= workers 1))
       (die "--workers takes a whole number, at least one"))
-
     (discover-sensors)
     (when (null? sensor-paths)
       (die "no temperature sensor under /sys/class/hwmon; nothing to measure"))
-
     (when (string=? label "")
       (set! label (format #f "run-~a"
                           (strftime "%Y%m%dT%H%M%SZ" (gmtime (current-time))))))
@@ -407,13 +405,11 @@
     (when (file-exists? bench-dir)
       (die (format #f "~a already exists; give this run another --label" bench-dir)))
     (make-directories bench-dir)
-
     (catch #t
            (lambda ()
              (set! csv-port (open-output-file bench-csv)))
            (lambda _
              (die (format #f "cannot write ~a" bench-csv))))
-
     (format csv-port "# label: ~a~%" label)
     (format csv-port "# started: ~a~%"
             (strftime "%Y-%m-%dT%H:%M:%SZ" (gmtime (current-time))))
@@ -428,10 +424,8 @@
     (format csv-port "phase,elapsed_s,~a,cpu_mhz~%"
             (csv-join sensor-columns))
     (force-output csv-port)
-
     (sigaction SIGINT (lambda _ (stop-load) (finish) (exit 130)))
     (sigaction SIGTERM (lambda _ (stop-load) (finish) (exit 130)))
-
     (idle-phase)
     (load-phase load-seconds)
     (finish)))

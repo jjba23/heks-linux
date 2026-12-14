@@ -138,9 +138,6 @@
 (define project-name
   'heks-linux)
 
-(define hot-reload-file-types
-  '(scm))
-
 ;;; The home directory, resolved once.  The file helpers run their program
 ;;; without a shell, so a `~' left in a path would be a literal directory name;
 ;;; every path below is written from this instead.
@@ -157,10 +154,10 @@
 FUNC is the module, or the function inside MOD when one is given; a surface
 whose installer is not called `install-FUNC-config' passes
 @code{#:config-suffix? #f}."
-  (let* ((mod (~ "'((@(heks-linux ~a) install-~a~a))'"
+  (let ((expr (~ "'((@(heks-linux ~a) install-~a~a))'"
                  (if mod mod func) func
                  (if config-suffix? "-config" ""))))
-    (time-machine-manifest-shell (list "guile" "-L" "./src" "-c" mod)
+    (time-machine-manifest-shell (list "guile" "-L" "./src" "-c" expr)
                                  #:verbose? verbose?)))
 
 ;;; The surfaces whose contents embed palette colours, as (module function) pairs
@@ -1852,7 +1849,6 @@ Its first line is `name (version) distribution; urgency=...', and the token in
 parentheses is the upstream version and the packaging revision together -
 `1.6.1-1' - which is also the string in the .deb's file name.  Splitting on
 whitespace is enough: the format is dpkg's, not this task's."
-
   (let ((changelog (format #f "~a/~a/debian/changelog" deb-templates-dir package)))
     (and (file-exists? changelog)
       (call-with-input-file changelog
@@ -2534,7 +2530,7 @@ The count is taken from sift's own output rather than from its exit status:
 `xargs' turns a finding and a crash into the same status, and a gate that a
 broken linter can satisfy is not a gate.  A run with no summary line, or with
 error-level findings, fails whatever the counts say."
-  (let* ((rules (string-join (map (lambda (entry) (symbol->string (car entry)))
+  (let* ((rules (string-join (map (compose symbol->string car)
                                   lint-warning-budget)
                              " "))
          (budgets (string-join
@@ -3202,8 +3198,7 @@ between a retry and a loop that never ends."
              ;; job: there is nothing to wait for, so the slot frees at once.
              (loop (cdr pending) running failed
                    (+ done 1))))]
-        [else (let ((landed (find (lambda (entry)
-                                    (job-done? (cadr entry))) running)))
+        [else (let ((landed (find (compose job-done? cadr) running)))
                 (if landed
                   (let* ((row (car landed))
                          (attempt (caddr landed))

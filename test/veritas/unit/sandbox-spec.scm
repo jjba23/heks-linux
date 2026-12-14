@@ -166,7 +166,7 @@ handed over together."
           #:name "A read-write grant is a writable bind of that path")))
 
     (test "A Read-Write Grant Is A Bind And A Read-Only One Is Not"
-      (let* ((machine (test-machine "sandbox-mounts")))
+      (let ((machine (test-machine "sandbox-mounts")))
         (run-status machine '("browser"))
         (let ((args (backend-args machine))
               (home (machine-home machine)))

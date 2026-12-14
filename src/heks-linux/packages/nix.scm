@@ -142,13 +142,13 @@ when the package collides with nothing.
 @example
 (nix-package \"yaml-language-server\")
 @end example"
-  (let* ((attribute (if (symbol? attribute)
-                      (symbol->string attribute) attribute)))
-    (unless (nix-attribute? attribute)
-      (error "nix-package: not a nixpkgs attribute:" attribute))
+  (let ((name (if (symbol? attribute)
+                (symbol->string attribute) attribute)))
+    (unless (nix-attribute? name)
+      (error "nix-package: not a nixpkgs attribute:" name))
     (unless (or (not priority) (nix-priority? priority))
       (error "nix-package: not a priority:" priority))
-    (%make-nix-package attribute priority)))
+    (%make-nix-package name priority)))
 
 (define (nix-installable package)
   "Return the installable for @var{package}: its attribute of this flake.

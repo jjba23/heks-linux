@@ -960,8 +960,8 @@ medium.  A package that fails is one package's failure, not the batch's: see
   (check-debian-build-dependencies)
   (check-debian-library-floors)
   (run-step "mkdir" (list "-p" debian-build-directory))
-  (let* ((packages (filter (lambda (package)
-                             (collection-debian-package? (collection-package-name package)))
+  (let* ((packages (filter (compose collection-debian-package?
+                                    collection-package-name)
                            (collection-packages)))
          (done (filter (lambda (package)
                          (debian-current-archive (collection-package-name package)
@@ -1057,7 +1057,7 @@ medium.  A package that fails is one package's failure, not the batch's: see
 
 (define (void-template-names)
   "Return the packages `packaging/void' holds a template for, sorted."
-  (map (lambda (path) (basename (dirname path))) (template-paths)))
+  (map (compose basename dirname) (template-paths)))
 
 (define (void-template-field name field)
   "Return what @var{name}'s Void template assigns to @var{field}, or @code{#f}."
@@ -1352,7 +1352,7 @@ first build bootstraps the masterdir beside the checkout and takes a while."
     (let* ((full? (null? (remove (lambda (name) (member name wanted))
                                  (void-template-names))))
            (done (filter xbps-current-archive wanted))
-           (pending (remove (lambda (name) (xbps-current-archive name)) wanted)))
+           (pending (remove xbps-current-archive wanted)))
       (for-each (lambda (name)
                   (format #t "==> ~a (up to date, ~a)\n" name
                           (basename (xbps-current-archive name))))

@@ -360,7 +360,7 @@ and the check is the one `sha256sum -c' does: the digest names the artefact's ow
 file name, so it is written from the artefact's directory and verifies wherever the
 two end up together.  Both artefacts get one, because the tarball is what the
 medium installs and the ISO is what carries the tarball."
-  (let* ((path (format #f "~a/~a" dir name)))
+  (let ((path (format #f "~a/~a" dir name)))
     ;; Said before the hash and not after it: the ISO is seven gigabytes, and
     ;; `sha256sum' is a minute of silence at the end of an hour's build.
     (build-say port (format #f "the SHA-256 of ~a" name))

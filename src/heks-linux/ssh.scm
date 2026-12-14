@@ -333,13 +333,11 @@ Machine overrides are read from
   (ensure-directory-tree! (ssh-config-dir))
   (unless (dry-run?)
     (chmod (ssh-config-dir) #o700))
-
   (install-config-file! #:name (ssh-config-filename)
                         #:dir (ssh-config-dir)
                         #:contents (ssh-config)
                         ;; 0600: the file names every identity on the machine.
                         #:perms 384)
-
   (case (user-service-manager)
     [(user-manager)
      (install-config-file! #:name (ssh-agent-environment-filename)
@@ -361,7 +359,6 @@ Machine overrides are read from
                      "gcr-ssh-agent.socket is a systemd unit; "
                      "the session starts a plain ssh-agent")))
      (log-info s "The session starts the agent on ~a" (ssh-agent-session-socket))])
-
   (warn-about-missing-keys))
 
 (define (run-command . args)

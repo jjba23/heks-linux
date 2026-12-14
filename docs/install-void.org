@@ -602,12 +602,15 @@ table inet filter {
   chain input {
     type filter hook input priority filter; policy drop;
 
-    # What this machine asked for, and the ICMP errors that belong to it.
+    # What this machine asked for, and the ICMP errors that belong to it.  The
+    # related half is what lets an FTP data channel or an ICMP error through
+    # without a rule of their own.
     ct state established,related accept
     # A packet that is none of the states tracked: not part of any connection.
     ct state invalid drop
 
-    # This machine talking to itself.
+    # This machine talking to itself.  Without it, a local service is a service
+    # no local program can reach.
     iif lo accept
 
     # The ICMP a network needs: echo for `ping', and the errors that make path
@@ -628,7 +631,8 @@ table inet filter {
     # closed.
     iifname "virbr*" udp dport { 67, 547 } accept
 
-    # Nothing else arrives unasked.
+    # Nothing else arrives unasked.  Dropped rather than rejected, so scanning
+    # this machine learns nothing from the answer it does not get.
     counter drop
   }
 }

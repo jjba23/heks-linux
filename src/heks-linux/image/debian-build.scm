@@ -285,8 +285,9 @@ artefact.
                 (dynamic-wind
                   (lambda ()
                     (when nodev?
-                      (debian-say port
-                                  "the build directory is on a nodev mount: binding it with dev")
+                      (debian-say
+                       port
+                       "the build directory is on a nodev mount: binding it with dev")
                       (debian-build-bind-dev! port dir)))
                   (lambda ()
                     (command-run-in dir

@@ -95,7 +95,7 @@ done"
 
 (define (release! path)
   "Let the stub waiting for @var{path} run to its end, and release its lock."
-  (call-with-output-file path (lambda (port) (force-output port))))
+  (call-with-output-file path force-output))
 
 (define session-suite
   (suite "Session Startup"
@@ -553,7 +553,7 @@ exit ~a" out status))
           #:got (car run)
           #:name "The session is not the program that failed: it started")
         (assert-equal #:expect 2
-          #:got (length (filter (lambda (path) (file-exists? path))
+          #:got (length (filter file-exists?
                                 (list one two)))
           #:name "The command after the failing one still ran")))))
 

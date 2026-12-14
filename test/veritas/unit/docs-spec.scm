@@ -21,6 +21,8 @@
 
 (define-module (veritas unit docs-spec)
   #:use-module (veritas veritas)
+  #:use-module (heks-linux image)
+  #:use-module (heks-linux system)
   #:use-module (ice-9 ftw)
   #:use-module (ice-9 regex)
   #:use-module (ice-9 string-fun)
@@ -288,19 +290,109 @@ rather than guessed at."
     (list (assert-equal #:expect '()
             #:got (remove (lambda (name) (member name known))
                           (delete-duplicates
-                           (append-map (lambda (page) (named-tasks (slurp page)))
+                           (append-map (compose named-tasks slurp)
                                        (append manual-pages (pages)))))
             #:name "Every maak command a page names is a task this tree exports")
           (assert-equal #:expect '()
             #:got (undocumented-tasks)
             #:name "And every task it exports says in one line what it does"))))
 
+(define (heredoc page marker)
+  "Return the body of the @code{tee MARKER ... <<'EOF'} block in @var{page}."
+  (let* ((text (slurp page))
+         (opening (string-append "tee " marker " >/dev/null <<'EOF'\n"))
+         (start (string-contains text opening)))
+    (and start
+      (let* ((body-start (+ start (string-length opening)))
+             (end (string-contains text "\nEOF" body-start)))
+        (and end (string-append (substring text body-start end) "\n"))))))
+
+(define (copy-cases)
+  "Return the cases for the files a page tells a reader to type by hand.
+
+@file{docs/install-void.org} writes the sysctl drop-in and the firewall as
+heredocs, and the medium writes the same two from the modules.  A rule added to
+one and not the other is a machine installed by hand that is missing it - which
+is how the guest's DHCP rule could have been missing from the manual.
+  "
+  (list (assert-equal #:expect (image-hardening-conf)
+          #:got (heredoc "docs/install-void.org"
+                         "/etc/sysctl.d/60-heks-hardening.conf")
+          #:name "The sysctl drop-in the page types is the module's text")
+        (assert-equal #:expect (system-firewall-conf)
+          #:got (heredoc "docs/install-void.org" "/etc/nftables.conf")
+          #:name "And the firewall is the text the medium writes")))
+
+(define (scheme-files dir)
+  "Return every @file{.scm} file under @var{dir}, sorted."
+  (append-map (lambda (name)
+                (let ((path (format #f "~a/~a" dir name)))
+                  (cond
+                    [(file-is-directory? path) (scheme-files path)]
+                    [(string-suffix? ".scm" name) (list path)]
+                    [else '()])))
+              (scandir dir (lambda (name) (not (string-prefix? "." name))))))
+
+(define (file-forms path)
+  "Return the top-level forms of @var{path}, as data."
+  (call-with-input-file path
+                        (lambda (port)
+                          (let loop ((form (read port)) (found '()))
+                            (if (eof-object? form)
+                              (reverse found)
+                              (loop (read port) (cons form found)))))))
+
+(define (exported-procedures-without-docstring path)
+  "Return the exported procedures of @var{path} that carry no docstring.
+
+Only the exported ones: a helper inside a module is the module's own business,
+and what a reader of the manual and a caller of the module can see is what has
+to say in one line what it does.  A parameter and a record type are values and
+not procedures, so they are not asked for a sentence.
+  "
+  (let* ((forms (file-forms path))
+         (mod (find (lambda (form)
+                      (and (pair? form) (eq? (car form) 'define-module)))
+                    forms))
+         (clause (and mod (member #:export (cdr mod))))
+         (exports (if clause (cadr clause) '())))
+    (filter-map (lambda (name)
+                  (let ((definition
+                          (find (lambda (form)
+                                  (and (pair? form)
+                                    (memq (car form) '(define define*))
+                                    (pair? (cadr form))
+                                    (eq? (car (cadr form)) name)))
+                                forms)))
+                    (and definition
+                      (not (and (pair? (cddr definition))
+                             (string? (car (cddr definition)))))
+                      name)))
+                exports)))
+
+(define (docstring-cases)
+  "Return the case for the sentences the modules' own callers read.
+
+The manual's promise is that a procedure says in its first line what it does.
+A module's docstring is that line for the program that calls it, so an export
+with no docstring is a name nobody can choose without reading the body.
+  "
+  (assert-equal #:expect '()
+    #:got (append-map (lambda (path)
+                        (map (lambda (name)
+                               (format #f "~a: ~a" path name))
+                             (exported-procedures-without-docstring path)))
+                      (scheme-files "src/heks-linux"))
+    #:name "Every exported procedure of every module carries a docstring"))
+
 (define docs-suite
   (suite "Documentation Suite"
     (test "Every Page Has The Shape Of A Page" (shape-cases))
     (test "The Pages Link To Things That Exist" (link-cases))
     (test "The Instructions Are Void's" (void-cases))
-    (test "The Commands The Manual Names Exist" (command-cases))))
+    (test "The Commands The Manual Names Exist" (command-cases))
+    (test "The Files The Page Types Are The Tree's" (copy-cases))
+    (test "Every Exported Procedure Says What It Does" (docstring-cases))))
 
 (define (spec)
   (veritas-run docs-suite))
