@@ -6,6 +6,32 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.14.0 — the plan is a menu of the answers, and the medium's window shows the desktop
+
+Released 2026-12-14.
+
+** The installer's last screen changes one answer instead of all of them
+
+The plan screen offered *write the disk*, *change an answer* and *quit*, and
+"change an answer" went back to the first question: a clock typed wrong cost
+fifteen questions again.  The plan is a menu of the answers now - one row per
+question, each labelled with what it holds at this moment, the first row writing
+the disk and the last one quitting - and choosing a row asks that question and
+returns to the plan.  The three account questions are three screens of their own
+(`installer-ask-hostname`, `installer-ask-user`, `installer-ask-userpass`, behind
+`installer-ask-identity` as before) so each is a row a person can go back to, and
+the passwords read *set* rather than anything they are.  The passphrase is a row
+only when the layout keeps one, and the guest tools only when a hypervisor named
+itself.
+
+** The medium's window says what the medium is, and shows the desktop
+
+The menu on tty2 opened with "This medium installs the desktop. It does not carry
+it." - true before the medium carried a session, and false since.  It says what
+the medium does now and names the console the session's login prompt is on, and a
+new row switches to it (`chvt`), so the desktop is one choice from the window
+rather than a console nobody mentioned.
+
 * 11.13.1 — the suite asks for the descriptors it needs
 
 Released 2026-12-14.
