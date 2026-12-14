@@ -1108,38 +1108,43 @@ first build bootstraps the masterdir beside the checkout and takes a while."
                     (for-each xbps-run (xbps-copy-steps name)))
                   pending)
         (for-each xbps-run (xbps-bootstrap-steps))
-        (let ((failed (filter-map (lambda (name)
-                                    (format #t "==> ~a\n" name)
-                                    (and (not (zero? (xbps-run (xbps-build-step name))))
-                                      name))
-                                  pending)))
-          (unless (null? failed)
-            (error (format #f "these packages did not build: ~a
-~a is left as it was: a set missing a program is a medium missing it"
-                           (string-join failed " ")
-                           (collection-xbps-directory)))))
-        ;; Every archive is found before anything is written, so a package the
-        ;; build left nothing for stops the collection while the last set is
-        ;; still whole.
-        (let ((archives (map (lambda (name)
-                               (or (xbps-built-archive name)
-                                 (error (format #f "~a was not built: nothing in ~a/binpkgs"
-                                                name
-                                                (format #f "~a/hostdir"
-                                                        (collection-void-checkout))))))
-                             pending)))
+        (let* ((failed (filter-map (lambda (name)
+                                     (format #t "==> ~a\n" name)
+                                     (and (not (zero? (xbps-run (xbps-build-step name))))
+                                       name))
+                                   pending))
+               (built (remove (lambda (name) (member name failed)) pending))
+               ;; Every archive is found before anything is written, so a
+               ;; package the build left nothing for stops the collection while
+               ;; the last set is still whole.
+               (archives (map (lambda (name)
+                                (or (xbps-built-archive name)
+                                  (error (format #f "~a was not built: nothing in ~a/binpkgs"
+                                                 name
+                                                 (format #f "~a/hostdir"
+                                                         (collection-void-checkout))))))
+                              built)))
           (run-step "install" (list "-d" (collection-xbps-directory)))
           ;; What is stale is an archive no template names any more - an older
           ;; release of a package, or one this tree stopped building.  The rest
           ;; of the set stays: a rebuild of one package is not a reason to copy
-          ;; twenty-nine archives again.
-          (let* ((keepers (filter-map xbps-current-archive (void-template-names)))
+          ;; twenty-nine archives again.  A package that failed keeps the
+          ;; archive it had, because an older release is still a program that
+          ;; runs and a set nobody can install is worse than an older set.
+          (let* ((keepers (append (filter-map xbps-current-archive
+                                              (void-template-names))
+                                  (map (lambda (name) (format #f "~a-" name))
+                                       failed)))
                  (ours (map (lambda (name) (format #f "~a-" name)) wanted))
                  (stale (remove (lambda (candidate)
-                                  (member (format #f "~a/~a"
-                                                  (collection-xbps-directory)
-                                                  candidate)
-                                          keepers))
+                                  (or (member (format #f "~a/~a"
+                                                      (collection-xbps-directory)
+                                                      candidate)
+                                              keepers)
+                                    (any (lambda (name)
+                                           (string-prefix? (format #f "~a-" name)
+                                                           candidate))
+                                         failed)))
                                 (filter (lambda (candidate)
                                           (and (string-suffix? ".xbps" candidate)
                                             ;; An older release of a package this
@@ -1173,7 +1178,18 @@ first build bootstraps the masterdir beside the checkout and takes a while."
                       (format #t "built ~a/~a\n"
                               (collection-xbps-directory)
                               (basename archive)))
-                    archives)))
+                    archives)
+          ;; What built is copied even when something did not: a failure costs
+          ;; that package and not the half hour the others took, and the next
+          ;; run builds only what is left.
+          (unless (null? failed)
+            (error (format #f "these packages did not build: ~a
+the other ~a are in ~a: fix ~a and run this again, and only ~a is built again"
+                           (string-join failed " ")
+                           (length built)
+                           (collection-xbps-directory)
+                           (string-join failed " ")
+                           (string-join failed " "))))))
       (format #t "~a: ~a built, ~a already there\n"
               (collection-xbps-directory) (length pending) (length done))
       (format #t "the packages are in ~a: an image built from here carries them\n"

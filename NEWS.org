@@ -6,6 +6,46 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.8.2 — sift builds again, and a failure no longer costs the whole batch
+  :PROPERTIES:
+  :CUSTOM_ID: v11-8-2
+  :END:
+
+Released 2026-12-14.
+
+** sift 1.46.3 renamed `doc/` to `docs/`
+
+`maak xbps-build` stopped on sift, after thirty-five minutes of building the
+other seventeen: `do_install` copies the documentation directory into
+`/usr/share/doc/sift`, sift 1.46.3 renamed it to `docs`, and a template still
+saying `doc` fails at install time with a sentence about a file rather than about
+a rename.  Both packagings are fixed - the Void template and the Debian `rules`
+copy the same tree - and sift 1.46.3 builds and lands in `dist/xbps`.
+
+** One package's failure is that package's, not the batch's
+
+`build-xbps` used to throw away everything a failed run had built: the set was
+"left as it was", which is the right *shape* - a medium never carries half a
+collection - and the wrong *cost*, because the next attempt paid for the whole
+batch again.
+
+What built is copied now, and the package that failed keeps the archive it had: an
+older release is still a program that runs, and a set nobody can install is worse
+than an older set.  The run still exits 1 and still names what failed - and the
+sentence now says which packages the retry is going to build, which is the ones
+that failed and nothing else.
+
+If your last build is the one that failed on sift: the seventeen archives it did
+build are in `dist/void-packages/hostdir/binpkgs`, so
+
+#+begin_src shell
+  cp dist/void-packages/hostdir/binpkgs/*.xbps dist/xbps/
+  maak xbps-build
+#+end_src
+
+is that state caught up by hand - the archives match the releases the templates
+name - and the second command then has nothing left to build.
+
 * 11.8.1 — the collection's build builds what changed
   :PROPERTIES:
   :CUSTOM_ID: v11-8-1

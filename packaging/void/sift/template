@@ -58,7 +58,10 @@ do_install() {
 	vlicense LICENSE
 	vinstall README.org 644 usr/share/doc/sift
 	vmkdir usr/share/doc/sift
-	vcopy doc usr/share/doc/sift
+	# `docs', plural: sift 1.46.3 renamed the directory, and a template that
+	# still says `doc' is a build that fails at install time with a sentence
+	# about a file rather than about a rename.
+	vcopy docs usr/share/doc/sift
 	vcopy resources usr/share/doc/sift
 	# Editor support: files a reader copies into their own editor, never
 	# something the formatter loads.

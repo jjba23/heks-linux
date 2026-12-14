@@ -598,13 +598,18 @@ mkdir -p hostdir/binpkgs
           (build-xbps)
           (assert-true (not (file-exists? stale))
             #:name "A package the collection no longer builds is gone"))))
-    (test "A Failure Leaves The Set Where It Was"
+    (test "A Failure Keeps What Built And The Archive That Did Not"
+      ;; One package's failure is not the batch's: what built is copied, and the
+      ;; package that failed keeps the archive it had - an older release is still
+      ;; a program that runs, and a set nobody can install is worse than an older
+      ;; set.  The next run builds only what is left.
       (let* ((failing (car (void-template-names)))
              (machine (void-build-machine "void-build-failure" #:failing failing))
              (checkout (machine-path machine "void-packages"))
              (output (machine-path machine "xbps"))
-             (kept (format #f "~a/balkr-0.0.1_1.x86_64.xbps" output)))
-        (call-with-output-file kept (lambda (port) (display "the last good set" port)))
+             (kept (format #f "~a/~a-0.0.1_1.x86_64.xbps" output failing))
+             (built (current-archive-name machine "balkr")))
+        (call-with-output-file kept (lambda (port) (display "the last sift" port)))
         (parameterize ((collection-void-checkout checkout)
                        (collection-xbps-directory output)
                        (collection-xbps-static-directory
@@ -615,7 +620,9 @@ mkdir -p hostdir/binpkgs
                          (lambda (key . args) 'failed))
             #:name "A package that did not build fails the build")
           (assert-true (file-exists? kept)
-            #:name "And dist/xbps is left as it was, not half-replaced")
+            #:name "The package that failed keeps the archive it had")
+          (assert-true (file-exists? (format #f "~a/~a" output built))
+            #:name "And what did build is in the set, not thrown away")
           (assert-true (contains? (xbps-log machine)
                                   (format #f "pkg ~a" failing))
             #:name "The package that failed is the one that was asked for"))))
