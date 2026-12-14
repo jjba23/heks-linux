@@ -52,15 +52,20 @@
 (define heks-homepage
   "https://github.com/jjba23/heks-linux")
 
-(define* (os-release #:optional version)
+(define* (os-release #:optional version #:key (like "void"))
   "Return @file{/etc/os-release}, as text.
 
 @var{version} is the release the image was built from, or @code{#f} for a tree
 that is not on a tag: a rolling base has no version of its own to claim, and a
-version that is wrong is worse than one that is absent."
+version that is wrong is worse than one that is absent.
+
+@var{like} is the distribution the packages come from, which is the one field
+that keeps a tool that has never heard of @code{heks} on a path it has code for:
+Void on the medium this tree is built for, Debian on the one built from Debian's
+own archive."
   (format #f "NAME=\"~a\"
 ID=~a
-ID_LIKE=void
+ID_LIKE=~a
 PRETTY_NAME=\"~a\"
 ~aHOME_URL=\"~a\"
 BUG_REPORT_URL=\"~a/issues\"
@@ -68,6 +73,7 @@ ANSI_COLOR=\"0;38;2;71;128;97\"
 "
           heks-name
           heks-id
+          like
           heks-name
           (if version
             (format #f "VERSION=\"~a\"

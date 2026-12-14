@@ -39,6 +39,7 @@
   #:use-module (heks-linux image debian-build)
   #:use-module (heks-linux emacs)
   #:use-module (heks-linux greeter)
+  #:use-module (heks-linux identity)
   #:use-module (heks-linux packages)
   #:use-module (heks-linux packages apt)
   #:use-module (heks-linux platform)
@@ -47,6 +48,7 @@
   #:use-module (heks-linux services)
   #:use-module (heks-linux session)
   #:use-module (heks-linux system)
+  #:use-module (heks-linux user-settings)
   #:use-module (heks-linux upgrade)
   #:export (debian-suite
             debian-mirror
@@ -64,6 +66,7 @@
             debian-deb-source
             debian-image-name
             debian-medium-packages
+            debian-os-release
             debian-quickstart
             debian-issue
             debian-live-user
@@ -231,6 +234,17 @@ Type 'heks-help' for what this system is and what to do with it.
 "
           image-name (image-version) (debian-suite)))
 
+(define (debian-os-release)
+  "Return @file{/etc/os-release} as the medium carries it.
+
+The same file the Void image writes, from the same module: a system summary, a
+login box and every tool that asks what it is running on read it, and a medium
+that answers \"Debian GNU/Linux\" is a second system to whoever holds both.  What
+differs is the one field that says what it is built on - @code{ID_LIKE=debian} -
+because the packages come from Debian's archive and a tool that knows neither
+name is better off on the path Debian's code takes."
+  (os-release (image-version) #:like "debian"))
+
 (define debian-live-config-filename
   (make-parameter "config/includes.chroot/etc/live/config.conf"))
 
@@ -241,8 +255,15 @@ live-config sources this before any of its components run, and every component
 that names the live account reads @env{LIVE_USERNAME} from it: the getty
 generator logs it in, user-setup creates it, sudo's component grants it, and this
 medium's own component hands it the desktop's files.  One name, written here, so
-a banner that says which account the medium logs in as cannot name another."
-  (format #f "LIVE_USERNAME=~s\n" (debian-live-user)))
+a banner that says which account the medium logs in as cannot name another.
+
+@env{LIVE_HOSTNAME} is the machine's name for as long as it runs from the medium,
+and it is the hostname the Void image's @file{/etc/hostname} carries: the prompt
+on the console and the shell's own prompt say the same thing on both media.  A
+disk installed from the medium keeps the name Debian's installer asked for."
+  (format #f "LIVE_USERNAME=~s\nLIVE_HOSTNAME=~s\n"
+          (debian-live-user)
+          (heks-linux-hostname)))
 
 (define (debian-greetd-getty)
   "Return the getty for the console greetd takes, as Debian's systemd names it.
@@ -379,7 +400,8 @@ machine builds it from its own repository - which
 Without this file the medium would log in through the @command{agreety} prompt
 Debian's package ships, which is a shell and not the session this medium is
 carrying a desktop for."
-  (greetd-config #:user (debian-greeter-user) #:session "labwc"))
+  (greetd-config #:user (debian-greeter-user)
+                 #:session (format #f "~a labwc" greeter-session-wrapper)))
 
 (define (debian-greeter-ui)
   "Return @file{/etc/tuigreet/config.toml}: how the prompt looks, not what it runs.
@@ -966,6 +988,7 @@ live root - and the script that builds it.
                        (debian-share-dir))
                (debian-quickstart))
          (cons "config/includes.chroot/etc/issue" (debian-issue))
+         (cons "config/includes.chroot/etc/os-release" (debian-os-release))
          ;; The live session's own files: the banner its consoles print, naming
          ;; the account the medium logs in as, the component that writes it and
          ;; gives that account the desktop's files, and the account's name.

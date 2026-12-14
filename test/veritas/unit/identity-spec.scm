@@ -53,6 +53,14 @@
       ;; path; naming the base is what makes those paths work.
       (assert-true (contains? (os-release) "ID_LIKE=void")
         #:name "ID_LIKE names the distribution the packages come from"))
+    (test "The Base Is The Distribution Whose Packages These Are"
+      ;; One module writes this file for both media, and the field that says
+      ;; what the system is built on is the caller's: Void on the medium this
+      ;; tree is built for, Debian on the one built from Debian's archive.
+      (assert-true (contains? (os-release #f #:like "debian") "ID_LIKE=debian")
+        #:name "A Debian system says Debian")
+      (assert-true (contains? (os-release) "ID_LIKE=void")
+        #:name "And the default is the distribution this tree runs on"))
     (test "It Points At This Project, Not At The Base"
       (let ((text (os-release)))
         (assert-true (contains? text "HOME_URL=\"https://github.com/jjba23/heks-linux\"")

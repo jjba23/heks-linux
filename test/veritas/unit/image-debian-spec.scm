@@ -27,6 +27,7 @@
   #:use-module (heks-linux image debian)
   #:use-module (heks-linux polkit)
   #:use-module (heks-linux system)
+  #:use-module (heks-linux user-settings)
   #:use-module (heks-linux packages apt)
   #:use-module (ice-9 ftw)
   #:use-module (ice-9 format)
@@ -340,7 +341,10 @@
       (let ((config (described (debian-live-config-filename))))
         (assert-true (contains? config (format #f "LIVE_USERNAME=~s"
                                                (debian-live-user)))
-          #:name "And the account's name is this tree's, not live-config's default"))
+          #:name "And the account's name is this tree's, not live-config's default")
+        (assert-true (contains? config (format #f "LIVE_HOSTNAME=~s"
+                                               (heks-linux-hostname)))
+          #:name "As is the name the machine answers to while it runs from the medium"))
       (assert-true (contains? (debian-live-issue)
                               (format #f "password ~a" (debian-live-password)))
         #:name "The password live-config gives it is one the banner names"))
@@ -364,6 +368,28 @@
           #:name "It is also what puts the live banner in front of a console"))
       (assert-true (contains? (described (debian-live-issue-path)) (debian-live-user))
         #:name "And that banner is rendered on the medium as a file of its own"))
+    (test "The System Says It Is Heks, Built On Debian"
+      ;; The Void image says what it is in /etc/os-release and so does this one:
+      ;; a system summary, a login box and every tool that asks what it is running
+      ;; on read that file, and two media that answer differently are two systems
+      ;; to whoever holds one of each.  What changes is only what it is built on.
+      (let ((release (described "config/includes.chroot/etc/os-release")))
+        (assert-true (contains? release "NAME=\"Heks GNU/Linux\"")
+          #:name "The name a person reads is the tree's")
+        (assert-true (contains? release "ID=heks")
+          #:name "The identifier is the tree's")
+        (assert-true (contains? release "ID_LIKE=debian")
+          #:name "And what it is built on is Debian, not Void")))
+    (test "The Login Prompt Starts The Session The List Offers"
+      ;; The tree's session wrapper is what puts the account's own programs on the
+      ;; PATH and gives the session a bus when no user manager has one; both rows
+      ;; of tuigreet's list run it, and Void's default session does too.  A prompt
+      ;; whose Enter key ran the bare compositor would be a different session
+      ;; from the first row of its own list.
+      (assert-true (contains? (described (format #f "config/includes.chroot~a"
+                                                 greetd-config-path))
+                              (format #f "~a labwc" greeter-session-wrapper))
+        #:name "The session behind the prompt is the wrapper's"))
     (test "The Console Greetd Takes Has One Owner"
       ;; Debian's systemd enables getty@tty1 and Debian's greetd opens the same
       ;; console, so two programs write to one screen: what a person saw was a
