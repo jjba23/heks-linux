@@ -203,8 +203,9 @@ checksum beside an artefact is that the two can be handed over together."
 
 live-build runs as root and writes root's files into the description, and the next
 `maak image-debian-render' runs as the person, not as root: the two trees the
-renderer replaces are handed back, so a second build is a render away rather than
-an `rm' that is refused.  The build's own stages stay root's.
+renderer replaces are handed back - whether the build finished or stopped early -
+so a second build is a render away rather than an `rm' that is refused.  The
+build's own stages stay root's.
 
 @env{SUDO_UID} is how a sudo'd build knows who started it, and a build run from a
 root shell has nobody to hand them to.  A `chown' that fails is said and not fatal:
@@ -241,38 +242,48 @@ artefact.
     (unless iso-name
       (error "debian-build-main: the artefact needs a name" iso-name))
     (debian-build-tool! port)
-    (debian-build-drop-stamp! port dir)
-    (debian-say port "building: live-build's stages land beside the description")
-    (let* ((nodev? (debian-build-nodev? dir))
-           (status
-            (dynamic-wind
-              (lambda ()
-                (when nodev?
-                  (debian-say port
-                              "the build directory is on a nodev mount: binding it with dev")
-                  (debian-build-bind-dev! port dir)))
-              (lambda ()
-                (command-run-in dir
-                                (debian-build-tee-argv
-                                 (format #f "~a/build.log" dir))))
-              (lambda ()
-                (when nodev?
-                  (unless (zero? (command-run (list "umount" dir)))
-                    (debian-say port
-                                (format #f "the dev bind mount is still there: umount ~a" dir))))))))
-      (unless (zero? status)
-        (debian-stop port (format #f "live-build stopped: the log is ~a/build.log" dir))))
-    (let ((built (debian-hybrid-isos dir)))
-      (when (null? built)
-        (debian-stop port
-                     (format #f "the build finished without an ISO: the log is ~a/build.log"
-                             dir)))
-      (let ((artefact (format #f "~a/~a" dir iso-name)))
-        (command-run (list "mv" (format #f "~a/~a" dir (car built)) artefact))
-        (debian-build-checksum! dir iso-name)
-        (format port "the medium is ~a~%" artefact)
-        (format port "its checksum is beside it: sha256sum -c ~a.sha256~%" iso-name)))
-    (debian-build-hand-back! port dir)))
+    ;; The two trees the renderer replaces are handed back whatever the build
+    ;; does: a build that stops half way still ran live-build as root, and a
+    ;; next render that cannot remove root's files is an `rm' refused before the
+    ;; build has begun.
+    (dynamic-wind
+      (lambda () #t)
+      (lambda ()
+        (debian-build-drop-stamp! port dir)
+        (debian-say port "building: live-build's stages land beside the description")
+        (let* ((nodev? (debian-build-nodev? dir))
+               (status
+                (dynamic-wind
+                  (lambda ()
+                    (when nodev?
+                      (debian-say port
+                                  "the build directory is on a nodev mount: binding it with dev")
+                      (debian-build-bind-dev! port dir)))
+                  (lambda ()
+                    (command-run-in dir
+                                    (debian-build-tee-argv
+                                     (format #f "~a/build.log" dir))))
+                  (lambda ()
+                    (when nodev?
+                      (unless (zero? (command-run (list "umount" dir)))
+                        (debian-say port
+                                    (format #f "the dev bind mount is still there: umount ~a"
+                                            dir))))))))
+          (unless (zero? status)
+            (debian-stop port (format #f "live-build stopped: the log is ~a/build.log"
+                                      dir))))
+        (let ((built (debian-hybrid-isos dir)))
+          (when (null? built)
+            (debian-stop port
+                         (format #f "the build finished without an ISO: the log is ~a/build.log"
+                                 dir)))
+          (let ((artefact (format #f "~a/~a" dir iso-name)))
+            (command-run (list "mv" (format #f "~a/~a" dir (car built)) artefact))
+            (debian-build-checksum! dir iso-name)
+            (format port "the medium is ~a~%" artefact)
+            (format port "its checksum is beside it: sha256sum -c ~a.sha256~%" iso-name))))
+      (lambda ()
+        (debian-build-hand-back! port dir)))))
 
 ;; ===========================================
 ;; The same build, in Debian

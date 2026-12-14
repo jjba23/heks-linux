@@ -6,6 +6,21 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.9.4 — a failed Debian build hands the description back
+  :PROPERTIES:
+  :CUSTOM_ID: v11-9-4
+  :END:
+
+Released 2026-12-14.
+
+** The renderer's trees are not left to root
+
+`debian-build-hand-back!` gave `auto/` and `config/` back to the account that
+started the build, but ran only after the build succeeded: a build that stopped
+in live-build left root-owned files behind and the next `maak image-debian`
+failed in its render before the build began.  The hand-back is in a
+`dynamic-wind` now, so it runs whether the build finishes or stops early.
+
 * 11.9.3 — the Debian medium builds on a nodev home
   :PROPERTIES:
   :CUSTOM_ID: v11-9-3
