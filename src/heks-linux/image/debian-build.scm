@@ -384,6 +384,28 @@ config} and fall back to the defaults in live-build rather than the options the
 description names."
   (command-run (list "rm" "-f" (format #f "~a/.build/config" dir))))
 
+(define (debian-build-drop-binary-tree! port dir)
+  "Drop the assembled medium when the installer stage will write it again.
+
+@code{installer_debian-installer} makes @file{binary/dists/stable},
+@file{binary/dists/testing} and @file{binary/dists/unstable} symlinks to the
+suite's own directory, and @file{binary/debian} a symlink to @file{binary}, with
+@command{ln} and no @option{-f} - and @command{ln} refuses a link that is
+already there.  They are there after any build that reached the binary stage, so
+a build whose installer stage has to run again - the description changed, or the
+last build died in it - stopped at @samp{ln: failed to create symbolic link ...
+File exists} before it had assembled anything.
+
+So the tree that stage writes into goes when the stage does.  A stamped
+installer stage means the tree is the one this build made, and a rebuild that
+only has to run xorriso starts from the squashfs that is already there."
+  (let ((stamp (format #f "~a/.build/installer_debian-installer" dir))
+        (tree (format #f "~a/binary" dir)))
+    (when (and (not (file-exists? stamp)) (file-exists? tree))
+      (debian-say port
+                  "the installer stage runs again: dropping the old medium tree")
+      (command-run (list "rm" "-rf" tree)))))
+
 (define (debian-build-drop-stamp! port dir)
   "Drop live-build's stamp for the ISO stage when the ISO is not beside it.
 
@@ -497,6 +519,7 @@ artefact.
         (debian-build-drop-changed-stages! port dir)
         (debian-build-drop-config-stamp! port dir)
         (debian-build-drop-stamp! port dir)
+        (debian-build-drop-binary-tree! port dir)
         (debian-say port "building: live-build's stages land beside the description")
         (let* ((nodev? (debian-build-nodev? dir))
                (status

@@ -819,6 +819,73 @@ touch live-image-amd64.hybrid.iso")
                                    (equal? call (list "lb" "clean" "--all")))
                                  calls))
             #:name "And live-build's stages are kept for the quick next build"))))
+    (test "The Old Medium Tree Goes When The Installer Stage Runs Again"
+      ;; `installer_debian-installer' makes `binary/dists/stable' (and `testing'
+      ;; and `unstable') symlinks to the suite's own directory, and
+      ;; `binary/debian' a symlink to `binary'.  `ln -s' refuses when they are
+      ;; there, and they are there after any build that reached the binary
+      ;; stage - so a build whose installer stage has to run again (the
+      ;; description changed, or the last one died in it) stopped on
+      ;; `ln: failed to create symbolic link ... File exists' before it had
+      ;; assembled anything.  The tree that stage writes into goes with the
+      ;; stamp.
+      (let* ((described (described-machine "debian-stale-binary"
+                                           (debian-build-filename)))
+             (machine (car described))
+             (dir (machine-bin machine))
+             (tree (format #f "~a/binary" dir)))
+        (system* "mkdir" "-p" (format #f "~a/dists/trixie" tree))
+        (symlink "trixie" (format #f "~a/dists/testing" tree))
+        (symlink "." (format #f "~a/debian" tree))
+        (let* ((run (machine-run machine (cdr described) '()
+                                 #:stubs '(("findmnt" "echo rw,relatime")
+                                           ("lb" "touch live-image-amd64.hybrid.iso")
+                                           ("rm" "echo past-the-stub")
+                                           ("chown" "exit 0"))
+                                 #:env '("SUDO_UID=1000" "SUDO_GID=1000")))
+               (calls (machine-calls machine))
+               (drop-at (list-index (lambda (call)
+                                      (equal? call (list "rm" "-rf" tree)))
+                                    calls))
+               (build-at (list-index (lambda (call)
+                                       (equal? call (list "lb" "build")))
+                                     calls)))
+          (assert-equal #:expect 0
+            #:got (car run)
+            #:name "The build finishes")
+          (assert-true (and drop-at build-at (< drop-at build-at))
+            #:name "The old binary tree is dropped before live-build runs")
+          (assert-true (contains? (cdr run) "medium tree")
+            #:name "And the build says it dropped it"))))
+    (test "A Medium Tree Whose Installer Stage Ran Is Kept"
+      ;; The other half: with the installer stage stamped the tree is this
+      ;; build's own, and dropping it would throw away the squashfs and the
+      ;; images for a rebuild that only has to run xorriso.
+      (let* ((described (described-machine "debian-kept-binary"
+                                           (debian-build-filename)))
+             (machine (car described))
+             (dir (machine-bin machine))
+             (tree (format #f "~a/binary" dir)))
+        (system* "mkdir" "-p" (format #f "~a/.build" dir) tree)
+        (call-with-output-file (format #f "~a/.build/installer_debian-installer"
+                                       dir)
+                               (lambda (port) (display "" port)))
+        (call-with-output-file (format #f "~a/live-image-amd64.hybrid.iso" dir)
+                               (lambda (port) (display "a medium" port)))
+        (let* ((run (machine-run machine (cdr described) '()
+                                 #:stubs '(("findmnt" "echo rw,relatime")
+                                           ("lb" "exit 0")
+                                           ("rm" "exit 0")
+                                           ("chown" "exit 0"))
+                                 #:env '("SUDO_UID=1000" "SUDO_GID=1000")))
+               (calls (machine-calls machine)))
+          (assert-equal #:expect 0
+            #:got (car run)
+            #:name "The build finishes")
+          (assert-true (not (any (lambda (call)
+                                   (equal? call (list "rm" "-rf" tree)))
+                                 calls))
+            #:name "The tree the last build left is not dropped"))))
     (test "A Build That live-build Fails In Stops, And Says So"
       ;; The tee that keeps the build's output in a file must not swallow
       ;; live-build's status: a shell's pipeline answers the status of its last

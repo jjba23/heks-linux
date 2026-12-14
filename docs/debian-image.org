@@ -169,7 +169,10 @@ a build whose description is not the one those stamps were written for drops the
 chroot, installer and binary stamps first.  That is the build that would
 otherwise have added a package to the list and packed the rootfs the last build
 left: a medium whose banner named the new version and whose packages were the
-previous release's.  The bootstrap's stamp and the chroot stay, so the packages
+previous release's.  The ~binary/~ tree goes with the installer's stamp,
+because ~installer_debian-installer~ makes its ~dists/stable~ symlinks with
+~ln~ and no ~-f~: run over the tree an earlier build assembled, it stops at
+~File exists~.  The bootstrap's stamp and the chroot stay, so the packages
 that did not change are already installed and ~cache/~ is untouched; the Emacs
 hook asks the binary in the chroot before it compiles, so an editor a last build
 installed is not built again.
