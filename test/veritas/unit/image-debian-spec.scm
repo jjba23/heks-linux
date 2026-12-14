@@ -241,8 +241,10 @@
         ;; through it - but what comes after it can be three numbered lines, and
         ;; a person who booted into a console with no desktop is exactly who
         ;; needs them.
-        (assert-true (contains? quickstart "After the first boot, in three commands")
+        (assert-true (contains? quickstart "After the first boot")
           #:name "What to do after Debian's installer, in one place")
+        (assert-true (contains? quickstart "heks-firstboot.service")
+          #:name "And that the machine runs the setup itself on that boot")
         (assert-true (contains? quickstart "sudo heks-setup")
           #:name "The command that builds the desktop is spelled out")
         (assert-true (contains? quickstart "maak install-apps")
@@ -383,6 +385,44 @@
                                                    greetd-config-path))
                                 (format #f "vt = ~a" (greeter-vt)))
           #:name "And the prompt draws on the console that is now its own")))))
+
+(define (firstboot-cases)
+  (suite "The installed machine finishes itself"
+    (test "The First Boot Runs The Setup, Once, For The Account Debian Made"
+      ;; Debian's installer writes a disk and asks the account its name; the
+      ;; desktop is what `heks-setup` renders for that account.  Void's install
+      ;; finishes itself, and so does a machine installed from this medium: a
+      ;; oneshot unit, once, and only off the medium - the live system is the
+      ;; same rootfs and boots with `boot=live`.
+      (let ((unit (described (debian-firstboot-unit-path)))
+            (program (described (debian-firstboot-program-path))))
+        (assert-true (contains? unit "ConditionPathExists=!/var/lib/heks/firstboot-done")
+          #:name "The unit asks whether this machine has finished itself")
+        (assert-true (contains? unit "ConditionKernelCommandLine=!boot=live")
+          #:name "And never runs on the medium it was installed from")
+        (assert-true (contains? unit "After=network-online.target")
+          #:name "It runs when the network is there, because the stores come over it")
+        (assert-true (contains? unit (format #f "ExecStart=~a"
+                                             (debian-firstboot-program-on-medium)))
+          #:name "And it runs the program the medium carries")
+        (assert-true (string-prefix? "#!" program)
+          #:name "Which is a program")
+        (assert-true (contains? program "getent passwd")
+          #:name "It finds the account the installer created")
+        (assert-true (contains? program "heks-setup")
+          #:name "And hands it to the setup")
+        (assert-true (contains? program "firstboot-done")
+          #:name "Leaving the marker that says this machine is finished")))
+    (test "The Hook Enables It, And The Setup Marks It Done"
+      (assert-true (if (member (debian-firstboot-unit-name) debian-enabled-services)
+                     #t
+                     #f)
+        #:name "The services hook enables the unit")
+      (assert-true (contains? (described
+                               (format #f "config/includes.chroot/usr/local/lib/heks-linux/~a"
+                                       (debian-setup-filename)))
+                              "/var/lib/heks/firstboot-done")
+        #:name "A setup somebody ran by hand is the same answer, so it marks it too"))))
 
 (define (tree-source)
   "Return the checkout's @file{src} directory, as an absolute path.
@@ -810,7 +850,9 @@ touch live-image-amd64.hybrid.iso")
                     ;; live-config runs every program under its component
                     ;; directory, and a component it cannot execute is a live
                     ;; account with no home.
-                    (debian-live-component-path))))
+                    (debian-live-component-path)
+                    ;; And systemd runs the first-boot program the same way.
+                    (debian-firstboot-program-path))))
         (assert-equal #:expect '()
           #:got (remove (lambda (path)
                           (zero? (system* "sh" "-n"
@@ -897,6 +939,7 @@ touch live-image-amd64.hybrid.iso")
 
 (define (spec)
   (veritas-run (config-cases) (package-cases) (payload-cases) (live-cases)
+    (firstboot-cases)
     (build-cases) (stage-cases)
     (render-cases)
     (deb-cases)))

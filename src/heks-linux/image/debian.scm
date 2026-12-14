@@ -77,6 +77,14 @@
             debian-live-issue-path
             debian-greetd-getty
             debian-masked-units
+            debian-firstboot-program-filename
+            debian-firstboot-unit-name
+            debian-firstboot-unit-path
+            debian-firstboot-program-path
+            debian-firstboot-program-on-medium
+            debian-firstboot-script
+            debian-firstboot-unit
+            debian-enabled-services
             debian-greeter-user
             debian-greetd-config
             debian-greeter-ui
@@ -467,8 +475,19 @@ Ctrl+Alt+F2 is a console of its own, logged in as that account already.  The
 session behind the prompt carries the desktop's own files - the compositor's
 settings, the bar's, the launcher's - and Super+Return opens a terminal in it.
 
-After the first boot, in three commands
----------------------------------------
+After the first boot
+--------------------
+
+The installed machine runs this itself: heks-firstboot.service is a unit that
+starts on the first boot off the medium, finds the account Debian's installer
+created, installs the collection's packages if it has to, and runs heks-setup
+for that account.  It says which phase it is in as it goes and writes the whole
+record to /var/log/heks-setup.log (journalctl -u heks-firstboot for the unit's
+own).  When it is done, log out and the prompt offers the two sessions; a boot
+after the one it succeeded on does not run it again.
+
+If it did not run - a machine installed with no network, or a medium built
+without the collection's packages - the three commands are:
 
   1. sudo apt-get update                     # the medium carries no index
   2. sudo apt-get install -y /var/lib/heks/debs/*.deb    # if it is not done
@@ -479,9 +498,9 @@ the account without the sudo group - it leaves it out when a root password is
 given.  Log in as root at the same console, where `usermod -aG sudo <you>'
 takes one command, and log back in: every command on this page needs it.
 
-heks-setup names each phase as it goes and writes the whole record to
-/var/log/heks-setup.log; Ctrl+Alt+F4 is a plain console while it runs.  When it
-says ready, log out and the prompt offers the two sessions.
+A heks-setup somebody ran by hand is the same answer as the unit's own: it
+leaves /var/lib/heks/firstboot-done beside it, so the next boot does not run it
+again.  Ctrl+Alt+F4 is a plain console while it runs.
 
 Then the applications the desktop's keys open - the browser, the file manager,
 GIMP, OBS and the vendor Flatpaks - are one command, and safe to run again:
@@ -680,6 +699,148 @@ exec /usr/local/lib/heks-linux/~a \"$@\"
           (image-payload-script-filename)))
 
 ;; ===========================================
+;; The installed machine's first boot
+;; ===========================================
+
+;; Debian's installer writes a disk and asks the account its name; it runs
+;; nothing of this tree's.  So the machine finishes itself on its first boot -
+;; the half the Void medium's installer does before it reboots, or leaves as a
+;; core service when it could not.
+;;
+;; One oneshot unit, and two conditions that are the whole of what makes it safe:
+;; the marker it leaves, so it runs once, and `boot=live', so it never runs on
+;; the medium - the live system *is* this rootfs, and the medium boots it.
+(define (debian-firstboot-marker)
+  "Return the file the unit asks about, which is the one the setup writes."
+  (image-firstboot-done-path))
+
+(define debian-firstboot-program-filename
+  (make-parameter "heks-firstboot"))
+
+(define debian-firstboot-unit-name
+  (make-parameter "heks-firstboot.service"))
+
+(define (debian-firstboot-unit-path)
+  "Return the path, in the description, of the unit."
+  (format #f "config/includes.chroot/etc/systemd/system/~a"
+          (debian-firstboot-unit-name)))
+
+(define (debian-firstboot-program-path)
+  "Return the path, in the description, of the program the unit runs."
+  (format #f "config/includes.chroot/usr/local/lib/heks-linux/~a"
+          (debian-firstboot-program-filename)))
+
+(define (debian-firstboot-program-on-medium)
+  "Return the path that program has on the machine, which is what the unit names."
+  (format #f "/usr/local/lib/heks-linux/~a" (debian-firstboot-program-filename)))
+
+(define (debian-firstboot-script)
+  "Return @file{heks-firstboot}: the setup an installed machine runs for itself.
+
+Three answers before the setup starts, and each one is a way an install of this
+medium goes wrong:
+
+- Whose desktop?  Debian's installer asks for one account's name and gives it a
+  uid above 1000; that is the account the desktop is rendered for, found by the
+  same test the installer's own answer satisfies - a login shell and a uid a
+  person was given.  A Nix build user has a nologin shell and is passed over.
+- Is @command{maak} there?  It is this tree's task runner and the setup runs it,
+  and on Debian it arrives as one of the collection's packages, which a medium
+  built where Debian's packaging tools are not carries none of.  The .deb files
+  the medium does carry are installed first, because a person on the machine
+  would have to, and the message when there are none says what the medium is
+  missing rather than leaving a task name that does not exist.
+- Did it finish?  The marker is written only after the setup returns, so a run
+  that failed - a machine installed with no network, a download that did not
+  arrive - is tried again at the next boot rather than lost."
+  (format #f "#!/bin/sh
+# ====== Heks-Linux first boot ======
+#
+# auto-generated file, DO NOT EDIT!  Edit (heks-linux image debian) instead.
+#
+# Runs once on a machine installed from the medium, for the account the installer
+# created.  The unit that starts it is conditioned on the marker below, so a run
+# that fails is tried again at the next boot and one that succeeds is never run
+# twice - and on the medium itself it does not run at all.
+
+set -eu
+
+marker=~a
+
+account=
+while IFS=: read -r name _pw uid _gid _gecos _home shell; do
+    case \"$shell\" in
+        */nologin|*/false|*/sync) continue ;;
+    esac
+    if [ \"$uid\" -ge 1000 ] && [ \"$uid\" -lt 65534 ]; then
+        account=$name
+        break
+    fi
+done <<EOF
+$(getent passwd)
+EOF
+if [ -z \"$account\" ]; then
+    echo 'heks-firstboot: no account above uid 1000 to render a desktop for' >&2
+    exit 0
+fi
+
+# The collection's packages, when the medium carried them: maak is one of them
+# and the setup is a task runner.
+if ! command -v maak >/dev/null 2>&1; then
+    if ls ~a/*.deb >/dev/null 2>&1; then
+        DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ~a/*.deb
+    fi
+fi
+command -v maak >/dev/null 2>&1 || {
+    echo 'heks-firstboot: maak is not installed' >&2
+    echo '  this medium carried no collection packages: build it on a Debian machine,' >&2
+    echo '  or install ~a/*.deb and run heks-setup by hand' >&2
+    exit 1
+}
+
+echo \"heks-firstboot: finishing the desktop for $account\"
+/usr/local/bin/heks-setup \"$account\"
+
+install -d -m 755 \"$(dirname \"$marker\")\"
+touch \"$marker\"
+"
+          (debian-firstboot-marker)
+          (debian-deb-dir) (debian-deb-dir) (debian-deb-dir)))
+
+(define (debian-firstboot-unit)
+  "Return @file{heks-firstboot.service}: what starts that program, once.
+
+@option{After=network-online.target} with a @option{Wants=} on the same target
+is what makes the first boot of an offline machine not count: the unit waits for
+the network, and the network is what the stores arrive over.  The setup is an
+hour of downloads and builds, so the unit is a oneshot with no timeout and no
+restart - what it leaves behind on failure is the absent marker, which is the
+retry at the next boot."
+  (format #f "[Unit]
+Description=~a: finish the desktop on this machine's first boot
+Documentation=https://github.com/jjba23/heks-linux
+After=network-online.target
+Wants=network-online.target
+# Once.  The marker is what says this machine has finished itself, and it is
+# written by the setup this runs.
+ConditionPathExists=!~a
+# Never on the medium: the live system is this rootfs, and `boot=live' is the
+# one thing that tells them apart.
+ConditionKernelCommandLine=!boot=live
+
+[Service]
+Type=oneshot
+ExecStart=~a
+TimeoutStartSec=infinity
+
+[Install]
+WantedBy=multi-user.target
+"
+          image-name
+          (debian-firstboot-marker)
+          (debian-firstboot-program-on-medium)))
+
+;; ===========================================
 ;; The description
 ;; ===========================================
 
@@ -692,7 +853,7 @@ exec /usr/local/lib/heks-linux/~a \"$@\"
 ;; machine catching up with the tree - `maak system-reconfigure` - reads the same
 ;; list the build reads, without loading a build.
 (define debian-enabled-services
-  system-systemd-units)
+  (append system-systemd-units (list (debian-firstboot-unit-name))))
 
 (define (debian-services-hook)
   "Return the live-build hook that enables @code{debian-enabled-services}.
@@ -811,6 +972,13 @@ live root - and the script that builds it.
          (cons (debian-live-issue-path) (debian-live-issue))
          (cons (debian-live-component-path) (debian-live-component))
          (cons (debian-live-config-filename) (debian-live-config))
+         ;; The installed machine's first boot: the unit that starts the setup
+         ;; once, for the account Debian's installer created, and the program it
+         ;; runs.  Both are on the medium because the medium is what the machine
+         ;; is installed from, and the unit never runs there: `boot=live' is the
+         ;; condition it is turned off by.
+         (cons (debian-firstboot-unit-path) (debian-firstboot-unit))
+         (cons (debian-firstboot-program-path) (debian-firstboot-script))
          ;; The administrator at the desk: polkit's default answer to the power
          ;; menu and the network applet is a password dialog for every suspend,
          ;; and the group Debian puts an administrator in is `sudo'.  The rule

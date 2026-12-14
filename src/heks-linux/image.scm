@@ -117,6 +117,7 @@
             image-network-ready-shell
             image-firstboot-service-filename
             image-firstboot-service-path
+            image-firstboot-done-path
             image-rendered-paths
             image-rendered-commands
             image-rendered-verify-lines
@@ -2287,6 +2288,13 @@ border2_color = (WHITE,BLACK,OFF)
   "Return the path the first-boot core service is installed at."
   (format #f "/etc/runit/core-services/~a" (image-firstboot-service-filename)))
 
+;; The marker a machine installed from the Debian medium leaves when its first
+;; boot has finished the setup.  `heks-setup` writes it wherever it runs, so a
+;; setup somebody ran by hand is the same answer as the unit's own run; the unit
+;; is conditioned on the file not being there - see (heks-linux image debian).
+(define image-firstboot-done-path
+  (make-parameter "/var/lib/heks/firstboot-done"))
+
 (define (image-store-enable-lines)
   "Return the shell that makes both stores start at boot, on this init system.
 
@@ -3045,6 +3053,10 @@ fi
 # by the install's own run, or by a later one somebody ran by hand.  A machine
 # that never had it loses nothing.
 rm -f \"~a\"
+# And the marker the Debian medium's first-boot unit asks about, so a machine
+# finished by hand is not finished a second time by the next boot.
+install -d -m 755 \"$(dirname \"~a\")\"
+touch \"~a\"
 log \"ready: the stores are built and $user's desktop is rendered\"
 log 'reboot to start the session the login prompt offers'
 "
@@ -3063,7 +3075,9 @@ log 'reboot to start the session the login prompt offers'
             (image-payload-script-filename)
             (image-service-enabled-test)
             (image-rendered-verify-lines)
-            (image-firstboot-service-path))))
+            (image-firstboot-service-path)
+            (image-firstboot-done-path)
+            (image-firstboot-done-path))))
 
 (define (image-installer-facts)
   "Return the facts @file{heks-install}'s launcher carries to the installer.
