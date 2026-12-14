@@ -66,6 +66,17 @@
             debian-medium-packages
             debian-quickstart
             debian-issue
+            debian-live-user
+            debian-live-password
+            debian-live-config-filename
+            debian-live-config
+            debian-live-component-filename
+            debian-live-component-path
+            debian-live-component
+            debian-live-issue
+            debian-live-issue-path
+            debian-greetd-getty
+            debian-masked-units
             debian-greeter-user
             debian-greetd-config
             debian-greeter-ui
@@ -167,27 +178,180 @@ read, so a file's name says which release it is."
 ;; a Debian user's groups; a live medium has a user with no password and no
 ;; account to have been created with, and `sudo heks-setup' is the one command
 ;; this medium is for.
+;;
+;; `user-setup` is the package live-config creates that account with:
+;; @file{/usr/lib/live/config/0030-user-setup} exits at its first question when
+;; the package is not there, and the getty generator logs the account in anyway.
+;; A medium without it is the one that answered `user (automatic login)' and then
+;; `Authentication failure' on its first console, because `--apt-recommends
+;; false' keeps live-config's Recommends out.
 (define (debian-medium-packages)
   "Return the packages the medium carries, sorted and deduplicated, as names.
 
 The list is names and not package values because it is written to a file: a
 symbol is a way of spelling a name in Scheme, and live-build reads text."
   (map apt-package-name
-       (package-sorted-set (append (heks-linux-apt) '("sudo"))
+       (package-sorted-set (append (heks-linux-apt) '("sudo" "user-setup"))
                            apt-package-name)))
+
+;; ===========================================
+;; The live session, and what the medium says about itself
+;; ===========================================
+
+;; The account the medium logs in as.  live-config's own defaults
+;; (@file{/usr/lib/live/init-config.sh} names the account and
+;; @file{/usr/lib/live/config/0030-user-setup} the password) are what a live
+;; session here is logged in as, and this tree writes the name into
+;; @file{/etc/live/config.conf} so the two cannot be different names.
+(define debian-live-user
+  (make-parameter "user"))
+
+(define debian-live-password
+  (make-parameter "live"))
+
+(define (debian-issue)
+  "Return @file{/etc/issue}, the line a console prints before a login.
+
+It is the machine's banner and not the medium's: the live medium has one of its
+own (@code{debian-live-issue}), written over this file at boot in the copy the
+medium runs from, so a disk that keeps this one is not a disk that says it is
+live for ever."
+  (format #f "
+~a ~a (Debian ~a)
+Type 'heks-help' for what this system is and what to do with it.
+
+"
+          image-name (image-version) (debian-suite)))
+
+(define debian-live-config-filename
+  (make-parameter "config/includes.chroot/etc/live/config.conf"))
+
+(define (debian-live-config)
+  "Return @file{/etc/live/config.conf} as the medium carries it.
+
+live-config sources this before any of its components run, and every component
+that names the live account reads @env{LIVE_USERNAME} from it: the getty
+generator logs it in, user-setup creates it, sudo's component grants it, and this
+medium's own component hands it the desktop's files.  One name, written here, so
+a banner that says which account the medium logs in as cannot name another."
+  (format #f "LIVE_USERNAME=~s\n" (debian-live-user)))
+
+(define (debian-greetd-getty)
+  "Return the getty for the console greetd takes, as Debian's systemd names it.
+
+The same console @code{(heks-linux system)} parks Void's agetty for: one name,
+built from the prompt's own virtual terminal, so the console greetd declares and
+the getty that has to keep off it cannot disagree."
+  (format #f "getty@tty~a.service" (greeter-vt)))
+
+(define (debian-masked-units)
+  "Return the systemd units the medium masks, as names.
+
+A mask is a link to @file{/dev/null} in @file{/etc/systemd/system}, and the one
+here is the getty on the console greetd declares.  Debian's systemd enables a
+getty on every console and Debian's greetd opens tty1, so the two wrote to one
+screen - a person saw @samp{user (automatic login)} where the prompt was meant to
+be.  Void's medium stops its own getty for the console greetd takes, for the same
+reason.  The mask is in the rootfs a machine is installed from as well, where the
+prompt is the login."
+  (list (debian-greetd-getty)))
+
+(define debian-live-component-filename
+  (make-parameter "0035-heks-live"))
+
+(define debian-live-issue-path
+  (make-parameter (format #f "config/includes.chroot~a/issue-live"
+                          (debian-share-dir))))
+
+(define (debian-live-component-path)
+  "Return the path the live-config component is rendered to."
+  (format #f "config/includes.chroot/usr/lib/live/config/~a"
+          (debian-live-component-filename)))
+
+(define (debian-live-issue)
+  "Return the banner the live medium's consoles print above their login prompt.
+
+What it adds to the machine's own banner is what somebody at a console cannot
+guess: the account the medium logs in as, its password, and that sudo takes none.
+Void's medium says the same three things on its consoles.  It is written where
+@file{/etc/issue} is read, in the copy the medium runs from, so a disk installed
+from the medium keeps the plain one."
+  (format #f "~a ~a (Debian ~a, live)
+Type 'heks-help' for what this medium is and what to do with it.
+
+The live user is ~a, password ~a, with passwordless sudo.
+Debian's installer is on the boot menu: reboot and pick it to put a system on a disk.
+"
+          image-name (image-version) (debian-suite)
+          (debian-live-user) (debian-live-password)))
+
+(define (debian-live-component)
+  "Return the live-config component that gives the live account its session.
+
+live-config runs every program under @file{/usr/lib/live/config} at boot, in name
+order, and the number puts this one after the component that creates the account
+and before the ones that start a display manager.  A machine installed from the
+medium does not boot with @code{boot=live}, so it never runs it: there,
+@code{heks-setup} hands the same files to the account.
+
+Two things, and both are the live session's.  The desktop's files - the
+compositor's configuration, the bar's, the launcher's, the session's - travel on
+the medium for the machine that keeps it, and the live account is a machine that
+can start a session before any store answers: without them, the prompt would log
+in to a compositor with no keybindings and no way to open a terminal.  And the
+banner, in the copy the medium runs from."
+  (format #f "#!/bin/sh
+# ====== Heks-Linux: the live medium's own session ======
+#
+# auto-generated file, DO NOT EDIT!  Edit (heks-linux image debian) instead.
+#
+# live-config runs this at boot on the medium, after the component that creates
+# the account.  A machine installed from the medium never runs it.
+
+. /usr/lib/live/config.sh
+
+Init ()
+{
+    if component_was_executed \"heks-live\"
+    then
+        exit 0
+    fi
+
+    echo -n \" heks-live\"
+}
+
+Config ()
+{
+    # The banner a console prints: the machine's own file is the plain one.
+    if [ -f ~a/issue-live ]
+    then
+        cp ~a/issue-live /etc/issue
+    fi
+
+    # The desktop's files, without clobbering a file the account already has:
+    # --skip-old-files is what makes \"the account's file wins\" exit zero, which
+    # cp -n does not on coreutils' newer spelling.
+    home=\"$(getent passwd \"${LIVE_USERNAME}\" | cut -d: -f6)\"
+    if [ -n \"${home}\" ] && [ -d \"${home}\" ] && [ -d ~a ]
+    then
+        tar -C ~a -cf - . | tar -C \"${home}\" -xf - --skip-old-files
+        chown -R \"${LIVE_USERNAME}:\" \"${home}\"
+        echo \": the desktop's files are in ${home}\"
+    fi
+
+    touch /var/lib/live/config/heks-live
+}
+
+Init
+Config
+"
+          (debian-share-dir) (debian-share-dir)
+          (format #f "~a/~a" (image-payload-path) (image-home-dir))
+          (format #f "~a/~a" (image-payload-path) (image-home-dir))))
 
 ;; ===========================================
 ;; What the medium says about itself
 ;; ===========================================
-
-(define (debian-issue)
-  "Return @file{/etc/issue}, the line a console prints before a login."
-  (format #f "
-~a ~a (Debian ~a, live)
-Type 'heks-help' for what this medium is and what to do with it.
-
-"
-          image-name (image-version) (debian-suite)))
 
 (define debian-greeter-user
   (make-parameter "_greetd"))
@@ -298,6 +462,11 @@ Before you install
   ip a           the network, which the stores arrive over
   lsblk          the disks, so the installer's question is an easy one
 
+At the login prompt the live user is ~a, password ~a, with passwordless sudo;
+Ctrl+Alt+F2 is a console of its own, logged in as that account already.  The
+session behind the prompt carries the desktop's own files - the compositor's
+settings, the bar's, the launcher's - and Super+Return opens a terminal in it.
+
 After the first boot, in three commands
 ---------------------------------------
 
@@ -329,7 +498,8 @@ Nothing here needs a second medium: heks-setup is already on the machine, and
 `ls /usr/local/bin/heks-*' names what it installed.
 
 "
-          image-name (image-version) (debian-suite)))
+          image-name (image-version) (debian-suite)
+          (debian-live-user) (debian-live-password)))
 
 ;; ===========================================
 ;; The build
@@ -622,6 +792,12 @@ live root - and the script that builds it.
                        (debian-share-dir))
                (debian-quickstart))
          (cons "config/includes.chroot/etc/issue" (debian-issue))
+         ;; The live session's own files: the banner its consoles print, naming
+         ;; the account the medium logs in as, the component that writes it and
+         ;; gives that account the desktop's files, and the account's name.
+         (cons (debian-live-issue-path) (debian-live-issue))
+         (cons (debian-live-component-path) (debian-live-component))
+         (cons (debian-live-config-filename) (debian-live-config))
          ;; The administrator at the desk: polkit's default answer to the power
          ;; menu and the network applet is a password dialog for every suspend,
          ;; and the group Debian puts an administrator in is `sudo'.  The rule
@@ -705,6 +881,17 @@ the quickstart exists for - did the same.  A mode read off the file itself canno
 go out of step with a file somebody added."
   (string-prefix? "#!" contents))
 
+(define (install-debian-mask! path)
+  "Point @var{path} at @file{/dev/null}, which is how systemd masks a unit.
+
+The render owns its half of the description, so a link already there is replaced:
+a re-render after a unit stopped being masked must not leave the old one."
+  (ensure-directory-tree! (dirname path))
+  (catch 'system-error
+         (lambda () (delete-file path))
+         (lambda (key . args) #f))
+  (symlink "/dev/null" path))
+
 (define* (install-debian-image-config #:key (dir (debian-description-dir)))
   "Write the description into @var{dir} and return the directory.
 
@@ -747,6 +934,14 @@ until Guix answers, which is the gap the Void medium closed at its own build."
                  #:contents (cdr entry)
                  #:perms (if (debian-program? (cdr entry)) 493 420))))
             (debian-description))
+  ;; The units this medium masks, which systemd spells as a link to /dev/null.
+  ;; `debian-masked-units' says which and why; a mask is a link and not a file
+  ;; with contents, so it is made here rather than in the description.
+  (for-each (lambda (unit)
+              (install-debian-mask!
+               (format #f "~a/config/includes.chroot/etc/systemd/system/~a"
+                       dir unit)))
+            (debian-masked-units))
   ;; The first login's own files, at the path the Void payload carries them and
   ;; the same modules render them: this medium has no configuration phase to
   ;; copy them into the account, so `heks-setup' does it, and this is what makes

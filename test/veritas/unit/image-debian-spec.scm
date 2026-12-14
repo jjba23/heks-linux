@@ -324,6 +324,66 @@
                       "nftables.service")
           #:name "And the unit that loads it is one the medium enables")))))
 
+(define (live-cases)
+  (suite "The live session"
+    (test "The Live Account Is One The Medium Creates"
+      ;; The medium's live session is a person's first look at it, and this one
+      ;; answered `user (automatic login)' and `Authentication failure':
+      ;; live-config's getty generator logs the default account in, and its
+      ;; user-setup component is what creates that account - when the
+      ;; `user-setup' package is installed.  `--apt-recommends false' is why it
+      ;; was not, so the package is named on the medium itself.
+      (assert-true (if (member "user-setup" (debian-medium-packages)) #t #f)
+        #:name "The package live-config creates the account with is on the medium")
+      (let ((config (described (debian-live-config-filename))))
+        (assert-true (contains? config (format #f "LIVE_USERNAME=~s"
+                                               (debian-live-user)))
+          #:name "And the account's name is this tree's, not live-config's default"))
+      (assert-true (contains? (debian-live-issue)
+                              (format #f "password ~a" (debian-live-password)))
+        #:name "The password live-config gives it is one the banner names"))
+    (test "The Live Account Gets The Home The Medium Carries"
+      ;; The desktop's files travel on the medium for the machine that keeps it,
+      ;; and the live account is a machine that can start a session before any
+      ;; store answers: live-config is the mechanism, so the component runs at
+      ;; boot on the medium and nowhere on a disk.
+      (let ((component (described (debian-live-component-path))))
+        (assert-true (string-prefix? "#!" component)
+          #:name "The component is written as a program live-config runs")
+        (assert-true (contains? component "/usr/lib/live/config.sh")
+          #:name "It is a live-config component, and uses its library")
+        (assert-true (contains? component (image-home-dir))
+          #:name "It copies the home the build rendered")
+        (assert-true (contains? component "tar -C")
+          #:name "With tar, which keeps a file the account already has")
+        (assert-true (contains? component "chown -R")
+          #:name "And hands it to the live account, which owns its home")
+        (assert-true (contains? component "issue-live")
+          #:name "It is also what puts the live banner in front of a console"))
+      (assert-true (contains? (described (debian-live-issue-path)) (debian-live-user))
+        #:name "And that banner is rendered on the medium as a file of its own"))
+    (test "The Console Greetd Takes Has One Owner"
+      ;; Debian's systemd enables getty@tty1 and Debian's greetd opens the same
+      ;; console, so two programs write to one screen: what a person saw was a
+      ;; getty's login line where the prompt should have been.  Void stops its
+      ;; getty for the console greetd takes; this medium masks Debian's.
+      (assert-true (if (member (debian-greetd-getty) (debian-masked-units)) #t #f)
+        #:name "The getty on greetd's console is masked")
+      (let ((dir (format #f "/tmp/heks-image-debian-mask-spec-~a" (getpid))))
+        (system* "rm" "-rf" dir)
+        (install-debian-image-config #:dir dir)
+        (assert-true (equal? "/dev/null"
+                             (false-if-exception
+                              (readlink (format #f "~a/config/includes.chroot~a/~a"
+                                                dir
+                                                "/etc/systemd/system"
+                                                (debian-greetd-getty)))))
+          #:name "By a link to /dev/null, which is what a mask is")
+        (assert-true (contains? (described (format #f "config/includes.chroot~a"
+                                                   greetd-config-path))
+                                (format #f "vt = ~a" (greeter-vt)))
+          #:name "And the prompt draws on the console that is now its own")))))
+
 (define (tree-source)
   "Return the checkout's @file{src} directory, as an absolute path.
 
@@ -661,7 +721,11 @@ touch live-image-amd64.hybrid.iso")
                     (format #f "config/includes.chroot/usr/local/lib/heks-linux/~a"
                             (debian-setup-filename))
                     (format #f "config/includes.chroot/usr/local/lib/heks-linux/~a"
-                            (image-payload-script-filename)))))
+                            (image-payload-script-filename))
+                    ;; live-config runs every program under its component
+                    ;; directory, and a component it cannot execute is a live
+                    ;; account with no home.
+                    (debian-live-component-path))))
         (assert-equal #:expect '()
           #:got (remove (lambda (path)
                           (zero? (system* "sh" "-n"
@@ -669,7 +733,14 @@ touch live-image-amd64.hybrid.iso")
                         (filter (lambda (path)
                                   (string-suffix? ".sh" path))
                                 (rendered-paths)))
-          #:name "And every shell script in it parses")))
+          #:name "And every shell script in it parses")
+        ;; The live-config component is a shell script too, and its name is
+        ;; live-config's (`0035-heks-live') rather than a `.sh' file's: the
+        ;; suffix filter above would never read it.
+        (assert-true (zero? (system* "sh" "-n"
+                                     (format #f "~a/~a" dir
+                                             (debian-live-component-path))))
+          #:name "As does the component live-config runs at boot")))
     (test "A Render Keeps Live-build's Own Config"
       ;; live-build writes config/common, bootstrap, chroot and binary from
       ;; auto/config, and remembers them with .build/config.  A render that
@@ -740,6 +811,7 @@ touch live-image-amd64.hybrid.iso")
           #:name "The .deb is in the medium, in the directory the help names")))))
 
 (define (spec)
-  (veritas-run (config-cases) (package-cases) (payload-cases) (build-cases)
+  (veritas-run (config-cases) (package-cases) (payload-cases) (live-cases)
+    (build-cases)
     (render-cases)
     (deb-cases)))
