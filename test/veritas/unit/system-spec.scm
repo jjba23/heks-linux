@@ -304,6 +304,46 @@ and a machine that already holds the tree's ruleset has neither step to run."
      (assert-true (not (mentions? bare "nft"))
        #:name "And no command that would fail for want of the package"))))
 
+(define (elevation-cases)
+  "Return the cases for asking root once, and only when it has to ask.
+
+The sentence \"asking once\" under a credential @command{sudo} already holds is
+a task that says it is asking and does not - a machine whose last task left a
+credential in the terminal sees it proceed with no prompt at all.  The case
+answers the commands sudo would have run, so a cached credential and a missing
+one can both be checked without a terminal or a password.
+  "
+  (let* ((cached-calls '())
+         (cached-run (lambda (argv)
+                       (set! cached-calls (cons argv cached-calls))
+                       0))
+         (cached-port (open-output-string))
+         (cached (system-root-granted? #:root? #f #:run cached-run
+                                       #:port cached-port))
+         (missing-calls '())
+         (missing-run (lambda (argv)
+                        (set! missing-calls (cons argv missing-calls))
+                        (if (equal? argv '("sudo" "-n" "true")) 1 0)))
+         (missing-port (open-output-string))
+         (missing (system-root-granted? #:root? #f #:run missing-run
+                                        #:port missing-port)))
+    (list
+     (assert-true cached
+       #:name "A cached credential is an answer")
+     (assert-equal #:expect '(("sudo" "-n" "true"))
+       #:got (reverse cached-calls)
+       #:name "The credential is looked at, and nobody is asked")
+     (assert-equal #:expect ""
+       #:got (get-output-string cached-port)
+       #:name "And the machine is not told it is being asked when it is not")
+     (assert-true missing
+       #:name "A missing credential is asked for, once")
+     (assert-equal #:expect '(("sudo" "-n" "true") ("sudo" "-v"))
+       #:got (reverse missing-calls)
+       #:name "The non-interactive probe is followed by the prompt")
+     (assert-true (contains? (get-output-string missing-port) "asking once")
+       #:name "And that prompt is the one the sentence belongs to"))))
+
 (define (dry-run-cases)
   "Return the cases for the plan without the changes."
   (let* ((root (machine #:dirs (void-services) #:groups void-groups))
@@ -340,6 +380,7 @@ and a machine that already holds the tree's ruleset has neither step to run."
     (test "A File With Other Bytes Is The One Rewritten" (same-bytes-cases))
     (test "The Firewall Is Written And Loaded Only When It Differs"
       (firewall-cases))
+    (test "Root Is Asked For Only When It Has To Ask" (elevation-cases))
     (test "A Dry Run Says What Would Happen" (dry-run-cases))))
 
 (define (spec)

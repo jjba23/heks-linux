@@ -82,6 +82,7 @@
             system-enable-command
             system-pending-commands
             system-elevated-commands
+            system-root-granted?
             system-reconfigure
             main))
 
@@ -639,17 +640,28 @@ of a run is a run that half happened.  Root runs them as they are."
     commands
     (map (lambda (argv) (append '("sudo" "-n") argv)) commands)))
 
-(define (system-root-granted?)
+(define* (system-root-granted? #:key (root? (system-root?))
+                               (run command-run)
+                               (port (current-error-port)))
   "Return @code{#t} when this process may run the plan as root.
 
-@command{sudo true} is the prompt and nothing else: it asks only when the answer
-is not already cached, so a machine that has just been asked is not asked again.
+A cached answer is not a question: @command{sudo -n true} answers without a
+prompt when the credential is already held - a task run a moment before in the
+same terminal leaves one - and this says nothing then.  Only when it is not
+there does the sentence go out and @command{sudo -v} ask, once: a machine told
+it is being asked while the task proceeds without a prompt is the report that
+sent this in.
+
+@var{root?} is whether this process is root, @var{run} is how a command is run
+and @var{port} is where the sentence goes, so a spec can answer as a credential
+cache and as a terminal without having either.
 "
-  (or (system-root?)
+  (or root?
+    (zero? (run '("sudo" "-n" "true")))
     (begin
-      (format (current-error-port)
+      (format port
               "heks-system: root is needed to provision this machine; asking once~%")
-      (zero? (command-run '("sudo" "true"))))))
+      (zero? (run '("sudo" "-v"))))))
 
 (define (system-target-label init)
   "Return the target and init system @var{init} names, for a person to read."

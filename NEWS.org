@@ -6,6 +6,21 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.10.2 — root is asked for only when it has to be asked
+
+Released 2026-12-14.
+
+** `heks-system` no longer says it is asking when `sudo` already has the answer
+
+`heks-system` printed "root is needed to provision this machine; asking once"
+and then asked nothing whenever `sudo` already held a credential - one a task
+run a moment before in the same terminal leaves behind - and the task proceeded
+with no prompt at all.  The sentence belongs to the prompt and not to the look
+at whether a prompt is needed: it now probes with `sudo -n true`, says the line
+and asks with `sudo -v` only when that fails, and a cached credential runs the
+plan silently.  A `system-spec` case answers the commands sudo would have run,
+so both the cached and the missing credential are checked without a terminal.
+
 * 11.10.1 — the manual's copies, the docstrings, and a clean lint
 
 Released 2026-12-14.
