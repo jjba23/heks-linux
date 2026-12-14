@@ -6,6 +6,58 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.9.0 — the same four things on both targets
+  :PROPERTIES:
+  :CUSTOM_ID: v11-9-0
+  :END:
+
+Released 2026-12-14.
+
+** Debian gets the unattended upgrade it was promised
+
+11.8.0 said `heks-upgrade` is on by default, and on the Void medium it was: the
+payload carried the program and the runit service, and `image-services` enabled it.
+Debian's medium carried the desktop and not the services, so a machine installed
+from it had the program's account half at login and no root half at all.
+
+The medium carries it now, the way the Void one does: `heks-upgrade` in the
+chroot's `/usr/local/bin` (a system service runs before anybody logs in, so the
+account's `~/.local/bin` is not where it belongs), the oneshot unit and the timer
+beside it, and `heks-upgrade.timer` in the list the services hook enables - a timer
+enabled over a unit that is not there is a build that stops, which is why all three
+travel together.
+
+** The Debian half of the collection's build
+
+`build-debs` had neither of the things 11.8.1 and 11.8.3 gave the Void build:
+
+- *It builds what changed.*  A package whose `.deb` for the release its template
+  names is already in `dist/deb` is not built again - `dpkg-buildpackage`'s naming
+  (`<name>_<version>-<revision>_<arch>.deb`) is what the check matches on - and the
+  run says which ones it skipped.
+- *The Rust crates are shared.*  `build-deb` hands `dpkg-buildpackage` the pinned
+  sccache as `RUSTC_WRAPPER` and `SCCACHE_DIR` - the rules pass the environment to
+  cargo, so no `.deb` recipe gained a line - and the binary moved to
+  `dist/sccache/<version>/<arch>/`, where both targets read it and the Void
+  checkout gets a copy at `hostdir/tools/sccache` for its chroots.
+
+** And one bug the Debian half had all along
+
+`heks-upgrade`'s root half read the collection's archives from `dist/xbps` on
+every machine.  A Debian machine's archives are `.deb` files in `dist/deb`, so the
+plan it printed was a directory it never had: `upgrade-collection-directory-name`
+answers by the manager this machine has, and `(upgrade-collection-directory ...)`
+still overrides it for a machine that builds somewhere else.
+
+** What this is not
+
+Neither `maak deb-build` nor `maak image-debian` was run: this machine is Void, and
+a Debian build needs `dpkg-buildpackage`, the toolchain and the machine's own
+build dependencies.  What is asserted is the shape - the medium's description
+carries the three files and the hook names the timer, the `.deb` check matches what
+`dpkg-buildpackage` writes, and the plan a Debian machine prints installs `.deb`
+files with `apt-get`.
+
 * 11.8.3 — sccache, so the Rust objects are compiled once
   :PROPERTIES:
   :CUSTOM_ID: v11-8-3

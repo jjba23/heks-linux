@@ -258,6 +258,20 @@ machine lacks and nothing it already has, and puts the account in the groups the
 desktop needs - the =libvirt= one included, so ~virt-manager~ asks for no
 password.
 
+The medium also carries the unattended upgrade, the same one the Void page
+describes: ~heks-upgrade~ in =/usr/local/bin=, a oneshot unit that runs its root
+half and a timer that counts a day from the last run, with the timer enabled.  The
+account's half is a line in the session's startup list, so a machine installed from
+this medium upgrades itself on both sides without anybody typing
+~maak install-upgrade~.  [[file:upgrades.org][The machine upgrades itself]] is the
+whole of it, including the one line that turns it off.
+
+Building the collection's ~.deb~ files is incremental in the same way the Void
+build is: a package whose ~.deb~ for the release its template names is already in
+~dist/deb~ is not built again, and the Rust ones share their compiled crates
+through the pinned ~sccache~ - which needs no Debian package, because the binary is
+the project's static release.
+
 An account reaches the system daemon through libvirt's socket, which belongs to
 the =libvirt= group libvirt's own package creates - Debian's installer made your
 account, so it is the one thing this page has to ask for:

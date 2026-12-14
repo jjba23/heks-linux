@@ -153,7 +153,10 @@
   '("bluetooth.service"
     "power-profiles-daemon.service"
     "libvirtd.service"
-    "virtlogd.socket"))
+    "virtlogd.socket"
+    ;; The unattended upgrade: the medium carries the unit and the timer (see
+    ;; (heks-linux image debian)), and this is what enables them.
+    "heks-upgrade.timer"))
 
 ;; The service a Nix install ships, which no other package here provides: a
 ;; machine without Nix has no such directory, and the filter in

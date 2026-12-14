@@ -60,13 +60,14 @@
             upgrade-managers
             upgrade-pins?
             upgrade-collection?
-            upgrade-collection-dir
+            upgrade-collection-directory
             upgrade-program-dir
             upgrade-log-path
             upgrade-day
             upgrade-system-commands
             upgrade-user-commands
             upgrade-collection-files
+            upgrade-collection-directory-name
             upgrade-collection-build-command
             upgrade-available-managers
             upgrade-manager
@@ -122,9 +123,12 @@
   (make-parameter #t))
 
 ;; Where `maak xbps-build' (or `maak deb-build') leaves the archives, relative to
-;; the checkout the schedule runs in.
-(define upgrade-collection-dir
-  (make-parameter "dist/xbps"))
+;; the checkout the schedule runs in.  A machine whose only manager is Debian's
+;; gets `dist/deb', so a machine that runs Debian does not look for `.deb' files in
+;; the directory the Void build writes; a machine that keeps its archives
+;; somewhere else sets this.
+(define upgrade-collection-directory
+  (make-parameter #f))
 
 (define upgrade-program-dir
   (make-parameter "/usr/local/bin"))
@@ -181,15 +185,25 @@ by path, and a test runs it in a shell that never saw the setting."
     [(command-on-path? "apt-get") 'apt]
     [else #f]))
 
-(define (upgrade-collection-files)
+(define* (upgrade-collection-directory-name
+          #:key (manager (upgrade-collection-manager)))
+  "Return the directory, in the checkout, this machine's archives are in.
+
+`dist/xbps' on Void and `dist/deb' on Debian, unless a machine said where its own
+build writes."
+  (or (upgrade-collection-directory)
+    (if (eq? manager 'apt) "dist/deb" "dist/xbps")))
+
+(define* (upgrade-collection-files #:key (manager (upgrade-collection-manager)))
   "Return the archives this tree built and a machine can install, as paths.
 
-The directory is the one `maak xbps-build' (or `maak deb-build') writes; a machine
-that never ran it has none, and that is an empty list rather than an error -
-nothing to install is not a failure."
+The directory is the one `maak xbps-build' (or `maak deb-build') writes - the
+Void build's `dist/xbps' or the Debian build's `dist/deb', by the manager this
+machine has - and a machine that never ran it has none, which is an empty list
+rather than an error: nothing to install is not a failure."
   (let* ((dir (format #f "~a/~a" (upgrade-expand (heks-linux-clone-dir))
-                      (upgrade-collection-dir)))
-         (suffix (if (eq? (upgrade-collection-manager) 'apt) ".deb" ".xbps")))
+                      (upgrade-collection-directory-name #:manager manager)))
+         (suffix (if (eq? manager 'apt) ".deb" ".xbps")))
     (if (file-exists? dir)
       (map (lambda (name) (format #f "~a/~a" dir name))
            ;; `scandir' answers #f for a directory that is not there, which the
@@ -218,19 +232,19 @@ start.
 @var{manager} is which packagings the collection is installed with, and it defaults
 to the one this machine has; a test names it rather than depending on the
 @env{PATH} of whatever is running the suite."
-  (let ((steps (append-map (lambda (name)
-                             (let ((candidate (upgrade-manager name)))
-                               (if (and candidate (manager-root? candidate))
-                                 (manager-commands candidate)
-                                 '())))
-                           managers)))
+  (let* ((files (or collection-files (upgrade-collection-files #:manager manager)))
+         (steps (append-map (lambda (name)
+                              (let ((candidate (upgrade-manager name)))
+                                (if (and candidate (manager-root? candidate))
+                                  (manager-commands candidate)
+                                  '())))
+                            managers)))
     (append steps
-            (if (or (null? collection-files) (not manager))
+            (if (or (null? files) (not manager))
               '()
               (list (case manager
-                      [(xbps) (append (list "xbps-install" "--yes") collection-files)]
-                      [(apt) (append (list "apt-get" "install" "--yes")
-                                     collection-files)]))))))
+                      [(xbps) (append (list "xbps-install" "--yes") files)]
+                      [(apt) (append (list "apt-get" "install" "--yes") files)]))))))
 
 (define* (upgrade-user-commands #:key (managers (upgrade-available-managers))
                                 (pins? (upgrade-pins?))

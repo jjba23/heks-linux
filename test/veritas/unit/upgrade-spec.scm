@@ -138,6 +138,23 @@
    (assert-true (upgrade-due? (+ 1000000 (* 25 3600)) 1000000)
      #:name "And one that ran more than a day ago is")))
 
+(define (debian-cases)
+  "Return the cases for a machine whose manager is Debian's."
+  (list
+   (assert-equal #:expect "dist/deb"
+     #:got (upgrade-collection-directory-name #:manager 'apt)
+     #:name "The Debian build writes into dist/deb, and the plan reads there")
+   (assert-equal #:expect "dist/xbps"
+     #:got (upgrade-collection-directory-name #:manager 'xbps)
+     #:name "And the Void build's archives stay where they are")
+   (assert-true (wants? (upgrade-system-commands
+                         #:managers '(apt)
+                         #:manager 'apt
+                         #:collection-files '("/repo/dist/deb/balkr_1.2.1-1_amd64.deb"))
+                        (list "apt-get" "install" "--yes"
+                              "/repo/dist/deb/balkr_1.2.1-1_amd64.deb"))
+     #:name "And installs the .deb files with apt, not with xbps")))
+
 (define upgrade-suite
   (suite "The Machine Upgrades Itself"
     (test "The Root Half Upgrades The System And Installs The Collection"
@@ -145,6 +162,7 @@
     (test "With Nothing Built, There Is No Collection Step"
       (system-without-collection-cases))
     (test "The Account's Half Moves The Pins And The Profiles" (user-cases))
+    (test "A Debian Machine Installs Its Own Archives" (debian-cases))
     (test "A Machine That Turned A Manager Off Is Obeyed" (settings-cases))
     (test "The Schedule Names One Program On Both Init Systems" (schedule-cases))
     (test "The Stamp Is What Makes It Once A Day" (due-cases))))

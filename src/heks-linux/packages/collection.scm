@@ -117,11 +117,14 @@
             xbps-built-archive
             xbps-current-archive
             collection-sccache?
+            collection-sccache-directory
             collection-sccache-version
             collection-sccache-archive
             collection-sccache-checksum
             sccache-binary-path
+            sccache-chroot-path
             install-sccache!
+            xbps-sccache!
             xbps-sccache-helper!
             xbps-static-path!
             build-xbps))
@@ -775,6 +778,24 @@ synopsis of every control file in the batch, minus the names the batch builds."
                                 " task"))))
       (lambda () (delete-file control)))))
 
+(define (debian-current-archive name version)
+  "Return the .deb @var{name} at @var{version} already in `dist/deb', or @code{#f}.
+
+The same question the Void build asks of its own archives, asked of `dpkg-buildpackage`'s
+naming: @file{<name>_<version>-<revision>_<arch>.deb}, so the prefix is the package
+and the release and the rest is the packaging revision and the architecture.
+  "
+  (let ((prefix (format #f "~a_~a-" name version)))
+    (and (file-exists? debian-build-directory)
+      (let ((match (find (lambda (candidate)
+                           (and (string-prefix? prefix candidate)
+                             (string-suffix? ".deb" candidate)))
+                         (sort (scandir debian-build-directory
+                                        (lambda (candidate)
+                                          (not (member candidate '("." "..")))))
+                               string<?))))
+        (and match (format #f "~a/~a" debian-build-directory match))))))
+
 (define* (build-deb package #:key (directory debian-build-directory))
   "Fetch, verify and build @var{package} into @var{directory}.
 
@@ -803,9 +824,25 @@ unpacked tree, which is @var{directory} itself."
     (run-step "tar" (list "xzf" archive "-C" work "--strip-components=1"))
     (run-step "cp" (list "-a" (collection-debian-path name)
                          (format #f "~a/debian" work)))
-    (in-directory work
-                  (lambda ()
-                    (run-step "dpkg-buildpackage" (debian-build-argv))))
+    ;; The same cache the Void build shares: `dpkg-buildpackage' inherits the
+    ;; environment, the rules hand it to cargo, and cargo hands the compiler to
+    ;; sccache.  The binary is the pinned one, so a Debian machine needs no
+    ;; package of its own - and `(collection-sccache? #f)' is no cache at all.
+    (let ((sccache (install-sccache!)))
+      (dynamic-wind
+        (lambda ()
+          (when sccache
+            (setenv "RUSTC_WRAPPER" sccache)
+            (setenv "SCCACHE_DIR"
+                    (format #f "~a/cache" (collection-sccache-directory)))))
+        (lambda ()
+          (in-directory work
+                        (lambda ()
+                          (run-step "dpkg-buildpackage" (debian-build-argv)))))
+        (lambda ()
+          (when sccache
+            (setenv "RUSTC_WRAPPER" #f)
+            (setenv "SCCACHE_DIR" #f)))))
     (format #t "~a ~a is built\n" name version)))
 
 (define (exception-line exception)
@@ -878,11 +915,31 @@ medium.  A package that fails is one package's failure, not the batch's: see
   (check-debian-build-dependencies)
   (check-debian-library-floors)
   (run-step "mkdir" (list "-p" debian-build-directory))
-  (build-each (filter-map (lambda (package)
-                            (let ((name (collection-package-name package)))
-                              (and (collection-debian-package? name)
-                                (cons name (lambda () (build-deb package))))))
-                          (collection-packages)))
+  (let* ((packages (filter (lambda (package)
+                             (collection-debian-package? (collection-package-name package)))
+                           (collection-packages)))
+         (done (filter (lambda (package)
+                         (debian-current-archive (collection-package-name package)
+                                                 (collection-package-version package)))
+                       packages))
+         (pending (remove (lambda (package)
+                            (debian-current-archive (collection-package-name package)
+                                                    (collection-package-version package)))
+                          packages)))
+    (for-each (lambda (package)
+                (format #t "~a ~a (up to date, ~a)\n"
+                        (collection-package-name package)
+                        (collection-package-version package)
+                        (basename-of (debian-current-archive
+                                      (collection-package-name package)
+                                      (collection-package-version package)))))
+              done)
+    (build-each (map (lambda (package)
+                       (cons (collection-package-name package)
+                             (lambda () (build-deb package))))
+                     pending))
+    (format #t "~a: ~a built, ~a already there\n"
+            debian-build-directory (length pending) (length done)))
   (format #t "\nthe packages are in ~a\n" debian-build-directory))
 
 ;; ===========================================
@@ -934,14 +991,22 @@ medium.  A package that fails is one package's failure, not the batch's: see
 
 ;; Where the binary goes: the checkout's host dir, which is bind-mounted at
 ;; @file{/host} inside every build, so the paths below are the chroot's.
+;; The binary is the host's, not the Void checkout's: the Debian build runs
+;; `dpkg-buildpackage' on this machine and wants the same cache, so it lives in
+;; `dist/' and the Void checkout gets a copy where its chroots can see it.
+(define collection-sccache-directory
+  (make-parameter "dist/sccache"))
+
 (define collection-sccache-tools-directory
   (make-parameter "hostdir/tools"))
 
-(define collection-sccache-directory
-  (make-parameter "hostdir/sccache"))
-
 (define (sccache-binary-path)
-  "Return the sccache binary the builds will run, on the host."
+  "Return the pinned sccache binary on this host."
+  (format #f "~a/~a/~a/sccache" (collection-sccache-directory)
+          (collection-sccache-version) "x86_64"))
+
+(define (sccache-chroot-path)
+  "Return where the Void checkout's builds see that binary, on the host."
   (format #f "~a/~a/sccache" (collection-void-checkout)
           (collection-sccache-tools-directory)))
 
@@ -1106,7 +1171,7 @@ Returns the path, or @code{#f} when the machine asked for no sccache."
     (let* ((binary (sccache-binary-path))
            (directory (dirname binary))
            (archive (format #f "~a/sources/sccache-~a.tar.gz"
-                            (collection-void-checkout)
+                            (collection-sccache-directory)
                             (collection-sccache-version))))
       (cond
         [(file-exists? binary) binary]
@@ -1124,13 +1189,32 @@ Returns the path, or @code{#f} when the machine asked for no sccache."
                              archive (collection-sccache-checksum)
                              (or sum "no digest")))))
           (run-step "tar" (list "xf" archive "-C" directory "--strip-components"
-                                "1" "sccache-v0.21.0-x86_64-unknown-linux-musl/sccache"
+                                "1" (format #f "sccache-v~a-x86_64-unknown-linux-musl/sccache"
+                                            (collection-sccache-version))
                                 "--no-same-owner"))
           (chmod binary #o755)
           (format #t "==> sccache: ~a pinned, at ~a\n"
                   (collection-sccache-version) binary)
           binary]))
     #f))
+
+(define (xbps-sccache!)
+  "Put the pinned sccache where the Void checkout's chroots see it.
+
+@file{hostdir/tools} is bind-mounted at @file{/host} inside every build, so the
+copy there is the file @file{/host/tools/sccache} the helper exports.  Copied
+rather than linked: the chroot resolves the binary by that path and a host link can
+point outside it.
+
+Returns the path inside the checkout, or @code{#f} when sccache is off."
+  (let ((binary (install-sccache!)))
+    (and binary
+      (let ((target (sccache-chroot-path)))
+        (unless (file-exists? target)
+          (ensure-directory-tree! (dirname target))
+          (run-step "cp" (list binary target)))
+        (chmod target #o755)
+        target))))
 
 (define (xbps-sccache-helper!)
   "Teach the checkout's Rust builds to share their compiled objects through sccache.
@@ -1218,7 +1302,7 @@ first build bootstraps the masterdir beside the checkout and takes a while."
       (error (format #f "not a package in packaging/void: ~a"
                      (string-join unknown " "))))
     (xbps-ccache-conf!)
-    (install-sccache!)
+    (xbps-sccache!)
     (xbps-sccache-helper!)
     (let* ((full? (null? (remove (lambda (name) (member name wanted))
                                  (void-template-names))))

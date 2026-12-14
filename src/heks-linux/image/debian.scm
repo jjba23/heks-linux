@@ -47,6 +47,7 @@
   #:use-module (heks-linux services)
   #:use-module (heks-linux session)
   #:use-module (heks-linux system)
+  #:use-module (heks-linux upgrade)
   #:export (debian-suite
             debian-mirror
             debian-archive-areas
@@ -648,6 +649,21 @@ live root - and the script that builds it.
                        (emacs-build-script-filename))
                (emacs-build-script #:keep-source? #f #:target 'debian
                                    #:keep (debian-medium-packages)))
+         ;; The unattended upgrade, carried the way the Void medium carries it:
+         ;; the program in the chroot's own bin - a system service runs before
+         ;; anybody logs in, so the account's `~/.local/bin' is not where this
+         ;; belongs - and the oneshot unit and timer next to it.  The hook below
+         ;; enables the timer, which is what `systemctl enable' writes: a link in
+         ;; `timers.target.wants'.
+         (cons (format #f "config/includes.chroot~a/~a"
+                       (upgrade-program-dir) (upgrade-filename))
+               (upgrade-program))
+         (cons (format #f "config/includes.chroot/etc/systemd/system/~a.service"
+                       (upgrade-filename))
+               (upgrade-systemd-service))
+         (cons (format #f "config/includes.chroot/etc/systemd/system/~a.timer"
+                       (upgrade-filename))
+               (upgrade-systemd-timer))
          (cons "config/hooks/normal/0100-heks-services.hook.chroot"
                (debian-services-hook))
          (cons "config/hooks/normal/0500-heks-emacs.hook.chroot"

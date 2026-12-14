@@ -476,6 +476,22 @@ the two readings cannot drift without the suite saying so."
 ;; The Void build
 ;; ===========================================
 
+(define (sccache-stub machine)
+  "Create the pinned sccache inside @var{machine} and return its directory root.
+
+A machine that built the collection before has the binary; a case must not go to
+the network for it, so every build in this file parameterizes the cache directory
+to this one stub.
+"
+  (let* ((root (machine-path machine "sccache-root"))
+         (binary (format #f "~a/~a/x86_64/sccache" root
+                         (collection-sccache-version))))
+    (make-directories (dirname binary))
+    (call-with-output-file binary
+                           (lambda (port) (display "#!/bin/sh\nexit 0\n" port)))
+    (chmod binary #o755)
+    root))
+
 (define* (void-build-machine name #:key (failing #f) (silent #f))
   "Return a machine standing in for a Void build of this collection.
 
@@ -572,7 +588,8 @@ mkdir -p hostdir/binpkgs
         (parameterize ((collection-void-checkout checkout)
                        (collection-xbps-directory output)
                        (collection-xbps-static-directory
-                        (machine-path machine "no-static")))
+                        (machine-path machine "no-static"))
+                       (collection-sccache-directory (sccache-stub machine)))
           (build-xbps)
           (assert-equal #:expect (cons "binary-bootstrap" (void-template-names))
             #:got (map (lambda (line)
@@ -602,7 +619,8 @@ mkdir -p hostdir/binpkgs
         (parameterize ((collection-void-checkout checkout)
                        (collection-xbps-directory output)
                        (collection-xbps-static-directory
-                        (machine-path machine "no-static")))
+                        (machine-path machine "no-static"))
+                       (collection-sccache-directory (sccache-stub machine)))
           (build-xbps)
           (assert-true (not (file-exists? stale))
             #:name "A package the collection no longer builds is gone"))))
@@ -621,7 +639,8 @@ mkdir -p hostdir/binpkgs
         (parameterize ((collection-void-checkout checkout)
                        (collection-xbps-directory output)
                        (collection-xbps-static-directory
-                        (machine-path machine "no-static")))
+                        (machine-path machine "no-static"))
+                       (collection-sccache-directory (sccache-stub machine)))
           (assert-equal #:expect 'failed
             #:got (catch #t
                          (lambda () (build-xbps) 'built)
@@ -647,7 +666,8 @@ mkdir -p hostdir/binpkgs
         (parameterize ((collection-void-checkout checkout)
                        (collection-xbps-directory output)
                        (collection-xbps-static-directory
-                        (machine-path machine "no-static")))
+                        (machine-path machine "no-static"))
+                       (collection-sccache-directory (sccache-stub machine)))
           (assert-equal #:expect 'failed
             #:got (catch #t
                          (lambda () (build-xbps) 'built)
@@ -709,13 +729,11 @@ asked for.
         #:name "Sixty-four hexadecimal characters of it"))
     (test "A Binary That Is There Is Not Fetched Again"
       (let* ((machine (void-build-machine "xbps-sccache-present"))
-             (checkout (machine-path machine "void-packages"))
-             (binary (format #f "~a/hostdir/tools/sccache" checkout)))
-        (make-directories (dirname binary))
-        (call-with-output-file binary (lambda (port) (display "#!/bin/sh\n" port)))
-        (chmod binary #o755)
-        (parameterize ((collection-void-checkout checkout))
-          (assert-equal #:expect binary #:got (install-sccache!)
+             (root (sccache-stub machine)))
+        (parameterize ((collection-sccache-directory root))
+          (assert-equal #:expect (format #f "~a/~a/x86_64/sccache" root
+                                         (collection-sccache-version))
+            #:got (install-sccache!)
             #:name "The pinned binary the host already has is the answer"))
         (assert-equal #:expect '() #:got (xbps-log machine)
           #:name "And nothing was downloaded or unpacked")))
@@ -769,7 +787,8 @@ asked for.
                         (machine-path machine "void-packages"))
                        (collection-xbps-directory output)
                        (collection-xbps-static-directory
-                        (machine-path machine "no-static")))
+                        (machine-path machine "no-static"))
+                       (collection-sccache-directory (sccache-stub machine)))
           (build-xbps)
           (assert-true (not (member "pkg balkr" (xbps-log machine)))
             #:name "The archive is there for the release the template names")
@@ -788,7 +807,8 @@ asked for.
                         (machine-path machine "void-packages"))
                        (collection-xbps-directory output)
                        (collection-xbps-static-directory
-                        (machine-path machine "no-static")))
+                        (machine-path machine "no-static"))
+                       (collection-sccache-directory (sccache-stub machine)))
           (build-xbps)
           (assert-true (not (file-exists? stale))
             #:name "The archive the template no longer names is gone")
@@ -805,7 +825,8 @@ asked for.
                         (machine-path machine "void-packages"))
                        (collection-xbps-directory output)
                        (collection-xbps-static-directory
-                        (machine-path machine "no-static")))
+                        (machine-path machine "no-static"))
+                       (collection-sccache-directory (sccache-stub machine)))
           (build-xbps #:names '("heill"))
           (assert-equal #:expect '("pkg heill")
             #:got (remove (lambda (line)
@@ -835,7 +856,8 @@ asked for.
                        (collection-xbps-directory
                         (machine-path machine "xbps"))
                        (collection-xbps-static-directory
-                        (machine-path machine "no-static")))
+                        (machine-path machine "no-static"))
+                       (collection-sccache-directory (sccache-stub machine)))
           (build-xbps #:names '("heill"))
           (let ((first (call-with-input-file conf get-string-all)))
             (assert-true (not (eq? #f (string-contains first "XBPS_CCACHE=yes")))

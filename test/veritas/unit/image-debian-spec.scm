@@ -167,6 +167,12 @@
         ;; `is-enabled' asks about instead of trusting an `Also=` to be there.
         (assert-true (contains? hook "virtlogd.socket")
           #:name "And the log socket libvirtd writes a guest's console to")
+        ;; The unattended upgrade is a program and a unit the medium carries and
+        ;; a timer the hook enables: a timer enabled over a unit that is not
+        ;; there is a build that stops, which is why the two live in the same
+        ;; description.
+        (assert-true (contains? hook "heks-upgrade.timer")
+          #:name "And the timer that upgrades the machine on its own")
         (assert-true (contains? hook "systemctl enable")
           #:name "Through systemd's own enable, so aliases and wants are its business")
         (assert-true (contains? hook "is-enabled")
