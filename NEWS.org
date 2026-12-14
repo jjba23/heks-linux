@@ -6,6 +6,45 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.16.1 — the vision, rewritten against the tree, and the seams it still leaves open
+
+Released 2026-12-14.
+
+** The document names what has landed and what has not
+
+`VISION.md` was written when this tree rendered configuration files and little
+else.  It counted fifty-eight files; there are ninety-nine, and forty-nine thousand
+lines of Scheme behind them.  It said the tree runs Bash in forty-six places and
+that the installer, the setup and the image drivers were the largest scripts in
+it; the installer, `heks-setup`, `heks-render` and `heks-snapshot` are programs
+now, thirteen files render a shebang at all, and what shell is left is a seed, a
+runit service and the media's own build descriptions.
+
+So the document is rewritten against the tree rather than amended: both media and
+their live sessions, the installer's plan, `heks-upgrade`'s two halves and its
+stamp, the snapshot tool, the vendor records, the surface manifest and the
+generated pages, and the compile gate that fails on a warning.  Five decisions
+instead of four, and eight statements instead of five - the three new ones being
+that a machine keeps itself current and says what it did, that a medium boots the
+desktop it installs, and that nothing in the tree is code no compiler read.
+
+** Six new ideas, and two items that have closed
+
+The keyboard reference is no longer a hand-written page beside the binding table:
+`maak docs-keybindings` generates it, and it is listed among what has landed.
+`vendor.scm` verifies a digest when its record carries one, which is half of the
+pins item, and the document says which half is missing.  What is new under
+features worth having: a schema for the parameters an override sets, the contrast
+calculator pointed at the wallpaper rather than at the palette, a plan verb for
+the dangerous tasks, a secret that never reaches the filesystem, every docstring
+`@example` evaluated, and a boot test that would make the rest of the claims
+testable.
+
+Nothing in the exports, the flags or the file formats changed; the document is the
+whole of this release.  Also in it: a comment in `image.scm` that still described
+the wizard's prose as bash's `$"..."` now names what it is - `G_` msgids read from
+the medium's own catalogue.
+
 * 11.16.0 — a compiler warning fails the compile, and the account's upgrade runs once a day again
 
 Released 2026-12-14.
