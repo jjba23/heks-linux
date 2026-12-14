@@ -377,8 +377,11 @@ given back untouched:
   that dies takes its mounts with it.  This is not tidiness: a bind mount of the
   host's =/dev= left behind in =dist/image/work-rootfs= is what the next build's
   =rm -rf= walks into, and deleting the host's device nodes leaves a machine
-  where every command that writes to =/dev/null= fails.  A host without
-  =unshare= still builds, and says so.
+  where every command that writes to =/dev/null= fails.  The script the build
+  re-executes is its own launcher, which the launcher names in
+  =HEKS_IMAGE_SELF= as it starts: a build handed no launcher has no namespace to
+  be isolated in and says so, and its mounts land on the host.  A host without
+  =unshare= still builds, and says so too.
 - *nothing is deleted or packed across a mountpoint*.  The work directory is
   removed with =rm -rf --one-file-system= and packed with
   =tar --one-file-system=, so neither can reach what a mount points at even if
@@ -409,9 +412,14 @@ names the one command that clears it:
   maak image-clean   # unmounts what a dead build left, then deletes the scratch
 #+end_src
 
-=image-clean= unmounts deepest first and stops if an unmount fails, so the
-deletion that follows cannot run on top of a live mount.  It touches the scratch
-directories only: the rootfs tarball and the ISO stay.
+=image-clean= unmounts deepest first.  A mount a process still has open answers
+=s@target is busy@= - the leftover of the build that was interrupted - and a bind
+mount cannot be forced, so the script detaches it lazily instead
+(=umount -R -l@=), which takes it out of the removal's way at once.  What is
+still mounted after that stops the task before anything is deleted, naming the
+mounts and the processes holding them: the deletion never runs on top of a live
+mount.  It touches the scratch directories only: the rootfs tarball and the ISO
+stay.
 
 * What the build does inside the image
 

@@ -26,6 +26,7 @@
 
 (define-module (veritas unit maak-spec)
   #:use-module (veritas veritas)
+  #:use-module (veritas support)
   #:use-module (heks-linux user-settings)
   #:use-module (ice-9 format)
   #:use-module (ice-9 rdelim)
@@ -347,6 +348,11 @@ render is an `rm' refused; the task claims them back before it renders."
                         (getuid) (format #f "~a/not-there" directory)))
        #:name "A tree that is not there is not somebody else's"))))
 
+(define (the-clean-up)
+  (suite "What The Clean-Up Unmounts" #:concurrent? #f
+    (test "A Busy Mount Is Detached, And One That Stays Stops"
+      (image-clean-cases))))
+
 (define (description-trees)
   (suite "The Debian Description's Renderer Trees" #:concurrent? #f
     (test "A Tree Another Account Owns Is Found"
@@ -356,6 +362,94 @@ render is an `rm' refused; the task claims them back before it renders."
   (suite "The Expression The Applications Are Installed With" #:concurrent? #f
     (test "The Halves Are Arguments Of The Call, Not Of The Module Form"
       (apps-expression-cases))))
+
+(define (contains? text fragment)
+  "Return @code{#t} when @var{text} has @var{fragment} in it."
+  (not (eq? #f (string-contains text fragment))))
+
+(define (image-clean-machine name umount-body)
+  "Return a machine that has one mount under its description, and the path of it.
+
+The mount table is a file the `findmnt` stub prints and the `umount` stub edits:
+what is left in it when the script asks a second time is what the script thinks
+is still mounted.  @var{umount-body} is the shell the `umount` stub runs, so a
+case says whether the mount comes off or stays.
+"
+  (let* ((machine (test-machine name))
+         (base (format #f "~a/dist/image" (machine-root machine)))
+         (target (format #f "~a/work-rootfs/dev" base))
+         (mounts (machine-path machine "mounts")))
+    (make-directories target)
+    (call-with-output-file mounts
+                           (lambda (port) (display (format #f "~a\n" target) port)))
+    (stub! machine "findmnt" (format #f "cat ~a 2>/dev/null || true" mounts))
+    (stub! machine "mountpoint" "exit 0")
+    (stub! machine "umount" (format #f umount-body mounts mounts mounts mounts))
+    (stub! machine "rm" "exit 0")
+    (list machine base target mounts)))
+
+(define (image-clean-cases)
+  "Return the cases for what `maak image-clean' unmounts, and what it refuses.
+
+A build that is interrupted leaves the host's /dev, /proc and /sys bound into its
+work directory, and `rm -rf' of a tree with a bind mount inside it deletes the
+filesystem on the other end.  The mount that would not come off was the one that
+stopped the clean-up: @code{umount -R -f} on a bind mount a process still has
+open answers @samp{target is busy}, and the task stopped there with the tree
+where it was."
+  (list
+   (let* ((parts (image-clean-machine
+                  "clean-busy"
+                  "if [ \"$2\" = \"-l\" ]; then
+    grep -v -F \"$3\" ~a > ~a.tmp; mv ~a.tmp ~a; exit 0
+fi
+echo 'target is busy' >&2
+exit 32"))
+          (machine (car parts))
+          (base (cadr parts))
+          (target (caddr parts))
+          (run (machine-run machine
+                            (render-script! machine "heks-image-clean"
+                                            ((@@ (maak) image-clean-script)))
+                            (list base)))
+          (calls (machine-calls machine)))
+     (list
+      (assert-equal #:expect 0
+        #:got (car run)
+        #:name "A mount that is busy does not stop the clean-up")
+      (assert-true (not (eq? #f (member (list "umount" "-R" target) calls)))
+        #:name "It is asked to come off the ordinary way first")
+      (assert-true (not (eq? #f (member (list "umount" "-R" "-l" target) calls)))
+        #:name "And detached when the kernel says it is busy")
+      (assert-true (if (any (lambda (call)
+                              (and (equal? (car call) "rm")
+                                (member "--one-file-system" call)))
+                            calls)
+                     #t
+                     #f)
+        #:name "Then the work tree is removed, still one filesystem at a time")))
+   (let* ((parts (image-clean-machine
+                  "clean-stuck"
+                  "echo 'target is busy' >&2
+exit 32"))
+          (machine (car parts))
+          (base (cadr parts))
+          (target (caddr parts))
+          (run (machine-run machine
+                            (render-script! machine "heks-image-clean"
+                                            ((@@ (maak) image-clean-script)))
+                            (list base)))
+          (calls (machine-calls machine)))
+     (list
+      (assert-equal #:expect 1
+        #:got (car run)
+        #:name "A mount that stays mounted stops the task")
+      (assert-true (contains? (cdr run) "still mounted")
+        #:name "It says what is still mounted")
+      (assert-true (contains? (cdr run) target)
+        #:name "It names the mount")
+      (assert-true (not (any (lambda (call) (equal? (car call) "rm")) calls))
+        #:name "And nothing was removed under it")))))
 
 (define (the-faces)
   (suite "The Faces The Desktop Is Drawn In" #:concurrent? #f
@@ -370,5 +464,5 @@ render is an `rm' refused; the task claims them back before it renders."
   ;; themselves: `veritas-run' orders the suites, and a suite's own cases run
   ;; concurrently unless the suite carries the flag.
   (veritas-run #:concurrent? #f
-    (nothing-to-ask) (answers) (asked-once) (render-shell)
+    (nothing-to-ask) (answers) (asked-once) (render-shell) (the-clean-up)
     (description-trees) (the-applications) (the-faces)))

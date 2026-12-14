@@ -22,7 +22,8 @@
                    guix-pull home-reconfigure image image-build-space-adequate?
                    images
                    image-build-tooling-installed? image-build-tooling-required!
-                   image-check image-clean image-debian image-debian-check
+                   image-check image-clean image-clean-script
+                   image-debian image-debian-check
                    image-debian-render image-leftover-mounts? image-render
                    install-apt install-apps install-balkr install-bash-bridge
                    install-agents
@@ -1296,41 +1297,91 @@ be there all the same."
                findmnt --list --noheadings --output TARGET 2>/dev/null | grep -qF \"$base/\""
                    directory))))
 
+(define (image-clean-script)
+  "Return the shell @code{maak image-clean} runs, as one program.
+
+The mounts come off first and deepest first, because the work directory can still
+have the host's /proc, /sys and /dev bound into it: `rm -rf' of a tree with a bind
+mount inside it deletes the filesystem on the other end.
+
+A mount that will not come off is detached instead of stopping the task.  The
+kernel answers @samp{target is busy} when a process still has a file open under
+it - a leftover of the build that was interrupted - and a bind mount cannot be
+forced: @code{umount -R} was tried, so @code{umount -R -l} detaches it, which
+takes it out of the way of the removal at once.  What is still mounted after that
+stops the task instead of letting the removal happen, naming the mounts and the
+processes holding them, because that is a machine somebody has to look at.
+
+The script's first argument is the directory the build worked in - ~a on a
+machine that runs the task.  The artefacts are not touched: the scratch paths
+are ~a."
+  (format #f "#!/bin/sh
+# ====== Heks-Linux: what an interrupted build left ======
+#
+# auto-generated, DO NOT EDIT!  Edit (maak) instead.
+
+set -eu
+
+command -v findmnt >/dev/null 2>&1 || {
+    echo 'findmnt is missing: check what is mounted under ~a by hand' >&2
+    exit 1
+}
+base=\"$(readlink -f \"$1\" 2>/dev/null || true)\"
+[ -n \"$base\" ] || {
+    echo '~a is not here: there is nothing to clean'
+    exit 0
+}
+
+# Every mount at or below the description, in the table's order.
+mounted() {
+    findmnt --list --noheadings --output TARGET 2>/dev/null |
+        grep -F \"$base/\" || true
+}
+
+mounted | sort -r | while read -r target; do
+    [ -n \"$target\" ] || continue
+    mountpoint -q \"$target\" || continue
+    echo \"unmounting $target\"
+    umount -R \"$target\" 2>/dev/null ||
+        umount -R -l \"$target\" 2>/dev/null ||
+        echo \"could not unmount $target: it is busy\"
+done
+
+left=\"$(mounted)\"
+if [ -n \"$left\" ]; then
+    echo \"still mounted under $base:\" >&2
+    printf '  %s\\n' $left >&2
+    if command -v fuser >/dev/null 2>&1; then
+        for target in $left; do
+            fuser -m \"$target\" 2>/dev/null | sed 's|^|  held by pid |' >&2 || true
+        done
+    fi
+    echo 'close or stop what is using them, then run maak image-clean again' >&2
+    exit 1
+fi
+
+rm -rf --one-file-system ~a
+echo '~a: the scratch space is gone, the artefacts are kept'"
+          image-description-dir image-description-dir
+          (string-join image-scratch-paths " ")
+          image-description-dir))
+
 (define (image-clean)
   "Remove what an interrupted build left in `dist/image'.
 
 The mounts come off first and deepest first, because the work directory can
 still have the host's /proc, /sys and /dev bound into it: `rm -rf' of a tree with
-a bind mount inside it deletes the filesystem on the other end.  A failed
-unmount therefore stops the task instead of letting the removal happen.  The
-artefacts - the rootfs tarball and the ISO - are not touched, and the mounts are
-what a build that died may have left, not what a finished one refuses to: a
-build that finishes takes its own mounts with it, because it runs in a mount
-namespace of its own.
+a bind mount inside it deletes the filesystem on the other end.  A mount a
+process still has open is detached lazily rather than stopping the clean-up, and
+what is still mounted after that stops the task before anything is removed.
+@code{image-clean-script} is the program; the artefacts - the rootfs tarball and
+the ISO - are not touched, and a build that finishes takes its own mounts with it
+because it runs in a mount namespace of its own.
 
 Everything here needs root: the mounts belong to the build, which ran through
 sudo."
-  (run (list "sh" "-c"
-             (format #f "set -eu
-command -v findmnt >/dev/null 2>&1 || {
-    echo 'findmnt is missing: check what is mounted under dist/image by hand' >&2
-    exit 1
-}
-base=\"$(readlink -f dist/image 2>/dev/null || true)\"
-[ -n \"$base\" ] || {
-    echo 'dist/image is not here: there is nothing to clean'
-    exit 0
-}
-findmnt --list --noheadings --output TARGET 2>/dev/null |
-    grep -F \"$base/\" |
-    sort -r |
-    while read -r target; do
-        echo \"unmounting $target\"
-        umount -R -f \"$target\"
-    done
-rm -rf --one-file-system ~a
-echo 'dist/image: the scratch space is gone, the artefacts are kept'"
-                     (string-join image-scratch-paths " ")))
+  (run (list "sh" "-c" (image-clean-script) "heks-image-clean"
+             image-description-dir)
        #:sudo? #t
        #:verbose? #t))
 
