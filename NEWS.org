@@ -6,6 +6,78 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.17.0 — the demo GIF is a program, and the palette switch works again
+
+Released 2026-12-14.
+
+** `record-demo.sh` is `heks-record-demo`
+
+The 659-line shell script is gone: the recorder is `(heks-linux record-demo)`,
+installed as `heks-record-demo` by `maak install-heks-tools`, and `maak
+record-demo` runs the same program in the pinned manifest shell into
+`dist/heks-demo.gif`.  The flags are the ones the script had - the palettes, the
+holds, the scenes, `--width`, `--output`, `--from`, `--keep`, `--rehearse` and
+`--dry-run` - and they are validated at the edge: a flag with no value, a width
+that is not a whole number and a palette the registry does not carry are refused
+before the screen is touched, as one line on standard error and a status.
+`--width` names the GIF's width now, defaulting to the preset's own (640 for
+`--small`, 1280 for `--full`); the pre-scaling pass the script ran at 1280 before
+the encoder scaled again is gone.
+
+The tour is data.  `demo-beats` is the list of beats a run plays, `--dry-run`
+prints it, and `record-demo-spec` asserts on it, so the tour a recording took is
+the tour the manual describes.  The parts a shell script could only describe are
+procedures a case calls: the encode settings, the workspace choice, the dock's
+request forms and the unwind.
+
+** A palette switch is a call, and the screen is read as data**
+
+Each palette beat calls `theme-menu-apply` - the procedure the picker program is
+- instead of starting `heks-theme-menu` and polling the progress file it writes,
+so a beat ends when the switch ends rather than when a file guessed it had.  The
+palette names come from the registry, so a name nobody recognises is refused
+before anything is switched to.  niri's workspaces and windows are parsed as JSON
+instead of matched in the text, the dock's launchpad and auto-hide are asked over
+its unix socket from Guile (no `nc`, no `sed` between the two programs), and the
+terminal scene is a small Scheme program that prints the prompt a shell would
+have shown, types `fastfetch` a character at a time and then runs it.
+
+** The GIF is the capture program's, scaled once, with a digest beside it**
+
+The recorder no longer looks `heks-capture` up on `PATH` and hands it a clip
+after a pre-scaling pass of its own: it calls `capture-encode-gif` with
+`(heks-linux capture)`'s preset.  `--width` reaches the encoder's own lanczos
+filter, so a clip is scaled once instead of twice; the small preset is 640 px at
+12 fps and the full one 1280 px at quality 90, the widths the demo had before,
+and the lossless `gifsicle -O3 --careful` pass still follows the encode.  A
+`<output>.sha256` is written beside the GIF in the shape `sha256sum -c` reads, and
+`--keep` still keeps the recording next to it.
+
+One `dynamic-wind` unwind puts the desktop back - the palette, the dock's
+auto-hide, the workspace, the launchpad, the terminal and the recorder - on
+success, on a failure and on SIGINT or SIGTERM.  The output path is resolved
+before the first switch, because rendering a palette leaves the process in
+another directory.
+
+`capture-spawn`, `capture-duration` and `capture-encode-gif` are exported from
+`(heks-linux capture)`, so the demo and the capture program share one recorder and
+one encoder rather than keeping two of each.
+
+** The palette switch works again**
+
+Two bugs in the palette picker, and recording the tour is what found them.
+`heks-theme-menu` - the program the bar's palette glyph, the compositor's palette
+key and Rofi's `theme` mode all run - called `main`, which the palette-picker
+module does not define: every switch answered `Unbound variable: main`.  It calls
+`theme-menu-main` now.  And `theme-clone-dir` did not expand a leading tilde, so
+on a machine using the default clone directory (`~/Hacking/heks-linux`) every
+switch found no checkout, rendered nothing and reported failed.
+
+Also in this release: `VISION.md` counts the tree it describes - a hundred
+modules, eighty-four spec files, the demo recorder moved out of its table of what
+is left - and `HACKING.org` and `docs/commands.org` name `heks-record-demo` where
+they named the script.
+
 * 11.16.1 — the vision, rewritten against the tree, and the seams it still leaves open
 
 Released 2026-12-14.
