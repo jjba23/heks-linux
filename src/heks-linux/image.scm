@@ -121,6 +121,12 @@
             image-rendered-commands
             image-rendered-verify-lines
             image-live-payload-dir
+            image-live-user
+            image-live-password
+            image-live-greeter-vt
+            image-live-greetd-config
+            image-live-home-filename
+            image-live-home-service
             image-rootfs-payload-dir
             image-help-filename
             image-share-dir
@@ -237,6 +243,24 @@ answers nothing and is not an error."
 ;; account the build installs the desktop into.
 (define image-user
   (make-parameter "heks"))
+
+;; The account the medium boots into: void-mklive creates it at boot, gives it
+;; passwordless sudo and logs it in on the consoles the installer does not own.
+;; It is not @code{image-user}, which is the account the desktop is rendered into
+;; on the machine that keeps the disk.
+(define image-live-user
+  (make-parameter "anon"))
+
+;; The password void-mklive gives that account: it is published in the banner
+;; every console prints, because a live medium has no secret to keep.
+(define image-live-password
+  (make-parameter "voidlinux"))
+
+;; The virtual terminal the live medium's prompt draws on.  The seventh, because
+;; the installer owns tty1 and the window owns tty2: a prompt needs a console of
+;; its own, and Ctrl+Alt+F7 is where a person looks for a display manager.
+(define image-live-greeter-vt
+  (make-parameter 7))
 
 (define (image-user-home)
   "Return the live user's home inside the image.
@@ -1102,12 +1126,14 @@ trap 'die \"line $LINENO: $BASH_COMMAND\"' ERR
 (define image-services
   system-runit-services)
 
-;; What the medium does not start of those.  The medium exists to install, so it
-;; boots into the installer on tty1 and leaves greetd out: a graphical prompt
-;; over a desktop that has not been rendered yet is a black screen with a login
-;; box on it, and it would want the console the installer draws on.  Its root is
-;; a squashfs, so it has no BTRFS subvolume to snapshot and nothing to roll back
-;; to either, and a snapshot service there would log a failure at every boot.
+;; What the medium does not start of those.  Its root is a squashfs, so it has no
+;; BTRFS subvolume to snapshot and nothing to roll back to either, and a snapshot
+;; service there would log a failure at every boot.
+;;
+;; greetd is not here: the medium carries the desktop the prompt starts and the
+;; home the session reads, and the prompt draws on a console of its own
+;; (@code{image-live-greeter-vt}) rather than on the one the installer owns - so
+;; what a person switches to is the prompt, and the wizard on tty1 is untouched.
 ;;
 ;; plymouth-quit and heks-upgrade are here for a different reason: mklive enables
 ;; the services it is handed before it copies the payload, so a service that
@@ -1116,7 +1142,7 @@ trap 'die \"line $LINENO: $BASH_COMMAND\"' ERR
 ;; instead - and it does not upgrade itself: its root is a squashfs, and the
 ;; installed system's configuration phase is what enables the schedule there.
 (define image-live-excluded-services
-  '("greetd" "heks-snapshot" "heks-upgrade" "plymouth-quit"))
+  '("heks-snapshot" "heks-upgrade" "plymouth-quit"))
 
 (define (image-live-services)
   "Return the services the live medium enables at boot."
@@ -1791,7 +1817,7 @@ both consoles the medium draws on clean, and the messages are kept all the same:
 the ring buffer has them, and @code{nanoklogd} has sent them to
 @file{/var/log/socklog/kernel}.  The installed system sets the same level from a
 @file{/etc/sysctl.d} drop-in, before anything owns a console."
-  "#!/bin/sh
+  (format #f "#!/bin/sh
 TERM=linux
 export TERM
 exec >/dev/tty1 2>&1 </dev/tty1
@@ -1810,8 +1836,9 @@ if [ -x /usr/local/bin/heks-install ]; then
         printf '\\nA shell is next on this console.  heks-install runs the wizard again.\\n\\n'
     }
 fi
-exec agetty --noclear --autologin anon 38400 tty1
-")
+exec agetty --noclear --autologin ~a 38400 tty1
+"
+          (image-live-user)))
 
 (define (image-live-consoles)
   "Return the consoles the medium draws on, as @code{(TTY . SERVICE)} pairs.
@@ -1838,21 +1865,83 @@ system keeps the one-line banner, because `live/' is the half that never reaches
 a disk."
   (format #f "~a \\r (\\n) (\\l)
 
-The live user is anon, password voidlinux, with passwordless sudo.
+The live user is ~a, password ~a, with passwordless sudo.
 heks-install puts this system on a disk.
 heks-help opens the quickstart.
+Ctrl+Alt+F~a is a login prompt of its own, for the desktop the medium carries.
 "
-          heks-name))
+          heks-name (image-live-user) (image-live-password)
+          (image-live-greeter-vt)))
+
+(define (image-live-greetd-config)
+  "Return the live medium's @file{/etc/greetd/config.toml}.
+
+The installed system's file is the one in the payload's @file{root/}, which is
+where a disk reads it from; this is the medium's own, in its @file{live/} half,
+and what differs is the console it draws on (@code{image-live-greeter-vt}, beside
+the console of the installer and the console of the window).  Everything else is
+@code{greetd-config}'s: the greeter, the account it runs as and the session it
+starts.
+
+There is no @code{[initial_session]}: a live medium whose graphics nothing drives
+would answer a session that failed by starting it again, and the prompt - which
+draws on any console - is what a machine that cannot show the desktop can still
+log into."
+  (parameterize ((greeter-vt (image-live-greeter-vt)))
+    (greetd-config)))
+
+(define image-live-home-filename
+  (make-parameter "20-heks-live-home.sh"))
+
+(define (image-live-home-service)
+  "Return the core service that gives the live account the desktop's files.
+
+The medium carries the rendered home for the machine it installs - @file{config.sh}
+hands it to the account on the installed system - and the live account is a
+machine that can start a session now: without the files, the prompt on the
+console greetd draws on would log in to a compositor with no keybindings and no
+way to open a terminal.
+
+It runs in stage 1, once per boot, on the copy the medium runs from: the files
+are the payload's and the account is void-mklive's.  @option{--skip-old-files} is
+what makes @samp{the account's file wins} exit zero, which @command{cp -n} does
+not on coreutils' newer spelling; the log has the one line a failure would need,
+and a medium whose home is missing says so and boots."
+  (format #f "#!/bin/sh
+# ====== Heks-Linux: the live account's home ======
+#
+# auto-generated file, DO NOT EDIT!  Edit (heks-linux image) instead.
+#
+# A core service: stage 1 runs it before the supervisor starts, so the files are
+# in the account before the prompt on console ~a can start a session for it.
+
+home=
+while IFS=: read -r name _pw _uid _gid _gecos dir _shell; do
+    if [ \"$name\" = ~a ]; then
+        home=$dir
+        break
+    fi
+done < /etc/passwd
+if [ -d ~a/~a ] && [ -n \"$home\" ] && [ -d \"$home\" ]; then
+    tar -C ~a/~a -cf - . | tar -C \"$home\" -xf - --skip-old-files
+    chown -R ~a: \"$home\"
+fi
+"
+          (image-live-greeter-vt)
+          (image-live-user)
+          (image-payload-path) (image-home-dir)
+          (image-payload-path) (image-home-dir)
+          (image-live-user)))
 
 (define (image-live-gui-service)
   "Return the service that owns the medium's second console.
 
 cage is the compositor, kitty is its one window, and the window draws
-@file{heks-live-gui} - the menu.  Nothing here is the desktop this medium
-installs: that is rendered on the machine that keeps it, after the disk is
-written, so a session on the medium would be a black screen with a login box on
-it.  A window with the few things a person came here to do is what the medium can
-honestly show.
+@file{heks-live-gui} - the menu.  It is not the desktop: that is the prompt on the
+console @code{image-live-greeter-vt} names, which starts the session the medium
+carries the files and the packages for.  A window with the few things a person
+came here to do - install, a shell, the quickstart - is what tty2 is for, and it
+is there whether or not a session on the other console ever started.
 
 Three details decide whether this is a screen or a respawn loop:
 
@@ -1863,7 +1952,7 @@ Three details decide whether this is a screen or a respawn loop:
   needs somewhere to put its socket: @var{XDG_RUNTIME_DIR} is set here and made
   private, because libwayland refuses to start without it.
 - @option{-s} is what keeps Alt+F1 working, and Alt+F1 is the installer on tty1."
-  "#!/bin/sh
+  (format #f "#!/bin/sh
 TERM=linux
 HOME=/root
 XDG_RUNTIME_DIR=/run/heks-live-gui
@@ -1873,8 +1962,9 @@ install -d -m 700 \"$XDG_RUNTIME_DIR\"
 if ls /dev/dri/card* >/dev/null 2>&1; then
     cage -s -- kitty -e /usr/local/lib/heks-linux/heks-live-gui
 fi
-exec agetty --autologin anon -- tty2 38400
-")
+exec agetty --autologin ~a -- tty2 38400
+"
+          (image-live-user)))
 
 (define (image-payload-path)
   "Return the payload's directory on a running system, as a program sees it.
@@ -2050,8 +2140,10 @@ then also leave the new system ready with the rest of the projects, the
 workstation package sets, the Flatpak applications and Emacs built from master.
 Those pull from the network; the first one is on by default.
 
-  live user      anon, with passwordless sudo
+  live user      ~a, password ~a, with passwordless sudo
   the window     Alt+F2, a menu of the same choices, on a machine with graphics
+  the session    Ctrl+Alt+F~a: a login prompt for the desktop, on a machine
+                 whose graphics it can draw on
   the setup      heks-setup, if the install could not finish it
   the logs       /var/log/heks-install.log, /var/log/heks-setup.log
   this text      heks-help, or /usr/local/share/heks-linux/quickstart.txt
@@ -2061,7 +2153,8 @@ If something goes wrong, the installer stops and names the command that failed
 on the screen: the whole record is /var/log/heks-install.log.  Read it, then run
 the installer again.  Nothing it does before the confirmation is permanent.
 "
-          (image-version)))
+          (image-version)
+          (image-live-user) (image-live-password) (image-live-greeter-vt)))
 
 (define (image-dialog-theme)
   "Return the dialog theme the medium's screens are drawn with.
@@ -3322,6 +3415,19 @@ build fails at the render and not an hour into mkrootfs.sh."
                         #:dir (format #f "~a/~a/usr/local/lib/heks-linux"
                                       dir (image-live-payload-dir))
                         #:contents (image-live-gui-menu)
+                        #:perms 493)
+  ;; The prompt on the medium's own console, and the core service that gives the
+  ;; live account the desktop's files before it can be started from there.  Both
+  ;; live in `live/', which no disk is built from.
+  (install-config-file! #:name "config.toml"
+                        #:dir (format #f "~a/~a/etc/greetd"
+                                      dir (image-live-payload-dir))
+                        #:contents (image-live-greetd-config)
+                        #:perms 420)
+  (install-config-file! #:name (image-live-home-filename)
+                        #:dir (format #f "~a/~a/etc/runit/core-services"
+                                      dir (image-live-payload-dir))
+                        #:contents (image-live-home-service)
                         #:perms 493)
   ;; Each console's service is linked into the runlevel here rather than with
   ;; `-S', because mklive enables the services it is handed *before* it copies

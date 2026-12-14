@@ -1538,8 +1538,8 @@ system it writes to a disk."
         (quickstart (image-quickstart))
         (directory (install-image-config
                     #:dir (format #f "/tmp/heks-image-live-spec-~a" (getpid)))))
-    (list (assert-true (not (member "greetd" (image-live-services)))
-            #:name "No graphical prompt competes for the console")
+    (list (assert-true (if (member "greetd" (image-live-services)) #t #f)
+            #:name "The prompt is enabled on the console of its own the medium gives it")
           ;; mklive enables the services it is handed before it copies the
           ;; payload, so a service of this tree's own is a name it refuses - and
           ;; the build stopped on exactly that.  The medium still quits its
@@ -1576,7 +1576,38 @@ system it writes to a disk."
           (assert-true (contains? (format #f "~a" (image-quickstart)) "heks-help")
             #:name "The quickstart names the command that opens it")
           (assert-true (string? (assoc-ref (image-description) "config.sh"))
-            #:name "The build carries a configuration phase"))))
+            #:name "The build carries a configuration phase")
+          ;; The medium's own session, on a console of its own: the installer is
+          ;; tty1 and the window is tty2, so the prompt greetd draws is a third
+          ;; console rather than a second program on one of those two.
+          (let ((live (format #f "~a/~a" directory (image-live-payload-dir))))
+            (assert-true (contains? (format #f "~a" (image-quickstart)) "F7")
+              #:name "The quickstart says which console the session is on")
+            (let ((config (format #f "~a/etc/greetd/config.toml" live)))
+              (assert-true (and (file-exists? config)
+                             (contains? (call-with-input-file config
+                                                              get-string-all)
+                                        (format #f "vt = ~a" (image-live-greeter-vt))))
+                #:name "The prompt is on the console the medium gives it")
+              (assert-true (not (contains? (call-with-input-file config
+                                                                 get-string-all)
+                                           "initial_session"))
+                #:name "And asks rather than starting a session nobody chose"))
+            (let ((home-service (format #f "~a/etc/runit/core-services/~a"
+                                        live (image-live-home-filename))))
+              (assert-true (file-exists? home-service)
+                #:name "The live account's home is the medium's own core service")
+              (assert-true (access? home-service X_OK)
+                #:name "Which stage 1 runs, so it is a program")
+              (assert-true (contains? (call-with-input-file home-service
+                                                            get-string-all)
+                                      (format #f "~a/~a" (image-payload-path)
+                                              (image-home-dir)))
+                #:name "It copies the home the build rendered")
+              (assert-true (contains? (call-with-input-file home-service
+                                                            get-string-all)
+                                      (image-live-user))
+                #:name "Into the live account, which is the one the prompt logs in"))))))
 
 (define (medium-console-cases)
   "Return the cases for who owns the medium's consoles.
