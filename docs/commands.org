@@ -139,7 +139,7 @@ do if it is interrupted.
 
 | *Command*          | *What it does*                                                   |
 |--------------------+------------------------------------------------------------------|
-| ~maak compile~      | Byte-compile every module in parallel, warnings enabled.         |
+| ~maak compile~      | Byte-compile every module in parallel; a compiler warning fails it. |
 | ~maak test~         | Run the Veritas suite in a hermetic container and report coverage. |
 | ~maak test-spec NAME~ | Run one spec, in the pinned toolchain, with a private cache.    |
 | ~maak validate~     | Check the formatting, compile, and test: the pre-contribution check. |

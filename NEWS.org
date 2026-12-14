@@ -6,6 +6,37 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.16.0 — a compiler warning fails the compile, and the account's upgrade runs once a day again
+
+Released 2026-12-14.
+
+** The account's half of the upgrade is once a day again
+
+`heks-upgrade --user --daily` reads the day it last ran from a stamp file under
+the state directory, and the read used `get-string-all` without importing
+`(ice-9 textual-ports)`: the unbound variable threw, the stamp's own `catch`
+swallowed it, and the stamp answered `#f` for ever.  Every login ran the whole
+account's half - the pins, `guix pull`, the profiles, the collection's build -
+because the day it last ran could not be read back.  The import is there, and a
+case in the suite writes the stamp and reads it back, so the answer the machine
+acts on is one the suite has seen.
+
+** `maak compile` compiles the whole tree, and a warning is a red compile
+
+Two holes, one gate.  `compile-source-files` walked `src/heks-linux/*.scm` and
+nothing else, so the nine modules under `src/heks-linux/packages` and
+`src/heks-linux/image` - the reconfiguration's and the media builders' own code -
+were never compiled by anything.  And `guild compile` exits zero when it warns,
+so a warning was printed and the compile was green anyway.  Now every module at
+whatever depth is compiled, the compiler's output is read rather than its status,
+and a warning fails the compile; what the compiler said is still printed, so the
+person at the terminal reads the same line and it is now the reason the compile
+is red.
+
+What the strict gate found on the way: two non-literal format strings in
+`(heks-linux packages nix)`, and four modules importing `(srfi srfi-13)` whose
+string procedures Guile's own module already carries.
+
 * 11.15.0 — an interrupted build's mounts come off, and the build is isolated as it says
 
 Released 2026-12-14.

@@ -319,8 +319,10 @@ maak compile
 per file, each in a bytecode cache of its own, merged into the shared cache when
 every worker is done - inside the render manifest. The steps are
 ~(heks-linux compile)~'s, so what a run does is a list of argv a spec can read:
-warnings are worth fixing, not silencing, and the compiler is what catches a
-missing ~#:use-module~ before your users do.
+every module of ~src/heks-linux~, at whatever depth it sits, and a compiler
+warning is a red compile. ~guild compile~ exits zero when it warns, so the
+warning is read from the compiler's output rather than from its status: that is
+what catches a missing ~#:use-module~ before your users do.
 
 Guile caches bytecode in ~~/.cache/guile~. If you rename a parameter, change an
 exported macro, or see changes that refuse to appear, wipe the cache:
