@@ -169,7 +169,12 @@
     "nftables.service"
     ;; The unattended upgrade: the medium carries the unit and the timer (see
     ;; (heks-linux image debian)), and this is what enables them.
-    "heks-upgrade.timer"))
+    "heks-upgrade.timer"
+    ;; The first boot that finishes an install: Debian's installer runs nothing of
+    ;; this tree's, so the medium's unit does it (see (heks-linux image debian)).
+    ;; Only a machine installed from that medium carries the unit, and the filter
+    ;; above is what leaves every other machine alone.
+    "heks-firstboot.service"))
 
 ;; The service a Nix install ships, which no other package here provides: a
 ;; machine without Nix has no such directory, and the filter in

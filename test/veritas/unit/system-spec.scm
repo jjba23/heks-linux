@@ -172,6 +172,7 @@ module asks whether a group exists."
   "Return the cases for a Debian machine."
   (let* ((root (machine #:dirs '("usr/lib/systemd/system/bluetooth.service"
                                  "etc/systemd/system/multi-user.target.wants"
+                                 "etc/systemd/system/heks-firstboot.service"
                                  "usr/lib/systemd/system/virtlogd.socket")
                         #:files (list (cons (format #f "etc/systemd/system/~a/bluetooth.service"
                                                     "multi-user.target.wants")
@@ -189,6 +190,12 @@ module asks whether a group exists."
        #:name "A unit a preset already linked is left alone")
      (assert-true (not (mentions? commands "libvirtd.service"))
        #:name "A unit the machine does not have is skipped, not failed")
+     ;; The first boot's unit is the medium's own, and a machine installed from
+     ;; the medium carries it: a reconfigure that did not know the name would
+     ;; leave a machine whose setup had been disabled with nothing to put it back.
+     (assert-true (wants? commands (list "systemctl" "enable" "--now"
+                                         "heks-firstboot.service"))
+       #:name "A machine carrying the first-boot unit has it enabled")
      (assert-true (not (wants? commands (list "usermod" "-aG" "sudo" "joe")))
        #:name "The account is already in the distribution's administrator group")
      (assert-true (wants? commands (list "usermod" "-aG" "kvm" "joe"))

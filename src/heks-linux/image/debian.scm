@@ -875,7 +875,7 @@ WantedBy=multi-user.target
 ;; machine catching up with the tree - `maak system-reconfigure` - reads the same
 ;; list the build reads, without loading a build.
 (define debian-enabled-services
-  (append system-systemd-units (list (debian-firstboot-unit-name))))
+  system-systemd-units)
 
 (define (debian-services-hook)
   "Return the live-build hook that enables @code{debian-enabled-services}.
