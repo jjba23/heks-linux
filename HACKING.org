@@ -144,7 +144,7 @@ other modules.
 | ~test/veritas/unit/*-spec.scm~ | Unit specs, one per module, auto-discovered                     |
 | ~docs/*.org~                   | The long-form documentation, one page per subject                 |
 | ~.github/workflows/ci.yml~     | CI: runs ~maak ci~, then ~maak deploy~, on every push to ~trunk~     |
-| ~scripts/record-demo.sh~      | Records the demo GIF from a running session                     |
+| ~scripts/thermal-bench.scm~   | Measures temperature under a fixed, repeatable load              |
 
 This tree carries no fonts and no artwork.  Every face Heks names is a package:
 the interface face is Work Sans (SIL Open Font License 1.1).  Void has no
@@ -459,74 +459,78 @@ the list of runs; ~run-the-installs!~ is the one child that performs them.
 
 * Recording the demo GIF
 
-The demo is a recording of a real session, not a mock-up:
-~scripts/record-demo.sh~ opens an empty workspace, types ~fastfetch~ in a
-terminal, switches the palette under it, opens launcher and the dock's
-launchpad, and hands the clip to
-~heks-capture gif-from~.  ~maak record-demo~ runs the same tour into
-~dist/heks-demo.gif~.
+The demo is a recording of a real session, not a mock-up, and the recorder is a
+program of this tree rather than a script: =heks-record-demo= is the module
+=(heks-linux record-demo)=, installed beside the other =heks-*= commands by
+=maak install-heks-tools=, and ~maak record-demo~ runs the same program into
+=dist/heks-demo.gif=.  The tour opens an empty workspace, types ~fastfetch~ in a
+terminal, switches the palette under it, shows the dock's launchpad, opens
+hittir's launcher, and hands the clip to the capture program's own encoder.
 
 #+begin_src shell
 maak record-demo                        # the tour, into dist/heks-demo.gif
-scripts/record-demo.sh                  # the tour, into ./heks-demo.gif
-scripts/record-demo.sh --dry-run        # print the tour and exit
-scripts/record-demo.sh --rehearse       # run it on screen, record nothing
-scripts/record-demo.sh --from clip.mp4  # re-encode a recording you kept
-scripts/record-demo.sh --keep           # keep the recording next to the GIF
+heks-record-demo                        # the tour, into ./heks-demo.gif
+heks-record-demo --dry-run              # print the tour and its beats, and exit
+heks-record-demo --rehearse             # run it on screen, record nothing
+heks-record-demo --from clip.mp4        # re-encode a recording you kept
+heks-record-demo --keep                 # keep the recording next to the GIF
 #+end_src
 
-It needs a running session with ~wl-screenrec~ (or ~wf-recorder~), ~gifski~,
-~ffmpeg~ and ~gifsicle~; ~heks-capture doctor~ says which of them are missing.
-The scenes are turned off one by one with ~--no-terminal~,
-~--no-launcher~, ~--no-launchpad~, and ~--picker SECONDS~ adds the swatch picker
-that used to be in the default tour.  ~--overlay SECONDS~ shortens the launcher
-and the launchpad overlays.  The launcher opens last and stays open, because it
-is a shell surface rather than a process and closing it would take an injected
+It needs a running session with ~wl-screenrec~ (or ~wf-recorder~), ~ffmpeg~,
+~ffprobe~ and ~gifski~; ~gifsicle~ is used when it is there, and
+~heks-capture doctor~ says which of them a machine is missing.  The scenes are
+turned off one by one with ~--no-terminal~, ~--no-launcher~,
+~--no-launchpad~, and ~--picker SECONDS~ adds the swatch picker that used to be
+in the default tour.  ~--overlay SECONDS~ shortens the launcher and the
+launchpad overlays.  The launcher opens last and stays open, because it is a
+shell surface rather than a process and closing it would take an injected
 Escape key; the tour holds on the desktop just before it.  The default encode is
 the capture program's small preset, 640 px at 12 fps, because the README loads
-the file inline; ~--full~ asks for gifski at quality 90 instead.
+the file inline; ~--full~ asks for the 1280 px, quality 90 one instead, and
+~--width PX~ overrides either (0 keeps the recorded width).
 
-Six things make the result reproducible:
+The tour is the same every time, and six things make that true:
 
+- It is data.  ~demo-beats~ is the list of beats the run plays, ~--dry-run~
+  prints it, and ~record-demo-spec~ asserts on it, so the tour a recording took
+  is the tour the manual describes.
 - It runs on a workspace of its own.  The tour takes the first workspace that
-  has no windows, or the last one, records there and gives the session back the
-  workspace it found on the way out, so a recording is never taken over the
-  windows somebody is working in.  ~--workspace N~ names one, ~--no-workspace~
-  records where the session is.
+  has no windows, or the last one when none is empty, records there and gives
+  the session back the workspace it found on the way out, so a recording is never
+  taken over the windows somebody is working in.  niri's answer is read as JSON.
+  ~--workspace N~ names one, ~--no-workspace~ records where the session is, and
+  an index the session does not have is refused rather than opened.
 - The typing is printed, not simulated.  No input-injection tool is installed
-  and none is wanted, so the terminal runs a script that prints the command a
-  character at a time, with the prompt a shell would have shown, and then runs
-  that command in the same shell.  What follows on screen is the real output.
+  and none is wanted, so the terminal runs a small Scheme program that prints
+  the command a character at a time under the prompt a shell would have shown,
+  and then runs that command in the same terminal.  What follows on screen is
+  the real output.
+- The palette changes are function calls.  Each one calls ~theme-menu-apply~ -
+  the procedure the picker program is - so a beat ends when the switch ends
+  instead of when a progress file the picker wrote happened to say so, and the
+  palette names come from the registry, so a name nobody recognises is refused
+  before anything is switched to.  The dock is asked over its own unix socket
+  from Guile, the way ~lambdock~ serves it: no ~nc~ and no ~sed~ between the two
+  programs.
+- The dock's auto-hide is turned off for the recording and back on afterwards,
+  and nothing is written to ~settings.scm~, so an interrupted run leaves no
+  half-written config behind.
+- The encode is the capture program's own.  ~heks-record-demo~ calls
+  ~capture-encode-gif~ with ~(heks-linux capture)~'s preset, so the small encode
+  is the one a keypress makes - 640 px at 12 fps with gifsicle's lossy pass - and
+  the full one is the high preset.  ~--width~ reaches the encoder's own lanczos
+  filter, so a clip is scaled once instead of twice, a lossless
+  ~gifsicle -O3 --careful~ pass merges the frames afterwards, and the GIF is
+  written with a ~<output>.sha256~ beside it in the shape ~sha256sum -c~ reads.
 
-- The palette changes are not keystrokes.  Each one runs the palette picker with
-  ~WHELK_RETV=1~ - the same script the bar's palette glyph and the compositor's
-  palette key run - so the tour has no second implementation of a switch to fall
-  out of step.
-- A beat ends when the switch ends.  The picker writes the stage it is in to
-  ~${XDG_RUNTIME_DIR:-/tmp}/heks-theme-progress~, and the script waits for
-  ~done~ (and gives up on ~failed~) before it starts the hold, so a slower
-  machine records slower switches instead of recording a frozen desktop.
-- The dock is driven through its own REPL rather than by a click on it.
-  ~lambdock~ serves a Guile REPL on ${TMPDIR:-/tmp}/lambdock-repl.sock, and
-  ~(lambdock core)~ exports ~show-launchpad!~, ~hide-launchpad!~ and
-  ~set-dock-auto-hide!~.  The script uses the last one to show a dock that
-  would otherwise be off-screen for the whole recording, and puts the setting
-  back on the way out; nothing is written to ~settings.scm~, so an interrupted
-  run leaves no half-written config behind.
-- The lock screen is not recorded: the shell takes the session lock from the
-  compositor (~ext-session-lock~), and that protocol keeps the session locked
-  when the locker dies, so a recorded lock would leave a screen only a password
-  clears.
-- The GIF is encoded by ~heks-capture gif-from~, so nothing here keeps a
-  second copy of that pipeline.  ~maak record-demo~ asks for the program's own
-  small preset - 640 px at 12 fps with gifsicle's lossy pass - because the
-  README loads the file inline; the script on its own writes the high preset,
-  gifski at quality 90 with cross-frame palettes, and ~--small~ chooses the
-  smaller one there too.
+The lock screen is not recorded: the shell takes the session lock from the
+compositor (~ext-session-lock~), and that protocol keeps the session locked when
+the locker dies, so a recorded lock would leave a screen only a password clears.
 
 The session's palette is read first and put back on the way out - interrupted
-runs included - so recording a demo does not leave the desktop on a palette you
-did not choose.
+runs included, by one unwind that also kills the terminal, hides the launchpad,
+stops the recorder and returns to the workspace it found - so recording a demo
+does not leave the desktop on a palette you did not choose.
 
 * Adding a new module
 

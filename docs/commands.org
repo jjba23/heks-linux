@@ -26,7 +26,7 @@ are grouped below.
 | ~maak describe~           | The desktop as one machine-readable document (JSON). |
 | ~maak users~              | The accounts ~users.scm~ declares, and the profile each wears. |
 | ~maak users-check~        | Render every declared home and report the difference, read-only. |
-| ~maak install-heks-tools~ | Install ~heks-audit~, ~heks-pins~, ~heks-update~, ~heks-describe~, ~heks-profile~ and ~heks-users~. |
+| ~maak install-heks-tools~ | Install ~heks-audit~, ~heks-pins~, ~heks-update~, ~heks-describe~, ~heks-profile~, ~heks-users~ and ~heks-record-demo~. |
 | ~maak install-labwc~      | Write the floating session's configuration. |
 | ~maak install-balkr~       | Render =~/.config/balkr/settings.scm= (the bar).                        |
 | ~maak install-gagn~        | Render =~/.config/gagn/settings.scm= (the desktop cards).               |
@@ -59,7 +59,7 @@ are grouped below.
 | ~maak install-rmpc~        | Render the RMPC music player config.                                   |
 | ~maak install-wallpapers~  | Install the wallpaper engine, its picker, and the rotation timer.       |
 | ~maak install-capture~     | Install the screenshot, GIF and video capture program.                 |
-| ~maak record-demo~         | Record the demo GIF from the running session, into ~dist/heks-demo.gif~. |
+| ~maak record-demo~         | Record the demo GIF from the running session into ~dist/heks-demo.gif~, with ~heks-record-demo~; ~--dry-run~ prints the tour's beats and touches nothing. |
 | ~maak thermal~             | Measure temperatures under a fixed full load, before and after a repaste. |
 | ~maak install-emacs-bridge~| Install the Emacs bridge at =~/.emacs.d/heks-linux-bridge.el=.          |
 | ~maak install-bash-bridge~ | Install the Bash bridge.                                               |
