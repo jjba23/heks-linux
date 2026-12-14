@@ -166,6 +166,38 @@
    (assert-true (upgrade-due? (+ 1000000 (* 25 3600)) 1000000)
      #:name "And one that ran more than a day ago is")))
 
+(define (stamp-cases)
+  "Return the cases for the day the account's half last ran, as it is read back.
+
+The stamp is what makes `heks-upgrade --user --daily' one run a day.  A read that
+failed silently is a login that runs the whole upgrade every time, so the case
+that matters is the one that reads back what the run wrote and asks whether the
+machine is due again."
+  (let ((state (format #f "/tmp/heks-upgrade-spec-~a" (getpid)))
+        (previous (getenv "XDG_STATE_HOME")))
+    (dynamic-wind
+      (lambda () (setenv "XDG_STATE_HOME" state))
+      (lambda ()
+        (list
+         (assert-equal #:expect #f
+           #:got ((@@ (heks-linux upgrade) upgrade-stamp))
+           #:name "A machine that never ran it has no stamp to read")
+         (assert-equal #:expect #t
+           #:got ((@@ (heks-linux upgrade) upgrade-stamp!))
+           #:name "The run records the day it ran")
+         (assert-true (number? ((@@ (heks-linux upgrade) upgrade-stamp)))
+           #:name "And the stamp reads back as the time it wrote")
+         (assert-equal #:expect #f
+           #:got (upgrade-due?
+                  (current-time)
+                  ((@@ (heks-linux upgrade) upgrade-stamp)))
+           #:name "So the day it ran is a day it does not run again")))
+      (lambda ()
+        (if previous
+          (setenv "XDG_STATE_HOME" previous)
+          (unsetenv "XDG_STATE_HOME"))
+        (when (file-exists? state) (system* "rm" "-rf" state))))))
+
 (define (debian-cases)
   "Return the cases for a machine whose manager is Debian's."
   (list
@@ -185,6 +217,7 @@
 
 (define upgrade-suite
   (suite "The Machine Upgrades Itself"
+    #:concurrent? #f
     (test "The Root Half Upgrades The System And Installs The Collection"
       (system-cases))
     (test "With Nothing Built, There Is No Collection Step"
@@ -194,7 +227,10 @@
     (test "A Machine That Turned A Manager Off Is Obeyed" (settings-cases))
     (test "The Schedule Names One Program On Both Init Systems" (schedule-cases))
     (test "The Stamp Is What Makes It Once A Day" (due-cases))
+    (test "The Day It Ran Is Read Back From The File" (stamp-cases))
     (test "A Live Medium Does Not Upgrade Itself" (live-cases))))
 
 (define (spec)
-  (veritas-run upgrade-suite))
+  ;; Sequential: a case sets @env{XDG_STATE_HOME} for the process, which is not
+  ;; fiber-local, so a case beside it would read the other's state directory.
+  (veritas-run #:concurrent? #f upgrade-suite))
