@@ -710,11 +710,13 @@ touch live-image-amd64.hybrid.iso")
           #:name "A build that left no ISO stops")
         (assert-true (and proc-at bind-at (< proc-at bind-at))
           #:name "The mount under the bind is detached before the bind is unmounted")))
-    (test "A Bind A Process Still Holds Is Detached Lazily, And Said"
+    (test "A Bind A Process Still Holds Is Detached Lazily, And Not Named"
       ;; The kernel answers "target is busy" to a bind mount a process still has
       ;; open, and a bind cannot be forced: `umount -l' takes it out of the way at
-      ;; once.  What is still a mountpoint after that is named, because it is a
-      ;; machine somebody has to look at.
+      ;; once.  A `mountpoint' that still answers yes to the description is not a
+      ;; mount left behind: in the container that directory is the description
+      ;; mounted in, which the build runs inside.  Only a bind of this module's own
+      ;; is named.
       (let* ((described (described-machine "debian-busy-detach"
                                            (debian-build-filename)))
              (machine (car described))
@@ -734,8 +736,44 @@ touch live-image-amd64.hybrid.iso")
           #:name "A build that left no ISO stops")
         (assert-true (not (eq? #f (member (list "umount" "-l" dir) calls)))
           #:name "The bind is detached lazily when umount says it is busy")
-        (assert-true (contains? (cdr run) "still there")
-          #:name "And a bind that is still a mountpoint is named")))
+        (assert-true (not (contains? (cdr run) "still there"))
+          #:name "And the mount the container runs in is not named as a bind left")))
+    (test "A Dev Bind Of This Build's Own That Outlived It Is Named"
+      ;; The one bind this module makes has dev where the mount above it is nodev,
+      ;; because the description is on this tree's nodev /home.  A directory like
+      ;; that still mounted after the unmount is a bind somebody has to look at,
+      ;; and it is named with the command that takes it off.
+      (let* ((described (described-machine "debian-self-bind-left"
+                                           (debian-build-filename)))
+             (machine (car described))
+             (dir (machine-bin machine))
+             (run (machine-run
+                   machine (cdr described) '()
+                   #:stubs
+                   `(("findmnt"
+                      ,(format #f "case \"$*\" in
+                                     *\"-T ~a\") if [ -e \"$HEKS_SPEC_LOG.mounted\" ]
+                                                   then echo rw,dev
+                                                   else echo rw,nodev
+                                                   fi ;;
+                                     *--output*) echo '' ;;
+                                     *) echo rw,nodev ;;
+                                   esac"
+                               dir))
+                     ("mount" "touch \"$HEKS_SPEC_LOG.mounted\"")
+                     ("mountpoint" "exit 0")
+                     ("umount" "exit 1")
+                     ("lb" "exit 0")
+                     ("rm" "exit 0")
+                     ("chown" "exit 0"))
+                   #:env '("SUDO_UID=1000" "SUDO_GID=1000"))))
+        (assert-equal #:expect 1
+          #:got (car run)
+          #:name "A build that left no ISO stops")
+        (assert-true (contains? (cdr run)
+                                (format #f "the dev bind mount is still there: umount ~a"
+                                        dir))
+          #:name "And the bind that outlived it is named with its unmount")))
     (test "A Stamp With An ISO Beside It Is Trusted"
       ;; The stamp is dropped for one reason: the ISO left the directory and
       ;; live-build's `binary_iso' stamp did not, so a build that trusted it would

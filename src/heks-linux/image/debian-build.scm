@@ -213,13 +213,23 @@ devpts that is still there."
 mounts behind, and a plain @code{umount} of the description then answers
 @samp{target is busy}: a bind cannot come off while a mount is stacked on the
 directory it binds.  What is under it comes off first, then the bind, and one a
-process still holds is detached and named."
+process still holds is detached; what is still there after that is named.
+
+@code{mountpoint} is not what answers whether the bind came off: in the container
+@var{dir} is the description mounted in, so it is a mountpoint before this build
+binds anything.  A bind of this module's own is dev where the mount above it is
+nodev, and that is the question asked."
   (debian-build-detach! port (debian-build-mounts-under dir))
   (unless (zero? (command-run (list "umount" dir)))
-    (command-run (list "umount" "-l" dir))
-    (when (zero? (car (command-capture (list "mountpoint" "-q" dir))))
+    (command-run (list "umount" "-l" dir)))
+  (let ((left (debian-build-mounts-under dir)))
+    (unless (null? left)
       (debian-say port
-                  (format #f "the dev bind mount is still there: umount ~a" dir)))))
+                  (format #f "still mounted under the description: ~a"
+                          (string-join left " ")))))
+  (when (debian-build-self-bind-left? dir)
+    (debian-say port
+                (format #f "the dev bind mount is still there: umount ~a" dir))))
 
 (define (debian-build-stale-lock! port dir)
   "Drop live-build's lock file when a build that did not finish left it.
