@@ -16,7 +16,9 @@ files`.  A run of the suite is every spec file at once, as fibers in one process
 and the one the tree is at peaks at 1243 open descriptors, measured; a machine
 whose soft limit is 1024 runs out before it is half done.  `maak test` and `maak
 ci` raise the soft limit to 4096 before the suite starts, and a machine whose hard
-limit is lower runs it as it did before.
+limit is lower runs it as it did before.  The line that does it is wrapped like
+every other: the lint gate's budget is zero and it caught the 122-column one this
+change first had.
 
 * 11.13.0 — the Void medium's commands, the live media's own words, and a test that compares them
 

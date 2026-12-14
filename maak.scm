@@ -2423,8 +2423,11 @@ which Emacs theme the palette maps to."
   ;; raise it runs the suite as it did before.
   (time-machine-manifest-container-shell
    (list "sh" "-c"
-         "'ulimit -S -n 4096 2>/dev/null || true
-VERITAS_SCAN_DIR=./test GUILE_AUTO_COMPILE=0 exec guile -L ./src -L ./test -L . -c \"((@ (veritas runner) run-tests))\"'")
+         (string-append
+          "'ulimit -S -n 4096 2>/dev/null || true\n"
+          "VERITAS_SCAN_DIR=./test GUILE_AUTO_COMPILE=0 exec guile "
+          "-L ./src -L ./test -L . "
+          "-c \"((@ (veritas runner) run-tests))\"'"))
    #:verbose? #t)
   (coverage-report))
 
