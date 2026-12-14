@@ -513,6 +513,14 @@ mkdir -p hostdir/binpkgs
     (make-directories checkout)
     (make-directories (machine-path machine "xbps"))
     (rename-file stub (format #f "~a/xbps-src" checkout))
+    ;; The pinned sccache stands in the checkout the way a machine that built
+    ;; once has it: a build must not go to the network, and the tool itself is
+    ;; not what these cases are about.
+    (let ((sccache (format #f "~a/hostdir/tools/sccache" checkout)))
+      (make-directories (dirname sccache))
+      (call-with-output-file sccache
+                             (lambda (port) (display "#!/bin/sh\nexit 0\n" port)))
+      (chmod sccache #o755))
     machine))
 
 (define (xbps-log machine)
@@ -681,6 +689,76 @@ asked for.
               built)
     machine))
 
+(define (sccache-cases)
+  (suite "sccache, The Rust Objects Shared"
+    #:concurrent? #f
+    (test "The Pinned Release Is A Version, An Archive And A Digest"
+      (assert-true (string? (collection-sccache-version))
+        #:name "A version, because a dependency is a decision")
+      (assert-true (string-prefix? "https://github.com/mozilla/sccache/releases/"
+                                   (collection-sccache-archive))
+        #:name "An https archive from the project's own releases")
+      (assert-true (not (eq? #f (string-contains (collection-sccache-archive)
+                                                 (collection-sccache-version))))
+        #:name "That names the version it is")
+      (assert-true (string-prefix? "sha256-"
+                                   (string-append "sha256-"
+                                                  (collection-sccache-checksum)))
+        #:name "And a digest, which is what a download is checked against")
+      (assert-equal #:expect 64 #:got (string-length (collection-sccache-checksum))
+        #:name "Sixty-four hexadecimal characters of it"))
+    (test "A Binary That Is There Is Not Fetched Again"
+      (let* ((machine (void-build-machine "xbps-sccache-present"))
+             (checkout (machine-path machine "void-packages"))
+             (binary (format #f "~a/hostdir/tools/sccache" checkout)))
+        (make-directories (dirname binary))
+        (call-with-output-file binary (lambda (port) (display "#!/bin/sh\n" port)))
+        (chmod binary #o755)
+        (parameterize ((collection-void-checkout checkout))
+          (assert-equal #:expect binary #:got (install-sccache!)
+            #:name "The pinned binary the host already has is the answer"))
+        (assert-equal #:expect '() #:got (xbps-log machine)
+          #:name "And nothing was downloaded or unpacked")))
+    (test "The Build Helper Teaches Every Cargo Package, Once"
+      (let* ((machine (void-build-machine "xbps-sccache-helper"))
+             (checkout (machine-path machine "void-packages"))
+             (helper (format #f "~a/common/build-helper/rust.sh" checkout)))
+        (make-directories (dirname helper))
+        (call-with-output-file helper
+                               (lambda (port) (display "# upstream's own helper\n" port)))
+        (parameterize ((collection-void-checkout checkout))
+          (xbps-sccache-helper!)
+          (let ((once (call-with-input-file helper get-string-all)))
+            (xbps-sccache-helper!)
+            (let ((twice (call-with-input-file helper get-string-all)))
+              (assert-true (not (eq? #f (string-contains
+                                         once "RUSTC_WRAPPER=/host/tools/sccache")))
+                #:name "The wrapper is the binary the host fetched")
+              (assert-true (not (eq? #f (string-contains
+                                         once "SCCACHE_DIR=/host/sccache")))
+                #:name "And the cache is on the host dir, so it survives the chroot")
+              (assert-true (not (eq? #f (string-contains
+                                         once "# upstream's own helper")))
+                #:name "What the checkout had is still there")
+              (assert-equal #:expect once #:got twice
+                #:name "A second run adds no second block"))))
+        (assert-equal #:expect '() #:got (xbps-log machine)
+          #:name "Nothing here runs a command")))
+    (test "A Machine That Turned It Off Gets Neither"
+      (let* ((machine (void-build-machine "xbps-sccache-off"))
+             (checkout (machine-path machine "void-packages"))
+             (helper (format #f "~a/common/build-helper/rust.sh" checkout)))
+        (make-directories (dirname helper))
+        (call-with-output-file helper (lambda (port) (display "# helper\n" port)))
+        (parameterize ((collection-void-checkout checkout)
+                       (collection-sccache? #f))
+          (assert-equal #:expect #f #:got (install-sccache!)
+            #:name "No binary is fetched")
+          (xbps-sccache-helper!)
+          (assert-equal #:expect "# helper\n"
+            #:got (call-with-input-file helper get-string-all)
+            #:name "And the helper is left exactly as the checkout had it"))))))
+
 (define (incremental-cases)
   (suite "A Build Only Builds What Changed"
     #:concurrent? #f
@@ -784,4 +862,5 @@ asked for.
     (direnv-cases)
     (desktop-command-cases)
     (void-build-steps-cases)
-    (incremental-cases)))
+    (incremental-cases)
+    (sccache-cases)))

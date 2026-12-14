@@ -281,6 +281,20 @@ C objects every package compiles are shared through the checkout's
 and the crate index and its downloads are shared through ~hostdir/cargo~, which
 ~xbps-src~ points every Rust build at.
 
+Compiled Rust is shared too.  Cargo keys its artifacts by crate, features and
+target, so two programs that use the same crate compile it twice; sccache is the
+cache that can share them, and Void carries no package of it, so this tree pins the
+project's static release (version and sha256 in ~(heks-linux packages
+collection)~), verifies the download, and puts the binary where every build sees it
+at ~/host/tools/sccache~.  The exports go into the checkout's
+~common/build-helper/rust.sh~, which every ~cargo~ package sources inside its
+chroot, and the cache itself is ~hostdir/sccache~ - on the host, so it survives the
+chroot and the next build.  A machine that would rather not has one line:
+
+#+begin_src scheme
+  (collection-sccache? #f)   ; in local-settings.scm: no binary, no wrapper
+#+end_src
+
 One package that will not build does not take the rest of them with it: every
 template is attempted, the failures are named with the log that says why, and
 ~dist/xbps~ is replaced only when the set is whole - a directory of archives is

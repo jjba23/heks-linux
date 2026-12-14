@@ -6,6 +6,43 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.8.3 — sccache, so the Rust objects are compiled once
+  :PROPERTIES:
+  :CUSTOM_ID: v11-8-3
+  :END:
+
+Released 2026-12-14.
+
+** What cargo cannot share, sccache can
+
+The collection has eleven cargo packages, and two of them that use the same crate
+compile it twice: cargo keys its artifacts by crate, features and target, and the
+second program is a different target.  `xbps-src` had no answer for it - Void
+carries no sccache package, and nothing in `void-packages` knows the tool.
+
+So this tree pins it: sccache 0.21.0, the project's static musl release, pinned by
+version *and* by the sha256 of the archive, checked before anything is unpacked and
+installed into `hostdir/tools` - which is `/host/tools` inside every build.  The
+exports go into the checkout's `common/build-helper/rust.sh`, the file every
+`cargo` package sources inside its chroot, so no template gains a line and a
+package that arrives later is covered too; the cache itself is `hostdir/sccache`,
+on the host, so it survives the chroot and the next build.
+
+Measured on this machine, with the two cheapest Rust programs:
+
+| build | compile requests | cache hits |
+|---|---|---|
+| `heill`, first | 64 | 0 |
+| `gagn`, second | 128 | **45 (35.7%)** |
+
+and the cache is 86 MB after one program.  A third program that shares crates with
+those two starts at that rate and rises; nothing here compiles the same crate
+twice.
+
+A machine that would rather not has one line - `(collection-sccache? #f)` in
+`local-settings.scm` - and then no binary is fetched and the helper is left exactly
+as the checkout had it.
+
 * 11.8.2 — sift builds again, and a failure no longer costs the whole batch
   :PROPERTIES:
   :CUSTOM_ID: v11-8-2

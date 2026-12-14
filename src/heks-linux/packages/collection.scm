@@ -60,6 +60,7 @@
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-9)
   #:use-module (srfi srfi-13)
+  #:use-module (heks-linux command)
   #:use-module (heks-linux packages)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux validation)
@@ -115,6 +116,13 @@
             xbps-build-step
             xbps-built-archive
             xbps-current-archive
+            collection-sccache?
+            collection-sccache-version
+            collection-sccache-archive
+            collection-sccache-checksum
+            sccache-binary-path
+            install-sccache!
+            xbps-sccache-helper!
             xbps-static-path!
             build-xbps))
 
@@ -895,6 +903,48 @@ medium.  A package that fails is one package's failure, not the batch's: see
 (define collection-xbps-static-directory
   (make-parameter "dist/image/xbps-static/usr/bin"))
 
+;; ===========================================
+;; sccache: the Rust objects, shared
+;; ===========================================
+
+;; `hostdir/cargo' already shares the crate *sources* - `xbps-src' points every
+;; Rust build at it - and what it cannot share is the compiled objects: cargo keys
+;; them by crate, features and target, so two programs that use the same gtk4 crate
+;; compile it twice.  sccache is the tool that can share them, and Void carries no
+;; package of it, so the tree pins the static release the project publishes and
+;; puts it where every chroot can reach it: @file{/host/tools/sccache}.
+(define collection-sccache?
+  (make-parameter #t))
+
+(define collection-sccache-version
+  (make-parameter "0.21.0"))
+
+(define (collection-sccache-archive)
+  "Return the URL of the pinned sccache release, a static musl build."
+  (format #f "https://github.com/mozilla/sccache/releases/download\
+/v~a/sccache-v~a-x86_64-unknown-linux-musl.tar.gz"
+          (collection-sccache-version) (collection-sccache-version)))
+
+;; Measured from the archive that URL served, twice, from two downloads that
+;; agreed.  A dependency is a security decision: this one is pinned by version and
+;; by digest, and the digest is what is checked before anything is unpacked.
+(define collection-sccache-checksum
+  (make-parameter
+   "178e37c0b0d48f8f95f72b6ea9e1f2c1327be93822dc98de36d25c851dc65c80"))
+
+;; Where the binary goes: the checkout's host dir, which is bind-mounted at
+;; @file{/host} inside every build, so the paths below are the chroot's.
+(define collection-sccache-tools-directory
+  (make-parameter "hostdir/tools"))
+
+(define collection-sccache-directory
+  (make-parameter "hostdir/sccache"))
+
+(define (sccache-binary-path)
+  "Return the sccache binary the builds will run, on the host."
+  (format #f "~a/~a/sccache" (collection-void-checkout)
+          (collection-sccache-tools-directory)))
+
 (define (void-template-names)
   "Return the packages `packaging/void' holds a template for, sorted."
   (map (lambda (path) (basename (dirname path))) (template-paths)))
@@ -1042,6 +1092,80 @@ choice this is not."
               (collection-void-checkout))))
   #t)
 
+(define (install-sccache!)
+  "Fetch and verify the pinned sccache into the checkout's host dir, once.
+
+A binary that is already there is not fetched again: the version is a pin, and a
+machine that built the collection yesterday has the same one today.  The archive is
+downloaded to the checkout's distfiles, its digest checked against the pinned one
+before anything is unpacked, and the binary moved into @file{hostdir/tools}, which
+is @file{/host/tools} inside every build.
+
+Returns the path, or @code{#f} when the machine asked for no sccache."
+  (if (collection-sccache?)
+    (let* ((binary (sccache-binary-path))
+           (directory (dirname binary))
+           (archive (format #f "~a/sources/sccache-~a.tar.gz"
+                            (collection-void-checkout)
+                            (collection-sccache-version))))
+      (cond
+        [(file-exists? binary) binary]
+        [else
+          (ensure-directory-tree! directory)
+          (ensure-directory-tree! (dirname archive))
+          (unless (file-exists? archive)
+            (run-step "curl" (list "-fL" "--retry" "3" "--output" archive
+                                   (collection-sccache-archive))))
+          (let ((sum (command-output (list "sha256sum" archive))))
+            (unless (and sum
+                      (string-prefix? (collection-sccache-checksum) sum))
+              (error (format #f "sccache: ~a does not have the pinned digest~
+~aexpected ~a"
+                             archive (collection-sccache-checksum)
+                             (or sum "no digest")))))
+          (run-step "tar" (list "xf" archive "-C" directory "--strip-components"
+                                "1" "sccache-v0.21.0-x86_64-unknown-linux-musl/sccache"
+                                "--no-same-owner"))
+          (chmod binary #o755)
+          (format #t "==> sccache: ~a pinned, at ~a\n"
+                  (collection-sccache-version) binary)
+          binary]))
+    #f))
+
+(define (xbps-sccache-helper!)
+  "Teach the checkout's Rust builds to share their compiled objects through sccache.
+
+The line goes into @file{common/build-helper/rust.sh}, which every package with
+`build_style=cargo' sources inside its chroot - one file, so no template gains a
+line and a package that arrives later is covered too.  Appending is guarded by the
+marker below, and the block does nothing when the binary is not there, so a machine
+that turned sccache off builds exactly as it did before."
+  (if (or (not (collection-sccache?))
+        (not (file-exists? (format #f "~a/common/build-helper/rust.sh"
+                                   (collection-void-checkout)))))
+    #t
+    (let ((helper (format #f "~a/common/build-helper/rust.sh"
+                          (collection-void-checkout))))
+      (when (file-exists? helper)
+        (let ((text (call-with-input-file helper get-string-all)))
+          (unless (string-contains text "heks-linux: sccache")
+            (call-with-output-file helper
+                                   (lambda (port)
+                                     (display text port)
+                                     (display "
+
+# heks-linux: sccache, the pinned static binary the host fetched into
+# /host/tools.  The cache lives on the host dir, so it survives the chroot and is
+# shared by every package - which is the whole point: two programs that use the
+# same crate compile it once.
+if [ -x /host/tools/sccache ]; then
+	export RUSTC_WRAPPER=/host/tools/sccache
+	export SCCACHE_DIR=/host/sccache
+	export SCCACHE_CACHE_SIZE=${SCCACHE_CACHE_SIZE:-20G}
+fi
+" port)))))
+        helper))))
+
 (define (xbps-static-path!)
   "Put the static xbps this tree keeps on @env{PATH}.
 
@@ -1094,6 +1218,8 @@ first build bootstraps the masterdir beside the checkout and takes a while."
       (error (format #f "not a package in packaging/void: ~a"
                      (string-join unknown " "))))
     (xbps-ccache-conf!)
+    (install-sccache!)
+    (xbps-sccache-helper!)
     (let* ((full? (null? (remove (lambda (name) (member name wanted))
                                  (void-template-names))))
            (done (filter xbps-current-archive wanted))
