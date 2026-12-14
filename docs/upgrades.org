@@ -45,6 +45,15 @@ right on both distributions.  GNU Emacs is deliberately not among them: its upda
 is a twenty-minute rebuild from master, which is a thing to ask for - `maak
 update-emacs` - and not a thing to do at four in the morning on a battery.
 
+A live medium does not upgrade itself: the root of one is a squashfs under an
+overlay in RAM, so what an upgrade wrote would be gone at the next boot, and on a
+stick with a small overlay a distribution upgrade is how the machine fills its
+memory.  `heks-upgrade` asks its own root - `stat -f -c %T /` says `overlay` on
+both media and the filesystem the machine was installed on, on a disk - and
+refuses both halves with one line; Void's medium leaves the service out for the
+same reason, and Debian's timer carries `ConditionKernelCommandLine=!boot=live`
+because that medium shares its rootfs with the machine installed from it.
+
 What it does not do: it does not install a package you did not already have, it
 does not touch the firewall, the kernel command line or any file this tree
 renders, and it does not merge - a configuration file the distribution packages

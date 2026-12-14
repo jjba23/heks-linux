@@ -229,6 +229,7 @@ before anything is downloaded:
 | =root/etc/sudoers.d/10-heks-wheel= | the rule that makes the account's =wheel= group mean administration |
 | =root/usr/local/lib/heks-linux/home/= | the first login's own files: the compositor's configuration, the shell's, the bar's, the second session's, the notifications', the toolkit's, the dock's and the welcome card, and the two programs the session's keys run by name - the capture stack and the palette picker |
 | =root/usr/local/bin/heks-session= | the program the prompt starts a session through: the account's own programs on the =PATH=, the =PATH= it was handed kept |
+| =root/usr/local/bin/heks-{install,setup,render,snapshot,upgrade}= | the commands a person types, as wrappers into the payload: they are in the payload's own half, so a live medium has them too - =config.sh= published four of them from a phase the medium never runs, and =heks-upgrade= was on neither |
 | =root/usr/local/lib/heks-linux/heks-emacs-build= | the recipe that builds GNU Emacs from master, which the configuration phase runs and the installed system keeps |
 | =root/etc/sv/heks-snapshot/log/run= | the snapshot's own log, so its news is not on the prompt |
 | =root/etc/runit/core-services/11-heks-elogind.sh= | leaves elogind one starter   |
@@ -243,6 +244,8 @@ before anything is downloaded:
 | =live/…/heks-live-gui=  | the launcher of the menu the medium's window on tty2 draws      |
 | =live/etc/issue=        | the banner the medium's other consoles print                   |
 | =live/etc/greetd/config.toml= | the login prompt on tty7: the installed file, on the console the medium gives it |
+| =live/etc/tuigreet/config.toml= | the prompt's own settings, which =config.sh= installs on a disk and the medium never ran |
+| =live/etc/os-release= | what the medium says it is: =/etc/os-release= is =config.sh='s, and a live medium without it was the one place that answered Void Linux |
 | =live/etc/runit/core-services/20-heks-live-home.sh= | copies the desktop's home into the live account, once per boot |
 
 The rootfs tarball itself is not a rendered file - it is the artefact the

@@ -6,6 +6,48 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.13.0 — the Void medium's commands, the live media's own words, and a test that compares them
+
+Released 2026-12-14.
+
+** The commands a Void medium documents are on its PATH
+
+Void's payload published `heks-setup`, `heks-render`, `heks-install` and
+`heks-snapshot` from a phase of `config.sh` - which the live medium never runs - so
+a live Void medium documented commands it did not have.  And `heks-upgrade` was not
+in that phase at all: on an installed Void machine the runit service that runs it
+named `/usr/local/bin/heks-upgrade`, which nothing had ever installed, so the
+unattended upgrade failed once a day and said so in its log.  The five commands are
+wrappers in the payload's own half now, where the live medium and the disk both
+get them, and the build's own "is it ready?" check asks about `heks-upgrade` too.
+
+** The Void live medium says what it is, and looks like the rest of the tree
+
+`/etc/os-release` came from `config.sh` as well, so the live Void medium answered
+Void Linux while the Debian one answered Heks GNU/Linux; and `/etc/tuigreet/config.toml`
+was missing for the same reason, so the prompt on tty7 drew tuigreet's defaults
+rather than the tree's.  Both files are in the medium's own half now.
+
+** A live medium does not upgrade itself
+
+The Debian medium shares its rootfs with the machine installed from it, so the
+upgrade timer was enabled on the medium as well: it would have upgraded a squashfs
+in RAM.  `heks-upgrade` asks its own root - `stat -f -c %T /` - and refuses both
+halves on an overlay with one line, and the timer gained `ConditionKernelCommandLine=!boot=live`.
+
+** `maak system-reconfigure` knows the first-boot unit
+
+`heks-firstboot.service` is in the list a Debian machine converges on, so a
+machine that carries the unit and finds it disabled gets it back.  A machine that
+does not carry it is skipped, as every unit in that list is.
+
+** A test that compares the two media
+
+`test/veritas/unit/image-parity-spec.scm` renders both mediums and asks the same
+questions of each: the commands and files both carry, what each says it is, the
+prompt and its settings, the upgrade schedule, and the console greetd takes.  It
+is what found every one of the fixes above.
+
 * 11.12.0 — a session on the Void medium, a Debian that finishes itself, and one identity
 
 Released 2026-12-14.
