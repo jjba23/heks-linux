@@ -3587,13 +3587,13 @@ over general advice, and the narrowest rule here wins over the broadest.
                              (display agents-header port)
                              (for-each (lambda (skill)
                                          (format port
-                                                 "~%## ~a~%~%`~a` at `~a`, `~a`, ~a licensed.~%~
-                             ~%"
+                                                 "~%## ~a~%~%`~a` at `~a`, `~a`, ~a licensed.~%"
                                                  (list-ref skill 0)
                                                  (list-ref skill 1)
                                                  (list-ref skill 2)
                                                  (list-ref skill 3)
                                                  (list-ref skill 4))
+                                         (newline port)
                                          (display (list-ref skill 5) port))
                                        skills)
                              (for-each (lambda (practice)

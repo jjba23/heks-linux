@@ -493,11 +493,11 @@ a case names programs of its own instead of the desktop's.
   (render-script! machine "autostart"
                   (format #f "exec guile --no-auto-compile -L ~a -c ~s \"$@\""
                           (source-tree "heks-linux/session")
-                          (format #f
-                                  "(use-modules (heks-linux session)) ~
-((@ (heks-linux session) session-autostart-main) (command-line) ~
-#:commands '~s)"
-                                  commands))))
+                          (string-append
+                           "(use-modules (heks-linux session)) "
+                           (format #f "((@ (heks-linux session) \
+session-autostart-main) (command-line) #:commands '~s)"
+                                   commands)))))
 
 (define* (argv-stub! machine name #:key (status 0))
   "Write a stub called @var{name} that records its arguments, and answer the file.

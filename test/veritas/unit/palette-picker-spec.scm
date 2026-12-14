@@ -91,7 +91,7 @@
                                                #:dir dir)))
           #:name "And the label follows the palette in use"))
       (assert-equal #:expect
-        (format #f "nord~cdisplay~cnord  (current)~cicon~c/tmp/nord.png"
+        (format #f "nord~adisplay~anord  (current)~aicon~a/tmp/nord.png"
                 (integer->char 0) (integer->char 31)
                 (integer->char 0) (integer->char 31))
         #:got (theme-menu-line '("nord" "nord  (current)" "/tmp/nord.png"))
@@ -157,9 +157,10 @@
   (render-script! machine "heks-theme-menu"
                   (format #f "exec guile --no-auto-compile -L ~a -c ~s \"$@\""
                           (source-tree "heks-linux/palette-picker")
-                          (format #f
-                                  "(use-modules (heks-linux palette-picker)) ~
-((@ (heks-linux palette-picker) theme-menu-main) (command-line))"))))
+                          (string-append
+                           "(use-modules (heks-linux palette-picker)) "
+                           "((@ (heks-linux palette-picker) theme-menu-main) \
+(command-line))"))))
 
 (define* (machine-with-settings name #:key (settings #f))
   "Return a machine whose override file is @var{settings}.

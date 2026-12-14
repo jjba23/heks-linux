@@ -1012,9 +1012,9 @@ on its load path instead of a rendered script.
   (render-script! machine "heks-about"
                   (format #f "exec guile --no-auto-compile -L ~a -c ~s \"$@\""
                           (source-tree "heks-linux/about")
-                          (format #f
-                                  "(use-modules (heks-linux about)) ~
-((@ (heks-linux about) about-main) (command-line))"))))
+                          (string-append
+                           "(use-modules (heks-linux about)) "
+                           "((@ (heks-linux about) about-main) (command-line))"))))
 
 (define (about-execution)
   (suite "The About Window, Executed"

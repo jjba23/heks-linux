@@ -62,13 +62,14 @@ expands @code{$HOME} against its own, which is the home the boundary is drawn on
   (render-script! machine "heks-sandbox"
                   (format #f "exec guile --no-auto-compile -L ~a -c ~s \"$@\""
                           (source-tree "heks-linux/sandbox")
-                          (format #f
-                                  "(use-modules (heks-linux sandbox)) ~
-((@ (heks-linux sandbox) sandbox-main) (command-line) #:profiles ~a)"
-                                  (sandbox-profiles-expression
-                                   (list (profile "browser")
-                                         (profile "offline")
-                                         (profile "absent")))))))
+                          (string-append
+                           "(use-modules (heks-linux sandbox)) "
+                           (format #f "((@ (heks-linux sandbox) sandbox-main) \
+(command-line) #:profiles ~a)"
+                                   (sandbox-profiles-expression
+                                    (list (profile "browser")
+                                          (profile "offline")
+                                          (profile "absent"))))))))
 
 (define* (run-status machine arguments #:key (stubs? #t))
   "Run the runner on @var{machine} with @var{arguments} and answer its status."
