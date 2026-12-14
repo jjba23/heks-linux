@@ -89,6 +89,8 @@
             collection-debian-names
             collection-disagreements
             collection-manager
+            collection-xbps-package-name
+            collection-index-argv
             collection-install-argv
             collection-built-files
             collection-files-for-desktop
@@ -623,6 +625,17 @@ is a file conflict and not a dependency."
   (let ((slash (string-rindex path #\/)))
     (if slash (substring path (+ slash 1)) path)))
 
+(define (collection-absolute-path path)
+  "Return @var{path} as an absolute path.
+
+@command{apt-get} reads a relative path as a package name, and the repository
+@command{xbps-rindex} indexes is the absolute path it documents: a file the
+manager is handed is a path from the root, whatever directory the task was
+started in."
+  (if (string-prefix? "/" path)
+    path
+    (format #f "~a/~a" (getcwd) path)))
+
 (define (collection-missing-for-desktop files)
   "Return the desktop programs @var{files} has no build of, in declaration order.
 
@@ -647,17 +660,46 @@ not that something is missing but what to run about it."
                       name directory task))
             names))
 
+(define (collection-xbps-package-name file)
+  "Return the name of the package the xbps archive at @var{file} is.
+
+xbps names an archive @file{<name>-<version>_<revision>.<arch>.xbps}; a
+package name may hold hyphens and a version may not, so the name is what precedes
+the last @code{-<digit>}."
+  (let* ((base (basename-of file))
+         (match (regexp-exec (make-regexp "^(.*)-[0-9][^/]*\\.xbps$") base)))
+    (or (and match (match:substring match 1))
+      (error "collection-xbps-package-name: not an xbps archive:" file))))
+
+(define (collection-index-argv files)
+  "Return the argument vector that indexes @var{files} into a local repository.
+
+@command{xbps-install} takes a package name and looks it up in a repository:
+handed the path of an archive it answers `not found in repository pool'.  So the
+archives are indexed beside themselves first - which is what makes that directory
+a repository the install can name - and installed from it by name."
+  (append (list "xbps-rindex" "-a" "-f")
+          (map collection-absolute-path files)))
+
 (define (collection-install-argv manager files)
   "Return the argument vector that installs the local packages @var{files}.
 
 @code{sudo} is an argument rather than the beginning of a shell line, and every
 file is one argument, the way every installer in this tree is handed a vector.
-@command{xbps-install} needs no sync for a file it is given, and
 @command{apt-get} is told not to reach for the network by naming the files
-themselves rather than package names: a path is what it installs."
+themselves as absolute paths rather than package names, and @command{xbps-install}
+installs by name from the repository `collection-index-argv' indexed them into."
   (case manager
-    [(apt) (append (list "sudo" "apt-get" "install" "--yes") files)]
-    [(xbps) (append (list "sudo" "xbps-install" "--yes") files)]
+    [(apt) (append (list "sudo" "apt-get" "install" "--yes")
+                   (map collection-absolute-path files))]
+    [(xbps)
+     (unless (pair? files)
+       (error "collection-install-argv: no packages to install"))
+     (append (list "sudo" "xbps-install" "--yes"
+                   (format #f "--repository=~a"
+                           (collection-absolute-path (dirname (car files)))))
+             (delete-duplicates (map collection-xbps-package-name files)
+                                equal?))]
     [else (error "collection-install-argv: unknown manager:" manager)]))
 
 (define (install-collection)
@@ -701,6 +743,9 @@ desktop missing its bar is the failure this task exists to report."
           (format #t "installing ~a with ~a\n"
                   (string-join (map basename-of files) " ")
                   manager)
+          (when (eq? manager 'xbps)
+            (unless (zero? (apply system* (collection-index-argv files)))
+              (error "indexing the collection's packages failed")))
           (let ((argv (collection-install-argv manager files)))
             (unless (zero? (apply system* argv))
               (error "installing the collection's packages failed")))

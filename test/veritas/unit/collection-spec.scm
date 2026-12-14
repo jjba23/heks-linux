@@ -191,15 +191,40 @@ with no dependencies at all looks like."
 (define (install-cases)
   (suite "Installing What Was Built"
     (test "The Installer Is An Argument Vector"
-      ;; A path is data, and data does not reach a shell.
-      (assert-equal #:expect '("sudo" "apt-get" "install" "--yes" "dist/deb/a.deb")
-        #:got (collection-install-argv 'apt '("dist/deb/a.deb"))
-        #:name "Debian's installer takes the files as arguments")
-      (assert-equal #:expect '("sudo" "xbps-install" "--yes" "dist/xbps/a.xbps")
-        #:got (collection-install-argv 'xbps '("dist/xbps/a.xbps"))
-        #:name "And so does Void's")
+      ;; A path is data, and data does not reach a shell.  apt-get reads a bare
+      ;; relative path as a package name, so the file it is handed is absolute -
+      ;; and xbps-install does not take a file at all: it takes a name from a
+      ;; repository, so the archives are indexed where they are and named one by
+      ;; one.
+      (assert-equal #:expect '("sudo" "apt-get" "install" "--yes"
+                               "/repo/dist/deb/a.deb")
+        #:got (collection-install-argv 'apt '("/repo/dist/deb/a.deb"))
+        #:name "Debian's installer takes the files as absolute arguments")
+      (assert-equal #:expect (format #f "~a/dist/deb/a.deb" (getcwd))
+        #:got (last (collection-install-argv 'apt '("dist/deb/a.deb")))
+        #:name "and a relative path is made absolute before apt reads it")
+      (assert-equal #:expect '("xbps-rindex" "-a" "-f"
+                               "/repo/dist/xbps/balkr-1.2.1_1.x86_64.xbps")
+        #:got (collection-index-argv '("/repo/dist/xbps/balkr-1.2.1_1.x86_64.xbps"))
+        #:name "Void's archives are indexed into a repository of their own")
+      (assert-equal #:expect '("sudo" "xbps-install" "--yes"
+                               "--repository=/repo/dist/xbps"
+                               "balkr" "guile-config")
+        #:got (collection-install-argv
+               'xbps '("/repo/dist/xbps/balkr-1.2.1_1.x86_64.xbps"
+                       "/repo/dist/xbps/guile-config-0.5.1_1.x86_64.xbps"))
+        #:name "And installed from it by name, not by path")
       (assert-error (lambda () (collection-install-argv 'dnf '("a.pkg")))
-        #:name "A manager this tree does not package for is refused"))
+        #:name "A manager this tree does not package for is refused")
+      (for-each (lambda (case)
+                  (assert-equal #:expect (car case)
+                    #:got (collection-xbps-package-name (cdr case))
+                    #:name (string-append "The name of " (cdr case)
+                                          " is its package")))
+                '(("iter-vitae" . "/repo/dist/xbps/iter-vitae-2.1.4_1.x86_64.xbps")
+                  ("guile-openapi-generator"
+                   . "/repo/dist/xbps/guile-openapi-generator-0.1.23_1.x86_64.xbps")
+                  ("vindauga" . "/repo/dist/xbps/vindauga-0.4.0_1.x86_64.xbps"))))
     (test "The Runner Is Not Installed By The Runner"
       ;; `maak deb-build' builds Maak's package too, and a machine that already
       ;; runs it does not need a second copy from apt - the desktop's programs are

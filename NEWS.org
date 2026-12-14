@@ -6,6 +6,23 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.9.1 — the collection's install installs what it built
+  :PROPERTIES:
+  :CUSTOM_ID: v11-9-1
+  :END:
+
+Released 2026-12-14.
+
+** `maak install-collection` installs what it built again
+
+`xbps-install` takes a package name and looks it up in a repository: handed the
+path of a `.xbps` archive it answers `not found in repository pool`, which is
+what `maak install-collection` did on Void.  The built archives are now indexed
+beside themselves with `xbps-rindex` and installed from that local repository by
+name, so they land in xbps's database and are upgraded, removed and audited like
+the rest of the machine.  Debian's installer is handed absolute paths, which is
+what makes `apt-get` read a file rather than a package name.
+
 * 11.9.0 — the same four things on both targets
   :PROPERTIES:
   :CUSTOM_ID: v11-9-0
