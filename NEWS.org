@@ -6,6 +6,50 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.12.0 — a session on the Void medium, a Debian that finishes itself, and one identity
+
+Released 2026-12-14.
+
+** The Void medium carries a session on its seventh console
+
+Both media carry the desktop's files and packages and both now offer a session to
+look at.  Void's medium starts `greetd` on tty7 - the installer owns tty1 and the
+window owns tty2 - and a core service of its own, `20-heks-live-home.sh`, copies
+the rendered home into the live account in stage 1, so the prompt logs in to a
+session whose compositor has its keys.  No autologin: a machine whose graphics
+nothing drives would answer a failed session by starting it again, and a prompt
+draws on any console.  The live banner and the quickstart name the console.
+
+** A machine installed from the Debian medium finishes itself
+
+Debian's installer writes a disk and asks the account its name, and it runs
+nothing of this tree's, so the first boot does it: `heks-firstboot.service` is a
+oneshot unit, conditioned on `!boot=live` and on the marker it leaves, that finds
+the account the installer created, installs the collection's `.deb` files when
+the medium carried them and `maak` is not there yet, and runs `heks-setup` for
+that account.  A run that fails leaves the marker absent and is tried again at
+the next boot; `heks-setup` writes the marker itself, so a setup somebody ran by
+hand is the same answer and the unit does not run a second time.  Void's install
+already finished itself - the wizard runs the setup, and a core service does it
+when the install could not.
+
+** Both media say the same thing about the system they run
+
+The Debian medium writes `/etc/os-release` with `NAME="Heks GNU/Linux"`,
+`ID=heks` and `ID_LIKE=debian` - the same module the Void image writes it with,
+and the one field that differs is the distribution the packages come from - and
+`/etc/live/config.conf` gives the running medium the hostname the Void image's
+`/etc/hostname` carries.  A disk installed from the medium keeps the hostname and
+the `os-release` of the system it is.
+
+** The prompt's Enter key runs the session its own list offers
+
+Void's default session is `heks-session niri` and Debian's is now
+`heks-session labwc`: the tree's session wrapper, which puts the account's own
+programs on the PATH and gives the session a bus, as the first row of the
+prompt's list already did.  A prompt whose default was the bare compositor was
+a different session from the one beside it.
+
 * 11.11.0 — the Debian medium's live session, and a build that ships it
 
 Released 2026-12-14.
