@@ -151,12 +151,15 @@ model, table and contents - because that is the screen where noticing that this
 is the wrong disk still costs nothing.  The layout that mounts your own
 partitions says so instead: nothing there is formatted or erased.
 
-The last screen has three answers, not two: *write the disk*, *change an answer*
-- back to the questions, each one still holding what it was given, so a host name
-typed wrong costs one screen rather than the wizard - and *quit*.  Escape leaves
-any question the same way, and until the disk is being written that is a way out
-rather than a failure: the screen says the disk was not touched.  An install that
-has started writing stops where it is, and says which target may be half written.
+The last screen is the plan, and the plan is a menu of the answers: the first row
+writes the disk, the last one quits, and every row between them is one answer with
+what it holds now - the clock, the keyboard, the account, the layout, the disk, the
+passphrase when the layout has one, the guest tools on a machine that is a guest.
+Choosing a row asks that question and comes back to the plan, so a host name typed
+wrong costs one screen rather than the wizard, and Escape leaves any question the
+same way: until the disk is being written that is a way out rather than a failure,
+and the screen says the disk was not touched.  An install that has started writing
+stops where it is, and says which target may be half written.
 
 Two answers are checked against the machine rather than taken on trust.  A disk
 smaller than 8 GiB cannot hold the layout, so the menu says so and asks again

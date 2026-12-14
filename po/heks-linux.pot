@@ -987,3 +987,24 @@ msgstr ""
 
 msgid "Power the machine off now?"
 msgstr ""
+
+msgid "connected"
+msgstr ""
+
+msgid "not connected"
+msgstr ""
+
+msgid "Encryption:"
+msgstr ""
+
+msgid "on"
+msgstr ""
+
+msgid "Root password:"
+msgstr ""
+
+msgid "set"
+msgstr ""
+
+msgid "Choose an answer below to change it; the first row writes the disk."
+msgstr ""

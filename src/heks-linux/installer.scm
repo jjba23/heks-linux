@@ -98,6 +98,7 @@
             installer-project-sources
             installer-extras
             installer-extras-checklist
+            installer-plan-rows
             installer-online?
             installer-virtual-machine-kind
             installer-virtual-machine-name
@@ -2140,8 +2141,8 @@ us, fr, de, es, pt-latin1."
                "The layout of this keyboard, as kbd names it: us, fr, de, es, pt-latin1."
                #:default (installer-fact 'keymap)))))))
 
-(define (installer-ask-identity)
-  "Ask for the machine's name, the account's name and its password."
+(define (installer-ask-hostname)
+  "Ask for the name the machine answers to."
   (let loop ((answer (installer-input
                       "Hostname"
                       "The name this machine answers to: letters, digits, dots and dashes."
@@ -2161,7 +2162,10 @@ heks-linux, box, workstation.local."
         (loop (installer-input
                "Hostname"
                "The name this machine answers to: letters, digits, dots and dashes."
-               #:default (state-ref 'hostname))))))
+               #:default (state-ref 'hostname)))))))
+
+(define (installer-ask-user)
+  "Ask for the account's name, which the desktop is rendered for."
   (let loop ((answer (installer-input
                       "User"
                       "The account the desktop was rendered for: lowercase letters, \
@@ -2185,7 +2189,10 @@ underscore, at most 32 characters: joe, joe_b, heks-1."
                "User"
                "The account the desktop was rendered for: lowercase letters, digits, \
 underscore and dash."
-               #:default (installer-fact 'placeholder))))))
+               #:default (installer-fact 'placeholder)))))))
+
+(define (installer-ask-userpass)
+  "Ask for the account's password, twice."
   (let loop ()
     (let ((first (installer-secret
                   "User password"
@@ -2203,6 +2210,16 @@ underscore and dash."
             (begin
               (installer-message "User password" "The two passwords differ.")
               (loop))))))))
+
+(define (installer-ask-identity)
+  "Ask for the machine's name, the account's name and its password.
+
+The three questions of one account and three steps of the wizard: each is a
+screen of its own so the plan screen can send a person back to one of them - see
+@code{installer-plan-rows}."
+  (installer-ask-hostname)
+  (installer-ask-user)
+  (installer-ask-userpass))
 
 (define (installer-ask-admin)
   "Ask whether the account administers the machine."
@@ -2345,66 +2362,172 @@ installs them later."
      (format #f "~a ~a\n" (installer-G "Hostname:") (state-ref 'hostname))
      (format #f "~a ~a\n" (installer-G "User:") (state-ref 'user)))))
 
-(define (installer-ask-summary)
-  "Show the plan and answer @code{#t} when it was confirmed.
+(define (installer-plan-rows)
+  "Return the answers the plan screen offers to change, as @code{(TAG LABEL ASK)}.
 
-@code{#f} is a person who went back to change an answer, and leaving the screen
-is a cancellation that writes nothing."
-  (let* ((network-note
-          (if (state-ref 'online?)
-            ""
-            (string-append
-             (installer-G
-              "No network here: the install finishes without it, and the stores and the \
+@var{LABEL} is the question's own title and the answer it holds now, and @var{ASK}
+is the screen that changes it.  The plan screen is a menu of these, so changing
+the clock is one choice and one question rather than the wizard asked again.
+
+A question the plan does not have is not a row: the passphrase is one only when
+the layout keeps one, and the guest tools only when a hypervisor named itself.
+The passwords are shown as set and never as anything they are."
+  (let* ((existing? (eq? (state-ref 'layout) 'existing))
+         (guest (installer-virtual-machine-kind))
+         (rows
+          (list (list "language"
+                      (format #f "~a ~a" (installer-G "Locale:")
+                              (state-ref 'language))
+                      installer-ask-locale)
+                (list "firmware"
+                      (format #f "~a ~a" (installer-G "Firmware:")
+                              (state-ref 'mode))
+                      installer-ask-mode)
+                (list "layout"
+                      (format #f "~a ~a" (installer-G "Layout:")
+                              (installer-partition-summary))
+                      ;; A layout that is a different shape of the disk is a
+                      ;; different question after it: partitions of the person's
+                      ;; own are asked for when the layout becomes `existing',
+                      ;; and a disk when it stops being one and none was picked.
+                      (lambda ()
+                        (installer-ask-layout)
+                        (cond
+                          [(eq? (state-ref 'layout) 'existing)
+                           (installer-ask-partitions)]
+                          [(not (state-ref 'disk))
+                           (installer-ask-disk)
+                           (installer-type-confirm (state-ref 'disk))])))
+                (list "target"
+                      (format #f "~a ~a" (installer-G "Target:")
+                              (if existing?
+                                (state-ref 'root-part)
+                                (installer-disk-details (state-ref 'disk))))
+                      (if existing?
+                        installer-ask-partitions
+                        (lambda ()
+                          (installer-ask-disk)
+                          (installer-type-confirm (state-ref 'disk)))))
+                (list "internet"
+                      (format #f "~a: ~a" (installer-G "The internet")
+                              (installer-G (if (state-ref 'online?)
+                                             "connected"
+                                             "not connected")))
+                      installer-ask-network)
+                (list "swap"
+                      (format #f "~a ~a GiB" (installer-G "Swap file:")
+                              (state-ref 'swap))
+                      installer-ask-swap)
+                (list "clock"
+                      (format #f "~a ~a" (installer-G "Timezone:")
+                              (state-ref 'timezone))
+                      installer-ask-timezone)
+                (list "keyboard"
+                      (format #f "~a ~a" (installer-G "Keyboard:")
+                              (state-ref 'keymap))
+                      installer-ask-keymap)
+                (list "hostname"
+                      (format #f "~a ~a" (installer-G "Hostname:")
+                              (state-ref 'hostname))
+                      installer-ask-hostname)
+                (list "user"
+                      (format #f "~a ~a" (installer-G "User:")
+                              (state-ref 'user))
+                      installer-ask-user)
+                (list "userpass"
+                      (format #f "~a ~a" (installer-G "User password:")
+                              (installer-G "set"))
+                      installer-ask-userpass)
+                (list "admin"
+                      (format #f "~a ~a" (installer-G "Admin:")
+                              (if (state-ref 'admin) "yes" "no"))
+                      installer-ask-admin)
+                (list "rootpass"
+                      (format #f "~a ~a" (installer-G "Root password:")
+                              (installer-G "set"))
+                      installer-ask-rootpass)
+                (list "extras"
+                      (format #f "~a ~a" (installer-G "Also:")
+                              (if (pair? (state-ref 'extras))
+                                (string-join (state-ref 'extras) ", ")
+                                (installer-G "nothing else")))
+                      installer-ask-extras)))
+         (encryption
+          (if (installer-layout-encrypted? (state-ref 'layout))
+            (list (list "encryption"
+                        (format #f "~a ~a" (installer-G "Encryption:")
+                                (installer-G "on"))
+                        installer-ask-passphrase))
+            '()))
+         (guest-row
+          (if guest
+            (list (list "guest"
+                        (format #f "~a ~a" (installer-G "Guest tools:")
+                                (installer-virtual-machine-name guest))
+                        installer-ask-guest))
+            '())))
+    ;; The passphrase is asked after the network in `main', so it takes its row
+    ;; in the same place here: the plan reads in the order the wizard asks.
+    (append (list-head rows 5) encryption (list-tail rows 5) guest-row)))
+
+(define (installer-ask-summary)
+  "Show the plan, and answer @code{#t} when the disk should be written.
+
+The screen is a menu of the answers and not a yes-or-no box: the row that writes
+the disk is the first one, where the cursor starts; each of the rows after it is
+one answer with what it holds now, and choosing one asks that question again and
+returns here; the last row quits and writes nothing.
+
+So a plan with one answer wrong costs one question and not the wizard again, and
+what is on the screen before the disk is written is the plan as the answers are
+now - which is also what the last screen shows when it is done."
+  (let loop ()
+    (let* ((network-note
+            (if (state-ref 'online?)
+              ""
+              (string-append
+               (installer-G
+                "No network here: the install finishes without it, and the stores and the \
 desktop are set up after the first boot, with heks-setup.")
-             "\n")))
-         (guest-line (if (state-ref 'guest)
-                       (format #f "~a ~a\n" (installer-G "Guest tools:")
-                               (installer-virtual-machine-name
-                                (installer-virtual-machine-kind)))
-                       ""))
-         (text (string-append
-                (installer-G "Install with this plan?") "\n\n"
-                (installer-plan-block)
-                (format #f "~a ~a\n" (installer-G "Timezone:")
-                        (state-ref 'timezone))
-                (format #f "~a ~a\n" (installer-G "Locale:")
-                        (state-ref 'language))
-                (format #f "~a ~a\n" (installer-G "Keyboard:")
-                        (state-ref 'keymap))
-                (format #f "~a ~a\n" (installer-G "Admin:")
-                        (if (state-ref 'admin) "yes" "no"))
-                (format #f "~a ~a\n" (installer-G "Also:")
-                        (if (pair? (state-ref 'extras))
-                          (string-join (state-ref 'extras) ", ")
-                          (installer-G "nothing else")))
-                guest-line
-                (if (eq? (state-ref 'layout) 'existing)
-                  (string-append
-                   (installer-G
-                    "Nothing is formatted and nothing is erased: the partitions are yours.")
-                   "\n")
-                  (installer-G-format
-                   "Everything on %s is destroyed.\\n"
-                   (list (cons "%s" (state-ref 'disk))
-                         (cons "\\n" "\n"))))
-                (if (string-null? network-note)
-                  ""
-                  (format #f "\n~a" network-note))))
-         (choice (installer-menu
-                  "The plan" text
-                  (list (cons "install"
-                              "Write the disk: the plan above is what it gets")
-                        (cons "change"
-                              "Change an answer: back to the questions, nothing written yet")
-                        (cons "quit" "Quit: nothing is written"))
-                  #:default "install")))
-    (cond
-      [(string=? choice "install") #t]
-      [(string=? choice "change")
-       (installer-log-line "the plan was not confirmed: the questions are asked again")
-       #f]
-      [else (installer-cancel)])))
+               "\n")))
+           (rows (installer-plan-rows))
+           (text (string-append
+                  (installer-G "Install with this plan?") "\n\n"
+                  (if (eq? (state-ref 'layout) 'existing)
+                    (string-append
+                     (installer-G
+                      "Nothing is formatted and nothing is erased: the partitions are yours.")
+                     "\n")
+                    (installer-G-format
+                     "Everything on %s is destroyed.\n"
+                     (list (cons "%s" (state-ref 'disk))
+                           (cons "\\n" "\n"))))
+                  (if (string-null? network-note)
+                    ""
+                    (format #f "\n~a" network-note))
+                  "\n"
+                  (installer-G
+                   "Choose an answer below to change it; the first row writes the disk.")))
+           (choice (dialog-menu (installer-dialog) (installer-screen! "The plan")
+                                text
+                                (append
+                                 (list
+                                  (cons "install"
+                                        (installer-G
+                                         "Write the disk: the plan above is what it gets")))
+                                 (map (lambda (row)
+                                        (cons (car row) (cadr row)))
+                                      rows)
+                                 (list (cons "quit"
+                                             (installer-G "Quit: nothing is written"))))
+                                #:default "install")))
+      (cond
+        [(or (not choice) (string=? choice "quit")) (installer-cancel)]
+        [(string=? choice "install") #t]
+        [else
+          (let ((row (find (lambda (row) (string=? (car row) choice)) rows)))
+            (when row ((caddr row)))
+            (loop))]))))
 
 ;; ===========================================
 ;; Before the disk

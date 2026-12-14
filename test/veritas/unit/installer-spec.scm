@@ -116,7 +116,10 @@ script whose shebang names it cannot start, so bash is spelled out from
         (list "uefi-wizard" 'uefi #:case-name "wizard" #:wizard? #t
               #:offline? #t)
         (list "uefi-wizard-existing" 'uefi #:case-name "wizard-existing"
-              #:wizard? #t #:layout "existing" #:offline? #t)))
+              #:wizard? #t #:layout "existing" #:offline? #t)
+        (list "uefi-wizard-change" 'uefi #:case-name "wizard-change"
+              #:wizard? #t #:offline? #t
+              #:answers-file (installer-change-answers-file))))
 
 (define* (installer-answers mode
                             #:key (admin "yes") (layout "luks-btrfs") (swap "4")
@@ -217,12 +220,48 @@ script whose shebang names it cannot start, so bash is spelled out from
          "n") ; the last screen: stay on
    "\n"))
 
+(define (installer-change-answers-file)
+  "Return the wizard's answers, with the plan screen going back to one answer.
+
+The keyboard is the answer changed: it is asked again from the plan screen and
+then the plan is confirmed, which is what a person changing one line of the plan
+should have to do - not answer fifteen questions again."
+  (string-join
+   (list "en_US" ; the language, from the input
+         "" ; accessibility: the defaults
+         "" ; the welcome: read it
+         "install" ; the main menu
+         "uefi" ; the firmware
+         "luks-btrfs" ; the layout
+         "vda" ; the disk
+         "ERASE" ; the confirmation
+         "" ; no NetworkManager: read the notice
+         "secret1secret1" ; the passphrase
+         "secret1secret1"
+         "4" ; the swap file
+         "Europe/Madrid" ; the clock, from two zones
+         "es" ; the keyboard, from two keymaps
+         "box" ; the hostname
+         "joe" ; the account
+         "hunter2hunter2" ; its password
+         "hunter2hunter2"
+         "yes" ; administration
+         "rootpass123" ; root's password
+         "rootpass123"
+         "" ; the extras: the defaults
+         "keyboard" ; the plan: one answer, not the wizard again
+         "fr" ; the keyboard asked a second time
+         "install" ; the plan again, confirmed
+         "n") ; the last screen: stay on
+   "\n"))
+
 (define* (prepare-install mode
                           #:key (admin "yes") (layout "luks-btrfs") (swap "4")
                           (offline? #f) (case-name "")
                           (payload-broken? #f) (no-kernel? #f)
                           (no-password? #f) (no-wheel? #f)
-                          (mounted #f) (disk-size #f) (guest? #f) (wizard? #f))
+                          (mounted #f) (disk-size #f) (guest? #f) (wizard? #f)
+                          (answers-file #f))
   "Write @var{mode}'s fake install into its own directory, and return the command
 that runs it, as a list of words.
 
@@ -262,9 +301,10 @@ lists a picked answer comes from are scratch directories."
       (write-line-file (format #f "~a/es.map.gz" keymaps) "")
       (write-line-file (format #f "~a/fr.map.gz" keymaps) "")
       (write-line-file answers
-                       (if (string=? layout "existing")
-                         (installer-existing-answers-file)
-                         (installer-answers-file dir))))
+                       (or answers-file
+                         (if (string=? layout "existing")
+                           (installer-existing-answers-file)
+                           (installer-answers-file dir)))))
     (call-with-output-file driver
                            (lambda (port)
                              (format port "(use-modules (heks-linux installer)
@@ -670,6 +710,69 @@ set -uo pipefail
         #:got (installer-grub-install-command 'mbr "/dev/vda")
         #:name "MBR writes the boot code into the disk's own MBR"))))
 
+(define (plan-rows-case)
+  "Return the case for the rows the plan screen offers to change.
+
+Each row is one answer with what it holds now: the screen is a menu of these, so
+changing one is one question and not the wizard again.  What a row says is read
+from the answers, so a row whose question has nothing in it yet is the failure
+this case exists for - `#f` drawn where a person expects a value.
+  "
+  (installer-state
+   (list (cons 'layout 'existing)
+         (cons 'mode 'uefi)
+         (cons 'disk #f)
+         (cons 'root-part "/dev/vda3")
+         (cons 'boot-part "/dev/vda2")
+         (cons 'esp-part "/dev/vda1")
+         (cons 'online? #f)
+         (cons 'swap 4)
+         (cons 'timezone "Europe/Madrid")
+         (cons 'language "en_US")
+         (cons 'keymap "es")
+         (cons 'hostname "box")
+         (cons 'user "joe")
+         (cons 'admin #t)
+         (cons 'extras '("checkouts"))
+         (cons 'guest #f)))
+  (let* ((rows (installer-plan-rows))
+         (label (lambda (tag)
+                  (let ((row (assoc tag rows)))
+                    (and row (cadr row))))))
+    (assert-equal #:expect "Target: /dev/vda3"
+      #:got (label "target")
+      #:name "The target row names the partition the layout mounts")
+    (assert-equal #:expect "Timezone: Europe/Madrid"
+      #:got (label "clock")
+      #:name "A row is its question and the answer it holds")
+    (assert-equal #:expect "User password: set"
+      #:got (label "userpass")
+      #:name "A password is shown as set and never as anything it is")
+    (assert-equal #:expect #f
+      #:got (label "encryption")
+      #:name "A layout with no container has no passphrase row")
+    (assert-true (not (label "guest"))
+      #:name "A machine that is no guest has no guest tools row")
+    (assert-true (not (string-contains (apply string-append
+                                              (map (lambda (row) (cadr row)) rows))
+                                       "#f"))
+      #:name "No row is drawn with an answer nobody gave")
+    ;; The same screen on a machine the firmware names as a guest: the row is
+    ;; there then, and it is the hypervisor's own name.
+    (let* ((dmi (format #f "/tmp/heks-installer-dmi-~a" (getpid))))
+      (for-each (lambda (field)
+                  (make-directory-tree! dmi)
+                  (write-line-file (format #f "~a/~a" dmi field)
+                                   "QEMU Standard PC"))
+                '("sys_vendor" "product_name"))
+      (assert-true
+        (if (parameterize ((installer-dmi-dir dmi))
+              (let ((row (assoc "guest" (installer-plan-rows))))
+                (and row (string-contains (cadr row) "QEMU"))))
+          #t
+          #f)
+        #:name "A guest has the row, naming the hypervisor it is a guest of"))))
+
 (define (plan-suite)
   (suite "The plan answers argument vectors, not shell lines"
     (test "The Disk Is A List Of Commands Whose Words Are Paths"
@@ -981,6 +1084,13 @@ set -uo pipefail
            "A fully manual install."
            "Install with this plan?"
            "Power the machine off now?"
+           "Choose an answer below to change it; the first row writes the disk."
+           "connected"
+           "not connected"
+           "set"
+           "on"
+           "Encryption:"
+           "Root password:"
            ;; The titles and rows the screens gained, which a translator
            ;; cannot reach until the template names them.
            "msgid \"Welcome\""
@@ -1573,6 +1683,42 @@ set -uo pipefail
         (assert-true (contains? output "The plan (19/19)")
           #:name "the last screen says it is the last screen")))
 
+    (test "The Plan Screen Changes One Answer And Comes Back"
+      ;; Answering fifteen questions and finding the clock wrong used to mean
+      ;; answering them again: the plan's "change" row went back to the first
+      ;; screen.  The plan is a menu of the answers now, and choosing one asks
+      ;; that question and returns here.
+      (let* ((dir (scratch-of 'uefi #:case-name "wizard-change" #:offline? #t))
+             (output (call-with-input-file (format #f "~a/output" dir)
+                                           get-string-all))
+             (count (lambda (needle)
+                      (let loop ((start 0) (n 0))
+                        (let ((at (string-contains output needle start)))
+                          (if at
+                            (loop (+ at (string-length needle)) (+ n 1))
+                            n))))))
+        (assert-equal #:expect "0"
+          #:got (string-trim-both
+                 (call-with-input-file (format #f "~a/status" dir)
+                                       get-string-all))
+          #:name "The wizard runs to the end with the answer changed")
+        (assert-equal #:expect 2
+          #:got (count "The plan (19/19)")
+          #:name "The plan screen is shown before and after the change")
+        (assert-true (contains? output "clock) Timezone: Europe/Madrid")
+          #:name "Its rows are the answers, each with what it holds now")
+        (assert-equal #:expect 2
+          #:got (count "The keyboard (11/19)")
+          #:name "The answer chosen is asked again")
+        (assert-equal #:expect 1
+          #:got (count "The clock (10/19)")
+          #:name "And the ones nobody changed are not asked a second time")
+        (assert-true (contains?
+                      (call-with-input-file (format #f "~a/target/etc/rc.conf" dir)
+                                            get-string-all)
+                      "KEYMAP=fr")
+          #:name "The answer the second time round is the one the disk gets")))
+
     (test "The Answers Are The Ones The Person Typed"
       (assert-equal #:expect "box\n"
         #:got (wizard-file "etc/hostname")
@@ -1641,6 +1787,7 @@ set -uo pipefail
       (layout-suite)
       (mount-suite)
       (plan-suite)
+      (test "The Plan Screen's Rows Are The Answers" (plan-rows-case))
       (extras-suite)
       (candidates-suite)
       (network-suite)
