@@ -138,12 +138,19 @@ palette - to say what is happening and how long it has been happening.
               (format #f "~a/.cache" (or (getenv "HOME") "/tmp"))))))
 
 (define (theme-clone-dir)
-  "Return the checkout the render runs in.
+  "Return the checkout the render runs in, with a leading @file{~/} expanded.
 
 @code{maak install-theme} is the task that knows which surfaces depend on the
-palette, and it runs from the tree it is a task of.
+palette, and it runs from the tree it is a task of.  A tilde at the front is
+expanded here: the default is written the way a person writes a path, and
+@code{file-exists?} does not expand it - a switch on a machine that used the
+default stopped at @code{(file-exists? \"~/Hacking/heks-linux\")} and reported
+failed with nothing rendered.
   "
-  (heks-linux-clone-dir))
+  (let ((clone (heks-linux-clone-dir)))
+    (if (and (string? clone) (string-prefix? "~/" clone))
+      (format #f "~a/~a" (or (getenv "HOME") "/tmp") (substring clone 2))
+      clone)))
 
 (define (theme-emacs-bridge)
   "Return the bridge file the running Emacs is asked to re-read."

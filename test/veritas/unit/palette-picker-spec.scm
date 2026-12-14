@@ -139,6 +139,20 @@
           #:got (theme-setting-lines '() "heks-linux-palette" "gruvbox")
           #:name "A machine that never set it gets the form appended")))
 
+    (test "The clone path expands a leading tilde"
+      ;; The break: the default clone dir is `~/Hacking/heks-linux', and
+      ;; `file-exists?' does not expand a tilde.  Every switch on a machine that
+      ;; used the default rendered nothing and reported failed.
+      (assert-equal #:expect (format #f "~a/Hacking/heks-linux"
+                                     (or (getenv "HOME") "/tmp"))
+        #:got (parameterize ((heks-linux-clone-dir "~/Hacking/heks-linux"))
+                (theme-clone-dir))
+        #:name "A tilde at the front is the home directory")
+      (assert-equal #:expect "/opt/heks-linux"
+        #:got (parameterize ((heks-linux-clone-dir "/opt/heks-linux"))
+                (theme-clone-dir))
+        #:name "And an absolute path is left alone"))
+
     (test "An unknown name never reaches the settings file"
       ;; A picker can be called by anything - a stale bookmark, a typed name -
       ;; and a name that is not a palette would be written into the user's
