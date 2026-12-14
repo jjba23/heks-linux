@@ -6,6 +6,23 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.9.2 — the Void medium builds again
+  :PROPERTIES:
+  :CUSTOM_ID: v11-9-2
+  :END:
+
+Released 2026-12-14.
+
+** The upgrade service is not handed to mklive
+
+11.9.0 put `heks-upgrade` on the list of services the Void image enables, and
+`mklive.sh` acts on the list it is handed before it copies the payload: the
+medium's build stopped at `service heks-upgrade not in /etc/sv` with every
+package installed and the rootfs packed.  `image-live-excluded-services` leaves
+it out of mklive's list now; the installed system still gets its runit link from
+`config.sh`, and the medium itself - a squashfs with no system of its own - has
+nothing to upgrade.
+
 * 11.9.1 — the collection's install installs what it built
   :PROPERTIES:
   :CUSTOM_ID: v11-9-1

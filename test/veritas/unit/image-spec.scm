@@ -38,6 +38,7 @@
   #:use-module (heks-linux platform)
   #:use-module (heks-linux services)
   #:use-module (heks-linux snapshots)
+  #:use-module (heks-linux upgrade)
   #:use-module (heks-linux user-settings)
   #:use-module (heks-linux packages collection)
   #:use-module (ice-9 ftw)
@@ -1884,6 +1885,34 @@ its root is a squashfs with no BTRFS subvolume to snapshot."
                         (format #f "~a/root/etc/sv/heks-snapshot/run" directory))
             #:name "And the service that runit reads"))))
 
+(define (upgrade-cases)
+  "Return the cases for the daily upgrade an installed system runs.
+
+The program, its two halves and the schedule are @code{(heks-linux upgrade)}'s
+and are tested there.  What is asked here is the image's half: the payload
+carries the program and the runit service, the configuration phase enables it
+for the system the medium installs, and mklive is never handed the name - it
+enables the services it is given before it copies the payload, and a medium has
+no installed system of its own to upgrade."
+  (let* ((directory (install-image-config
+                     #:dir (format #f "/tmp/heks-image-upgrade-spec-~a" (getpid)))))
+    (list (assert-true (not (eq? #f (member (upgrade-filename) image-services)))
+            #:name "The installed system starts it at boot")
+          (assert-true (contains? (image-config-script)
+                                  (format #f "ln -sfn /etc/sv/~a /etc/runit/runsvdir/default/"
+                                          (upgrade-filename)))
+            #:name "Enabled the way Void enables a service")
+          (assert-true (eq? #f (member (upgrade-filename) (image-live-services)))
+            #:name "The medium does not: mklive enables before the payload is copied")
+          (assert-true (file-exists?
+                        (format #f "~a/~a/~a" directory (image-payload-dir)
+                                (upgrade-filename)))
+            #:name "The payload carries the program")
+          (assert-true (file-exists?
+                        (format #f "~a/root/etc/sv/~a/run" directory
+                                (upgrade-filename)))
+            #:name "And the service that runit reads"))))
+
 (define (version-cases)
   "Return the cases for the version the two artefacts are named after.
 
@@ -2363,6 +2392,7 @@ links nothing."
     (test "Nothing From The Old Image Survives" (leftover-cases))
     (test "It Is Rendered Before It Ships" (render-cases))
     (test "The Installed System Snapshots Itself" (snapshot-cases))
+    (test "The Installed System Upgrades Itself" (upgrade-cases))
     (test "The Machine Is Not A Soft Target" (hardening-cases))
     (test "What It Was Not Asked For Does Not Get In" (firewall-cases))
     (test "Bluetooth Is A Daemon, Not Only A Package" (bluetooth-cases))

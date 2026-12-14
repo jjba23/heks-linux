@@ -1166,12 +1166,14 @@ trap 'die \"line $LINENO: $BASH_COMMAND\"' ERR
 ;; a squashfs, so it has no BTRFS subvolume to snapshot and nothing to roll back
 ;; to either, and a snapshot service there would log a failure at every boot.
 ;;
-;; plymouth-quit is here for a different reason: mklive enables the services it
-;; is handed before it copies the payload, so a service that lives in this tree
-;; and not in a package is a name it refuses.  The medium still quits its splash
-;; - the link is shipped in the payload's own half instead.
+;; plymouth-quit and heks-upgrade are here for a different reason: mklive enables
+;; the services it is handed before it copies the payload, so a service that
+;; lives in this tree and not in a package is a name it refuses.  The medium
+;; still quits its splash - the link is shipped in the payload's own half
+;; instead - and it does not upgrade itself: its root is a squashfs, and the
+;; installed system's configuration phase is what enables the schedule there.
 (define image-live-excluded-services
-  '("greetd" "heks-snapshot" "plymouth-quit"))
+  '("greetd" "heks-snapshot" "heks-upgrade" "plymouth-quit"))
 
 (define (image-live-services)
   "Return the services the live medium enables at boot."
