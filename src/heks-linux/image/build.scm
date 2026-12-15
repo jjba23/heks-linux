@@ -60,7 +60,10 @@
             build-checksum!
             build-tar-argv
             build-mkrootfs-argv
-            build-mklive-argv))
+            build-mklive-argv
+            build-boot-menu-isolinux
+            build-boot-menu-grub
+            build-mklive-boot-menu!))
 
 ;; The pseudo filesystems a chroot needs and the build mounts into it.  Recursive
 ;; and slave, the way a chroot is mounted: a plain bind of /dev leaves out
@@ -688,6 +691,168 @@ repositories the target is configured with."
 ;; The live medium
 ;; ===========================================
 
+;; ===========================================
+;; The boot menu's install entry
+;; ===========================================
+
+(define build-menu-block-start
+  "# heks-linux: the install entry, first and default")
+
+(define build-menu-block-end
+  "# heks-linux: end of the install entry")
+
+(define (build-drop-menu-block lines)
+  "Return @var{lines} without the marked block the build writes into a menu.
+
+The build patches void-mklive's templates in its checkout, so a second build
+reads what the first one wrote.  Dropping the block before writing it again is
+what makes the two transforms idempotent."
+  (let loop ((rest lines) (out '()) (inside? #f))
+    (cond
+      [(null? rest) (reverse out)]
+      [(string=? (string-trim-both (car rest)) build-menu-block-start)
+       (loop (cdr rest) out #t)]
+      [(and inside?
+         (string=? (string-trim-both (car rest)) build-menu-block-end))
+       (loop (cdr rest) out #f)]
+      [inside? (loop (cdr rest) out #t)]
+      [else (loop (cdr rest) (cons (car rest) out) #f)])))
+
+(define (build-insert-menu-block lines block predicate before? what)
+  "Return @var{lines} with @var{block} inserted around the first @var{predicate} line.
+
+@var{lines} is a list of lines and @var{block} a list too; @var{before?} says
+which side of the matching line the block goes on.  @var{what} names the line in
+the error a template that moved raises, so the build stops on the sentence
+instead of writing a menu with no installer on it."
+  (let loop ((rest lines) (out '()) (done? #f))
+    (cond
+      [(null? rest)
+       (if done?
+         (reverse out)
+         (error "build-boot-menu: no anchor in the template:" what))]
+      [(and (not done?) (predicate (car rest)))
+       (if before?
+         ;; The matching line is still to be written: the block goes in front
+         ;; of it, and the next turn writes the line itself.
+         (loop rest (append (reverse block) out) #t)
+         (loop (cdr rest)
+               (append (reverse block) (cons (car rest) out))
+               #t))]
+      [else (loop (cdr rest) (cons (car rest) out) done?)])))
+
+(define* (build-boot-menu-isolinux text
+                                   #:key (install-argument "heks.install=1"))
+  "Return void-mklive's ISOLINUX template with the install entry first.
+
+The entry is added before the live entries and is both what the menu preselects
+and what a timeout boots; every live entry the template carries stays where it
+was.  @var{install-argument} is the kernel argument the medium reads as an
+install boot."
+  (let* ((lines (map (lambda (line)
+                       (if (string-prefix? "ONTIMEOUT " line)
+                         "ONTIMEOUT heks-install"
+                         line))
+                     (build-drop-menu-block (string-split text #\newline))))
+         (entry (list build-menu-block-start
+                      "LABEL heks-install"
+                      "MENU LABEL ^Install Heks GNU/Linux @@KERNVER@@ @@ARCH@@"
+                      "MENU DEFAULT"
+                      "KERNEL /boot/vmlinuz"
+                      (string-append
+                       "APPEND initrd=/boot/initrd root=live:CDLABEL=VOID_LIVE "
+                       "init=/sbin/init ro rd.luks=0 rd.md=0 rd.dm=0 loglevel=4 "
+                       "vconsole.unicode=1 vconsole.keymap=@@KEYMAP@@ "
+                       "locale.LANG=@@LOCALE@@ @@BOOT_CMDLINE@@ "
+                       install-argument)
+                      ""
+                      build-menu-block-end)))
+    (string-join
+     (build-insert-menu-block lines entry
+                              (lambda (line) (string-prefix? "LABEL " line))
+                              #t
+                              "a LABEL entry")
+     "\n")))
+
+(define* (build-boot-menu-grub text
+                               #:key (keymap "us")
+                               (language "en_US.UTF-8")
+                               (kernel-arguments "")
+                               (install-argument "heks.install=1")
+                               (arch "x86_64"))
+  "Return void-mklive's GRUB template with the install entry first and default.
+
+The entry goes beside the live entries void-mklive appends inside the template's
+CPU check, and the default moves from the first live entry to this one."
+  (let* ((lines (map (lambda (line)
+                       (if (string-prefix? "default=" line)
+                         "default=heks-install"
+                         line))
+                     (build-drop-menu-block (string-split text #\newline))))
+         (kernel (if (string-prefix? "aarch64" arch) "vmlinux" "vmlinuz"))
+         (arguments (string-join
+                     (remove string-null?
+                             (list kernel-arguments "rd.overlayfs=1"
+                                   install-argument))
+                     " "))
+         (entry (list
+                 build-menu-block-start
+                 "menuentry \"Install Heks GNU/Linux\" --id heks-install --hotkey=i {"
+                 "    set gfxpayload=\"keep\""
+                 (format #f "    linux (${voidlive})/boot/~a \\" kernel)
+                 "        root=live:CDLABEL=VOID_LIVE ro init=/sbin/init \\"
+                 "        rd.luks=0 rd.md=0 rd.dm=0 loglevel=4 gpt add_efi_memmap \\"
+                 (format #f "        vconsole.unicode=1 vconsole.keymap=~a locale.LANG=~a \\"
+                         keymap language)
+                 (format #f "        ~a" arguments)
+                 "    initrd (${voidlive})/boot/initrd"
+                 "}"
+                 ""
+                 build-menu-block-end)))
+    (string-join
+     (build-insert-menu-block lines entry
+                              (lambda (line)
+                                (string=? (string-trim-both line)
+                                          "if [ cpuid -l ]; then"))
+                              #f
+                              "the CPU check")
+     "\n")))
+
+(define (build-write-text path text)
+  "Write @var{text} to @var{path} as UTF-8, in place."
+  (call-with-output-file path
+                         (lambda (port)
+                           (set-port-encoding! port "UTF-8")
+                           (display text port))))
+
+(define* (build-mklive-boot-menu! port mklive
+                                  #:key (keymap "us")
+                                  (language "en_US.UTF-8")
+                                  (kernel-arguments "")
+                                  (install-argument "heks.install=1")
+                                  (arch "x86_64"))
+  "Patch the two boot menu templates in @var{mklive} for the install entry.
+
+void-mklive generates the medium's GRUB and ISOLINUX menus from the templates in
+its own checkout.  They are read, patched and written back, and the two
+transforms drop the block a previous build wrote, so a checkout the build
+already patched is patched to the same bytes."
+  (let ((isolinux (format #f "~a/isolinux/isolinux.cfg.in" mklive))
+        (grub (format #f "~a/grub/grub_void.cfg.pre" mklive)))
+    (build-write-text
+     isolinux
+     (build-boot-menu-isolinux (call-with-input-file isolinux get-string-all)
+                               #:install-argument install-argument))
+    (build-write-text
+     grub
+     (build-boot-menu-grub (call-with-input-file grub get-string-all)
+                           #:keymap keymap
+                           #:language language
+                           #:kernel-arguments kernel-arguments
+                           #:install-argument install-argument
+                           #:arch arch))
+    (build-say port "the boot menu: the install entry first and default")))
+
 (define* (build-iso-main args
                          #:key
                          (prefix #f)
@@ -702,6 +867,7 @@ repositories the target is configured with."
                          (keymap "us")
                          (language "en_US")
                          (title #f)
+                         (install-argument #f)
                          (splash "grub-splash.png")
                          (port (current-output-port)))
   "Build the live medium, from the rootfs this tree's other script built.
@@ -730,6 +896,8 @@ mklive into the medium's own tree."
     (build-host-path! port dir)
     (build-tmpdir-shims dir)
     (build-mklive-script port mklive "mklive.sh")
+    (unless install-argument
+      (error "build-iso-main: #:install-argument is required"))
     (unless (file-exists? rootfs)
       (format port "the medium cannot install without the rootfs~%")
       (format port "  build it first: ~a/build-rootfs.sh~%" dir)
@@ -748,6 +916,16 @@ mklive into the medium's own tree."
                (format #f "the live medium: mklive.sh (squashfs ~a, initramfs ~a)"
                        (build-compression "SQUASHFS")
                        (build-compression "INITRAMFS")))
+    ;; The templates void-mklive copies its GRUB and ISOLINUX menus from are
+    ;; patched before it runs: the install entry is the first of both menus and
+    ;; what a timeout boots, and the live entries stay under it for a machine
+    ;; that wants to look at the desktop first.
+    (build-mklive-boot-menu! port mklive
+                             #:keymap keymap
+                             #:language (format #f "~a.UTF-8" language)
+                             #:kernel-arguments kernel-arguments
+                             #:install-argument install-argument
+                             #:arch arch)
     ;; The two variables are mklive.sh's own: `ROOTDIR' is where it builds unless
     ;; it is told, and the default is its own checkout - gigabytes a re-clone
     ;; throws away; `SPLASH_IMAGE' is the picture its GRUB and ISOLINUX menus

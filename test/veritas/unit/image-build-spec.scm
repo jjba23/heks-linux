@@ -24,6 +24,7 @@
   #:use-module (veritas veritas)
   #:use-module (veritas support)
   #:use-module (heks-linux image)
+  #:use-module (heks-linux image build)
   #:use-module (heks-linux platform)
   #:use-module (ice-9 format)
   #:use-module (ice-9 textual-ports)
@@ -81,7 +82,28 @@ symlink to the tree being read.
              "install it")
       (touch (format #f "~a/grub-splash.png" dir) "not really a picture")
       (touch (format #f "~a/~a-rootfs.~a.tar.xz" dir (prefix) (xbps-arch))
-             "not really a rootfs"))
+             "not really a rootfs")
+      ;; The two templates void-mklive copies its boot menus from: the build
+      ;; patches them, and the stubs carry the lines it looks for.
+      (touch (format #f "~a/void-mklive/isolinux/isolinux.cfg.in" dir)
+             "UI vesamenu.c32
+TIMEOUT 150
+ONTIMEOUT linux
+
+LABEL linux
+MENU LABEL Void Linux
+KERNEL /boot/vmlinuz
+")
+      (touch (format #f "~a/void-mklive/grub/grub_void.cfg.pre" dir)
+             "export voidlive
+
+# Set default menu entry
+default=linux
+timeout=15
+timeout_style=menu
+
+if [ cpuid -l ]; then
+"))
     machine))
 
 (define (stub-body-roothpath)
@@ -427,7 +449,57 @@ particular order.
           #:name "void-mklive builds in the description, not in its own checkout")
         (assert-true (contains? (cdr run)
                                 (format #f "SPLASH_IMAGE=~a/grub-splash.png" dir))
-          #:name "And the picture the menu draws is this tree's")))
+          #:name "And the picture the menu draws is this tree's")
+        (let ((isolinux (call-with-input-file
+                         (format #f "~a/void-mklive/isolinux/isolinux.cfg.in" dir)
+                         get-string-all))
+              (grub (call-with-input-file
+                     (format #f "~a/void-mklive/grub/grub_void.cfg.pre" dir)
+                     get-string-all)))
+          (assert-true (contains? isolinux "LABEL heks-install")
+            #:name "The install entry is the first the boot menu offers")
+          (assert-true (contains? isolinux "MENU DEFAULT")
+            #:name "And the entry the menu preselects")
+          (assert-true (contains? isolinux "ONTIMEOUT heks-install")
+            #:name "And the entry a timeout boots")
+          (assert-true (contains? isolinux (image-install-kernel-argument))
+            #:name "With the kernel argument the medium reads for install mode")
+          (assert-true (contains? (substring isolinux 0
+                                             (string-contains isolinux
+                                                              "LABEL linux"))
+                                  "LABEL heks-install")
+            #:name "Before the live entries, not after them")
+          (assert-true (contains? grub "menuentry \"Install Heks GNU/Linux\"")
+            #:name "The GRUB menu has the same install entry")
+          (assert-true (contains? grub "default=heks-install")
+            #:name "And makes it the default entry")
+          (assert-true (contains? grub (image-install-kernel-argument))
+            #:name "With the same kernel argument"))))
+    (test "The Boot Menu Patch Changes Nothing The Second Time"
+      (let* ((isolinux "ONTIMEOUT linux\n\nLABEL linux\nMENU LABEL Live\n")
+             (grub "default=linux\ntimeout=15\n\nif [ cpuid -l ]; then\n")
+             (isolinux-once
+              (build-boot-menu-isolinux isolinux
+                                        #:install-argument "heks.install=1"))
+             (grub-once
+              (build-boot-menu-grub grub
+                                    #:keymap "us"
+                                    #:language "en_US.UTF-8"
+                                    #:kernel-arguments "quiet"
+                                    #:install-argument "heks.install=1"
+                                    #:arch "x86_64")))
+        (assert-equal #:expect isolinux-once
+          #:got (build-boot-menu-isolinux isolinux-once
+                                          #:install-argument "heks.install=1")
+          #:name "An ISOLINUX template the build already patched is left alone")
+        (assert-equal #:expect grub-once
+          #:got (build-boot-menu-grub grub-once
+                                      #:keymap "us"
+                                      #:language "en_US.UTF-8"
+                                      #:kernel-arguments "quiet"
+                                      #:install-argument "heks.install=1"
+                                      #:arch "x86_64")
+          #:name "And the same for the GRUB one")))
     (test "A Medium Without The System It Installs Is Refused"
       (let* ((machine (description-machine "image-no-rootfs"))
              (path (render-script! machine (image-iso-script-filename)

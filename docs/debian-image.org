@@ -41,7 +41,7 @@ the Void one.
 |---------------------+-----------------------------------------------------------------------------|
 | What boots?         | A Debian live system with the desktop's packages on it.                     |
 | What is the live session? | The login prompt, the live user ~user~ (~live~), and the LabWC session with the desktop's own files. |
-| What installs it?   | Debian's own installer, from the medium's boot menu.                        |
+| What installs it?   | Debian's own installer, the medium's first and default boot entry.          |
 | What finishes it?   | ~sudo heks-setup <account>~ on the installed machine: the stores, then the render. |
 | Where is the desktop? | Its files are on the medium; its programs are the packages and the stores the installed machine fetches. |
 | Which Debian?       | 13 (~trixie~), the architecture this tree targets, with firmware for the network. |
@@ -274,14 +274,14 @@ that surprises people:
   installed from as well, where the prompt is the login.
 - The live session: the account ~user~ (password ~live~, passwordless ~sudo~,
   live-config's own), the banner its consoles print - naming that account,
-  the installer on the boot menu and ~heks-help~ - and one live-config component
-  of this tree's, ~/usr/lib/live/config/0035-heks-live~, that runs at boot.  What
-  the component does is the live half of ~heks-setup~: it writes the live banner
-  over ~/etc/issue~ and copies the home the medium carries into the account, so
-  the prompt logs in to a session with the compositor's keys rather than to a
-  compositor with no keybindings.  A machine installed from the medium does not
-  boot with ~boot=live~ and never runs it: there ~heks-setup~ hands the same
-  files over, and the plain banner stays.
+  the installer on the boot menu, first and default, and ~heks-help~ - and one
+  live-config component of this tree's, ~/usr/lib/live/config/0035-heks-live~,
+  that runs at boot.  What the component does is the live half of ~heks-setup~:
+  it writes the live banner over ~/etc/issue~ and copies the home the medium
+  carries into the account, so the prompt logs in to a session with the
+  compositor's keys rather than to a compositor with no keybindings.  A machine
+  installed from the medium does not boot with ~boot=live~ and never runs it:
+  there ~heks-setup~ hands the same files over, and the plain banner stays.
 - The installed machine's first boot, which finishes itself: Debian's installer
   writes a disk and asks the account its name, and it runs nothing of this
   tree's, so ~heks-firstboot.service~ is a oneshot unit with
@@ -351,13 +351,9 @@ carries none of it, and the spec asserts that it stays that way.
 
 * Using it
 
-Booting the medium lands on the login prompt.  The live user is ~user~,
-password ~live~, with passwordless ~sudo~; ~heks-help~ opens the quickstart,
-~Ctrl+Alt+F2~ is a console of its own logged in as that account already, and the
-session the prompt starts is *Heks LabWC* with the desktop's own files - the
-medium carries them for the account and the live component copies them in.  The
-installer is Debian's, on the boot menu rather than behind the prompt: reboot,
-pick it, and install Debian the way Debian's installer asks you to - encryption
+The boot menu's first entry, and its default, is *Install Heks GNU/Linux*:
+Debian's installer.  Boot the medium and press Enter (or pick the entry from the
+menu), and install Debian the way Debian's installer asks you to - encryption
 included, since that is one thing Debian's installer does well and this tree's
 wizard is not on this medium.  When the machine reboots into the Debian you
 installed:
@@ -372,6 +368,14 @@ sudo heks-setup <your-account>
 package Guix's installer builds through, and a Debian installed by Debian's
 installer has neither ~newuidmap~ nor ~newgidmap~ - so the three lines above are
 the whole prerequisite list.
+
+The live entries below the installer boot the live system.  It lands on the
+login prompt: the live user is ~user~, password ~live~, with passwordless ~sudo~;
+~heks-help~ opens the quickstart, ~Ctrl+Alt+F2~ is a console of its own logged in
+as that account already, and the session the prompt starts is *Heks LabWC* with
+the desktop's own files - the medium carries them for the account and the live
+component copies them in.  To install from a live boot, reboot and take the
+installer entry; there is no installer wizard behind the prompt on this medium.
 
 ~heks-setup~ names each phase as it goes - the desktop's files, the network,
 what the stores need, the stores themselves, the desktop, the check at the end -
@@ -405,8 +409,9 @@ Two honest limitations, in the spirit of the
   applications would be gigabytes for every machine that boots it.
 - *The live session is Debian's, not this tree's.*  There is no wizard of ours on
   the medium and no installer behind the prompt: a disk is written by Debian's
-  installer from the boot menu, which is the half of the job Debian does better
-  than a partitioner we would have to keep.
+  installer from the boot menu's first entry, which is the default, and that is
+  the half of the job Debian does better than a partitioner we would have to
+  keep.
 - *It is exercised less than the Void build.*  The description is rendered by
   ~maak image-debian-check~ on every test run and the build program is loaded out
   of it, and =test/veritas/unit/image-debian-spec.scm= runs both launchers against

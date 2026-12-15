@@ -309,7 +309,8 @@ from the medium keeps the plain one."
 Type 'heks-help' for what this medium is and what to do with it.
 
 The live user is ~a, password ~a, with passwordless sudo.
-Debian's installer is on the boot menu: reboot and pick it to put a system on a disk.
+The boot menu's first entry, and its default, is Install Heks GNU/Linux:
+Debian's installer.  Reboot to put a system on a disk; this is the live session.
 "
           image-name (image-version) (debian-suite)
           (debian-live-user) (debian-live-password)))
@@ -449,8 +450,12 @@ is Debian's.
 Install Debian
 --------------
 
-Start the installer from this medium's boot menu and install Debian as you
-would any Debian.  When it finishes and the machine boots, log in and:
+The boot menu's first entry, and its default, is Install Heks GNU/Linux:
+Debian's installer.  Boot the medium and press Enter (or pick the entry), and
+install Debian as you would any Debian.  The live entries below it boot the
+session this page is read in.
+
+When it finishes and the machine boots, log in and:
 
   # the desktop's own three programs, if this medium carries them
   sudo apt-get install -y /var/lib/heks/debs/*.deb
@@ -956,6 +961,227 @@ fi
           (emacs-prefix)
           (emacs-prefix)))
 
+;; ===========================================
+;; The boot menu
+;; ===========================================
+
+;; live-build generates both of the medium's boot menus from the templates under
+;; `config/bootloaders', and its own default is the first live entry.  The
+;; medium exists to install, so these overrides put Debian's installer first
+;; and mark it as the default in both menus: ISOLINUX gets the installer's
+;; include before the live entries, and GRUB - whose default is its first entry
+;; - gets the installer sourced first.
+
+(define (debian-bootmenu-syslinux-menu)
+  "Return @code{config/bootloaders/syslinux_common/menu.cfg}.
+
+live-build substitutes @code{@OPTIONAL_INSTALLER_INCLUDE@} with
+@code{include install.cfg} when the medium carries an installer; moving the
+placeholder ahead of @code{include live.cfg} is what puts the installer first in
+the ISOLINUX menu."
+  "menu hshift 0
+menu width 82
+
+menu title Boot menu
+include stdmenu.cfg
+@OPTIONAL_INSTALLER_INCLUDE@
+include live.cfg
+menu begin utilities
+\tmenu label ^Utilities
+\tmenu title Utilities
+\tinclude stdmenu.cfg
+\tlabel mainmenu
+\t\tmenu label ^Back..
+\t\tmenu exit
+\tinclude utilities.cfg
+menu end
+
+menu clear
+")
+
+(define (debian-bootmenu-syslinux-live)
+  "Return @code{config/bootloaders/syslinux_common/live.cfg.in}.
+
+The live entries stay, with the same labels and kernel arguments live-build
+generates; the @code{menu default} line is the one change, because the default
+is the installer now."
+  "label live-@FLAVOUR@
+\tmenu label ^Live system (@FLAVOUR@)
+\tlinux @LINUX@
+\tinitrd @INITRD@
+\tappend @APPEND_LIVE@
+
+label live-@FLAVOUR@-failsafe
+\tmenu label Live system (@FLAVOUR@ fail-safe mode)
+\tlinux @LINUX@
+\tinitrd @INITRD@
+\tappend @APPEND_LIVE_FAILSAFE@
+")
+
+(define (debian-bootmenu-syslinux-install)
+  "Return @code{config/bootloaders/syslinux_common/install_text.cfg}.
+
+The installer entry says what it installs and is the one the menu preselects;
+the advanced installer submenus live-build writes stay as they were."
+  "label installstart
+\tmenu label ^Install Heks GNU/Linux
+\tmenu default
+\tlinux @KERNEL_DI@
+\tinitrd @INITRD_DI@
+\tappend vga=788 @APPEND_INSTALL@ --- quiet
+
+menu begin install
+\tmenu label ^Advanced install options
+\tmenu title Advanced install options
+\tinclude stdmenu.cfg
+\tlabel mainmenu
+\t\tmenu label ^Back..
+\t\tmenu exit
+
+\tmenu begin textinstall
+\t\tmenu label ^Text installer
+\t\tmenu title Text installer
+\t\tinclude stdmenu.cfg
+\t\tlabel mainmenu
+\t\t\tmenu label ^Back..
+\t\t\tmenu exit
+
+\t\tlabel install
+\t\t\tmenu label ^Install
+\t\t\tlinux @KERNEL_DI@
+\t\t\tinitrd @INITRD_DI@
+\t\t\tappend vga=788 @APPEND_INSTALL@ --- quiet
+
+\t\tlabel expert
+\t\t\tmenu label E^xpert install
+\t\t\tlinux @KERNEL_DI@
+\t\t\tinitrd @INITRD_DI@
+\t\t\tappend priority=low vga=788 @APPEND_INSTALL@
+
+\t\tlabel auto
+\t\t\tmenu label ^Automated install
+\t\t\tlinux @KERNEL_DI@
+\t\t\tinitrd @INITRD_DI@
+\t\t\tappend auto=true priority=critical vga=788 @APPEND_INSTALL@ --- quiet
+
+\t\tlabel rescue
+\t\t\tmenu label ^Rescue mode
+\t\t\tlinux @KERNEL_DI@
+\t\t\tinitrd @INITRD_DI@
+\t\t\tappend rescue/enable=true vga=788 @APPEND_INSTALL@ --- quiet
+\tmenu end
+
+\tmenu begin textinstalldark
+\t\tmenu label Text installer with dar^k theme
+\t\tmenu title Text installer with dark theme
+\t\tinclude stdmenu.cfg
+\t\tlabel mainmenu
+\t\t\tmenu label ^Back..
+\t\t\tmenu exit
+
+\t\tlabel darkinstall
+\t\t\tmenu label ^Install
+\t\t\tlinux @KERNEL_DI@
+\t\t\tinitrd @INITRD_DI@
+\t\t\tappend vga=788 theme=dark @APPEND_INSTALL@ --- quiet
+
+\t\tlabel darkexpert
+\t\t\tmenu label E^xpert install
+\t\t\tlinux @KERNEL_DI@
+\t\t\tinitrd @INITRD_DI@
+\t\t\tappend priority=low vga=788 theme=dark @APPEND_INSTALL@
+
+\t\tlabel darkauto
+\t\t\tmenu label ^Automated install
+\t\t\tlinux @KERNEL_DI@
+\t\t\tinitrd @INITRD_DI@
+\t\t\tappend auto=true priority=critical vga=788 theme=dark @APPEND_INSTALL@ --- quiet
+
+\t\tlabel darkrescue
+\t\t\tmenu label ^Rescue mode
+\t\t\tlinux @KERNEL_DI@
+\t\t\tinitrd @INITRD_DI@
+\t\t\tappend rescue/enable=true vga=788 theme=dark @APPEND_INSTALL@ --- quiet
+\tmenu end
+menu end
+")
+
+(define (debian-bootmenu-grub)
+  "Return @code{config/bootloaders/grub-pc/grub.cfg}.
+
+GRUB boots its first entry when the menu times out, so the installer is sourced
+before the live entries; the rest of live-build's template, including its
+placeholders, is kept."
+  "source /boot/grub/config.cfg
+
+# Installer (if any) - first, and the default
+if @ENABLE_INSTALL_MENU@; then
+
+source\t/boot/grub/install_start.cfg
+
+submenu 'Advanced install options ...' --hotkey=a {
+
+\tsource /boot/grub/theme.cfg
+
+\tsource\t/boot/grub/install.cfg
+
+}
+fi
+
+# Live boot
+@LINUX_LIVE@
+
+# You can add more entries like this
+# menuentry \"Alternate live boot\" {
+# linux @KERNEL_LIVE@ @APPEND_LIVE@ custom options here
+# initrd @INITRD_LIVE@
+# }
+# menuentry \"Alternate graphical installer\" {
+# linux @KERNEL_GI@ @APPEND_GI@ custom options here
+# initrd @INITRD_GI@
+# }
+# menuentry \"Alternate textual installer\" {
+# linux @KERNEL_DI@ @APPEND_DI@ custom options here
+# initrd @INITRD_DI@
+# }
+
+submenu 'Utilities...' --hotkey=u {
+
+\tsource /boot/grub/theme.cfg
+
+\t# Memtest (if any)
+\tif @ENABLE_MEMTEST@; then
+\t\tsource /boot/grub/memtest.cfg
+\tfi
+
+\t# Firmware setup (UEFI)
+\tif [ \"${grub_platform}\" = \"efi\" ]; then
+\t\tmenuentry \"UEFI Firmware Settings\" --hotkey=f {
+\t\t\tfwsetup
+\t\t}
+\tfi
+
+\t# Verify the checksums
+\tif @ENABLE_VERIFY_CHECKSUMS@; then
+\t\tmenuentry \"Verify integrity of the boot medium\" --hotkey=v {
+\t\t\tlinux\t@KERNEL_LIVE@ @APPEND_VERIFY_CHECKSUMS@
+\t\t\tinitrd\t@INITRD_LIVE@
+\t\t}
+\tfi
+}
+")
+
+(define (debian-bootmenu-grub-install-start)
+  "Return @code{config/bootloaders/grub-pc/install_start_text.cfg}.
+
+The entry says what it installs; live-build copies it to
+@file{install_start.cfg} because this medium builds the text installer."
+  "menuentry 'Install Heks GNU/Linux' --hotkey=i {
+\tlinux\t@KERNEL_DI@ vga=788 @APPEND_INSTALL@ --- quiet
+\tinitrd\t@INITRD_DI@
+}
+")
+
 (define (debian-description)
   "Return the build as @code{(filename . contents)} pairs.
 
@@ -1055,6 +1281,18 @@ live root - and the script that builds it.
                (debian-services-hook))
          (cons "config/hooks/normal/0500-heks-emacs.hook.chroot"
                (debian-emacs-hook))
+         ;; The boot menus, both of them: the installer is the first entry and
+         ;; the default, and the live entries stay under it.
+         (cons "config/bootloaders/syslinux_common/menu.cfg"
+               (debian-bootmenu-syslinux-menu))
+         (cons "config/bootloaders/syslinux_common/live.cfg.in"
+               (debian-bootmenu-syslinux-live))
+         (cons "config/bootloaders/syslinux_common/install_text.cfg"
+               (debian-bootmenu-syslinux-install))
+         (cons "config/bootloaders/grub-pc/grub.cfg"
+               (debian-bootmenu-grub))
+         (cons "config/bootloaders/grub-pc/install_start_text.cfg"
+               (debian-bootmenu-grub-install-start))
          (cons (debian-build-filename) (debian-build-script))
          (cons (debian-container-build-filename) (debian-container-build-script)))
    ;; The sessions the prompt lists, one system file each: the list is
@@ -1128,7 +1366,9 @@ until Guix answers, which is the gap the Void medium closed at its own build."
   (for-each (lambda (subtree)
               (remove-directory-tree! (format #f "~a/~a" dir subtree)))
             '("config/includes.chroot" "config/package-lists"
-              "config/hooks/normal" "auto"))
+              "config/hooks/normal" "auto"
+              "config/bootloaders/syslinux_common"
+              "config/bootloaders/grub-pc"))
   (ensure-directory-tree! dir)
   (for-each (lambda (entry)
               (let ((path (car entry)))

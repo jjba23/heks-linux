@@ -76,6 +76,38 @@
           #:name "The medium boots into the installer it carries")
         (assert-true (contains? config "--initsystem systemd")
           #:name "Debian's init system is the one live-build configures for")))
+    (test "The Boot Menu Installs By Default"
+      ;; The medium is for putting Heks on a disk; the live session is the
+      ;; second thing it can do.  live-build writes its own menus from the
+      ;; templates under config/bootloaders, and these override the two facts
+      ;; in them: which entry comes first and which one is the default.
+      (let ((menu (described "config/bootloaders/syslinux_common/menu.cfg"))
+            (live (described "config/bootloaders/syslinux_common/live.cfg.in"))
+            (install (described
+                      "config/bootloaders/syslinux_common/install_text.cfg"))
+            (grub (described "config/bootloaders/grub-pc/grub.cfg"))
+            (grub-install
+             (described "config/bootloaders/grub-pc/install_start_text.cfg")))
+        (assert-true (contains? menu "@OPTIONAL_INSTALLER_INCLUDE@")
+          #:name "The installer's include is still live-build's placeholder")
+        (assert-true (contains? (substring menu 0 (string-contains menu
+                                                                   "include live.cfg"))
+                                "@OPTIONAL_INSTALLER_INCLUDE@")
+          #:name "And it is before the live entries")
+        (assert-true (not (contains? live "menu default"))
+          #:name "The live entry no longer claims the default")
+        (assert-true (contains? install "menu default")
+          #:name "The installer entry does instead")
+        (assert-true (contains? install "Install Heks GNU/Linux")
+          #:name "And says what it installs, not just that it installs")
+        (assert-true (contains? grub "/boot/grub/install_start.cfg")
+          #:name "GRUB sources the installer")
+        (assert-true (contains? (substring grub 0
+                                           (string-contains grub "@LINUX_LIVE@"))
+                                "/boot/grub/install_start.cfg")
+          #:name "Before the live entries")
+        (assert-true (contains? grub-install "Install Heks GNU/Linux")
+          #:name "And its menu entry says what it installs too")))
     (test "It Does Not Download What The Medium Does Not Use"
       ;; live-build fetches the archive's source indices and copies the binary
       ;; ones into the image by default.  Neither is what this medium is for:
@@ -1234,16 +1266,22 @@ exit 1")
       ;; its defaults - the testing suite, not the one the description names.
       (let* ((dir (format #f "/tmp/heks-image-debian-config-spec-~a" (getpid)))
              (common (format #f "~a/config/common" dir))
-             (stale (format #f "~a/config/includes.chroot/stale" dir)))
+             (stale (format #f "~a/config/includes.chroot/stale" dir))
+             (stale-boot
+              (format #f "~a/config/bootloaders/syslinux_common/stale.cfg" dir)))
         (system* "rm" "-rf" dir)
         (system* "mkdir" "-p" (format #f "~a/config/includes.chroot" dir))
         (call-with-output-file common (lambda (port) (display "# options" port)))
         (call-with-output-file stale (lambda (port) (display "old" port)))
+        (make-directories (dirname stale-boot))
+        (call-with-output-file stale-boot (lambda (port) (display "old" port)))
         (install-debian-image-config #:dir dir)
         (assert-true (file-exists? common)
           #:name "live-build's generated config survives the render")
         (assert-true (not (file-exists? stale))
-          #:name "And a stale payload file is still removed")))
+          #:name "And a stale payload file is still removed")
+        (assert-true (not (file-exists? stale-boot))
+          #:name "And a stale boot menu override is still removed")))
     (test "The Medium Carries The First Login's Home"
       ;; The Void medium renders a home into its payload and its configuration
       ;; phase copies it into the account; this medium has no wizard of ours, so

@@ -1699,6 +1699,46 @@ touch the script the other consoles share."
                                 directory "/heks-linux/live-menu.scm"))
             #:name "The modules the window loads travel in the payload"))))
 
+(define (install-default-cases)
+  "Return the cases for the boot entry that installs, and the live boot beside it.
+
+The medium exists to put the system on a disk, so its boot menu's first entry is
+that: `Install Heks GNU/Linux` boots it with `heks.install=1`, and a stage-1 core
+service parks the login prompt and the window so the installer has the screen.
+The live session is still one entry below, for a machine that wants to look at
+the desktop first.
+"
+  (let* ((directory (install-image-config
+                     #:dir (format #f "/tmp/heks-image-install-spec-~a" (getpid))))
+         (live (format #f "~a/~a" directory (image-live-payload-dir)))
+         (mode-service (format #f "~a/etc/runit/core-services/~a"
+                               live (image-live-mode-filename)))
+         (mode-contents (call-with-input-file mode-service get-string-all)))
+    (list (assert-equal #:expect "heks.install=1"
+            #:got (image-install-kernel-argument)
+            #:name "The install entry's kernel argument has one spelling")
+          (assert-true (file-exists? mode-service)
+            #:name "The medium has a stage-1 service for the boot it was given")
+          (assert-true (access? mode-service X_OK)
+            #:name "Which stage 1 runs, so it is a program")
+          (assert-true (contains? mode-contents "/proc/cmdline")
+            #:name "It reads which entry the boot loader ran")
+          (assert-true (contains? mode-contents (image-install-kernel-argument))
+            #:name "And looks for the install entry's own argument")
+          (assert-true (contains? mode-contents "/etc/sv/greetd/down")
+            #:name "An install boot parks the login prompt")
+          (assert-true (contains? mode-contents
+                                  (format #f "/etc/sv/~a/down"
+                                          (image-live-gui-filename)))
+            #:name "And the window, so the installer has the screen")
+          (assert-true (contains? (image-iso-script)
+                                  (image-install-kernel-argument))
+            #:name "The build launcher carries the argument the menu writes")
+          (assert-true (contains? (image-live-installer-service) "heks-install")
+            #:name "A live boot still boots to the wizard on tty1")
+          (assert-true (contains? (image-quickstart) "Install Heks GNU/Linux")
+            #:name "And the quickstart names the boot entry that starts it"))))
+
 (define (installer-fetch-cases)
   "Return the cases for the fetch that brings the Guix installer.
 
@@ -2429,6 +2469,7 @@ links nothing."
     (test "The Build Checks Itself" (finish-cases))
     (test "The Medium Installs Itself" (installer-cases))
     (test "The Medium Boots Into The Installer" (live-cases))
+    (test "The Install Entry Is The Default Boot" (install-default-cases))
     (test "One Service Owns The Console" (medium-console-cases))
     (test "The Initramfs Is Built For Any Machine" (initramfs-cases))
     (test "Nothing From The Old Image Survives" (leftover-cases))

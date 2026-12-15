@@ -128,6 +128,9 @@
             image-live-greeter-vt
             image-live-greetd-config
             image-tool-wrapper
+            image-install-kernel-argument
+            image-live-mode-filename
+            image-live-mode-service
             image-live-home-filename
             image-live-home-service
             image-rootfs-payload-dir
@@ -1772,7 +1775,7 @@ title, the kernel arguments, the keyboard and the language - travel here."
 (cdr (command-line)) #:prefix ~s #:arch ~s #:repository ~s \
 #:packages-file ~s #:payload-dir ~s #:live-dir ~s \
 #:kernel-arguments ~s #:services ~s #:keymap ~s #:language ~s \
-#:title ~s)"
+#:title ~s #:install-argument ~s)"
            (format #f "~a-~a" image-name (image-version))
            (xbps-arch)
            (xbps-repository)
@@ -1783,7 +1786,8 @@ title, the kernel arguments, the keyboard and the language - travel here."
            (string-join (image-live-services) " ")
            (heks-linux-keyboard-layout)
            (heks-linux-language)
-           (image-version))))
+           (image-version)
+           (image-install-kernel-argument))))
 
 (define (image-tool-wrapper tool)
   "Return the shell that runs @var{tool} out of the payload, as a command on PATH.
@@ -1890,7 +1894,8 @@ a disk."
   (format #f "~a \\r (\\n) (\\l)
 
 The live user is ~a, password ~a, with passwordless sudo.
-heks-install puts this system on a disk.
+heks-install puts this system on a disk: it is the boot menu's first entry,
+and tty1 on a live boot.
 heks-help opens the quickstart.
 Ctrl+Alt+F~a is a login prompt of its own, for the desktop the medium carries.
 "
@@ -1916,6 +1921,44 @@ log into."
 
 (define image-live-home-filename
   (make-parameter "20-heks-live-home.sh"))
+
+(define (image-install-kernel-argument)
+  "Return the kernel argument that boots the medium into its installer.
+
+The boot menu's install entry adds it to the command line, and the live medium's
+stage-1 service reads it from @file{/proc/cmdline}.  Both sides spell it through
+this one procedure, so a menu and a service cannot disagree about the word."
+  "heks.install=1")
+
+(define image-live-mode-filename
+  (make-parameter "10-heks-boot-mode.sh"))
+
+(define (image-live-mode-service)
+  "Return the stage-1 service that parks the live session for an install boot.
+
+The boot menu's install entry adds @code{heks.install=1} to the kernel command
+line.  A medium booted that way is a way to put the system on a disk, not a
+desktop to look at: the login prompt and the window are parked with a
+@file{down} file before the supervisor starts, so the console stays with the
+installer on tty1.  A boot without the argument is the live session, untouched."
+  (format #f "#!/bin/sh
+# ====== Heks-Linux: which boot the medium is doing ======
+#
+# auto-generated file, DO NOT EDIT!  Edit (heks-linux image) instead.
+#
+# A core service: stage 1 runs it before the supervisor starts its services.
+# The boot menu's install entry appends the argument below; the login prompt
+# and the medium's window are parked for that boot so the console stays on the
+# installer.  A live boot leaves both as they are.
+
+case \" $(cat /proc/cmdline) \" in
+    *\" ~a \"*)
+        touch /etc/sv/greetd/down /etc/sv/~a/down
+        ;;
+esac
+"
+          (image-install-kernel-argument)
+          (image-live-gui-filename)))
 
 (define (image-live-home-service)
   "Return the core service that gives the live account the desktop's files.
@@ -2166,6 +2209,9 @@ then also leave the new system ready with the rest of the projects, the
 workstation package sets, the Flatpak applications and Emacs built from master.
 Those pull from the network; the first one is on by default.
 
+  boot menu      Install Heks GNU/Linux is the first entry, and the default:
+                 it comes straight here.  The entries below it boot the live
+                 session for looking at the desktop
   live user      ~a, password ~a, with passwordless sudo
   the window     Alt+F2, a menu of the same choices, on a machine with graphics
   the session    Ctrl+Alt+F~a: a login prompt for the desktop, on a machine
@@ -3468,6 +3514,11 @@ build fails at the render and not an hour into mkrootfs.sh."
                         #:dir (format #f "~a/~a/etc/runit/core-services"
                                       dir (image-live-payload-dir))
                         #:contents (image-live-home-service)
+                        #:perms 493)
+  (install-config-file! #:name (image-live-mode-filename)
+                        #:dir (format #f "~a/~a/etc/runit/core-services"
+                                      dir (image-live-payload-dir))
+                        #:contents (image-live-mode-service)
                         #:perms 493)
   ;; Each console's service is linked into the runlevel here rather than with
   ;; `-S', because mklive enables the services it is handed *before* it copies

@@ -247,6 +247,7 @@ before anything is downloaded:
 | =live/etc/tuigreet/config.toml= | the prompt's own settings, which =config.sh= installs on a disk and the medium never ran |
 | =live/etc/os-release= | what the medium says it is: =/etc/os-release= is =config.sh='s, and a live medium without it was the one place that answered Void Linux |
 | =live/etc/runit/core-services/20-heks-live-home.sh= | copies the desktop's home into the live account, once per boot |
+| =live/etc/runit/core-services/10-heks-boot-mode.sh= | parks =greetd= and the tty2 window when the boot menu's install entry (=heks.install=1=) is what booted |
 
 The rootfs tarball itself is not a rendered file - it is the artefact the
 installed system's build produces - and the medium's build links it into the
@@ -712,12 +713,18 @@ build is reproducible from this checkout alone.
 
 * What the medium is, and what it is not
 
-The medium exists to install.  It boots into =heks-install= on the console -
-Void's tty1 login prompt is parked with a =down= file and a service of the
-medium's own starts the installer instead, giving the console back when it exits
-- and it carries the quickstart that =heks-help= opens.  ~heks-install~ is a
-launcher: the program is =(heks-linux installer)=, which travels in the payload
-beside the modules a medium needs and no library the renderer is built with.
+The medium exists to install, and any boot of it reaches =heks-install= on the
+console - Void's tty1 login prompt is parked with a =down= file and a service of
+the medium's own starts the installer instead, giving the console back when it
+exits - and it carries the quickstart that =heks-help= opens.  The boot menu's
+first entry, and the default, is *Install Heks GNU/Linux*: it appends
+=heks.install=1= to the kernel command line, and a stage-1 core service parks
+=greetd= and the tty2 window so the installer has the screen.  The live entries
+below it boot the live session as well - the window on tty2 and the prompt on
+tty7 - for a machine that wants to look at the desktop before it installs.
+~heks-install~ is a launcher: the program is =(heks-linux installer)=, which
+travels in the payload beside the modules a medium needs and no library the
+renderer is built with.
 Its screens are green ink on a dark console with a warm title, because the first
 thing this system
 shows anybody should look like the system: =heks-install= and the medium's
@@ -877,10 +884,13 @@ path, which is what the last screenshot in a "no EFI environment detected"
 console shows.
 #+end_quote
 
-The installer is already on the console when the medium finishes booting - Void's
-tty1 getty is parked and a service of the medium's starts =heks-install= there.
-From another console (@kbd{Ctrl+Alt+F2}), or after quitting it, the same command
-starts it again:
+The boot menu's first entry, and its default, is *Install Heks GNU/Linux*: it
+adds =heks.install=1= to the kernel command line, which parks the login prompt
+and the medium's window, and the installer is on the console when the medium
+finishes booting - Void's tty1 getty is parked and a service of the medium's
+starts =heks-install= there.  A live entry below it starts the same wizard on
+tty1, the window on tty2 and the prompt on tty7.  From another console
+(@kbd{Ctrl+Alt+F2}), or after quitting it, the same command starts it again:
 
 #+begin_src shell
   sudo heks-install
