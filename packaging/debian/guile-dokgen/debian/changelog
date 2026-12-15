@@ -1,3 +1,52 @@
+guile-dokgen (0.29.1-1) unstable; urgency=medium
+
+  * A diagram the build drew an image of was drawn twice on a page that ran the
+    script: once by the page, in the page's palette, and once as the image
+    beside it, in the renderer's own colours.  The plate the image is moved into
+    sets a `display` of its own, which beats the rule the browser gives the
+    `hidden` attribute the script sets, so the picture the drawing replaced
+    stayed on the page.  The plate carries that rule now, and the drawing is the
+    only picture; an image is still what a page without the script shows.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 14 Dec 2026 18:00:00 +0100
+
+guile-dokgen (0.29.0-1) unstable; urgency=medium
+
+  * A mermaid diagram the build drew an image of is drawn in the page's own
+    palette as well: the chapter carries the diagram's source beside the image,
+    the page draws it with the bundled renderer and hides the image, and the
+    image stays as the fallback a reader whose browser runs no script keeps.
+    The default mermaid command no longer asks for `--scale 2`, which made every
+    label of a built diagram twice the text around it.  New `--split` switch on
+    `dokgen api`: the chapter is written as an index that includes one file per
+    module.  `dokgen check` reads the references a docstring makes: a `@ref` to
+    a node nothing documents is reported and stops the command.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 14 Dec 2026 12:00:00 +0100
+
+guile-dokgen (0.28.1-1) unstable; urgency=medium
+
+  * The renderer a chapter needs travels with the package, and every command is
+    checked where it is built: a table in a docstring keeps every row, and a
+    list inside a list keeps its depth.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 14 Dec 2026 09:00:00 +0100
+
+guile-dokgen (0.28.0-1) unstable; urgency=medium
+
+  * New `dokgen export` command: the same extraction, written as the format the
+    reader has.  `--format markdown` and `--format org` write one document per
+    module beside an index that links them, and `--format latex` or `pdf`
+    writes the chapter as `texi2any` produces it; without a renderer the command
+    names the one missing and exits non-zero.  New `dokgen html` command: the
+    API documentation as pages a browser reads, in one command (`--one-page`,
+    `--title` and `--css` included), sharing the chapter and the manual with
+    `api`.  `api-binding` takes `#:source?`, so a rendering that is not a page
+    leaves out the anchor and the panel that holds the source, and a drawing
+    the build made follows the page's surface instead of a white plate.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 14 Dec 2026 06:00:00 +0100
+
 guile-dokgen (0.26.0-1) unstable; urgency=medium
 
   * A page of a large library opens in about an eighth of the time and no

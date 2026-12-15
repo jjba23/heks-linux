@@ -11,7 +11,7 @@
 # it is named here rather than made a dependency of a package that works
 # without it.
 pkgname=guile-dokgen
-version=0.26.0
+version=0.29.1
 revision=1
 depends="guile guile-lib guile-config"
 # `guild' byte-compiles the modules at build time, and it ships with Guile.
@@ -27,7 +27,7 @@ license="MIT"
 homepage="https://github.com/jjba23/guile-dokgen"
 archs="x86_64* i686* aarch64* armv7l*"
 distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
-checksum=3032b4b67c28b0e63327b40402b5b3f8c74b65a560b1f38badbf8893d163a683
+checksum=d8291b04ac5fe02ed3bda48b81bc36766a19e55afea87b6dee2361dde3a502a0
 
 # Guile reads a module from its site directory and its compiled form from the
 # site-ccache; with the `/usr' prefix this distribution installs under, those
