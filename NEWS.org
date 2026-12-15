@@ -6,6 +6,43 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.20.0 — the installer is the first and default boot entry on both media
+
+Released 2026-12-15.
+
+** Both media boot into their installer, by default
+
+The boot menus offered the live system first: Void's came from void-mklive with
+no installer entry at all, and Debian's put its live entries ahead of Debian's
+installer.  A medium therefore landed in a live session - or a login prompt -
+unless somebody found the installer by hand.
+
+Void's build now patches void-mklive's ISOLINUX and GRUB templates before
+mklive runs: `Install Heks GNU/Linux` is the first entry in both, the ISOLINUX
+`menu default` and GRUB's `default=heks-install`, and it appends
+`heks.install=1` to the kernel command line.  A stage-1 core service
+(`live/etc/runit/core-services/10-heks-boot-mode.sh`) reads the argument from
+`/proc/cmdline` and parks `greetd` and the tty2 window, so the console stays
+with `heks-install` on tty1.  The live entries below it still start the wizard,
+the window and the prompt as before; a live boot is one entry away.
+
+Debian's bootloader overrides live under `config/bootloaders/`: GRUB sources
+`/boot/grub/install_start.cfg` before the live entries and ISOLINUX includes
+`install.cfg` ahead of `live.cfg`, with `menu default` moved from the live entry
+to the installer, labelled `Install Heks GNU/Linux`.
+
+The quickstart both media carry, the live banner and `docs/void-image.org` and
+`docs/debian-image.org` say which entry installs.
+
+** After pulling
+
+The ISOs have to be rebuilt for the menus to name the installer: `maak image`
+for Void and `maak image-debian` for Debian.  On a medium built from this
+release, pressing Enter at the boot menu installs; a live entry is still there
+for looking at the desktop first.  From a live Void session the installer is
+also `sudo heks-install` on tty1; the Debian live session has no installer
+behind the prompt.
+
 * 11.19.0 — three packagings move, and the Guix channel pin with them
 
 Released 2026-12-15.
