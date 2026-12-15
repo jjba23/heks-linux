@@ -6,6 +6,77 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.18.0 — AugaLens: a lens, a zoom, a picker, a key HUD and a volume card
+
+Released 2026-12-15.
+
+** The desktop's tenth program, on both distributions
+
+AugaLens is packaged here as `auga-lens`: `packaging/void/auga-lens/template`
+for xbps and `packaging/debian/auga-lens/debian/` for apt, both at 0.2.0 and
+built from the one pin the Void template states.  The template carries a
+checksum measured from the archive GitHub serves; AugaLens's own template says
+`SKIP`, which is right for a tree that cannot hold the digest of an archive
+that contains it and wrong for `maak deb-build`, which checks the digest before
+it unpacks anything.
+
+The program joined `collection-desktop-names`, so `maak xbps-build` and
+`maak deb-build` build it with the rest and `maak install-collection` installs
+it.  Both media carry it: the Void rootfs installs every archive in
+`dist/xbps` and the Debian medium every `.deb` in `dist/deb`, so a medium built
+after either task has the overlays on it, and in the system the medium
+installs.  `image.scm` stages `~/.config/auga-lens/settings.scm` into the
+home it hands the account, requires it, asks `heks-setup` for the command,
+takes a Nix profile's copy out and clones the source on the machine the medium
+writes.
+
+** `(heks-linux auga-lens)` renders what the overlays wear
+
+`src/heks-linux/auga-lens.scm` writes `~/.config/auga-lens/settings.scm` as one
+`(auga-lens! ...)` the program evaluates itself: the palette's ink, material
+and accent, the desktop's sans font, glass material, the key HUD bottom right
+and the volume card bottom centre.  Three values are the machine's own:
+`auga-lens-radius` - which Niri rounds the cards' blur with, so the blur stops
+where the card stops - and the two switches `auga-lens-key-hud?` and
+`auga-lens-osd?`, which retire the two passive halves without editing a file
+the next render replaces.
+
+`maak install-auga-lens` writes it and the surface sits in `theme-surfaces`,
+so a palette switch rewrites it with every other surface.  The validator is
+the program's own: `auga-lens --print-config --config` reads a candidate file
+without a display, and it is what `install-config-file!` runs before every
+write, so a file that the program would refuse is never the file on disk.
+
+** The daemon starts in both sessions, and three keys reach the rest
+
+The bare daemon - the key HUD, the watcher behind the volume card and the one
+instance the other verbs are forwarded to - joined `session-desktop-commands`,
+the list Niri's and LabWC's startup are both drawn from.  A second daemon
+started by a config reload finds the first and hands over, where a second bar
+would draw a second bar.  The key HUD reads `/dev/input/event*`, which is the
+`input` group the desktop's accounts are already in on both media.
+
+Niri gets a layer rule for the two card namespaces, `auga-lens-osd` and
+`auga-lens-keyhud`, with the panes' shadow and the frost at
+`auga-lens-radius`.  The lens, the zoom and the picker are left unmatched on
+purpose: each covers the output with a capture of the screen, so a blurred
+backdrop behind one would have nothing of its own to show.
+
+`Mod+Shift+L` puts a lens on the pointer, `Mod+Shift+Z` zooms the screen around
+it and `Mod+Shift+Y` picks the colour under it - `Mod+y`'s verb, one pixel
+big - in a new `overlays` group of the keyboard reference.
+
+** Verified
+
+`maak xbps-build auga-lens` built `auga-lens-0.2.0_1.x86_64.xbps` in the Void
+chroot.  `dpkg-buildpackage` built `auga-lens_0.2.0-1_amd64.deb` with the
+recipe this repository carries, in a Debian 13 userland unpacked from the
+live-build chroot: `maak deb-build` itself was not run, because this machine
+is Void and the task asks for `dpkg-buildpackage` on the host.  Both built
+binaries resolved the rendered `settings.scm` with `--print-config` and
+printed the same values.  `maak ci` is green over the tree (84 files, 246
+suites, 1218 tests, 5069 assertions).
+
 * 11.17.1 — the Debian build recovers from one that was killed
 
 Released 2026-12-14.
