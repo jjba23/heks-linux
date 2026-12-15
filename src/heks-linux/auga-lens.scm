@@ -51,7 +51,7 @@
 ;; volume card turns it off here rather than in the rendered file: a save of
 ;; that file is a render away from being overwritten.
 (define auga-lens-key-hud?
-  (make-parameter #t))
+  (make-parameter #f))
 
 ;; Whether the desktop draws the card a volume or brightness change asks for,
 ;; watched in the backlight and the default sink.  Off leaves the two watchers
