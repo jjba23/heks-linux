@@ -561,13 +561,19 @@ are one line in a file that sorts after this one:
 The machine also arrives with a host firewall, =/etc/nftables.conf=, applied at
 boot by the =nftables= service.  It is a *closed* firewall: replies to what this
 machine asked for, loopback, the ICMP a network needs to work at all, the
-DHCP, mDNS and SSDP a laptop needs before it has an address, and the DHCP
-requests the guests on the virtual bridge make to this machine's own server -
-and everything else arriving unasked is dropped.  A desktop with no rules
-accepts a connection to every port anything on it happens to be listening on: an
-editor's language server, a dev server, a container's published port, a music
-daemon.  Those are reachable by whoever else is on the coffee-shop network, and
-the failure is silent, which is what makes it worth a default.  A machine whose
+DHCP, mDNS and SSDP a laptop needs before it has an address, and the DHCP and
+DNS requests the guests on the virtual bridge make to this machine's own server
+- and everything else arriving unasked is dropped.  The DNS half of that last
+one is what makes a VM's network usable: a guest's lookups go to the same
+dnsmasq its address came from, so a ruleset with the DHCP port and no DNS port
+leaves it with an address, a route, a ping that answers and no name it can
+fetch.  The installer reads that machine as online - its probe asks whether
+packets travel - and every download inside it answers =Transient resolver
+failure=.  A desktop with no rules accepts a connection to every port anything
+on it happens to be listening on: an editor's language server, a dev server, a
+container's published port, a music daemon.  Those are reachable by whoever
+else is on the coffee-shop network, and the failure is silent, which is what
+makes it worth a default.  A machine whose
 ruleset predates a rule is caught up with ~maak system-reconfigure~: it writes
 the tree's file when the machine's differs, loads it with ~nft -f~, and runs no
 command at all on a machine that already matches.

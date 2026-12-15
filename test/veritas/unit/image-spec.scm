@@ -2359,8 +2359,16 @@ package that reads it, and the service that applies it at boot."
           ;; QEMU/KVM guest answers "IP configuration could not be reserved" and
           ;; never gets an address.
           (assert-true (contains? (image-firewall-conf)
-                                  "iifname \"virbr*\" udp dport { 67, 547 } accept")
+                                  "iifname \"virbr*\" udp dport { 53, 67, 547 } accept")
             #:name "A guest on libvirt's bridge can ask this machine's DHCP server")
+          ;; And it is the same dnsmasq that answers the guest's own lookups, on
+          ;; the same bridge: without port 53 the guest has an address and a
+          ;; route, so the installer calls itself online, and every URL it opens
+          ;; fails with "Transient resolver failure" - the packages the install
+          ;; fetched during the guest and update phases never arrived.
+          (assert-true (contains? (image-firewall-conf)
+                                  "iifname \"virbr*\" tcp dport 53 accept")
+            #:name "And the answer too big for a datagram gets its TCP fallback")
           (assert-true (not (contains? (image-firewall-conf) "ssh"))
             #:name "No inbound SSH rule: no image here starts sshd")
           (assert-true (not (eq? #f (member "nftables" (image-packages))))

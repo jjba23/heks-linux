@@ -303,6 +303,12 @@ and a machine that already holds the tree's ruleset has neither step to run."
        #:name "Nor is its kernel reloaded")
      (assert-true (contains? (system-firewall-conf) "iifname \"virbr*\"")
        #:name "The ruleset lets a guest on libvirt's bridge ask for an address")
+     (assert-true (contains? (system-firewall-conf)
+                             "iifname \"virbr*\" udp dport { 53, 67, 547 } accept")
+       #:name "And lets the same guest ask this machine's server for a name")
+     (assert-true (contains? (system-firewall-conf)
+                             "iifname \"virbr*\" tcp dport 53 accept")
+       #:name "A guest's DNS answer too big for a datagram arrives too")
      (assert-true (wants? bare
                           (list "install" "-D" "-m" "644"
                                 "/stage/nftables.conf"

@@ -296,7 +296,14 @@ table inet filter {
     # so a policy drop leaves the guest asking nobody: what it says is IP
     # configuration could not be reserved.  The bridge only: the wire is still
     # closed.
-    iifname \"virbr*\" udp dport { 67, 547 } accept
+    #
+    # That dnsmasq is the guest's resolver as well, and its queries arrive the
+    # same way.  Without port 53 a guest has an address, a default route and a
+    # ping that answers - so the installer calls the machine online - and no name
+    # for a URL: every fetch in it fails with `Transient resolver failure', and
+    # the guest tools and the upgrade are skipped for a network that was there.
+    iifname \"virbr*\" udp dport { 53, 67, 547 } accept
+    iifname \"virbr*\" tcp dport 53 accept
 
     # Nothing else arrives unasked.  Dropped rather than rejected, so scanning
     # this machine learns nothing from the answer it does not get.

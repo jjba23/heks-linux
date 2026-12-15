@@ -97,11 +97,12 @@ the build finishes, beside the path of the artefact it belongs to.
 - *The host firewall*: =/etc/nftables.conf=, applied at boot by the =nftables=
   service, and closed by default.  Replies to what this machine asked for,
   loopback, ICMP, the DHCP, mDNS and SSDP a laptop needs to join a network, and
-  the DHCP requests a guest on libvirt's virtual bridge sends to this machine's
-  own DHCP server are accepted; everything else arriving unasked is dropped.  No
-  inbound rule for SSH, because no image here starts =sshd=.  A machine with no
-  rules is a machine whose language servers, dev servers and container ports
-  are reachable by everybody else on the network it just joined.
+  the DHCP and DNS requests a guest on libvirt's virtual bridge sends to this
+  machine's own server - dnsmasq answers both - are accepted; everything else
+  arriving unasked is dropped.  No inbound rule for SSH, because no image here
+  starts =sshd=.  A machine with no rules is a machine whose language servers,
+  dev servers and container ports are reachable by everybody else on the
+  network it just joined.
 - *The boot menu*: the first screen a machine shows is themed too.  The payload
   carries a GRUB theme (=/boot/grub/themes/heks/=), the picture it draws, and
   =/etc/grub.d/40_custom= - the entries @command{grub-mkconfig} does not
