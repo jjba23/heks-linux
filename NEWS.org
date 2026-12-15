@@ -6,6 +6,34 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.18.2 — the key HUD is off until a machine asks, and an interrupted dpkg is configured
+
+Released 2026-12-15.
+
+** The key HUD is off by default
+
+`auga-lens-key-hud?` defaults to `#f`: the pills that name the keys being pressed
+draw over every window a presentation looks at, and a machine that wants them
+asks for them where it already sets the rest - `maak install-auga-lens` renders
+the switch into `~/.config/auga-lens/settings.scm`.  The volume card is still on:
+it answers a level change nobody had to bind a key to, and it goes away on its
+own.  `docs/desktop.org` says which of the two is on, and the suite asks the new
+default rather than the one AugaLens shipped with in 11.18.0.
+
+** A chroot whose dpkg was interrupted is configured before the build
+
+`maak image-debian` stopped in `lb chroot_archives chroot install` with
+`E: dpkg was interrupted, you must manually run 'dpkg --configure -a'`, and its
+last line was a `umount: <description>: target is busy` from the driver's own
+clean-up - the first line is the failure and the second is only the busy bind the
+build sits inside.  A build killed while the chroot's `apt-get` was installing
+leaves dpkg's entries in `dist/image-debian/chroot/var/lib/dpkg/updates`, and
+every dpkg run in that chroot refuses from then on.  The driver now configures
+what the journal left with the chroot's own dpkg before live-build is asked to
+build - inside the `dev` bind a `nodev` build directory gets, because that is
+where the chroot's `/dev/null` is openable - and stops with the command to run by
+hand if that fails.  A chroot with no journal costs one `scandir`.
+
 * 11.18.0 — AugaLens: a lens, a zoom, a picker, a key HUD and a volume card
 
 Released 2026-12-15.
