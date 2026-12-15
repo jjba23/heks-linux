@@ -337,8 +337,10 @@ monitor the overlay is on.
 ~auga-lens.scm~ renders the palette - the ink of the pills, the material under
 them, the accent of a lens rim, a chip and a level bar - and the two numbers the
 rest of the desktop has to agree with: ~auga-lens-radius~, which the cards round
-at and which Niri rounds their blur with, and the two switches a machine can turn
-off, ~auga-lens-key-hud?~ and ~auga-lens-osd?~.  The key HUD reads
+at and which Niri rounds their blur with, and the two switches a machine sets for
+itself - ~auga-lens-osd?~, the volume card, on until it is turned off, and
+~auga-lens-key-hud?~, the keys being pressed, off until a machine asks for it.
+The key HUD reads
 =/dev/input/event*= because no Wayland client is shown a key it was not sent, so
 the account has to be in the =input= group - which the installer and the live
 medium both put it in.  Without it the rest of the program runs and says on

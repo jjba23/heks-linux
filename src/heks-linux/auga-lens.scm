@@ -45,11 +45,10 @@
 (define auga-lens-radius
   (make-parameter 16))
 
-;; Whether the desktop shows the keys being pressed.  On by default: it is the
-;; half of the program that needs no key to reach, and a presentation that
-;; forgets it is one somebody starts by hand.  A machine that wants only the
-;; volume card turns it off here rather than in the rendered file: a save of
-;; that file is a render away from being overwritten.
+;; Whether the desktop shows the keys being pressed.  Off by default: the pills
+;; draw over every window a presentation looks at, and a machine that wants them
+;; asks here - which is a setting of its own rather than an edit of the rendered
+;; file, since a save of that file is a render away from being overwritten.
 (define auga-lens-key-hud?
   (make-parameter #f))
 
