@@ -158,8 +158,8 @@
                    ("heks-emacs" . "trunk")
                    ("heks-bash" . "trunk")))
      (projects-base . "https://github.com/jjba23")
-     (projects . ("balkr" "gagn" "gna" "hittir" "kveld" "loka" "skyla"
-                  "vindauga" "lambdock"))
+     (projects . ("auga-lens" "balkr" "gagn" "gna" "hittir" "kveld" "loka"
+                  "skyla" "vindauga" "lambdock"))
      (hypervisors . ((hyperv "virtual machine")
                      (vmware "vmware")
                      (virtualbox "virtualbox" "innotek")

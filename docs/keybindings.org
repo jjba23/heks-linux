@@ -149,6 +149,16 @@ Screenshots, GIFs and video, and the editor they land in.
 | Mod+Shift+R | Record the screen as a video |
 | Mod+Alt+R | Record a region as a video |
 
+** The overlays
+
+The lens, the zoom and the colour picker, over whatever is on screen.
+
+| Key | Does |
+|-----+------|
+| Mod+Shift+L | Put a magnifying lens on the pointer |
+| Mod+Shift+Z | Zoom the whole screen around the pointer |
+| Mod+Shift+Y | Pick the colour under the pointer |
+
 ** Sound, light and the player
 
 The keys a laptop's own keyboard has, and they work when it is locked.
@@ -296,6 +306,16 @@ Screenshots, GIFs and video, and the editor they land in.
 | Mod+Alt+G | Record a small region as a GIF |
 | Mod+Shift+R | Record the screen as a video |
 | Mod+Alt+R | Record a region as a video |
+
+** The overlays
+
+The lens, the zoom and the colour picker, over whatever is on screen.
+
+| Key | Does |
+|-----+------|
+| Mod+Shift+L | Put a magnifying lens on the pointer |
+| Mod+Shift+Z | Zoom the whole screen around the pointer |
+| Mod+Shift+Y | Pick the colour under the pointer |
 
 ** Sound, light and the player
 

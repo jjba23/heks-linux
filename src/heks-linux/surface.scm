@@ -127,6 +127,15 @@ binding is a fact about the compositor's table rather than about the file."
                  #:installer 'install-niri-config
                  #:readers '(("niri" . "niri"))
                  #:reach '("niri msg"))
+        ;; The overlays are the session's own: the daemon the startup list
+        ;; begins, and three keys that open a lens, a zoom and a picker over
+        ;; whatever is on screen.
+        (surface 'auga-lens
+                 #:module 'auga-lens
+                 #:installer 'install-auga-lens-config
+                 #:readers '(("auga-lens" . "auga-lens"))
+                 #:reach '("auga-lens --lens" "auga-lens --zoom"
+                           "auga-lens --pick"))
         (surface 'balkr
                  #:module 'balkr
                  #:installer 'install-balkr-config

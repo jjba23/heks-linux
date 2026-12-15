@@ -37,6 +37,7 @@ palettes, the task deck - is the same on both.
 | GNU Guix                   | The pinned environment the renderer and every task run in: it supplies ~guile-scriba~, ~guile-json~, ~guile-gcrypt~ and ~maak~ at the versions the tree is tested against.  It is not where the desktop's programs or their tools come from - those are packages now, see ~packaging/~. | [[https://guix.gnu.org/][guix.gnu.org]], once |
 | Maak                       | The task runner that drives every install.                     | your distribution's manager first: ~packaging/void/maak/template~ on Void, ~packaging/debian/maak/~ on Debian - the "Where the runner comes from" table below has the commands.  ~guix install maak~ (the pinned channel) and ~nix profile install github:jjba23/nix-jointhefreeworld#maak~ are the two alternatives. |
 | Niri and Kitty             | The core Wayland session Heks targets.                         | ~maak install-xbps~ on Void, ~maak install-apt~ on Debian, or your package manager. |
+| AugaLens                   | The lens, the zoom, the colour picker, the key HUD and the volume card. | ~maak install-collection~ for the program, then ~maak install-auga-lens~ for its settings; [[https://github.com/jjba23/auga-lens][its project page]] otherwise.  The key HUD reads =/dev/input/event*=, which is the =input= group the account is in. |
 | Bálkr                      | The bar: readings, the overflow shelf and its clicks.          | ~maak install-collection~ for the program, then ~maak install-balkr~ for its settings; [[https://github.com/jjba23/balkr][its project page]] otherwise. |
 | gagn                       | The desktop cards: clock, calendar, weather, notes, stocks.    | ~maak install-collection~, then ~maak install-gagn~.          |
 | Gná                        | Notifications and the notification centre.                     | ~maak install-collection~, then ~maak install-gna~.           |
@@ -1162,8 +1163,8 @@ a step on Void: ~uidmap~ for Guix's installer, and Niri and
 carries none of the three.  [[file:install-debian.org][The Debian page]] is the
 same install in that order, and its first step is the apt line for ~uidmap~.
 
-Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, Lambdock and the command line
-tools - ggg, sift, veritas, skapa, araneola, iter-vitae, lenkesamler,
+AugaLens, Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, Lambdock and the command
+line tools - ggg, sift, veritas, skapa, araneola, iter-vitae, lenkesamler,
 mutastructura, guile-dokgen, guile-openapi-generator and mimir - arrive in one
 step too, and from this repository
 rather than from a store: ~maak xbps-build~ (Void) or ~maak deb-build~
@@ -1220,15 +1221,16 @@ Measured on one machine, ~maak home-reconfigure~ went from about seven seconds t
 about half a second, and ~maak install-theme~ - what a palette switch runs - from
 about 1.2 s to 0.45 s when nothing has changed, and to about 0.9 s for a real
 switch.  What is left of a switch is honest work: every file whose bytes change
-is validated by the program that will read it - Bálkr, gagn, Gná, hittir, kveld,
-loka and Skýla each parse their own settings file, and Niri validates its KDL -
-and a file is only written once its own reader agrees it is the file it meant to
-write.
+is validated by the program that will read it - AugaLens, Bálkr, gagn, Gná,
+hittir, kveld, loka and Skýla each parse their own settings file, and Niri
+validates its KDL - and a file is only written once its own reader agrees it is
+the file it meant to write.
 
 You can also install one piece at a time:
 
 #+begin_src shell
 maak install-niri
+maak install-auga-lens
 maak install-balkr
 maak install-kitty
 maak install-lambdock
@@ -1263,8 +1265,8 @@ The one line that changes is the package list, and the pages say why:
 
 | *Target*  | *The desktop packages* | *What that list does not carry*                                  |
 |-----------+------------------------+-------------------------------------------------------------------|
-| Void      | ~maak install-xbps~    | Bálkr, gagn, Gná, hittir, kveld, loka, Skýla and Lambdock - they are packages this repository builds (~maak xbps-build~), and ~rmpc~, ~wbg~ and the two faces, which no repository carries. |
-| Debian    | ~maak install-apt~     | The same ten programs (~maak deb-build~), and ~rmpc~, ~wbg~, the two faces and the Void-only tools. |
+| Void      | ~maak install-xbps~    | AugaLens, Bálkr, gagn, Gná, hittir, kveld, loka, Skýla and Lambdock - they are packages this repository builds (~maak xbps-build~), and ~rmpc~, ~wbg~ and the two faces, which no repository carries. |
+| Debian    | ~maak install-apt~     | The same eleven programs (~maak deb-build~), and ~rmpc~, ~wbg~, the two faces and the Void-only tools. |
 
 Nothing else about the install is per-distribution.  The renderer writes files
 into a home; which init system answers a question is read from the machine; and

@@ -145,7 +145,8 @@ settings and bridges - and it is the one check that needs nothing installed."
 ;; The print flag is what makes the check safe: the bare `--config' would start
 ;; the program, and a validator that starts a bar is a validator that hangs.
 (define modular-settings-programs
-  '(("balkr" "balkr" "--print-config" "--config")
+  '(("auga-lens" "auga-lens" "--print-config" "--config")
+    ("balkr" "balkr" "--print-config" "--config")
     ("gagn" "gagn" "--print-cards" "--config")
     ("gna" "gna" "--print-config" "--config")
     ("hittir" "hittir" "--print-style" "--config")

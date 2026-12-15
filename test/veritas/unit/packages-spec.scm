@@ -288,8 +288,8 @@ the two readings cannot drift without the suite saying so."
         (for-each (lambda (name)
                     (assert-true (not (contains? names name))
                       #:name (string-append name " is not a Nix package")))
-                  '("balkr" "gagn" "gna" "hittir" "kveld" "loka" "skyla"
-                    "lambdock"))))
+                  '("auga-lens" "balkr" "gagn" "gna" "hittir" "kveld" "loka"
+                    "skyla" "lambdock"))))
     (test "What Is Left Is Development Tooling"
       ;; Not an empty list - the language servers and the .dmg readers are what
       ;; Nix is for here - but nothing a session starts.

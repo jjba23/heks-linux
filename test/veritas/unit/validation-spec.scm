@@ -29,6 +29,9 @@
         #:got (validator-for "config.kdl" "/tmp")
         #:name "KDL is validated by niri"))
     (test "Each Program Checks Its Own Settings File"
+      (assert-equal #:expect '(program "auga-lens" "--print-config" "--config")
+        #:got (validator-for "settings.scm" "/tmp/auga-lens")
+        #:name "AugaLens prints the settings it resolved, without a display")
       (assert-equal #:expect '(program "balkr" "--print-config" "--config")
         #:got (validator-for "settings.scm" "/tmp/balkr")
         #:name "Bálkr validates its own bar settings")

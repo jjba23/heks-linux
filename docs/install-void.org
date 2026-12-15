@@ -49,7 +49,7 @@ Three layers, and a first install is easiest when they are kept apart:
 |-------------------------------+---------------------------------------------------------------+----------------|
 | Void's own packages           | the session, the compositors, the login prompt, the virtual machines, the toolchain, the fonts Void carries | ~xbps~, through ~maak install-xbps~ |
 | The applications              | the browser, the file manager, GIMP, OBS and Chromium the keys open, plus Signal, Bruno and 1Password from Flathub and the vendors | ~xbps~ and ~flatpak~, through ~maak install-apps~ |
-| This repository's packages    | Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, vindauga, Lambdock and maak, with the command line tools and the Guile libraries they need - built here, from =packaging/void/~ | ~xbps~, through ~maak xbps-build~ and ~maak install-collection~ |
+| This repository's packages    | AugaLens, Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, vindauga, Lambdock and maak, with the command line tools and the Guile libraries they need - built here, from =packaging/void/~ | ~xbps~, through ~maak xbps-build~ and ~maak install-collection~ |
 | The editor                    | GNU Emacs from master, compiled into =/usr/local=             | ~maak install-emacs~ |
 | The pinned Guile environment  | ~guile-scriba~, ~guile-json~, ~guile-gcrypt~ and ~maak~ at the versions this tree is tested against | Guix, once, for the reasons below |
 
@@ -304,19 +304,20 @@ The libraries a template names are installed inside the masterdir by ~xbps-src~,
 so the host needs the build tools and not the libraries: this is why the Debian
 page has a step that installs a library and this one has not.
 
-Check: ~xbps-query -l | grep -E 'balkr|gagn|gna|hittir|kveld|loka|skyla|vindauga|lambdock|maak'~
-lists ten packages, and ~command -v balkr hittir vindauga lambdock maak~ prints
-five paths.
+Check: ~xbps-query -l | grep -E 'auga-lens|balkr|gagn|gna|hittir|kveld|loka|skyla|vindauga|lambdock|maak'~
+lists eleven packages, and ~command -v auga-lens balkr hittir vindauga lambdock maak~
+prints six paths.
 
-** The nine programs, and what each one is for
+** The ten programs, and what each one is for
 
-Nine of the ten are the desktop's own programs; ~maak~ is the runner that
+Ten of the eleven are the desktop's own programs; ~maak~ is the runner that
 installed them.  Each is one process with one job and one settings file, and the
 programs a session starts are a list rather than a guess - which is why the two
 distributions' installs run the same commands here:
 
 | *Program* | *What it is*                                                  | *Comes from*                                                                    | *Its settings*                    |
 |-----------+---------------------------------------------------------------+---------------------------------------------------------------------------------+-----------------------------------|
+| AugaLens  | the lens, the zoom, the colour picker, the key HUD and the volume card | the session, at login; ~Mod+Shift+L~, ~Mod+Shift+Z~ and ~Mod+Shift+Y~ open the lens, the zoom and the picker | =~/.config/auga-lens/settings.scm= |
 | Bálkr     | the bar: the readings, the shelf behind the chevron and the session menu's clicks | the session, at login; Waybar only on a machine without it                      | =~/.config/balkr/settings.scm=, =labwc-settings.scm= |
 | gagn      | the desktop cards: clock, calendar, weather, notes, stocks    | the session, at login                                                           | =~/.config/gagn/settings.scm=     |
 | Gná       | the notifications, their centre, and the HUD a media key asks for | the session, at login                                                       | =~/.config/gna/settings.scm=      |
@@ -335,18 +336,18 @@ somebody installed a distribution onto.
 
 ** Configuring one of them
 
-Every file in that table is rendered from this tree - step 12 writes all nine at
+Every file in that table is rendered from this tree - step 12 writes all ten at
 once - and a narrower target is a task of its own:
 
 #+begin_src shell
-  maak install-balkr        # install-gagn, install-gna, install-hittir,
-                            # install-kveld, install-loka, install-skyla,
-                            # install-vindauga, install-lambdock
+  maak install-auga-lens    # install-balkr, install-gagn, install-gna,
+                            # install-hittir, install-kveld, install-loka,
+                            # install-skyla, install-vindauga, install-lambdock
 #+end_src
 
 Each writes that one program's file and touches nothing else, which is what a
 machine wants after changing a single setting.  Nothing has to be restarted
-afterwards: every one of the nine watches its own file and rebuilds a quarter of
+afterwards: every one of the ten watches its own file and rebuilds a quarter of
 a second after the render writes it.
 
 =~/.config/<program>/settings.scm= is the renderer's file and the next render
@@ -358,7 +359,8 @@ replaces it, so a machine's own answers go beside it, in =~/.config/heks-linux/=
 #+end_src
 
 The override is read *before* the bar's file is written, so that value is what
-the next render produces.  The name follows the program - =gagn-settings.scm=,
+the next render produces.  The name follows the program - =auga-lens-settings.scm=,
+=gagn-settings.scm=,
 =gna-settings.scm=, =hittir-settings.scm=, =kveld-settings.scm=,
 =loka-settings.scm=, =skyla-settings.scm=, =vindauga-settings.scm=,
 =lambdock-settings.scm= - and =local-settings.scm= holds the settings the session
@@ -372,15 +374,15 @@ the fastest way to check a program is alive and listening - ~skyla next~ should
 swap the wallpaper, ~kveld --toggle~ should warm and cool the screen, and
 ~gna --show~ should open the notification centre.
 
-Check, after step 12, that all nine files are there and all nine programs are on
+Check, after step 12, that all ten files are there and all ten programs are on
 the @env{PATH}:
 
 #+begin_src shell
-  ls ~/.config/{balkr,gagn,gna,hittir,kveld,loka,skyla,vindauga,lambdock}/settings.scm
-  command -v balkr gagn gna hittir kveld loka skyla vindauga lambdock
+  ls ~/.config/{auga-lens,balkr,gagn,gna,hittir,kveld,loka,skyla,vindauga,lambdock}/settings.scm
+  command -v auga-lens balkr gagn gna hittir kveld loka skyla vindauga lambdock
 #+end_src
 
-Nine paths and then nine more: a name missing from the first line is a program
+Ten paths and then ten more: a name missing from the first line is a program
 whose settings file no render wrote, and one missing from the second is a package
 that is not installed.
 

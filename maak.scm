@@ -25,7 +25,8 @@
                    image-check image-clean image-clean-script
                    image-debian image-debian-check
                    image-debian-render image-leftover-mounts? image-render
-                   install-apt install-apps install-balkr install-bash-bridge
+                   install-apt install-apps install-auga-lens install-balkr
+                   install-bash-bridge
                    install-agents
                    install-btop
                    install-capture
@@ -177,7 +178,9 @@ whose installer is not called `install-FUNC-config' passes
     (niri niri)
     ;; The bar, the cards, the notification daemon, the launcher, the night
     ;; light, the lock screen, the welcome screen and the wallpaper engine are
-    ;; eight programs now, each with its own settings file.
+    ;; eight programs now, each with its own settings file, and the overlays are
+    ;; the ninth: a lens, a zoom, a picker, a key HUD and a volume card in one.
+    (auga-lens auga-lens)
     (balkr balkr)
     (gagn gagn)
     (gna gna)
@@ -566,6 +569,12 @@ the ambient next to the label."
   "Install Niri config files."
   (mkdir-p (~ "~a/.config/niri" home))
   (run-heks-install-config-script 'niri))
+
+(define (install-auga-lens)
+  "Install the overlays' configuration: the lens, the zoom, the key HUD and the
+volume card."
+  (mkdir-p (~ "~a/.config/auga-lens" home))
+  (run-heks-install-config-script 'auga-lens))
 
 (define (install-balkr)
   "Install the bar's configuration."

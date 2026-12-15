@@ -222,6 +222,8 @@ has taken the keyboard."
             "The tiling session's geometry: which column a window is in, and how wide.")
     (capture "Capture"
              "Screenshots, GIFs and video, and the editor they land in.")
+    (overlays "The overlays"
+              "The lens, the zoom and the colour picker, over whatever is on screen.")
     (media "Sound, light and the player"
            "The keys a laptop's own keyboard has, and they work when it is locked.")
     (system "The session"
@@ -1110,6 +1112,31 @@ reader types anyway."
             #:emacs "Mod+Alt+r"
             #:cua "Mod+Alt+r"
             #:run "heks-capture video region")
+
+   ;; ---- The overlays --------------------------------------------------------
+   ;; AugaLens's three one-shot verbs.  Its key HUD and its volume card are the
+   ;; daemon the session starts, so they need no key: these are the three a
+   ;; person asks for and the program leaves when the surface is gone.
+   (binding 'lens
+            #:group 'overlays
+            #:label "Put a magnifying lens on the pointer"
+            #:emacs "Mod+Shift+L"
+            #:cua "Mod+Shift+l"
+            #:run "auga-lens --lens")
+   (binding 'zoom
+            #:group 'overlays
+            #:label "Zoom the whole screen around the pointer"
+            #:emacs "Mod+Shift+Z"
+            #:cua "Mod+Shift+z"
+            #:run "auga-lens --zoom")
+   ;; The picker yanks the colour under the pointer to the clipboard, which is
+   ;; what `Mod+y' does to text in this session: the same verb, one pixel big.
+   (binding 'colour-picker
+            #:group 'overlays
+            #:label "Pick the colour under the pointer"
+            #:emacs "Mod+Shift+Y"
+            #:cua "Mod+Shift+y"
+            #:run "auga-lens --pick")
 
    ;; ---- Sound, light and the player ----------------------------------------
    (binding 'volume-up

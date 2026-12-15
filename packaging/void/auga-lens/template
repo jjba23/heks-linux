@@ -1,0 +1,50 @@
+# Template file for 'auga-lens'
+#
+# SPDX-License-Identifier: MIT
+# Copyright © 2026 Josep Bigorra <jjbigorra@gmail.com>
+#
+# AugaLens is a GTK4 layer-shell program that carries its own Scheme settings
+# language, so a Void package needs the GTK stack, Guile and the Wayland client
+# libraries and nothing else.  Void runs without systemd and AugaLens does not
+# need it: the volume card asks pactl or wpctl where the sink is and stays
+# silent when neither answers, and the key HUD reads /dev/input/event* when the
+# account may, saying so on stderr when it may not.
+#
+# Copied from auga-lens's own tree at v0.2.0 by this repository,
+# so a build of the image and a build of its .deb read one checkout
+# instead of whatever upstream is at today.  The checksum is the one
+# `sha256sum` gives for the GitHub archive of v0.2.0.
+pkgname=auga-lens
+version=0.2.0
+revision=1
+build_style=cargo
+hostmakedepends="pkg-config"
+makedepends="gtk4-devel gtk4-layer-shell-devel guile-devel wayland-devel"
+# guile is the interpreter whose libguile the overlays link and whose load path
+# the installed (auga-lens config) module sits on.  grim takes the one capture
+# the lens, the zoom and the picker draw from, and the volume card follows the
+# sink pactl or wpctl names; neither is linked, so neither is a dependency here
+# and the documentation is what names them.
+depends="gtk4 gtk4-layer-shell guile hicolor-icon-theme"
+short_desc="Magnifier, colour picker, key HUD and OSD in Rust, GTK4 and GNU Guile Scheme"
+maintainer="Josep Bigorra <jjbigorra@gmail.com>"
+license="MIT"
+homepage="https://github.com/jjba23/auga-lens"
+changelog="https://raw.githubusercontent.com/jjba23/auga-lens/trunk/NEWS.org"
+distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
+# Measured here, from the archive this URL actually serves, twice, two downloads
+# that agreed.  auga-lens's own template says SKIP - a tree cannot carry the
+# digest of an archive that holds the template naming it - and this repository
+# never skips it: `maak deb-build' checks the same value before it unpacks.
+checksum=dd53645ec0812c1e8ab5f6e7d5c62911a2c94bf203b1aa1adad3d81b3e3daca4
+
+do_install() {
+	# scripts/install.sh stages the binary, the (auga-lens config) settings
+	# language, the documents and the logo: the same tree the Guix and Nix
+	# recipes install.  The cargo build style compiles into
+	# target/$RUST_TARGET/release, and --binary names that binary so nothing
+	# is built a second time.  The licence and the README arrive with it, so
+	# vlicense and vdoc would only copy the same bytes.
+	scripts/install.sh --prefix=/usr --destdir="${DESTDIR}" \
+		--binary="target/${RUST_TARGET}/release/${pkgname}"
+}

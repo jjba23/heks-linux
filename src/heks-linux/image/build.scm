@@ -672,8 +672,8 @@ repositories the target is configured with."
         (begin
           (format port "==> no collection packages: ~a is empty, so this~%" from)
           (format port "    image carries no maak, no command line tool and no~%")
-          (format port "    desktop program (balkr, gagn, gna, hittir, kveld,~%")
-          (format port "    loka, skyla, vindauga, lambdock)~%")
+          (format port "    desktop program (auga-lens, balkr, gagn, gna, hittir,~%")
+          (format port "    kveld, loka, skyla, vindauga, lambdock)~%")
           (format port "    build them first with: maak xbps-build~%"))
         (begin
           (build-directory! target)

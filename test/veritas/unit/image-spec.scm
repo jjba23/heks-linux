@@ -617,6 +617,9 @@ the phase is one wall clock, not the sum of two.
             #:name "The terminal's own settings are there: the first window is this desktop's")
           (assert-true (file-exists? (format #f "~a/.config/balkr/settings.scm" home))
             #:name "And the bar's, for the account that will start it")
+          (assert-true (file-exists?
+                        (format #f "~a/.config/auga-lens/settings.scm" home))
+            #:name "The overlays' settings travel too: the key HUD and the volume card")
           (assert-true (file-exists? (format #f "~a/.config/gagn/settings.scm" home))
             #:name "The desktop cards' settings travel too")
           (assert-true (file-exists? (format #f "~a/.config/gna/settings.scm" home))

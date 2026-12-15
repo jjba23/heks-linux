@@ -69,6 +69,7 @@
   #:use-module (heks-linux user-settings)
   #:use-module (heks-linux virtual-machine)
   #:use-module (heks-linux waybar)
+  #:use-module (heks-linux auga-lens)
   #:use-module (heks-linux balkr)
   #:use-module (heks-linux capture)
   #:use-module (heks-linux command)
@@ -595,6 +596,8 @@ the dock this desktop's shelf rather than lambdock's fallback."
          (parameterize ((niri-config-dir (format #f "~a/.config/niri" dir))
                         (niri-script-dir (format #f "~a/.local/bin" dir))
                         (kitty-config-dir (format #f "~a/.config/kitty" dir))
+                        (auga-lens-config-dir
+                         (format #f "~a/.config/auga-lens" dir))
                         (balkr-config-dir (format #f "~a/.config/balkr" dir))
                         (gagn-config-dir (format #f "~a/.config/gagn" dir))
                         (gna-config-dir (format #f "~a/.config/gna" dir))
@@ -673,6 +676,7 @@ the dock this desktop's shelf rather than lambdock's fallback."
                          (format #f "~a/.local/bin" (image-user-home))))
            (install-niri-config)
            (install-kitty-config)
+           (install-auga-lens-config)
            (install-balkr-config)
            (install-gagn-config)
            (install-gna-config)
@@ -805,6 +809,8 @@ them there before the wizard draws its second screen."
                "the compositor's configuration, before a store can render it")
          (cons (image-home-path ".config/kitty/kitty.conf")
                "the terminal's settings, for the first window")
+         (cons (image-home-path ".config/auga-lens/settings.scm")
+               "the overlays' settings: the lens, the key HUD and the OSD card")
          (cons (image-home-path ".config/balkr/settings.scm")
                "the bar's settings, for the account that starts it")
          (cons (image-home-path ".config/gagn/settings.scm")
@@ -912,6 +918,7 @@ them there before the wizard draws its second screen."
 ;; before this is a desktop that boots to a bar-less session.
 (define image-rendered-paths
   '((".config/niri/config.kdl" . "the compositor's configuration")
+    (".config/auga-lens/settings.scm" . "the overlays' configuration")
     (".config/balkr/settings.scm" . "the bar's configuration")
     (".config/balkr/labwc-settings.scm" . "the floating session's bar")
     (".config/gagn/settings.scm" . "the desktop cards' configuration")
@@ -944,8 +951,8 @@ them there before the wizard draws its second screen."
 ;; leaves a desktop one edge emptier than the one this tree describes.
 (define image-rendered-commands
   '("guix" "maak"
-    "balkr" "gagn" "gna" "hittir" "kveld" "loka" "skyla" "vindauga"
-    "lambdock"))
+    "auga-lens" "balkr" "gagn" "gna" "hittir" "kveld" "loka" "skyla"
+    "vindauga" "lambdock"))
 
 ;; ===========================================
 ;; The packages
@@ -2873,7 +2880,7 @@ fi
 # distribution's is the one the session starts: an older one, upgraded by a store
 # instead of by the machine's own package manager.  So the profile copies go, and
 # nothing else in the profile is touched.
-for program in balkr gagn gna hittir kveld loka skyla vindauga lambdock; do
+for program in auga-lens balkr gagn gna hittir kveld loka skyla vindauga lambdock; do
     if \"$nix_bin\" --extra-experimental-features 'nix-command flakes' \\
            profile list 2>/dev/null | grep -Eq \"^Name: +$program$\"; then
         log \"removing the Nix copy of $program: its package is the one that upgrades\"
@@ -3122,8 +3129,8 @@ two answers cannot drift, because there is one reader of each."
         (cons 'firstboot (image-firstboot-service-filename))
         (cons 'upstream (image-upstream))
         (cons 'checkouts (image-checkouts))
-        (cons 'projects '("balkr" "gagn" "gna" "hittir" "kveld" "loka" "skyla"
-                          "vindauga" "lambdock"))
+        (cons 'projects '("auga-lens" "balkr" "gagn" "gna" "hittir" "kveld"
+                          "loka" "skyla" "vindauga" "lambdock"))
         (cons 'hypervisors virtual-machine-signatures)
         (cons 'labels virtual-machine-labels)
         (cons 'guest-packages (assq-ref (virtual-machine-guest-packages) 'xbps))

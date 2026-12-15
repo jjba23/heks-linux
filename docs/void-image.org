@@ -646,7 +646,8 @@ and the medium carries them when it was built after =maak xbps-build=.
 :END:
 
 The desktop's programs and the task runner are packages this repository builds.
-Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, vindauga, Lambdock and Maak each
+AugaLens, Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, vindauga, Lambdock and
+Maak each
 ship a
 template here, under =packaging/void/<name>/template=, and Void's own
 repositories carry none of the programs (lambdock is there at an older release,
@@ -655,6 +656,7 @@ at all).  So this repository keeps the copies it builds, and Debian's too:
 
 | Package     | Void template                            | Debian packaging                        | What it is                                                    |
 |-------------+------------------------------------------+-----------------------------------------+---------------------------------------------------------------|
+| =auga-lens= | =packaging/void/auga-lens/template=       | =packaging/debian/auga-lens/debian/=      | the lens, zoom, picker, key HUD and volume card               |
 | =balkr=     | =packaging/void/balkr/template=           | =packaging/debian/balkr/debian/=          | the bar                                                       |
 | =gagn=      | =packaging/void/gagn/template=            | =packaging/debian/gagn/debian/=           | the desktop cards                                             |
 | =gna=       | =packaging/void/gna/template=             | =packaging/debian/gna/debian/=            | the notification daemon and centre                            |
@@ -674,11 +676,11 @@ time - a few hundred megabytes of base Void - runs @command{xbps-src pkg} once p
 package, and copies what came out into =dist/xbps=.  xbps-src refuses to run as
 root, so the task asks for no password: the builds happen inside the namespace it
 makes for its own chroot.
-=maak install-collection= installs the ten from there with xbps, which is what
+=maak install-collection= installs the eleven from there with xbps, which is what
 makes them packages: xbps upgrades and removes them with the rest of the machine.
 
 =maak image= then installs =dist/xbps/*.xbps= into the target with
-@command{xbps-install}, before =config.sh= runs: the ten programs are on the
+@command{xbps-install}, before =config.sh= runs: the eleven programs are on the
 medium and in the system the medium installs, and xbps upgrades them with the
 rest of the distribution.  Nothing is written into the account's home to keep a
 store out of the way any more, because there is nothing to keep out of the way:
@@ -692,7 +694,8 @@ archive - verifies the digest before it unpacks anything, drops
 release a machine gets, because there is one declaration and two recipes that read
 it.
 
-=maak image= builds =dist/xbps= itself when it is empty, so the collection's ten
+=maak image= builds =dist/xbps= itself when it is empty, so the collection's
+eleven
 programs are on the medium and in the system it installs, by xbps, upgraded with
 the rest of the distribution.  A checkout with no void-packages tree stops the
 task before it starts, with the clone that fixes it: the machine a medium without

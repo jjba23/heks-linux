@@ -6,6 +6,7 @@
 (define-module (heks-linux niri)
   #:declarative? #t
   #:use-module (heks-linux palette)
+  #:use-module (heks-linux auga-lens)
   #:use-module (heks-linux balkr)
   #:use-module (heks-linux gagn)
   #:use-module (heks-linux gna)
@@ -749,8 +750,8 @@ thrown away.  The measurement lives in the menu shadow parameters above."
 
 (define* (niri-layer-rules)
   "Return the layer rules for the surfaces this desktop draws itself: the menu
-bar, the launcher, the notification centre, the desktop cards and the dock's
-launchpad.
+bar, the launcher, the notification centre, the desktop cards, the overlays and
+the dock's launchpad.
 
 The bar and the panels want two things a Wayland client cannot do for itself.  A
 layer surface is clipped to its own rectangle, so a CSS box-shadow around one is
@@ -766,9 +767,10 @@ material it is made of.
 
 Every @code{geometry-corner-radius} is the radius the surface paints its own
 corners with - @code{balkr-bar-radius} for the bar, @code{hittir-window-radius}
-for the launcher, @code{gna-radius} for the notification centre and
-@code{gagn-card-radius} for the cards - so the blur and the shadow stop where
-the surface stops instead of leaving a square halo behind a rounded corner.
+for the launcher, @code{gna-radius} for the notification centre,
+@code{gagn-card-radius} for the cards and @code{auga-lens-radius} for the
+overlays - so the blur and the shadow stop where the surface stops instead of
+leaving a square halo behind a rounded corner.
 
 The notification centre, its toasts and the desktop's cards are matched, with
 `xray' off: each one drops over a window, and the window is what its glass
@@ -816,6 +818,20 @@ what its glass shows is the desktop it is covering."
              (niri-pane-shadow-node)
              (dec 'geometry-corner-radius
                   (gagn-card-radius))
+             (niri-glass-effect #:xray? #f))
+        ;; The overlays AugaLens draws, in the two namespaces that are cards:
+        ;; the card a volume or brightness change asks for and the pills of the
+        ;; key HUD.  They drop over a window, so `xray' is off, and they round at
+        ;; the radius their own stylesheet paints with.  The lens, the zoom and
+        ;; the picker are deliberately not matched: each covers the whole output
+        ;; with a capture of the screen, and a blurred backdrop behind an opaque
+        ;; capture is work with nothing of its own to show.
+        (rul 'layer-rule
+             (dec 'match
+                  (prop '((namespace "^auga-lens-(osd|keyhud)$"))))
+             (niri-pane-shadow-node)
+             (dec 'geometry-corner-radius
+                  (auga-lens-radius))
              (niri-glass-effect #:xray? #f))
         ;; The dock's launchpad: the namespace is the one lambdock sets on the
         ;; overlay it opens (lambdock-launchpad), and the frost only shows

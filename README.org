@@ -67,7 +67,7 @@ the next machine is the same one.
 | What is it written in? | [[https://www.gnu.org/software/guile/][GNU Guile Scheme]], a [[https://en.wikipedia.org/wiki/Lisp_(programming_language)][Lisp]]: parameters, modules, records, and a REPL into the system, with unit specs in [[https://github.com/jjba23/veritas][Veritas]]. No YAML, no templating language, no shell templates. |
 | Official path     | Void Linux (runit, xbps) with Niri, Labwc and greetd, validated daily.     |
 | Second target     | Debian 13 or newer (systemd, apt): the same desktop, the distribution's own package names. |
-| Core stack        | [[https://guix.gnu.org/][GNU Guix]], [[https://www.gnu.org/software/guile/][Guile Scheme]], [[https://github.com/jjba23/maak][Maak]], [[https://github.com/YaLTeR/niri][Niri]], [[https://labwc.github.io/][Labwc]], [[https://github.com/jjba23/balkr][Bálkr]], [[https://github.com/jjba23/gagn][gagn]], [[https://github.com/jjba23/gna][Gná]], [[https://github.com/jjba23/hittir][hittir]], [[https://github.com/jjba23/kveld][kveld]], [[https://github.com/jjba23/loka][loka]], [[https://github.com/jjba23/skyla][Skýla]], [[https://github.com/jjba23/vindauga][vindauga]], [[https://sw.kovidgoyal.net/kitty/][Kitty]], [[https://github.com/jjba23/lambdock][Lambdock]]. |
+| Core stack        | [[https://guix.gnu.org/][GNU Guix]], [[https://www.gnu.org/software/guile/][Guile Scheme]], [[https://github.com/jjba23/maak][Maak]], [[https://github.com/YaLTeR/niri][Niri]], [[https://labwc.github.io/][Labwc]], [[https://github.com/jjba23/auga-lens][AugaLens]], [[https://github.com/jjba23/balkr][Bálkr]], [[https://github.com/jjba23/gagn][gagn]], [[https://github.com/jjba23/gna][Gná]], [[https://github.com/jjba23/hittir][hittir]], [[https://github.com/jjba23/kveld][kveld]], [[https://github.com/jjba23/loka][loka]], [[https://github.com/jjba23/skyla][Skýla]], [[https://github.com/jjba23/vindauga][vindauga]], [[https://sw.kovidgoyal.net/kitty/][Kitty]], [[https://github.com/jjba23/lambdock][Lambdock]]. |
 | License           | [[https://opensource.org/license/mit][MIT]] for code, documentation, and every font configuration in the tree.   |
 
 #+begin_quote
@@ -242,6 +242,7 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
 
 - [[https://wayland.freedesktop.org/][Wayland]]-first environment:
   [[https://github.com/YaLTeR/niri][Niri]] scrollable tiling compositor,
+  [[https://github.com/jjba23/auga-lens][AugaLens]] (the lens, the picker and the key HUD),
   [[https://github.com/jjba23/balkr][Bálkr]] (the bar),
   [[https://github.com/jjba23/gagn][gagn]] (the desktop cards),
   [[https://github.com/jjba23/gna][Gná]] (notifications),
@@ -454,6 +455,7 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
   session needs, in lists you can read and edit -
   [[https://github.com/void-linux/xbps][xbps]] on Void, apt on Debian.
 - The desktop's own programs -
+  [[https://github.com/jjba23/auga-lens][AugaLens]],
   [[https://github.com/jjba23/balkr][Bálkr]],
   [[https://github.com/jjba23/gagn][gagn]],
   [[https://github.com/jjba23/gna][Gná]],
@@ -599,6 +601,7 @@ The desktop's own programs are separate projects, each readable on its own:
 
 | Program | What it is |
 |---------|------------|
+| [[https://github.com/jjba23/auga-lens][AugaLens]] | The lens, the zoom, the colour picker, the key HUD and the volume card |
 | [[https://github.com/jjba23/balkr][Bálkr]] | The menu bar: segments, glyphs and the material under them |
 | [[https://github.com/jjba23/gagn][gagn]] | The desktop widget cards |
 | [[https://github.com/jjba23/gna][Gná]] | The notification daemon and its centre |
@@ -737,7 +740,9 @@ docs, or sending a patch.
 Heks stands on the shoulders of giants. Thank you to the
 [[https://www.gnu.org/][GNU Project]], [[https://guix.gnu.org/][GNU Guix]],
 [[https://www.gnu.org/software/guile/][Guile]],
-[[https://github.com/YaLTeR/niri][Niri]], [[https://github.com/jjba23/balkr][Bálkr]],
+[[https://github.com/YaLTeR/niri][Niri]],
+[[https://github.com/jjba23/auga-lens][AugaLens]],
+[[https://github.com/jjba23/balkr][Bálkr]],
 [[https://github.com/jjba23/gagn][gagn]], [[https://github.com/jjba23/gna][Gná]],
 [[https://github.com/jjba23/hittir][hittir]],
 [[https://github.com/jjba23/kveld][kveld]],

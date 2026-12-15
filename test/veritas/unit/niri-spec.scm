@@ -19,6 +19,7 @@
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux services)
   #:use-module (heks-linux ssh)
+  #:use-module (heks-linux auga-lens)
   #:use-module (heks-linux balkr)
   #:use-module (heks-linux gagn)
   #:use-module (heks-linux gna)
@@ -257,6 +258,8 @@
       ;; never two.
       (assert-true (niri-conf-occurs? "exec balkr")
         #:name "The bar should be started with the session, or Waybar behind it")
+      (assert-true (niri-conf-occurs? "exec auga-lens")
+        #:name "The overlays' daemon should be started too: the key HUD and the volume card")
       (assert-equal #:expect 1
         #:got (length (filter (lambda (line)
                                 (not (eq? #f (string-contains
@@ -409,6 +412,27 @@
         #:name "The desktop cards should be matched by their namespace")
       (assert-true (niri-rule-occurs? "whelk-widget" "geometry-corner-radius 12")
         #:name "and round their blur at the card's own radius")
+      ;; AugaLens's two cards - the volume and brightness card and the pills of
+      ;; the key HUD - float the same way, at the radius their own stylesheet
+      ;; paints with.  The lens, the zoom and the picker are deliberately not
+      ;; matched: each covers the output with a capture of it, so a blurred
+      ;; backdrop behind one is work with nothing of its own to show.
+      (assert-true
+        (niri-conf-occurs? "match namespace=\"^auga-lens-(osd|keyhud)$\"")
+        #:name "The overlays' cards should be matched by their namespaces")
+      (assert-true (niri-rule-occurs? "auga-lens-(osd|keyhud)"
+                                      (format #f "geometry-corner-radius ~a"
+                                              (auga-lens-radius)))
+        #:name "and round their blur at the cards' own radius")
+      (assert-true (parameterize ((auga-lens-radius 22))
+                     (niri-rule-occurs? "auga-lens-(osd|keyhud)"
+                                        "geometry-corner-radius 22"))
+        #:name "The corner the compositor rounds should be a setting")
+      (assert-true (niri-rule-occurs? "auga-lens-(osd|keyhud)" "xray false")
+        #:name "A card's glass should show the window it drops over")
+      (assert-equal #:expect #f
+        #:got (niri-conf-occurs? "auga-lens-magnifier")
+        #:name "No layer rule should match the overlay that is a capture of the screen")
       ;; The wallpaper surface is Skýla's, and it is the one that must
       ;; never be blurred: the glass would have nothing left to show.
       (assert-equal #:expect #f

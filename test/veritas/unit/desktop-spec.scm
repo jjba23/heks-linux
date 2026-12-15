@@ -5,9 +5,10 @@
 
 ;;; Commentary:
 ;;
-;; Unit tests for the seven programs that make the desktop: Bálkr (the bar),
+;; Unit tests for the eight programs that make the desktop: Bálkr (the bar),
 ;; gagn (the cards), Gná (notifications), hittir (the launcher), kveld (the
-;; night light), loka (the lock screen) and Skýla (the wallpaper).
+;; night light), loka (the lock screen), Skýla (the wallpaper) and AugaLens
+;; (the lens, the zoom, the picker, the key HUD and the volume card).
 ;;
 ;; Each rendered file is a Guile program, so the tests read it back and ask the
 ;; tree what the program will be told, instead of looking for a substring of a
@@ -18,6 +19,7 @@
 
 (define-module (veritas unit desktop-spec)
   #:use-module (veritas veritas)
+  #:use-module (heks-linux auga-lens)
   #:use-module (heks-linux balkr)
   #:use-module (heks-linux gagn)
   #:use-module (heks-linux gna)
@@ -369,8 +371,60 @@
                        #t)
           #:name "And the slow motion is one of the modes the engine knows")))))
 
+(define auga-lens-suite
+  (suite "AugaLens"
+    (test "AugaLens's settings file reads back as one program"
+      (let ((tree (rendered (auga-lens-config))))
+        (assert-true (eq? 'auga-lens! (car tree))
+          #:name "The file AugaLens evaluates should start with auga-lens!")))
+    (test "The overlays carry the palette's ink, material and accent"
+      (let ((tree (rendered (auga-lens-config))))
+        (assert-true (not (eq? #f (keyword-value tree #:foreground)))
+          #:name "The overlays should name an ink")
+        (assert-true (not (eq? #f (keyword-value tree #:background)))
+          #:name "A material")
+        (assert-true (not (eq? #f (keyword-value tree #:accent)))
+          #:name "And an accent for a lens rim, a picker chip and a level bar")
+        (assert-equal #:expect 1.0
+          #:got (keyword-value tree #:opacity)
+          #:name "The background already carries the palette's opacity")))
+    (test "The card's radius is a parameter"
+      (assert-equal #:expect 16 #:got (auga-lens-radius)
+        #:name "The cards round at 16px by default")
+      (assert-equal #:expect 8
+        #:got (parameterize ((auga-lens-radius 8)) (auga-lens-radius))
+        #:name "A machine can make them rounder or squarer"))
+    (test "The key HUD and the volume card are on, and each is a setting"
+      ;; Both are the daemon the session starts, so neither needs a key: a
+      ;; machine that wants one quiet turns its watcher off here.
+      (let ((tree (rendered (auga-lens-config))))
+        (assert-equal #:expect #t
+          #:got (keyword-value tree #:key-hud?)
+          #:name "The keys being pressed should show at login")
+        (assert-equal #:expect #t
+          #:got (keyword-value tree #:osd?)
+          #:name "And so should a volume or brightness change")
+        (assert-equal #:expect 'bottom-right
+          #:got (unquoted (keyword-value tree #:key-hud-position))
+          #:name "The pills sit in the corner a slide has nothing to say in")
+        (assert-equal #:expect 'bottom-center
+          #:got (unquoted (keyword-value tree #:osd-position))
+          #:name "The volume card sits where a television's own does")
+        (let ((off (parameterize ((auga-lens-key-hud? #f)
+                                  (auga-lens-osd? #f))
+                     (rendered (auga-lens-config)))))
+          (assert-equal #:expect #f
+            #:got (keyword-value off #:key-hud?)
+            #:name "A machine can retire the key HUD")
+          (assert-equal #:expect #f
+            #:got (keyword-value off #:osd?)
+            #:name "and the volume card, without editing the file"))))
+    (test "The rendered file names the task that writes it again"
+      (assert-true (mentions? (auga-lens-config) "maak install-auga-lens")
+        #:name "A reader of the file knows what renders it"))))
+
 (define (spec)
   (veritas-run balkr-suite gagn-suite gna-suite hittir-suite
-    kveld-suite loka-suite skyla-suite))
+    kveld-suite loka-suite skyla-suite auga-lens-suite))
 
 ;;; desktop-spec.scm ends here

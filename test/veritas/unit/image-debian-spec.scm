@@ -1213,6 +1213,7 @@ exit 1")
                       dir (image-home-dir) file))
              #:name (string-append file " travels on the medium")))
          '(".config/niri/config.kdl"
+           ".config/auga-lens/settings.scm"
            ".config/balkr/settings.scm" ".config/gagn/settings.scm"
            ".config/gna/settings.scm" ".config/hittir/settings.scm"
            ".config/kveld/settings.scm" ".config/loka/settings.scm"

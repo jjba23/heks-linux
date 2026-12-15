@@ -60,7 +60,7 @@ Three layers, and a first install is easiest when they are kept apart:
 |------------------------------+----------------------------------------------------------------+----------------|
 | Debian's own packages        | the session, the login prompt, the virtual machines, the toolchain, the fonts Debian carries | ~apt~, through ~maak install-apt~ |
 | The virtual machines         | ~qemu-system-x86~, ~qemu-utils~, ~libvirt-daemon-system~, ~libvirt-clients~, ~virt-manager~, ~virt-viewer~, ~dnsmasq-base~, ~ovmf~ and ~swtpm~, with ~libvirtd~ and ~virtlogd.socket~ enabled at boot; the administrator manages guests without a password, through the rule in ~polkit.scm~ | ~apt~, through ~maak install-apt~ |
-| This repository's packages   | Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, vindauga, Lambdock and maak, with the command line tools and the Guile libraries they need - built here, from =packaging/debian/~ | ~apt~, through ~maak deb-build~ and ~maak install-collection~ |
+| This repository's packages   | AugaLens, Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, vindauga, Lambdock and maak, with the command line tools and the Guile libraries they need - built here, from =packaging/debian/~ | ~apt~, through ~maak deb-build~ and ~maak install-collection~ |
 | The pieces Debian does not package | Niri, its Xwayland satellite, the editor, two of the desktop's faces | built from source, steps 8 to 10 and 12 |
 | The pinned Guile environment | ~guile-scriba~, ~guile-json~, ~guile-gcrypt~ and ~maak~ at the versions this tree is tested against | Guix, once, for the reasons below |
 
@@ -289,7 +289,7 @@ that must be reachable from the network is a bridged libvirt network of your own
 
 * 7. The collection's programs
 
-Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, vindauga, Lambdock and Maak are packages this
+AugaLens, Bálkr, gagn, Gná, hittir, kveld, loka, Skýla, vindauga, Lambdock and Maak are packages this
 repository builds, for Debian as well as for Void: ~maak deb-build~ fetches each
 release from the same pin its Void template names, verifies the checksum, drops
 the Debian packaging in and runs ~dpkg-buildpackage~.
@@ -327,15 +327,16 @@ and the build dependencies, which is why it runs on Debian and nowhere else.
 Check: ~dpkg -l | grep -E 'balkr|hittir|lambdock'~ lists them, and
 ~command -v balkr hittir lambdock~ prints three paths.
 
-** The nine programs, and what each one is for
+** The ten programs, and what each one is for
 
-Nine of the ten are the desktop's own programs; ~maak~ is the runner that
+Ten of the eleven are the desktop's own programs; ~maak~ is the runner that
 installed them.  Each is one process with one job and one settings file, and the
 programs a session starts are a list rather than a guess - which is why this page
-and [[file:install-void.org][the Void one]] name the same nine:
+and [[file:install-void.org][the Void one]] name the same ten:
 
 | *Program* | *What it is*                                                  | *Comes from*                                                                    | *Its settings*                    |
 |-----------+---------------------------------------------------------------+---------------------------------------------------------------------------------+-----------------------------------|
+| AugaLens  | the lens, the zoom, the colour picker, the key HUD and the volume card | the session, at login; ~Mod+Shift+L~, ~Mod+Shift+Z~ and ~Mod+Shift+Y~ open the lens, the zoom and the picker | =~/.config/auga-lens/settings.scm= |
 | Bálkr     | the bar: the readings, the shelf behind the chevron and the session menu's clicks | the session, at login; Waybar only on a machine without it                      | =~/.config/balkr/settings.scm=, =labwc-settings.scm= |
 | gagn      | the desktop cards: clock, calendar, weather, notes, stocks    | the session, at login                                                           | =~/.config/gagn/settings.scm=     |
 | Gná       | the notifications, their centre, and the HUD a media key asks for | the session, at login                                                       | =~/.config/gna/settings.scm=      |
@@ -356,18 +357,18 @@ to the lock screen the distribution carries.
 
 ** Configuring one of them
 
-Every file in that table is rendered from this tree - step 13 writes all nine at
+Every file in that table is rendered from this tree - step 13 writes all ten at
 once - and a narrower target is a task of its own:
 
 #+begin_src shell
-  maak install-balkr        # install-gagn, install-gna, install-hittir,
-                            # install-kveld, install-loka, install-skyla,
-                            # install-vindauga, install-lambdock
+  maak install-auga-lens    # install-balkr, install-gagn, install-gna,
+                            # install-hittir, install-kveld, install-loka,
+                            # install-skyla, install-vindauga, install-lambdock
 #+end_src
 
 Each writes that one program's file and touches nothing else, which is what a
 machine wants after changing a single setting.  Nothing has to be restarted
-afterwards: every one of the nine watches its own file and rebuilds a quarter of
+afterwards: every one of the ten watches its own file and rebuilds a quarter of
 a second after the render writes it.
 
 =~/.config/<program>/settings.scm= is the renderer's file and the next render
@@ -379,7 +380,8 @@ replaces it, so a machine's own answers go beside it, in =~/.config/heks-linux/=
 #+end_src
 
 The override is read *before* the bar's file is written, so that value is what
-the next render produces.  The name follows the program - =gagn-settings.scm=,
+the next render produces.  The name follows the program - =auga-lens-settings.scm=,
+=gagn-settings.scm=,
 =gna-settings.scm=, =hittir-settings.scm=, =kveld-settings.scm=,
 =loka-settings.scm=, =skyla-settings.scm=, =vindauga-settings.scm=,
 =lambdock-settings.scm= - and =local-settings.scm= holds the settings the session
@@ -401,15 +403,15 @@ batch:
   sudo apt-get install -y ./dist/deb/balkr_*.deb
 #+end_src
 
-Check, after step 13, that all nine files are there and all nine programs are on
+Check, after step 13, that all ten files are there and all ten programs are on
 the @env{PATH}:
 
 #+begin_src shell
-  ls ~/.config/{balkr,gagn,gna,hittir,kveld,loka,skyla,vindauga,lambdock}/settings.scm
-  command -v balkr gagn gna hittir kveld loka skyla vindauga lambdock
+  ls ~/.config/{auga-lens,balkr,gagn,gna,hittir,kveld,loka,skyla,vindauga,lambdock}/settings.scm
+  command -v auga-lens balkr gagn gna hittir kveld loka skyla vindauga lambdock
 #+end_src
 
-Nine paths and then nine more: a name missing from the first line is a program
+Ten paths and then ten more: a name missing from the first line is a program
 whose settings file no render wrote, and one missing from the second is a package
 that is not installed.
 
@@ -856,7 +858,7 @@ What to undo depends on what you want back.
 
 | *Want*                          | *Command*                                                       |
 |---------------------------------+------------------------------------------------------------------+
-| Debian's packages gone          | ~sudo apt-get remove --purge balkr gagn gna hittir kveld loka skyla vindauga lambdock~ |
+| Debian's packages gone          | ~sudo apt-get remove --purge auga-lens balkr gagn gna hittir kveld loka skyla vindauga lambdock~ |
 | The session's packages gone     | ~sudo apt-get remove --purge labwc waybar rofi mako-notifier~ and whatever else step 6 printed |
 | The prompt gone, the login back | ~sudo systemctl disable greetd~, then ~sudo systemctl set-default multi-user.target~ |
 | Debian's editor answering again | ~maak uninstall-emacs~: the built one leaves =/usr/local= and nothing else moves |

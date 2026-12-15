@@ -327,7 +327,15 @@ only telling when it is the block it was meant for."
       (assert-equal #:expect 0
         #:got (length (filter (lambda (command) (holds? command "lambdock"))
                               (labwc-autostart-commands)))
-        #:name "And the dock is not started here at all"))
+        #:name "And the dock is not started here at all")
+      ;; The floating session runs the same desktop as the tiling one, so the
+      ;; overlays' daemon - the key HUD and the card a volume change asks for -
+      ;; starts here too, once.
+      (assert-equal #:expect 1
+        #:got (length (filter (lambda (command)
+                                (holds? command "exec auga-lens"))
+                              (labwc-autostart-commands)))
+        #:name "And the overlays' daemon is started once, as the tiling session starts it"))
     (test "Autostart Starts The Shared Desktop"
       (assert-true (any (lambda (command)
                           (holds? command "dbus-update-activation-environment"))

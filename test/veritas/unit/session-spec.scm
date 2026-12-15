@@ -100,14 +100,14 @@ done"
 (define session-suite
   (suite "Session Startup"
     (test "The Desktop Starts Once In Every Session"
-      ;; Four programs now make the desktop's own surfaces, each started once;
+      ;; Five programs now make the desktop's own surfaces, each started once;
       ;; Waybar is the bar behind them for a machine without the collection,
       ;; and never beside it.
       (for-each (lambda (program)
                   (assert-equal #:expect 1
                     #:got (command-count (format #f "exec ~a" program))
                     #:name (format #f "~a is on the list once" program)))
-                '("balkr" "skyla" "gagn" "kveld"))
+                '("balkr" "skyla" "gagn" "kveld" "auga-lens"))
       (assert-equal #:expect 1
         #:got (command-count "heks-session-start bar")
         #:name "With the bar both distributions carry behind it")

@@ -28,6 +28,7 @@ are grouped below.
 | ~maak users-check~        | Render every declared home and report the difference, read-only. |
 | ~maak install-heks-tools~ | Install ~heks-audit~, ~heks-pins~, ~heks-update~, ~heks-describe~, ~heks-profile~, ~heks-users~ and ~heks-record-demo~. |
 | ~maak install-labwc~      | Write the floating session's configuration. |
+| ~maak install-auga-lens~   | Render =~/.config/auga-lens/settings.scm= (the lens, the zoom, the picker, the key HUD and the volume card). |
 | ~maak install-balkr~       | Render =~/.config/balkr/settings.scm= (the bar).                        |
 | ~maak install-gagn~        | Render =~/.config/gagn/settings.scm= (the desktop cards).               |
 | ~maak install-gna~         | Render =~/.config/gna/settings.scm= (the notifications).                |
@@ -124,7 +125,7 @@ do if it is interrupted.
 | ~maak install-snapshots~ | Install ~heks-snapshot~ and the daily schedule for this machine's init system - the missing half on a machine whose three subvolumes were made by hand. [[file:snapshots.org][BTRFS and snapshots]] has the layout it expects. |
 | ~maak gc-snapshots~    | Delete the oldest BTRFS snapshots, keeping the newest fourteen.       |
 | ~maak install-vm-guest~ | Install the guest tools the machine's hypervisor wants, if it is a virtual machine. |
-| ~maak install-collection~ | Install the collection's programs - Bálkr, gagn, Gná, heill, hittir, kveld, loka, Skýla, vindauga, Lambdock and the command line tools - from the packages built here, with the libraries the machine has no package of its own for. |
+| ~maak install-collection~ | Install the collection's programs - AugaLens, Bálkr, gagn, Gná, heill, hittir, kveld, loka, Skýla, vindauga, Lambdock and the command line tools - from the packages built here, with the libraries the machine has no package of its own for. |
 | ~maak xbps-build~      | Build the collection's Void packages into ~dist/xbps~, and only the ones whose archive is not already there for the release their template names.  ~maak xbps-build balkr gna~ builds those two alone. |
 | ~maak deb-build~       | Build the collection's Debian packages into ~dist/deb~ (Debian). |
 | ~maak install-nix-packages~ | Install the development tooling the distribution does not carry. |

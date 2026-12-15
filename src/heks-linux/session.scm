@@ -306,16 +306,23 @@ second spelling to keep in step."
 (define (session-desktop-commands)
   "Return the programs that make the desktop's own surfaces.
 
-The bar, the wallpaper engine, the desktop cards and the night light are four
-programs now, each with its own settings file.  The session starts every one of
-them, and @code{session-installed-command} makes a machine without one start
-nothing and say nothing - which is what lets one list be right on a machine this
-tree assembled and on one somebody installed a distribution onto.
+The bar, the wallpaper engine, the desktop cards, the night light and the
+overlays are five programs now, each with its own settings file.  The session
+starts every one of them, and @code{session-installed-command} makes a machine
+without one start nothing and say nothing - which is what lets one list be right
+on a machine this tree assembled and on one somebody installed a distribution
+onto.
+
+AugaLens is the bare daemon: the key HUD, the card a volume or brightness change
+asks for and the single instance the lens, the zoom and the picker are forwarded
+to.  A compositor re-runs its startup list on a config reload, and a second
+daemon is harmless - it finds the first and hands over - where a second bar would
+draw a second bar.
 
 The notification daemon is *not* here: it is a choice between gná and mako, so it
 is @code{session-notification-startup} and it starts first.  A desktop restart
 therefore leaves the daemon alone, and with it the history it keeps."
-  '("balkr" "skyla" "gagn" "kveld"))
+  '("balkr" "skyla" "gagn" "kveld" "auga-lens"))
 
 (define (session-shell-fallback-command)
   "Return the bar a machine without the collection's own draws.

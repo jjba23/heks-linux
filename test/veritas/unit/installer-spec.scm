@@ -919,9 +919,9 @@ and fail in a pipeline on a virtual machine."
 
     (test "The Projects The Desktop Is Made Of Have One URL Each"
       (let ((projects (installer-project-sources)))
-        (assert-equal #:expect 12
+        (assert-equal #:expect 13
           #:got (length projects)
-          #:name "Three checkouts and the nine collection programs")
+          #:name "Three checkouts and the ten collection programs")
         (assert-equal #:expect (length projects)
           #:got (length (delete-duplicates (map car projects)))
           #:name "Each project is named once")

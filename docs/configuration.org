@@ -265,6 +265,11 @@ own files and their own modules:
 ;;; ~/.config/heks-linux/gagn-settings.scm
 ;; The cards are a list of forms; see the module for the whole set.
 
+;;; ~/.config/heks-linux/auga-lens-settings.scm
+;; The overlays' two passive cards: the keys being pressed, and the volume.
+(auga-lens-key-hud? #t)
+(auga-lens-osd? #t)
+
 ;;; ~/.config/heks-linux/skyla-settings.scm
 ;; Where this machine keeps its own pictures, and which the engine prefers to the
 ;; catalogue it ships with.  A folder named after the palette wins, then the

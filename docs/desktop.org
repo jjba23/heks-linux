@@ -13,6 +13,7 @@
 | ~.config/heks-linux/greeter-settings.scm~ | The login: the console the prompt takes, the session greetd starts behind it, and whether a session starts before the prompt - which is a session with no password beyond the disk's. | ~maak image-render~ |
 | ~session.scm~                | Programs and variables every session starts, shared by the compositors. | - |
 | ~polkit.scm~                 | The administration rule: logind's power actions, NetworkManager's and libvirt's, granted to ~wheel~ and ~sudo~ with no dialog. | ~maak install-polkit~ |
+| ~auga-lens.scm~              | The overlays: the lens, the zoom, the colour picker, the key HUD and the volume card. | ~maak install-auga-lens~     |
 | ~balkr.scm~                  | The bar: readings, the overflow shelf and the session menu's clicks. | ~maak install-balkr~         |
 | ~gagn.scm~                   | The desktop cards: clock, calendar, weather, notes, stocks and the rest. | ~maak install-gagn~          |
 | ~gna.scm~                    | Notifications and the notification centre.                 | ~maak install-gna~           |
@@ -55,10 +56,11 @@ settings it accepts.
 
 ** The desktop's programs, and the bar it falls back to
 
-The desktop is eight programs now, each with one job and its own settings file:
+The desktop is nine programs now, each with one job and its own settings file:
 
 | *Program* | *What it draws*                              | *Module*      | *Settings*                   |
 |-----------+----------------------------------------------+---------------+------------------------------|
+| AugaLens  | the lens, the zoom, the picker, the key HUD and the volume card | ~auga-lens.scm~ | ~.config/auga-lens/settings.scm~ |
 | Bálkr     | the bar                                      | ~balkr.scm~   | ~.config/balkr/settings.scm~, ~labwc-settings.scm~ |
 | gagn      | the desktop cards                            | ~gagn.scm~    | ~.config/gagn/settings.scm~   |
 | Gná       | notifications and the notification centre    | ~gna.scm~     | ~.config/gna/settings.scm~    |
@@ -304,6 +306,44 @@ the windows rather than over them.  They are a starting layout, not a fixed one:
 - *kveld* warms the screen on a schedule: it is enabled at login, fades from
   19:00 to 07:00 at 3400 K, and ~kveld --toggle~ flips a running daemon.
 
+** The overlays
+
+AugaLens draws the five things a presentation reaches for, and it is one program
+with one settings file rather than five: a magnifying lens that follows the
+pointer, a zoom of the whole output around it, a colour picker with a magnified
+pixel grid, a HUD that shows the keys being pressed, and the card a volume or
+brightness change asks for.
+
+The session starts the bare daemon, which is the two passive halves: the key HUD
+and the volume card.  It watches the backlight in =/sys/class/backlight= and the
+default sink through ~pactl~ or ~wpctl~, so the card appears whoever moved the
+level - the media key, a slider, a script - and nothing has to be bound to it.
+
+The three that draw over the screen are keys of their own, in
+[[file:keybindings.org][the keyboard reference]]:
+
+| *Key*          | *What it does*                          |
+|----------------+-----------------------------------------|
+| ~Mod+Shift+L~  | a lens on the pointer                   |
+| ~Mod+Shift+Z~  | the whole screen zoomed around it       |
+| ~Mod+Shift+Y~  | the colour under the pointer, copied    |
+
+Each is one-shot: ~auga-lens --lens~ and its siblings draw one surface and leave
+when it is closed, while a later invocation finds the running daemon and is
+forwarded to it - one key HUD, one card and one reader of the keyboard.  The
+capture the lens, the zoom and the picker magnify is one ~grim~ run of the
+monitor the overlay is on.
+
+~auga-lens.scm~ renders the palette - the ink of the pills, the material under
+them, the accent of a lens rim, a chip and a level bar - and the two numbers the
+rest of the desktop has to agree with: ~auga-lens-radius~, which the cards round
+at and which Niri rounds their blur with, and the two switches a machine can turn
+off, ~auga-lens-key-hud?~ and ~auga-lens-osd?~.  The key HUD reads
+=/dev/input/event*= because no Wayland client is shown a key it was not sent, so
+the account has to be in the =input= group - which the installer and the live
+medium both put it in.  Without it the rest of the program runs and says on
+stderr why the HUD is off.
+
 ** The displays
 
 vindauga is the studio the monitors are arranged in, and it is a program rather
@@ -345,11 +385,16 @@ program gives it, which is what ~niri msg layers~ prints:
 | ~gna-notifications~       | the notification centre           |
 | ~gna-toasts~              | the notification toast stack      |
 | ~whelk-widget~            | each desktop card (gagn's own name) |
+| ~auga-lens-osd~           | the volume and brightness card    |
+| ~auga-lens-keyhud~        | the key HUD's row of pills        |
 
 The bar keeps Niri's automatic ~xray~ mode; the launcher and the panes turn it
 off, because they drop over a window and the window is what their glass should
 show.  The wallpaper surface (~skyla-wallpaper~) is the one layer left without a
-rule: blurring it would give the glass behind it nothing to show.  Every surface
+rule: blurring it would give the glass behind it nothing to show, and AugaLens's
+lens, zoom and picker are left out for the same reason - each covers the output
+with a capture of the screen, so there is nothing behind it for a blur to show.
+Every surface
 here is translucent because its background carries the palette's opacity; an
 opaque palette or an extra CSS rule that paints a solid background turns the blur
 invisible without turning it off.
