@@ -6,6 +6,68 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.19.0 — three packagings move, and the Guix channel pin with them
+
+Released 2026-12-15.
+
+** Three packagings, at the releases upstream published since
+
+The Void template is the source of truth for a package's release - `deb-build`
+reads its version, archive and checksum - so each pair moved together:
+
+| program | was | now |
+|---|---|---|
+| guile-dokgen | 0.26.0 | 0.29.1 |
+| lambdock | 2.3.14 | 2.4.2 |
+| sift | 1.46.3 | 1.46.5 |
+
+Every other packaging in the tree is already at the newest tag its project
+publishes and is left alone.  Each checksum was measured from the archive the
+template itself downloads, twice, from two downloads that agreed - never copied
+from another template or from upstream's own packaging, whose copy inside the
+archive cannot hold the digest of the archive that contains it.
+
+The Debian changelogs gained one entry per upstream release that was skipped,
+quoting what upstream's own notes said.  guile-dokgen gained `dokgen html` and
+`dokgen export` (Markdown, Org, LaTeX or PDF from the same extraction),
+`dokgen api --split` writes one file per module, and `dokgen check` reports a
+`@ref` to a node nothing documents; a diagram drawn at build time is drawn in
+the page's own palette as well, with the image kept as the fallback a reader
+without a script sees.  lambdock's hover magnification is three animations
+now, picked with `dock-hover-style`: `'fisheye` (the default), `'spotlight`,
+`'swell` or `'none`, and its loader folds `'none` and `dock-hover-animate? #f`
+into one answer so the getter cannot disagree with the dock.  sift's `lint` no
+longer crashes on a bare `:` in a parameter list, its language server keeps no
+copy of the buffer alive after a check, and the browser build compiles under
+Hoot 0.10.0.
+
+** The Guix channel pin, at the tip of its branch
+
+`channels.scm` named `guix` at 4b6b807c; it names 109be7e6 now, which is what
+`git ls-remote` reports as master's tip, while `jointhefreeworld` stays at
+8ebfc672, the tip of its trunk.  `heks-pins` reports `39 pin(s), 0 behind`.  The
+channel's own package definitions still name guile-dokgen 0.26.0 and sift
+1.46.3 - jointhefreeworld trunk has not repackaged the newer releases yet - so
+a Guix machine gets the new ones when the channel publishes them, not from this
+pin.
+
+** What did not move
+
+`flake.lock`.  `nix flake update nix-jointhefreeworld` reports no change: the
+input is already locked at e41bf91c, the tip of its trunk.  `nixpkgs` stays at
+9166c1c5 because `nix flake update nixpkgs` stops fetching `nixpkgs-unstable`
+(72a34294) with "Truncated tar archive detected while reading data" - the same
+cut-short download 11.7.0 met - and it is one command once that transfer
+arrives whole.
+
+** After pulling
+
+`dock-hover-style` is a setting this tree does not render: its default
+`'fisheye` is the bell the dock has always drawn, and the `dock-hover-animate?`
+the tree already writes still turns the magnification off.  The new dokgen
+commands and the sift fixes arrive with the packages: `maak install-collection`
+(root) for the distro packages, and `maak guix-pull` for the channel's half.
+
 * 11.18.2 — the key HUD is off until a machine asks, and an interrupted dpkg is configured
 
 Released 2026-12-15.
