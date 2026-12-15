@@ -38,7 +38,7 @@
        (name 'guix)
        (url "https://codeberg.org/guix/guix.git")
        (branch "master")
-       (commit "4b6b807c9f864a3eae189330449aa2c810ffd00c")
+       (commit "109be7e6ea9ee6ca3ce5830a9d21b63b54cd84b2")
        (introduction
         (make-channel-introduction "9edb3f66fd807b096b48283debdcddccfea34bad"
                                    (openpgp-fingerprint
