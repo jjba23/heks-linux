@@ -394,31 +394,33 @@
       (assert-equal #:expect 8
         #:got (parameterize ((auga-lens-radius 8)) (auga-lens-radius))
         #:name "A machine can make them rounder or squarer"))
-    (test "The key HUD and the volume card are on, and each is a setting"
-      ;; Both are the daemon the session starts, so neither needs a key: a
-      ;; machine that wants one quiet turns its watcher off here.
+    (test "The volume card is on, the key HUD off, and each is a setting"
+      ;; Both are the daemon the session starts, so neither needs a key: the
+      ;; card answers a level change, and the pills are off until a machine asks
+      ;; for them - they sit over every window a presentation looks at.
       (let ((tree (rendered (auga-lens-config))))
-        (assert-equal #:expect #t
+        (assert-equal #:expect #f
           #:got (keyword-value tree #:key-hud?)
-          #:name "The keys being pressed should show at login")
+          #:name "The keys being pressed are not drawn at login")
         (assert-equal #:expect #t
           #:got (keyword-value tree #:osd?)
-          #:name "And so should a volume or brightness change")
+          #:name "A volume or brightness change is")
         (assert-equal #:expect 'bottom-right
           #:got (unquoted (keyword-value tree #:key-hud-position))
           #:name "The pills sit in the corner a slide has nothing to say in")
         (assert-equal #:expect 'bottom-center
           #:got (unquoted (keyword-value tree #:osd-position))
           #:name "The volume card sits where a television's own does")
-        (let ((off (parameterize ((auga-lens-key-hud? #f)
-                                  (auga-lens-osd? #f))
+        (let ((on (parameterize ((auga-lens-key-hud? #t))
+                    (rendered (auga-lens-config))))
+              (off (parameterize ((auga-lens-osd? #f))
                      (rendered (auga-lens-config)))))
-          (assert-equal #:expect #f
-            #:got (keyword-value off #:key-hud?)
-            #:name "A machine can retire the key HUD")
+          (assert-equal #:expect #t
+            #:got (keyword-value on #:key-hud?)
+            #:name "A machine can ask for the key HUD")
           (assert-equal #:expect #f
             #:got (keyword-value off #:osd?)
-            #:name "and the volume card, without editing the file"))))
+            #:name "and retire the volume card, without editing the file"))))
     (test "The rendered file names the task that writes it again"
       (assert-true (mentions? (auga-lens-config) "maak install-auga-lens")
         #:name "A reader of the file knows what renders it"))))
