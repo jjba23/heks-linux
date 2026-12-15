@@ -246,6 +246,35 @@ the build that would start one."
       (debian-say port "a build that did not finish left its lock: dropping it")
       (command-run (list "rm" "-f" lock)))))
 
+(define (debian-build-dpkg-journal dir)
+  "Return the journal entries an interrupted dpkg left in the chroot.
+
+dpkg writes what it is about to do into @file{var/lib/dpkg/updates} and removes
+the entries it applied; a build killed while the chroot's @command{apt-get} was
+installing leaves them there."
+  (let ((updates (format #f "~a/chroot/var/lib/dpkg/updates" dir)))
+    (if (file-exists? updates)
+      (scandir updates (lambda (name) (not (member name '("." "..")))))
+      '())))
+
+(define (debian-build-repair-dpkg! port dir)
+  "Configure what an interrupted dpkg left in the chroot, before it is read again.
+
+Every dpkg run in a chroot with a journal answers @samp{dpkg was interrupted, you
+must manually run 'dpkg --configure -a'}, and live-build's chroot stage runs one
+of its own: the next build stopped in the first stage that installs a package -
+@samp{lb chroot_archives chroot install} - and said nothing about the chroot
+being why.  The chroot's own dpkg is the one asked, because it is the version
+that wrote the journal."
+  (unless (null? (debian-build-dpkg-journal dir))
+    (debian-say port "the chroot's dpkg was interrupted: configuring what it left")
+    (let ((chroot (format #f "~a/chroot" dir)))
+      (unless (zero? (command-run (list "chroot" chroot "dpkg" "--configure" "-a")))
+        (debian-stop port
+                     (format #f "the chroot's dpkg could not be configured: run ~a by hand"
+                             (command-line-text
+                              (list "chroot" chroot "dpkg" "--configure" "-a"))))))))
+
 (define (debian-build-bind-dev! port dir)
   "Bind @var{dir} on itself with @code{dev}, and return its mount.
 
@@ -541,6 +570,9 @@ artefact.
                        "the build directory is on a nodev mount: binding it with dev")
                       (debian-build-bind-dev! port dir)))
                   (lambda ()
+                    ;; Inside the bind: a repair that runs before it meets the
+                    ;; chroot's /dev/null on a nodev build directory.
+                    (debian-build-repair-dpkg! port dir)
                     (command-run-in dir
                                     (debian-build-tee-argv
                                      (format #f "~a/build.log" dir))))

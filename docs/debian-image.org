@@ -203,6 +203,7 @@ medium.  A machine that only wants the desktop does not need the medium at all:
 | =neither podman nor docker is installed=      | the container path with no engine: install one, or ~lb~ on Debian |
 | a name in the apt list has left the release   | ~lb build~ says so by name; the fix is a line in ~src/heks-linux/image/debian.scm~ |
 | the build died and left filesystems mounted, or =lb chroot_devpts already locked= | the next ~maak image-debian~ drops live-build's ~.lock~ and detaches what the dead build left under ~dist/image-debian~ before it starts; mounts made in the container died with it, and on Debian they are detached this way |
+| =dpkg was interrupted, you must manually run 'dpkg --configure -a'= in the log | a build killed while the chroot's ~apt-get~ was installing left dpkg's journal under ~dist/image-debian/chroot/var/lib/dpkg/updates~; the next ~maak image-debian~ runs ~dpkg --configure -a~ in the chroot before live-build is asked to build |
 | nothing in the artefact directory changes     | the log is ~dist/image-debian/build.log~, and it is the whole of ~lb build~'s output |
 | no ~maak~ on the installed machine          | the medium was built where Debian's packaging tools are not, so ~dist/deb~ was empty and no collection package travelled with it, ~maak~ included: run ~maak deb-build~ on a Debian machine and build the medium again |
 

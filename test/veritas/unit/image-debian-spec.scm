@@ -619,6 +619,54 @@ touch live-image-amd64.hybrid.iso")
             #:name "The lock is dropped before live-build is asked to build")
           (assert-true (contains? (cdr run) "lock")
             #:name "And the build says that a lock was there"))))
+    (test "An Interrupted dpkg In The Chroot Is Configured Before The Build"
+      ;; dpkg writes what it is about to do into `var/lib/dpkg/updates' and
+      ;; removes the entries it applied.  A build killed while the chroot's
+      ;; apt-get was installing leaves them, and every dpkg run in that chroot
+      ;; afterwards - live-build's own `lb chroot_archives install' first -
+      ;; answers "dpkg was interrupted, you must manually run 'dpkg --configure
+      ;; -a'": the next build stops in the chroot stage before one package is
+      ;; installed, and says nothing about the chroot being the reason.
+      (let* ((described (described-machine "debian-dpkg-journal"
+                                           (debian-build-filename)))
+             (machine (car described))
+             (dir (machine-bin machine))
+             (updates (format #f "~a/chroot/var/lib/dpkg/updates" dir))
+             ;; `chroot' names the tree the journal is in as well as the program
+             ;; that repairs it, and this case's description is the machine's own
+             ;; stub directory: the program stands on a PATH of its own, one
+             ;; directory before it.
+             (programs (test-machine "debian-dpkg-journal-programs")))
+        (make-directories updates)
+        (call-with-output-file (format #f "~a/0000" updates)
+                               (lambda (port) (display "Package: dash\n" port)))
+        (stub! programs "chroot" "exit 0")
+        (let* ((run (machine-run machine (cdr described) '()
+                                 #:stubs '(("findmnt" "echo rw,relatime")
+                                           ("lb" "touch live-image-amd64.hybrid.iso")
+                                           ("rm" "exit 0")
+                                           ("chown" "exit 0"))
+                                 #:env (list "SUDO_UID=1000" "SUDO_GID=1000"
+                                             (format #f "PATH=~a:~a:~a"
+                                                     (machine-bin programs)
+                                                     (machine-bin machine)
+                                                     (or (getenv "PATH") "")))))
+               (calls (machine-calls machine))
+               (repair-at (list-index (lambda (call)
+                                        (equal? call
+                                                (list "chroot" (format #f "~a/chroot" dir)
+                                                      "dpkg" "--configure" "-a")))
+                                      calls))
+               (build-at (list-index (lambda (call)
+                                       (equal? call (list "lb" "build")))
+                                     calls)))
+          (assert-equal #:expect 0
+            #:got (car run)
+            #:name "The build finishes")
+          (assert-true (and repair-at build-at (< repair-at build-at))
+            #:name "The chroot's dpkg is configured before live-build is asked to build")
+          (assert-true (contains? (cdr run) "dpkg was interrupted")
+            #:name "And the build says that the chroot's dpkg was interrupted"))))
     (test "The Mounts A Killed Build Left Under The Description Come Off First"
       ;; A build killed while live-build had its chroot's `proc', `sys' and
       ;; `dev/pts' mounted leaves them under the description: `lb clean --all'
