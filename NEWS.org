@@ -6,6 +6,39 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.20.1 — a guest's DNS gets through the host firewall
+
+Released 2026-12-15.
+
+** A QEMU/KVM guest could not resolve a name
+
+A guest on libvirt's NAT network asks this machine's own `dnsmasq` for two
+things: the address it is handed and the names it resolves.  Both arrive on
+`/etc/nftables.conf`'s input chain through the virtual bridge, and the ruleset
+accepted the DHCP ports and nothing else.  A guest therefore came up with a
+lease, a default route and a `ping` that answered - which the installer's own
+probe reads as online, because it asks whether packets travel and not whether
+DNS answers - and no name it could look up.
+
+An install run in a VM answered `Transient resolver failure` twice:
+`xbps-install` could not fetch the guest tools in the guest phase, nor the
+repositories in the update phase, so both were skipped and the new system was
+left to upgrade itself at its first boot.  Read from the live medium's own
+console, the same lookup took twenty seconds and returned nothing, while a
+fetch to `1.1.1.1` by address succeeded.
+
+The bridge now accepts port 53 beside the DHCP ports: UDP, and TCP for the
+answer too big for one datagram.  The rule is the bridge's own address, which
+is where the guest's resolver lives; the wire stays closed.
+
+** After pulling
+
+The ruleset is a file a machine loads, and a machine keeps running the one it
+booted with: `sudo maak system-reconfigure` writes the new file and loads it
+with `nft -f`, and runs nothing on a machine that already matches.  A medium
+built before this release carries the old ruleset, so an install from one in a
+VM needs the ISO rebuilt (`maak image`).
+
 * 11.20.0 — the installer is the first and default boot entry on both media
 
 Released 2026-12-15.
