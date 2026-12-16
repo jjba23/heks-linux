@@ -6,6 +6,72 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.21.0 — the manual is a website
+
+Released 2026-12-16.
+
+** The manual is a website
+
+The manual is thirty-six pages of Org under `docs/`, the README is its front
+door, and the only thing this project served was the API reference dokgen
+generates from docstrings.  Nothing served the prose: a reader who wanted to know
+what the installer asks, or which chord opens the capture menu, had to find the
+file in the repository.
+
+`maak website` renders those pages to HTML with
+[[https://github.com/jjba23/orgwebalchemy][OrgWebAlchemy]] - a library this
+collection already packages - into `dist/site`: one page per Org file, the README
+as the front page, the notes, the packaging page, a sidebar built from the
+manual's own grouping, one stylesheet drawn in two of the tree's own palettes
+(`ef-melissa-light` and `ef-dream`), and the badges, pictures and diagrams the
+pages draw.  `maak deploy` copies the site beside the API reference, so a push to
+`trunk` that passes the gates publishes
+[[https://jointhefreeworld.org/heks-linux/][jointhefreeworld.org/heks-linux/]].
+
+Five things are `(heks-linux website)`'s own, and each is a thing a document
+renderer cannot know:
+
+- *The wrap.*  The manual is written for a 72-column reader, so a paragraph is a
+  run of lines - which is what Org means by a paragraph too.  OrgWebAlchemy reads
+  a line as a paragraph, so a paragraph would arrive as six of them and a link
+  broken across two lines as two brackets nobody can click.  `website-unwrap`
+  joins a paragraph's lines back into one, joins a bullet's indented
+  continuations to the bullet, and leaves a src block exactly as it was typed.
+- *The links.*  A link in the manual names a file: `file:docs/x.org`, or
+  `file:../README.org` from a page under `docs/`.  On the site those are pages,
+  so a link is resolved against the page it is written in and mapped through the
+  page table; an anchor survives the move, a `::*Heading` link becomes the anchor
+  the heading is rendered with, and an image is served at the path it has.
+- *The anchors Org wrote down.*  A heading in the manual carries a `:CUSTOM_ID:`
+  in a property drawer and every link into that section points at it.
+  OrgWebAlchemy renders the drawer as a paragraph of colons and anchors the
+  heading by its own title; the drawer is read now, and the id the author wrote
+  is the anchor the heading is rendered with.
+- *The backticks.*  The manual writes inline code with a backtick where Org's own
+  are `~...~` and `=...=`, and OrgWebAlchemy reads the Org ones.  A backticked
+  span is written as the Org code Org means, and one that holds a tilde - a path,
+  `~/.config/x` - is written verbatim.
+- *The frame.*  A title, a sidebar built from the page table, a header that
+  reaches the front door and a footer that names the licence - in two of the
+  tree's own palettes, `ef-melissa-light` on a light screen and `ef-dream` where
+  the reader asked for a dark one.
+
+`test/veritas/unit/website-spec.scm` holds it to that: every page under `docs/`
+is a page of the site, every page named is a file that is there, and the whole
+site is built into a scratch directory and walked - every `href` and `src` is a
+file the site serves, and every `#fragment` is an `id` on the page it links to.
+
+** After pulling
+
+`maak website` writes the site into `dist/site`; `maak website -- --output DIR`
+writes it elsewhere.  `maak deploy` publishes both the reference and the site.
+
+`manifest-render.scm` gains `guile-orgwebalchemy`: a module under `src/` imports
+it, so the compiler gate needs it in the shell that compiles.  `docs/website.org`
+is the page - the page table, the wrap, the links, and the two lines a new page
+under `docs/` needs to join the site - and it is linked from the front door, from
+[[file:docs/index.org][the manual]] and from [[file:docs/commands.org][the command deck]].
+
 * 11.20.1 — a guest's DNS gets through the host firewall
 
 Released 2026-12-15.
