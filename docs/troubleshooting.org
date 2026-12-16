@@ -436,6 +436,43 @@ maak install-capture
 [[file:keybindings.org][Keybindings]] is the table,
 [[file:desktop.org][the desktop page]] the behaviour behind it.
 
+** A Flatpak application does not start
+
+- *The launcher does not list it*: a Flatpak application is a @file{.desktop}
+  file in the installation's @file{exports/share}, and a launcher reads the
+  directories @env{XDG_DATA_DIRS} names.  The session is not a login shell, so it
+  never read @file{/etc/profile.d/flatpak.sh}:
+  =/usr/local/bin/heks-session= and, on a machine with a user manager,
+  =~/.config/environment.d/10-heks-path.conf= put both installations' exports in
+  front of @env{XDG_DATA_DIRS} themselves.  A machine rendered before those lines
+  existed needs ~maak home-reconfigure~ and a fresh login:
+
+  #+begin_src shell
+  echo "$XDG_DATA_DIRS" | tr ':' '\n' | grep flatpak
+  #+end_src
+
+- *@command{flatpak run} prints @samp{bwrap: Can't find source path
+  /run/user/1000/doc/by-app/…}*: the document portal's FUSE mount is gone, and it
+  is the one path Flatpak binds into every sandbox.  The usual cause is an
+  @command{xdg-desktop-portal} upgraded under the running session: the old
+  process keeps the bus name from a deleted binary, so Flatpak believes the
+  portal is there while the mount it needs is not.  A fresh login clears it, and
+  so does restarting the portal - D-Bus starts a new one on the next question:
+
+  #+begin_src shell
+  pkill -f '^/usr/libexec/xdg-document-portal$'
+  pkill -f '^/usr/libexec/xdg-desktop-portal$'
+  mount | grep /run/user/        # "portal on /run/user/N/doc type fuse.portal"
+  flatpak run APPLICATION-ID
+  #+end_src
+
+  On Debian the same two have user units of those names, restarted in place.  A
+  portal started on a session bus the desktop is not on -
+  a stray @command{dbus-launch} in an environment without
+  @env{DBUS_SESSION_BUS_ADDRESS} - unmounts the live portal's mount and can
+  leave none behind, which is what the restart repairs; the session's own
+  launcher inherits the session bus and starts none.
+
 ** The touchpad does not tap, scroll or recognise a gesture
 
 A pad is the one device this desktop configures and cannot test, and the four

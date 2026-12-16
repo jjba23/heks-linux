@@ -294,6 +294,26 @@ done"
         #:got (session-path-filename)
         #:name "Read from environment.d, where the manager and the session both look"))
 
+    (test "The Session's Data Directories Carry What Flatpak Exports"
+      ;; A Flatpak application's desktop entry, icon and file type live in the
+      ;; installation's exports/share, and the session finds them only when
+      ;; XDG_DATA_DIRS names it.  A session that booted through a login shell got
+      ;; it from /etc/profile.d/flatpak.sh, and the ones this tree starts - from
+      ;; greetd on Void, from the user manager on Debian - never source that
+      ;; file, so the launcher's list has no Flatpak applications in it.
+      (let ((wrapper (session-wrapper-script)))
+        (assert-true (not (eq? #f (string-contains (session-path-conf)
+                                                   "XDG_DATA_DIRS=")))
+          #:name "environment.d names the data directories too")
+        (assert-true (not (eq? #f (string-contains (session-path-conf)
+                                                   "/flatpak/exports/share")))
+          #:name "And includes the Flatpak installations' exports")
+        (assert-true (not (eq? #f (string-contains wrapper
+                                                   "/flatpak/exports/share")))
+          #:name "The wrapper exports them for the session it starts")
+        (assert-true (not (eq? #f (string-contains wrapper "${XDG_DATA_DIRS")))
+          #:name "And keeps the directories the session was handed after them")))
+
     (test "The Dock Starts Under Its Session Lock"
       ;; Which lock, and how long a restart queues for it, is the start
       ;; program's case; the list's part is that the dock is started through it
@@ -482,7 +502,29 @@ done"
                       (format #f "~a/.local/bin:~a/.cargo/bin:"
                               (machine-home machine) (machine-home machine))
                       (cdr run))
-          #:name "The command still ran with the session's own PATH")))))
+          #:name "The command still ran with the session's own PATH")))
+
+    (test "A Session Is Handed The Flatpak Exports Before Its Own Data Directories"
+      ;; The same prepend the PATH gets, and for the same reason: a session with
+      ;; XDG_DATA_DIRS of its own - a store's profile, the distribution's - keeps
+      ;; it, with the two Flatpak installations' exports in front so a launcher
+      ;; reads their desktop entries.
+      (let* ((machine (test-machine "session-flatpak-data-dirs"))
+             (script (render-script! machine "heks-session"
+                                     (session-wrapper-script)))
+             (run (machine-run machine script
+                               (list "bash" "-c" "printf '%s' \"$XDG_DATA_DIRS\"")
+                               #:env '("DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent"
+                                       "XDG_DATA_DIRS=/usr/local/share:/usr/share"))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The session starts")
+        (assert-equal #:expect
+          (string-append (format #f "~a/.local/share/flatpak/exports/share:"
+                                 (machine-home machine))
+                         "/var/lib/flatpak/exports/share:/usr/local/share:/usr/share")
+          #:got (cdr run)
+          #:name "Both installations' exports lead, and the inherited directories follow")))))
 
 (define (autostart-driver machine commands)
   "Return the program that starts @var{commands} on @var{machine}.

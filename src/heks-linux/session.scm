@@ -411,10 +411,21 @@ answers \"no such file\" while the file is right there.  A program installed wit
 @command{cargo install} lands in the second directory, and Rofi's X11 fallback is
 built from source on a distribution that has no package for it.
 
+@env{XDG_DATA_DIRS} gets the two Flatpak installations' @file{exports/share} in
+front of it for the same reason, and it is what makes a Flatpak application exist
+for the desktop: its @file{.desktop} entry, its icon and its file types live
+there.  @file{/etc/profile.d/flatpak.sh} adds them for a login shell, and the
+session this tree starts is not one - greetd runs it directly on Void, and on
+Debian the user manager starts the session's units - so a launcher built from
+@env{XDG_DATA_DIRS} showed no Flatpak application at all.  The directories the
+session was handed stay after them, because a store's profile is one of them.
+
 environment.d is read by the user manager and by the session, so this is the one
 file both of them see; a machine that needs a third directory adds a file rather
 than editing this one."
   "PATH=${HOME}/.local/bin:${HOME}/.cargo/bin:${PATH}
+XDG_DATA_DIRS=${HOME}/.local/share/flatpak/exports/share:\\
+/var/lib/flatpak/exports/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}
 ")
 
 ;; The program's own name is @code{(heks-linux session-start)}'s, where the verbs
@@ -583,7 +594,16 @@ than a string somebody typed.
 
 @code{~/.cargo/bin} is beside @file{.local/bin} because a program installed with
 @command{cargo install} lands in the second directory, which is the same pairing
-@code{session-path-conf} makes for the machines that have a user manager."
+@code{session-path-conf} makes for the machines that have a user manager.
+
+@env{XDG_DATA_DIRS} is the wrapper's for the same reason as the PATH, and it is
+the half a Flatpak application needs: its @file{.desktop} entry, its icon and
+its file type live in the installation's @file{exports/share}, and a session
+that never read @file{/etc/profile.d/flatpak.sh} - which a greetd session does
+not - has no Flatpak application in its launcher at all.  The two installations
+are named here rather than asked of @command{flatpak --installations} the way
+that profile script does, because this file runs before anything in the session
+and must not start a program to find two paths."
   "#!/bin/sh
 # ====== Heks-Linux session ======
 #
@@ -594,11 +614,19 @@ than a string somebody typed.
 # It prepends and does not replace, so a PATH the session already had - a store's
 # profile, a toolchain somebody exported - is still there inside the session.
 #
+# So is XDG_DATA_DIRS, which is where a Flatpak installation publishes its
+# desktop entries, its icons and its file types: a session that never read
+# /etc/profile.d/flatpak.sh does not have them.
+#
 # The session also gets a D-Bus session bus when it does not have one, because
 # runit starts none and a session without one has no portals.
 
 PATH=\"$HOME/.local/bin:$HOME/.cargo/bin:$PATH\"
 export PATH
+
+XDG_DATA_DIRS=\"$HOME/.local/share/flatpak/exports/share:\\
+/var/lib/flatpak/exports/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}\"
+export XDG_DATA_DIRS
 
 if [ -z \"${DBUS_SESSION_BUS_ADDRESS:-}\" ] \\
    && [ ! -S \"${XDG_RUNTIME_DIR:-/nonexistent}/bus\" ] \\
