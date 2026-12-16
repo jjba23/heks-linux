@@ -55,7 +55,7 @@
                    install-wallpaper-files install-wallpapers install-xbps
                    lint
                    nix-argv palette-reload-commands pins pins-check pins-update
-                   profile pulled-guix reconfigure record-demo
+                   profile pulled-guix reconfigure record-demo release
                    reload-palette-surfaces render-configs repl
                    run-heks-command run-heks-expression
                    run-heks-install-config-script run-heks-install-config-scripts
@@ -2990,6 +2990,165 @@ It runs in the development manifest shell, like `maak docs', because it wants
 guile-orgwebalchemy - a library no machine rendering its own home needs."
   (run-heks-command "website"
                     (if (null? args) '("--output" "dist/site") args)))
+
+;;; ====== Cutting a release ======
+;;;
+;;; This tree's version is its tag: there is no version file to bump, so a
+;;; release is not a number rewritten in three places.  What it is, is the notes
+;;; in NEWS.org - the heading is the release's title and the section under it is
+;;; the body - and the questions a tree about to become a release has to answer:
+;;; are the notes written, is the gate green, is this the commit the tag should
+;;; name.  Everything after that is a command.
+
+(define release-repository
+  "https://github.com/jjba23/heks-linux")
+
+(define (release-version-shape? version)
+  "Return @code{#t} when @var{version} is a three-part version number.
+
+@example
+(release-version-shape? \"11.22.0\")
+@result{} #t
+@end example"
+  (and (string? version)
+    (if (string-match "^[0-9]+\\.[0-9]+\\.[0-9]+$" version) #t #f)))
+
+(define (release-notes-from text version)
+  "Return @code{(TITLE . SECTION)} for @var{version} in the notes @var{text}.
+
+@var{title} is what the heading calls the release - everything after the dash -
+and @var{section} is everything under it up to the next heading, which is the
+text a release body carries.  @code{#f} when the notes do not mention
+@var{version}: a tag with no notes is a release nobody can read afterwards."
+  (let ((heading (~ "* ~a — " version)))
+    (let loop ((lines (string-split text #\newline))
+               (title #f)
+               (section '()))
+      (cond
+        [(null? lines)
+         (and title (cons title (string-trim-both
+                                 (string-join (reverse section) "\n"))))]
+        [title
+          (if (string-prefix? "* " (car lines))
+            (cons title (string-trim-both
+                         (string-join (reverse section) "\n")))
+            (loop (cdr lines) title (cons (car lines) section)))]
+        [(string-prefix? heading (car lines))
+         (loop (cdr lines)
+               (string-trim-both (substring (car lines) (string-length heading)))
+               section)]
+        [else (loop (cdr lines) #f section)]))))
+
+(define (release-markdown-links line version)
+  "Return @var{line} with its Org links written as Markdown links.
+
+A @code{file:} link becomes a link into the tree the tag names, because that is
+what a reader of the release can open; a URL stays the URL it was."
+  (regexp-substitute/global
+   #f
+   "\\[\\[([^][]+)\\](\\[([^]]*)\\])?\\]"
+   line
+   'pre
+   (lambda (match)
+     (let ((target (match:substring match 1))
+           (text (or (match:substring match 3) (match:substring match 1))))
+       (cond
+         [(string-prefix? "http" target) (~ "[~a](~a)" text target)]
+         [(string-prefix? "file:" target)
+          (~ "[~a](~a/blob/v~a/~a)" text release-repository version
+             (substring target 5))]
+         [else text])))
+   'post))
+
+(define (release-markdown section version)
+  "Return @var{section}, a release from the notes, as the Markdown it reads in.
+
+The notes are Org: a @code{**} subheading is a Markdown @code{##}, an Org link is
+a Markdown link, and the line that says when the release was made is dropped -
+GitHub puts the date on the release itself."
+  (let ((lines (remove (lambda (line) (string-prefix? "Released " line))
+                       (string-split section #\newline))))
+    (string-trim-both
+     (regexp-substitute/global
+      #f
+      "\n\n\n+"
+      (string-join (map (lambda (line)
+                          (if (string-prefix? "** " line)
+                            (string-append "## " (substring line 3))
+                            (release-markdown-links line version)))
+                        lines)
+                   "\n")
+      'pre
+      "\n\n"
+      'post))))
+
+(define (release-publish tag version title body)
+  "Open the GitHub release for @var{tag}, with @var{body} as its notes.
+
+The body is the release's section of @file{NEWS.org}, written to a temporary file
+and handed over as a file: an argument list is what `run' takes, and a note that
+is a thousand words long is a file."
+  (let* ((port (mkstemp! "/tmp/heks-release-XXXXXX"))
+         (path (port-filename port)))
+    (display body port)
+    (close-port port)
+    (run (list "gh" "release" "create" tag
+               "--title" (~ "~a — ~a" version title)
+               "--notes-file" path)
+         #:verbose? #t)
+    (delete-file path)))
+
+(define* (release version . flags)
+  "Cut and publish release @var{version} from this tree.
+
+@var{version} is @code{X.Y.Z}, and its notes are in @file{NEWS.org} already: the
+heading is the release's title and the section under it is the body the tag and
+the GitHub release carry.  A version the notes do not mention is refused rather
+than invented.
+
+The order is the one a person would take by hand, with the checks in front of
+the steps that cannot be taken back:
+
+- the tree is clean, and this commit is the one that will be tagged;
+- @code{maak validate} is green: the format, the lint, the compile and the suite;
+- the annotated tag @code{vX.Y.Z} is made, carrying the notes;
+- @code{trunk} and the tag are pushed;
+- the GitHub release is opened with the notes as its body, and the pipeline that
+  push starts publishes the website and the API reference.
+
+@code{--dry-run} prints the title, the body and what it would run, and touches
+nothing.
+
+@example
+maak release 11.22.0
+maak release 11.22.0 -- --dry-run
+@end example"
+  (let ((tag (~ "v~a" version))
+        (dry-run? (and (member "--dry-run" flags) #t)))
+    (unless (release-version-shape? version)
+      (error (~ "release: ~a is not a version number, which is X.Y.Z" version)))
+    (let* ((found (release-notes-from (slurp "NEWS.org") version))
+           (title (and found (car found)))
+           (body (and found (release-markdown (cdr found) version))))
+      (unless found
+        (error (~ "release: NEWS.org has nothing under `* ~a — ...'; write the notes first"
+                  version)))
+      (when (git-dirty?)
+        (error "release: the tree has changes in it; commit them or stash them first"))
+      (when (member tag (git-tags))
+        (error (~ "release: ~a is already a tag" tag)))
+      (if dry-run?
+        (begin
+          (format #t "~a — ~a~%~%~a~%~%" version title body)
+          (format #t "would run: maak validate, git tag -a ~a, git push origin trunk, ~%~
+                      git push origin ~a, gh release create ~a~%"
+                  tag tag tag))
+        (begin
+          (validate)
+          (git-tag tag #:message (~ "~a — ~a\n\n~a" version title body))
+          (git (list "push" "origin" "trunk"))
+          (git (list "push" "origin" tag))
+          (release-publish tag version title body))))))
 
 (define (docs)
   "Generate technical API documentation, and render it as HTML.

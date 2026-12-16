@@ -89,6 +89,26 @@ Woodpecker/Byggsteg, so the published API reference tracks the docstrings in
 the site serves, and a build that cannot generate the reference never reaches
 the copy.
 
+** Cutting a release
+
+Write the notes in [[file:../NEWS.org][NEWS.org]] first: a heading at the top -
+~* 11.22.0 — what it is about~ - and the section under it is the release's title
+and body, so it is prose a person writes and not a changelog a task fills in.
+Then, on a clean tree:
+
+#+begin_src shell
+maak release 11.22.0 -- --dry-run   # the title, the body and what would run
+maak release 11.22.0                # the gate, the tag, the push, the release
+#+end_src
+
+~maak release~ refuses a dirty tree, a version the notes do not mention and a
+tag that exists; then runs ~maak validate~, makes the annotated tag ~vX.Y.Z~
+carrying the notes, pushes ~trunk~ and the tag, and opens the GitHub release
+whose body is that section. The pipeline the push starts publishes
+[[https://jointhefreeworld.org/heks-linux/][the website]] and the API reference.
+The notes are a page of the site already - ~NEWS.org~ is ~news.html~ - so a
+release is one file and one command.
+
 ** Languages
 :PROPERTIES:
 :CUSTOM_ID: languages

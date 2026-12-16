@@ -154,6 +154,7 @@ do if it is interrupted.
 | ~maak docs-surfaces~ | Regenerate [[file:surfaces.org][the surface manifest]] by rendering every surface into a scratch directory. |
 | ~maak website~      | Render [[file:website.org][the manual as a website]] into ~dist/site/~: every page under ~docs/~, the README as the front page, and the stylesheet and images they draw. |
 | ~maak deploy~       | Publish the API documentation and the website to jointhefreeworld.org. CI runs it after the gates on every push to ~trunk~. |
+| ~maak release X.Y.Z~ | Cut and publish release ~X.Y.Z~: refuse a dirty tree, a version the notes do not mention or a tag that exists, run ~maak validate~, tag ~vX.Y.Z~ with the section of [[file:../NEWS.org][NEWS.org]] as its message and body, push the branch and the tag, and open the GitHub release.  ~--dry-run~ prints the title, the body and the commands and touches nothing. |
 | ~maak coverage-report~ | Build the HTML coverage report.                               |
 | ~maak install-kotlin-lsp~ | Install JetBrains' Kotlin Language Server.                 |
 
