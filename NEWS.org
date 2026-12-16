@@ -6,6 +6,50 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.22.0 — a render is a transaction, and a release is a command
+
+Released 2026-12-16.
+
+** A render that fails writes nothing
+
+`install-config-file!` was atomic per *file* - the old file or the new one, never
+half of one - and nothing made the thirty files of a reconfigure atomic: the
+eighth surface to raise left the first seven written, and the session watching
+those files had already reloaded into them.
+
+Every config render is now one transaction.  `render-configs!` in
+`(heks-linux prelude)` renders every surface of both passes into a scratch tree
+first - the same recording `heks-audit` reads - asks each file that would change
+of its own reader, and only then writes the set, in the order the icons need:
+GTK, the dconf writers, the rest.  A surface that raises, or a file its reader
+refuses, leaves the machine exactly as it was.  `maak home-reconfigure`,
+`maak install-theme` and `maak install-home-config` all go through it.
+
+What it does not undo is a *reload*: the files are written and the programs
+watching them find out one at a time.  That is the half of #46 a snapshot was
+never the instrument for, and `docs/troubleshooting.org` says so where it used to
+say a failed render left you halfway.
+
+** `maak release X.Y.Z`
+
+This tree's version is its tag, and cutting one was four commands a person
+remembered.  It is one now, and the two things it derives come out of
+`NEWS.org` - the heading is the release's title and the section under it is the
+body the tag and the GitHub release carry, so the release cannot disagree with
+the page the site serves.
+
+`maak release X.Y.Z` refuses a dirty tree, a version the notes do not mention
+and a tag that already exists; then runs `maak validate`, makes the annotated
+tag `vX.Y.Z`, pushes `trunk` and the tag, and opens the GitHub release with the
+notes as its body.  `--dry-run` prints the title, the body and the commands and
+touches nothing.
+
+** After pulling
+
+Nothing to re-run: the transaction and the release task are both in the
+checkout.  `docs/how-it-works.org`'s write path has the sixth promise, and
+`docs/contributing.org` has the release ritual beside the pull-request one.
+
 * 11.21.0 — the manual is a website
 
 Released 2026-12-16.
