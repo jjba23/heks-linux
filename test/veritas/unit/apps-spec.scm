@@ -33,6 +33,7 @@
   #:use-module (heks-linux packages flatpak)
   #:use-module (heks-linux packages xbps)
   #:use-module (heks-linux services)
+  #:use-module (heks-linux user-settings)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-13)
   #:export (spec))
@@ -196,7 +197,20 @@
       (assert-true (any (lambda (url)
                           (contains? url "1password.com"))
                         (apps-flatpakrefs))
-        #:name "And 1Password's is the vendor's own"))))
+        #:name "And 1Password's is the vendor's own")
+      ;; The vault the tree installs is a Flatpak ref.  The session's login line
+      ;; and the bar's key glyph read one setting, and a default naming a bare
+      ;; `1password` binary the tree never installs is a key that does nothing.
+      (let ((command (heks-linux-password-command)))
+        (assert-true (string-prefix? "flatpak run " command)
+          #:name "The password command opens the Flatpak the tree installs")
+        (assert-true (and (string-prefix? "flatpak run " command)
+                       (if (member (substring command
+                                              (string-length "flatpak run "))
+                                   (apps-flatpakref-ids))
+                         #t
+                         #f))
+          #:name "With the id its vendor ref installs")))))
 
 (define (plan-cases)
   (suite "The Plan Is What Gets Run"

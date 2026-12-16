@@ -243,12 +243,15 @@
 ;; it at login and the bar's key glyph opens it, and a machine that changed one
 ;; and not the other would start a vault it cannot click.
 ;;
-;; The default is the distribution package's `1password' - the 1Password RPM
-;; installs exactly that at /usr/bin/1password.  A machine that installed the
-;; Flatpak instead points this at `flatpak run com.onepassword.OnePassword', and
-;; one that keeps its passwords somewhere else points it at that program.
+;; The default is the Flatpak this tree installs: `maak install-apps' adds
+;; 1Password from the vendor's own @file{.flatpakref}, so the command a click
+;; runs is the one the application was installed as - a default naming a bare
+;; `1password' binary would be a key that does nothing on a machine this tree
+;; built.  A machine with the vendor's RPM has that binary and points this at
+;; `1password', and one that keeps its passwords somewhere else points it at
+;; that program.
 (define heks-linux-password-command
-  (make-parameter "1password"))
+  (make-parameter "flatpak run com.onepassword.OnePassword"))
 
 ;; The arguments that start it with the session instead of in front of you:
 ;; 1Password's own `--silent' keeps the app in the tray until it is asked for.

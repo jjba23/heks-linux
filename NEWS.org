@@ -6,6 +6,32 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.26.1 — the vault the tree installs, and a render that runs
+
+Released 2026-12-16.
+
+** The bar's key glyph opens the 1Password the tree installed
+
+The default `heks-linux-password-command` was the vendor RPM's bare `1password`
+binary, which no machine this tree installs has: `maak install-apps` installs
+1Password as the vendor's Flatpak.  So the session's login line was skipped by
+its own `command -v` guard and the bar's key glyph did nothing when clicked,
+while the dock launched the same application through `flatpak run`.  The default
+is now `flatpak run com.onepassword.OnePassword` - the command the dock already
+uses, and the one the vendor's ref installs; a machine with the vendor's binary
+sets `(heks-linux-password-command "1password")`, and
+[[file:docs/guides.org][the guides page]] says so.
+
+** home-reconfigure runs again
+
+`maak home-reconfigure` passed the two dconf writers to `render-configs!` as a
+third positional list where the transaction takes `#:scripts`, so Guile read the
+list as a keyword and the run died with `Invalid keyword: (...)` before a single
+file was written.  The render expression is now built by
+`render-configs-expression`, which passes `#:scripts`, and a case in `maak-spec`
+reads that expression as data and applies it to a lambda with the transaction's
+own signature.
+
 * 11.26.0 — the Debian medium carries Niri
 
 Released 2026-12-16.

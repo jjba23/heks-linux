@@ -568,12 +568,13 @@
       ;; The login line and the bar's key glyph are one setting: a
       ;; machine that changed one and not the other would start a vault
       ;; it cannot click.
-      ;; The line is asked for on the PATH before it runs - a machine without the
-      ;; manager starts nothing and says nothing - and the setting is still the
-      ;; one thing that decides which manager that is.
+      ;; The line is asked for on the PATH before it runs - the first word of the
+      ;; command, because the default is a Flatpak and `flatpak` is the program
+      ;; it starts with - and the setting is still the one thing that decides
+      ;; which manager that is.
       (assert-true (niri-conf-occurs?
                     (format #f "command -v ~a >/dev/null 2>&1 && exec ~a ~a"
-                            (heks-linux-password-command)
+                            (car (string-tokenize (heks-linux-password-command)))
                             (heks-linux-password-command)
                             (heks-linux-password-startup-args)))
         #:name
@@ -586,10 +587,15 @@
                                    (render-niri-config))
                                  "&& exec keepassxc --minimized")))
         #:name "Another manager and its own quiet flag should come through")
-      (assert-true (not (eq? #f (string-contains (render-niri-config)
-                                                 "&& exec 1password --silent")))
+      (assert-true (not (eq? #f (string-contains
+                                 (render-niri-config)
+                                 "&& exec flatpak run com.onepassword.OnePassword --silent")))
         #:name
-        "The default should be the distribution's 1password, not the Flatpak"))
+        "The default is the Flatpak this tree installs, which is what the dock launches")
+      (assert-true (not (eq? #f (string-contains
+                                 (render-niri-config)
+                                 "command -v flatpak >/dev/null 2>&1")))
+        #:name "And the guard asks for the program the command starts with"))
 
     (test "Natural Scrolling Follows Its Setting"
       (assert-true (not (niri-conf-occurs? "natural-scroll"))
