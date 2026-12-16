@@ -5,110 +5,63 @@
 
 * The manual, as a site
 
-This repository has two ways of publishing itself.  The
-[[https://jointhefreeworld.org/api-docs/heks-linux/index.html][API reference]]
-is generated from the modules' docstrings by ~maak docs~, and it answers "what
-does this procedure take".  The website is the other one: every page under
-~docs/~, the README, the notes and the packaging page, rendered to HTML so a
-reader can be sent a link instead of a path.
-
-Both are projections of files that are already here, which is the whole point:
-a page written twice is a page that disagrees with itself, and this tree has
-been careful about that for its surfaces and its keybindings.  The site is the
-same move for the prose.
+The [[https://jointhefreeworld.org/api-docs/heks-linux/index.html][API reference]]
+answers what a procedure takes; the website answers everything else.  It is the
+pages under ~docs/~, the README, the notes and the packaging page, rendered to
+HTML so a reader can be sent a link.  Every word on it is a word this repository
+already has.
 
 * Building it
 
 #+begin_src shell
-maak website                 # every page, a stylesheet and the images, into dist/site
+maak website                 # every page, the stylesheet and the images, into dist/site
 maak website -- --output /tmp/site
 #+end_src
 
-~maak website~ renders each page, writes ~dist/site/index.html~ from the README
-and ~dist/site/<page>.html~ for everything else, and copies the badges, the
-pictures and the diagrams the pages draw.  A page is written only when its bytes
-changed, so a build after a one-paragraph edit writes one file.
-
-~maak deploy~ publishes it: the same task that copies the API reference into
-the directory the server reads puts the site beside it, so a push to ~trunk~
-that passes the gates is a push that updates both.
+~maak website~ writes ~dist/site/index.html~ from the README, one ~<page>.html~
+per Org file, and copies the badges, pictures and diagrams the pages draw.  A
+page is written only when its bytes changed.  ~maak deploy~ copies the site
+beside the API reference, so the push to ~trunk~ that passes the gates publishes
+both.
 
 * How a page becomes a page of the site
 
-~src/heks-linux/website.scm~ is the whole of it, and it leans on
-[[https://github.com/jjba23/orgwebalchemy][OrgWebAlchemy]] for the one thing a
-document renderer should not write twice: Org itself.  Five things are this
-module's own, and each of them is a thing the library cannot know.
+~src/heks-linux/website.scm~ renders the Org and
+[[https://github.com/jjba23/orgwebalchemy][OrgWebAlchemy]] parses it.  Five
+things are the module's own, all of them things a library cannot know:
 
-** The wrap
-
-The manual is written for a 72-column reader: a paragraph is a run of lines,
-and that is what Org means by a paragraph too.  OrgWebAlchemy reads a *line* as
-a paragraph, which is right for the line-oriented text it was written against
-and wrong for a document - a sentence would arrive as six paragraphs, and a
-link broken across two lines would arrive as two brackets nobody can click.
-~website-unwrap~ joins a paragraph's lines back into the one line it was written
-as, joins a bullet's indented continuations to the bullet, and leaves a src,
-example, verse or export block exactly as it was typed.  A block marker written
-inside a numbered step is dedented, because Org ends the list item there and a
-command the reader cannot paste is not a command.
-
-** The links
-
-A link in the manual names a file: ~[[file:installation.org][Install]]~,
-or ~[[file:../README.org][back]]~ from a page under ~docs/~.  On the site those
-are pages.  ~website-rewrite-links~ resolves the path against the page the link
-is written in and maps it through the page table, so a link between two Org
-pages becomes a link between two HTML pages; an anchor survives the move
-(~installation.org::#full-disk-encryption~ is
-~installation.html#full-disk-encryption~), and a link to a heading is turned
-into the anchor the heading is rendered with.  An image is served at the path it
-already has.  A link inside a src block is an example of a link, not a link, and
-is left alone.
-
-** The anchors Org wrote down
-
-A heading in the manual carries a ~:CUSTOM_ID:~ in a property drawer, and every
-link into that section points at it.  OrgWebAlchemy would render the drawer as
-a paragraph of colons and anchor the heading by its own title, so the drawer is
-read - ~website-custom-ids~ - and the id the author wrote is the anchor the
-heading is rendered with.  That is also why renaming a heading is one edit.
-
-** The backticks
-
-The manual, and the notes above all, write inline code with a backtick - the
-convention every other repository in the collection uses - where Org's own are
-=~code~= and =verbatim=.  ~website-code-spans~ writes a backticked span as the
-Org code Org means, and leaves alone one that holds a tilde: that tilde is a
-path, =~/.config/x=, and not the delimiter Org would read it as.
-
-** The frame
-
-A document needs a ~<title>~, a sidebar, a header that reaches the front door and
-a footer that names the licence.  The sidebar is the page table, grouped the way
-[[file:index.org][the manual]] groups it, with the page you are reading marked;
-the stylesheet is ~resources/site/style.css~, drawn in two of the tree's own
-palettes - ~ef-melissa-light~ on a light screen and ~ef-dream~ where the reader
-asked for a dark one.
+- *The wrap.*  The manual is written for a 72-column reader and OrgWebAlchemy
+  reads one line as one paragraph, so a paragraph arrived as six and a link
+  broken across two lines as two brackets nobody could click.  ~website-unwrap~
+  joins a paragraph's lines, joins a bullet's indented continuations, dedents a
+  block marker written inside a list item, and leaves a src block exactly as
+  typed.
+- *The links.*  ~website-rewrite-links~ resolves a ~file:~ link against the page
+  it is written in and maps it through the page table: ~installation.org~ is
+  ~installation.html~, an anchor survives, a ~::*Heading~ link becomes the
+  heading's own anchor, a directory link goes to its ~index.org~ page, and an
+  image keeps the path it has.
+- *The anchors Org wrote down.*  A heading's ~:CUSTOM_ID:~ drawer is read by
+  ~website-custom-ids~: the heading is anchored by the id the author wrote,
+  which is what the links into it point at, and the drawer is not rendered.
+- *The backticks.*  The manual writes inline code with a backtick where Org's own
+  are =~code~= and =verbatim=.  ~website-code-spans~ writes the span as Org code
+  and leaves alone one that holds a tilde: that tilde is a path, =~/.config/x=.
+- *The frame.*  A title, a sidebar built from the page table with the current
+  page marked, a header and a footer - and ~resources/site/style.css~, drawn in
+  two of the tree's own palettes: ~ef-melissa-light~ and ~ef-dream~.
 
 * Adding a page
 
-A new page under ~docs/~ is two lines: the Org file itself, and a row in
-~website-groups~ in ~src/heks-linux/website.scm~ naming the file and the HTML
-name it is written as.  The suite fails until the row exists, which is the point
-- a page nobody put in the sidebar is a page nobody finds.  The same suite
-renders the whole site into a scratch directory and walks every ~href~ and ~src~
-in it, so a link to a page the site does not serve is red before it is a 404.
+Two lines: the Org file under ~docs/~, and a row in ~website-groups~ in
+~src/heks-linux/website.scm~ naming the file and the HTML name.  The suite fails
+until the row exists, and it builds the whole site into a scratch directory and
+walks it, so a link to a page the site does not serve - or an anchor that names
+no id - is red before it is a 404.
 
 * What it is not
 
-- Not a hand-written HTML file anywhere in the tree.  If it is not derived from
-  the Org sources, it is not here.
-- Not a second manual.  Every word on the site is a word a page under ~docs/~
-  already has; ~docs-spec~ is what keeps those pages honest about their links,
-  their titles and the tasks they name.
-- Not search.  A site with no search box is a site whose sidebar has to be
-  good enough, and this one is the manual's own map.
-
-~maak website~ and ~maak deploy~ are on [[file:commands.org][the command deck]],
-beside the other two publishing tasks.
+Not a hand-written HTML file anywhere: if it is not derived from the Org sources
+it is not here.  Not a second manual either - ~docs-spec~ keeps those pages
+honest about their links, their titles and the tasks they name.  Not search: the
+sidebar is the manual's own map.
