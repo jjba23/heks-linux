@@ -297,6 +297,30 @@ themselves - the order `render-configs' documents."
   (map (lambda (name) (~ "~a/.local/bin/~a" home name))
        '("write-gtk-dconf-settings" "write-heks-linux-dconf-settings")))
 
+(define* (render-configs-expression surfaces #:key locale?)
+  "Return the expression `render-configs' hands Guile.
+
+@var{surfaces} is every surface to render, as @code{(module function)} pairs:
+the GTK ones first, the dconf writers between the passes, the rest after them.
+@var{locale?} puts the translation catalogues first in the same process.
+
+The dconf writers are passed as @code{#:scripts}.  @code{render-configs!} takes
+them by keyword, and a third positional list is what Guile reads as a keyword -
+the shape this expression had, and every @command{maak home-reconfigure} died in
+@code{render-configs!} with @samp{Invalid keyword: (...)} before a single file
+was written."
+  (format #f
+          "(begin ~a ((@(heks-linux prelude) render-configs!) (quote ~s) (quote ~s) ~
+#:scripts (list ~a)))"
+          (if locale?
+            "((@(heks-linux prelude) install-locale-catalogue))"
+            "")
+          theme-gtk-surfaces
+          (lset-difference equal? surfaces theme-gtk-surfaces)
+          (string-join (map (lambda (path) (format #f "~s" path))
+                            (dconf-writer-paths))
+                       " ")))
+
 (define* (render-configs surfaces
                          #:key verbose? locale?)
   "Render @var{surfaces}, with the GTK pass and its dconf keys first.
@@ -334,17 +358,7 @@ written and the session reloaded into them.  The files it then writes are the
 same ones, in the same order - GTK, the dconf writers, the rest."
   (time-machine-manifest-shell
    (list "guile" "-L" "./src" "-c"
-         (format #f
-                 "'(begin ~a ((@(heks-linux prelude) render-configs!) (quote ~s) \
-(quote ~s) (list ~a)))'"
-                 (if locale?
-                   "((@(heks-linux prelude) install-locale-catalogue))"
-                   "")
-                 theme-gtk-surfaces
-                 (lset-difference equal? surfaces theme-gtk-surfaces)
-                 (string-join (map (lambda (path) (format #f "~s" path))
-                                   (dconf-writer-paths))
-                              " ")))
+         (format #f "'~a'" (render-configs-expression surfaces #:locale? locale?)))
    #:verbose? verbose?))
 
 (define (apply-dconf-settings)

@@ -456,6 +456,48 @@ exit 32"))
     (test "The Settings Are What Gets Installed, And Every Pin Is A Pin"
       (font-face-cases))))
 
+(define (render-expression-cases)
+  "Return the cases for the expression `render-configs' hands Guile.
+
+`render-configs!' renders the GTK pass, runs the dconf writers and writes the
+rest as one transaction, and its writers are a keyword argument.  A third
+positional list is what Guile reads as a keyword - the tree had one, and every
+`maak home-reconfigure' died in `render-configs!' with
+@samp{Invalid keyword: (...)} before a single file was written.  The expression
+is read as data and applied to a lambda with the same signature, so the check is
+what the machine will call rather than what the source says."
+  (let* ((expression ((@@ (maak) render-configs-expression)
+                      '((gtk gtk3) (dconf dconf))
+                      #:locale? #t))
+         (datum (call-with-input-string expression read))
+         (call (caddr datum))
+         (arguments (map (lambda (form) (eval form (current-module)))
+                         (cdr call)))
+         (recorded (apply (lambda* (gtk others #:key (scripts '()))
+                            (list gtk others scripts))
+                          arguments)))
+    (list
+     (assert-equal #:expect 'begin
+       #:got (car datum)
+       #:name "One expression, in the render's own process")
+     (assert-equal #:expect '((@ (heks-linux prelude) install-locale-catalogue))
+       #:got (cadr datum)
+       #:name "The catalogue comes first, before any surface")
+     (assert-equal #:expect #:scripts
+       #:got (list-ref call 3)
+       #:name "The dconf writers are a keyword, not a third argument")
+     (assert-equal #:expect ((@@ (maak) dconf-writer-paths))
+       #:got (caddr recorded)
+       #:name "And the two writers are what the render runs between the passes")
+     (assert-equal #:expect '((dconf dconf))
+       #:got (cadr recorded)
+       #:name "The rest of the surfaces come after them"))))
+
+(define (the-render-expression)
+  (suite "The Render Expression" #:concurrent? #f
+    (test "The Dconf Writers Are A Keyword, Not A Positional List"
+      (render-expression-cases))))
+
 (define (spec)
   ;; Sequential, and not for speed: the cases share the elevation command
   ;; parameter and the job library, and a parameterized environment is not
@@ -465,4 +507,5 @@ exit 32"))
   ;; concurrently unless the suite carries the flag.
   (veritas-run #:concurrent? #f
     (nothing-to-ask) (answers) (asked-once) (render-shell) (the-clean-up)
-    (description-trees) (the-applications) (the-faces)))
+    (description-trees) (the-applications) (the-faces)
+    (the-render-expression)))
