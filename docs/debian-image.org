@@ -40,7 +40,7 @@ the Void one.
 | *Question*          | *Answer*                                                                    |
 |---------------------+-----------------------------------------------------------------------------|
 | What boots?         | A Debian live system with the desktop's packages on it.                     |
-| What is the live session? | The login prompt, the live user ~user~ (~live~), and the LabWC session with the desktop's own files. |
+| What is the live session? | The login prompt, the live user ~user~ (~live~), and the Niri session (the default) or LabWC with the desktop's own files. |
 | What installs it?   | Debian's own installer, the medium's first and default boot entry.          |
 | What finishes it?   | ~sudo heks-setup <account>~ on the installed machine: the stores, then the render. |
 | Where is the desktop? | Its files are on the medium; its programs are the packages and the stores the installed machine fetches. |
@@ -134,7 +134,7 @@ it and ~sha256sum -c~ reads it.
 |--------------------------+-----------------------------------------------------------------------+
 | 1. render                | the description into ~dist/image-debian~: ~auto/config~, the package list, the payload, the two build scripts |
 | 2. bootstrap             | ~lb config~ then ~debootstrap~ - the suite, from the mirror, into ~chroot/~ |
-| 3. chroot                | Debian's packages into ~chroot/~, then ~config/hooks/normal/0100-heks-services.hook.chroot~: the daemons a package installs but does not start.  Then ~0500-heks-emacs.hook.chroot~: **GNU Emacs from master**, about an hour |
+| 3. chroot                | Debian's packages into ~chroot/~, then ~config/hooks/normal/0100-heks-services.hook.chroot~: the daemons a package installs but does not start.  Then ~0400-heks-niri.hook.chroot~: **Niri and xwayland-satellite**, built from their tagged releases into ~/usr/local/bin~.  Then ~0500-heks-emacs.hook.chroot~: **GNU Emacs from master**, about an hour |
 | 4. binary                | the live system, the kernel and initramfs, the squashfs, GRUB and the installer medium |
 | 5. artefact              | ~xorriso~ writes the ISO, ~debian-build-main~ names it after this tree and writes its SHA-256 |
 
@@ -254,18 +254,23 @@ that surprises people:
   exits at its first question when the package is not there, and the medium is
   built with ~--apt-recommends false~, which keeps live-config's Recommends out.
   Written into the build from one place, so the medium and the Debian page cannot
-  disagree about what a session is.  Niri is not in it because Debian 13 carries
-  no Niri: the tiling session is built from its own repository on the installed
-  machine, and [[file:install-debian.org::#debian-niri][the Debian page]] walks
-  through it.
+  disagree about what a session is.  Niri is not a package Debian 13 carries, so
+  it is not on this list: the chroot hook ~config/hooks/normal/0400-heks-niri.hook.chroot~
+  builds it - and ~xwayland-satellite~, the satellite its X11 clients need -
+  from tagged releases (~v26.04~ and ~v0.8.3~, whose Rust requirement is what
+  trixie's own ~rustc~ ships) into ~/usr/local/bin~, which the installed machine
+  inherits because a live-build rootfs is what its installer copies.  The
+  libraries the two binaries link are on this list, named by
+  ~debian-niri-runtime-packages~, because no package depends on them and the list
+  is what keeps ~apt autoremove~ from taking them for orphans.
 - The login prompt, and the sessions it offers: ~/etc/greetd/config.toml~ and
   ~/etc/tuigreet/config.toml~ rendered from the same modules the Void medium
   renders them with, and one ~/usr/share/wayland-sessions/heks-*.desktop~ per
-  session.  Two things in them are Debian's rather than Void's: the account
-  greetd runs the prompt as is ~_greetd~, which is the one Debian's package
-  creates, where Void's is ~_greeter~; and the session behind the prompt is
-  LabWC, because Niri is not a package this medium could carry.  Niri is in the
-  list all the same, greyed out by the prompt until a machine builds it.
+  session.  One thing in them is Debian's rather than Void's: the account greetd
+  runs the prompt as is ~_greetd~, which is the one Debian's package creates,
+  where Void's is ~_greeter~.  The session behind the prompt is the tree's
+  default, Niri, because the medium builds it; LabWC, which Debian packages, is
+  the second row of the list.
 - One masked unit: ~getty@tty1.service~, by a link to ~/dev/null~ in
   ~/etc/systemd/system~.  Debian's systemd enables a getty on every console and
   Debian's greetd opens tty1, so both wrote to one screen and the prompt was a
@@ -372,9 +377,10 @@ the whole prerequisite list.
 The live entries below the installer boot the live system.  It lands on the
 login prompt: the live user is ~user~, password ~live~, with passwordless ~sudo~;
 ~heks-help~ opens the quickstart, ~Ctrl+Alt+F2~ is a console of its own logged in
-as that account already, and the session the prompt starts is *Heks LabWC* with
-the desktop's own files - the medium carries them for the account and the live
-component copies them in.  To install from a live boot, reboot and take the
+as that account already, and the session the prompt starts is *Heks Niri* - the
+tree's default, built into the medium - with the desktop's own files, which the
+medium carries for the account and the live component copies in.  *Heks LabWC* is
+the same prompt's second row.  To install from a live boot, reboot and take the
 installer entry; there is no installer wizard behind the prompt on this medium.
 
 ~heks-setup~ names each phase as it goes - the desktop's files, the network,
@@ -382,10 +388,9 @@ what the stores need, the stores themselves, the desktop, the check at the end -
 and writes the whole record to ~/var/log/heks-setup.log~.  It is safe to run
 again: every step asks for what it needs and does nothing when it is already
 there, and the files it copies from the medium never overwrite one the account
-has.  When it finishes, reboot, and the login prompt offers the session: *Heks
-LabWC* is the one that works on a Debian that has just been installed, and *Heks
-Niri* is listed and greyed out until Niri is built
-([[file:install-debian.org::#debian-niri][the Debian page]] is the step).  A
+has.  When it finishes, reboot, and the login prompt offers both sessions: *Heks
+Niri* is the default and its binary came from the medium, and *Heks LabWC* is the
+session Debian's own package provides.  A
 machine whose prompt is the agreety one - a bare shell - is a machine installed
 from a medium older than this payload: give it the two files by hand, which is
 the same section of the Debian page.

@@ -6,6 +6,45 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.26.0 — the Debian medium carries Niri
+
+Released 2026-12-16.
+
+** The tiling session is on the Debian medium
+
+Debian 13 carries neither Niri nor `xwayland-satellite`, so the medium's prompt
+showed the tiling session greyed out and defaulted to LabWC, and a machine
+installed from it had no tiling session until somebody built one.  The chroot
+hook `config/hooks/normal/0400-heks-niri.hook.chroot` now builds both from tagged
+releases - `v26.04` and `v0.8.3`, whose Rust requirement is what trixie's own
+`rustc` ships - into `/usr/local/bin`, where the installed machine inherits them
+because a live-build rootfs is what its installer copies.  The hook asks the
+binaries by path before building, so a kept chroot is not compiled twice, and
+removes its own headers and cargo cache afterwards; the libraries the two
+binaries link are named in the medium's package list, so `apt autoremove` on the
+installed machine cannot take them for orphans.
+
+The prompt's default session is the tree's own - Niri - now that the medium
+builds it, with LabWC, which Debian packages, as the second row.  The quickstart,
+[[file:docs/debian-image.org][the Debian medium page]] and the Niri step of
+[[file:docs/install-debian.org][the Debian page]] say so.
+
+** The session carries the Flatpak exports
+
+A Flatpak application's desktop entry, icon and file types live in the
+installation's `exports/share`, and only a login shell read
+`/etc/profile.d/flatpak.sh` to put it on `XDG_DATA_DIRS`.  The session this tree
+starts is not one, so a launcher built from `XDG_DATA_DIRS` showed no Flatpak
+application and a file type a Flatpak owns opened nothing.  `heks-session` and
+`~/.config/environment.d/10-heks-path.conf` now put both installations' exports
+in front of the inherited `XDG_DATA_DIRS`, the same prepend the `PATH` gets.
+
+[[file:docs/troubleshooting.org][When it does not work]] also gains the other
+half of the same report: a `flatpak run` that prints `bwrap: Can't find source
+path /run/user/UID/doc/by-app/…` is one whose document portal mount is gone,
+usually because `xdg-desktop-portal` was upgraded under the running session, and
+the page names the restart that repairs it.
+
 * 11.25.0 — the GNOME parts, without GNOME
 
 Released 2026-12-16.

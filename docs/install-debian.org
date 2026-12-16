@@ -420,9 +420,16 @@ that is not installed.
 :CUSTOM_ID: debian-niri
 :END:
 
-Debian 13 carries no Niri and no ~cargo~ recent enough to build it: ~trixie~'s
-~rustc~ is 1.85 and Niri wants 1.88 or newer.  Debian does package ~rustup~,
-which is the toolchain that can be newer than the distribution:
+A machine installed from [[file:debian-image.org][the Debian medium]] already has
+Niri - and ~xwayland-satellite~, the step after this one - in =/usr/local/bin=:
+the medium builds both from tagged releases at build time, with the ~rustc~ the
+distribution ships.  The two steps below are for a Debian installed another way,
+including a hand install of Niri on a machine whose prompt is still the agreety
+one.
+
+Debian 13 carries no Niri, and its own ~rustc~ - ~trixie~'s is 1.85 - is older
+than the branch Niri develops on, which wants 1.88 or newer.  Debian does package
+~rustup~, which is the toolchain that can be newer than the distribution:
 
 #+begin_src shell
   sudo apt-get install --no-install-recommends build-essential pkg-config rustup

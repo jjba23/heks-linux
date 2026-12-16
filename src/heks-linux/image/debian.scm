@@ -88,6 +88,10 @@
             debian-firstboot-script
             debian-firstboot-unit
             debian-enabled-services
+            debian-niri-build-packages
+            debian-niri-runtime-packages
+            debian-niri-clean-packages
+            debian-niri-hook
             debian-greeter-user
             debian-greetd-config
             debian-greeter-ui
@@ -181,6 +185,47 @@ read, so a file's name says which release it is."
           image-name (image-version) (debian-architecture)))
 
 ;; ===========================================
+;; Niri, which Debian 13 does not package
+;; ===========================================
+
+;; Debian 13 carries no Niri and no xwayland-satellite, and the tiling session
+;; is this tree's default session: a medium that could not run it would boot to
+;; the prompt with its own default greyed out.  Both are built in the chroot
+;; from tagged releases - v26.04 and v0.8.3 both declare Rust 1.85, which is
+;; what trixie's own rustc ships, so the compiler the medium already carries is
+;; the one that builds them.  The tags are pinned because a release is a version
+;; a build can be compared against, not a branch that moved yesterday.
+(define debian-niri-tag
+  (make-parameter "v26.04"))
+
+(define debian-xwayland-satellite-tag
+  (make-parameter "v0.8.3"))
+
+;; What the build needs that the medium's list does not already name: the
+;; headers the two Rust workspaces link against, and the tools Debian's dev set
+;; already carries (named anyway, so the hook states its own requirements).
+(define debian-niri-build-packages
+  (make-parameter
+   '("pkg-config" "clang" "cargo" "rustc" "git"
+     "libudev-dev" "libgbm-dev" "libxkbcommon-dev" "libegl1-mesa-dev"
+     "libwayland-dev" "wayland-protocols" "libinput-dev" "libdbus-1-dev"
+     "libsystemd-dev" "libseat-dev" "libpipewire-0.3-dev" "libpango1.0-dev"
+     "libcairo2-dev" "libglib2.0-dev" "libdisplay-info-dev" "libxcb1-dev"
+     "libxcb-cursor-dev")))
+
+;; What the built binaries link at run time.  No package depends on them - the
+;; compositor is not a .deb - so the medium's own list names them, and that is
+;; what keeps an installed machine's `apt autoremove' from taking a library
+;; nothing declares.
+(define debian-niri-runtime-packages
+  (make-parameter
+   '("libudev1" "libgbm1" "libxkbcommon0" "libegl1" "libwayland-client0"
+     "libwayland-server0" "libwayland-egl1" "libinput10" "libdbus-1-3"
+     "libsystemd0" "libseat1" "libpipewire-0.3-0t64" "libpango-1.0-0"
+     "libpangocairo-1.0-0" "libcairo2" "libglib2.0-0t64" "libdisplay-info2"
+     "libxcb1" "libxcb-cursor0")))
+
+;; ===========================================
 ;; The packages
 ;; ===========================================
 
@@ -200,10 +245,27 @@ read, so a file's name says which release it is."
   "Return the packages the medium carries, sorted and deduplicated, as names.
 
 The list is names and not package values because it is written to a file: a
-symbol is a way of spelling a name in Scheme, and live-build reads text."
+symbol is a way of spelling a name in Scheme, and live-build reads text.
+
+@code{debian-niri-runtime-packages} are on it beside the backend's own: the
+compositor is built in the chroot and no package declares the libraries it
+links, so the list is what keeps an installed machine's @command{apt autoremove}
+from taking them for orphans."
   (map apt-package-name
-       (package-sorted-set (append (heks-linux-apt) '("sudo" "user-setup"))
+       (package-sorted-set (append (heks-linux-apt)
+                                   (debian-niri-runtime-packages)
+                                   '("sudo" "user-setup"))
                            apt-package-name)))
+
+(define (debian-niri-clean-packages)
+  "Return the build packages the hook removes once the compositors are built.
+
+What the medium's own list declares is not the hook's to remove - a clean that
+took @command{cargo} or @command{clang} would break the development set a machine
+installed from the medium is supposed to have - so the answer is the difference,
+the same way the Emacs recipe's clean leaves its caller's packages alone."
+  (lset-difference string=? (debian-niri-build-packages)
+                   (debian-medium-packages)))
 
 ;; ===========================================
 ;; The live session, and what the medium says about itself
@@ -389,20 +451,17 @@ Config
 (define (debian-greetd-config)
   "Return @file{/etc/greetd/config.toml} as the Debian medium carries it.
 
-Two things differ from the Void medium's file, and both are the distribution's.
+One thing differs from the Void medium's file, and it is the distribution's:
 Debian's greetd package creates @code{_greetd} where Void's creates
-@code{_greeter}, and greetd refuses to start a prompt as an account that does not
-exist.  And the session behind the prompt is LabWC, because niri is not a Debian
-13 package: this medium cannot carry one, so a default session of niri would be a
-login that fails.  Niri is in the prompt's list all the same, greyed out until a
-machine builds it from its own repository - which
-@file{docs/install-debian.org} is where a person does.
+@code{_greeter}, and greetd refuses to start a prompt as an account that does
+not exist.  The session behind the prompt is the tree's own default -
+@code{greeter-session}, Niri - because the medium builds it in the chroot now;
+LabWC, which Debian packages, is the second row of the prompt's list.
 
 Without this file the medium would log in through the @command{agreety} prompt
 Debian's package ships, which is a shell and not the session this medium is
 carrying a desktop for."
-  (greetd-config #:user (debian-greeter-user)
-                 #:session (format #f "~a labwc" greeter-session-wrapper)))
+  (greetd-config #:user (debian-greeter-user)))
 
 (define (debian-greeter-ui)
   "Return @file{/etc/tuigreet/config.toml}: how the prompt looks, not what it runs.
@@ -468,9 +527,10 @@ Guix, and renders every file the desktop reads.  It is minutes of download
 and one long render, and it says which phase it is in as it goes.  It is safe to
 run again.
 
-Niri is not a Debian 13 package and this medium does not carry it: build it from
-its own repository and write the session entry, as docs/install-debian.org says,
-before you log in at the prompt.
+Both sessions the prompt offers are on this medium: Niri, the tiling one and the
+default, which the medium builds from its own repository into /usr/local, and
+LabWC, which Debian packages.  Niri's X11 satellite, which the launcher needs, is
+built with it.
 
 If this medium has no /var/lib/heks/debs, the three packages were not built
 before it was: build them on the Debian machine that will use them, which is
@@ -961,6 +1021,59 @@ fi
           (emacs-prefix)
           (emacs-prefix)))
 
+(define (debian-niri-hook)
+  "Return the live-build hook that builds the compositors this medium carries.
+
+Debian 13 carries neither Niri nor xwayland-satellite: Niri is the tiling
+session behind the prompt and the satellite is how the X11 launcher reaches it
+under Niri, so a medium without both boots to a prompt whose default session is
+not installed.  The hook builds them at the tagged releases @code{debian-niri-tag}
+and @code{debian-xwayland-satellite-tag} name, with the Cargo the medium carries
+- both releases declare Rust 1.85, and trixie's rustc is 1.85.1, so the
+distribution's toolchain is the one that builds them.
+
+The binaries land in @file{/usr/local/bin}, which the installed machine inherits
+because a live-build rootfs is what its installer copies; the build's own headers
+and its cargo cache go afterwards, one @command{apt-get remove} per package,
+because a package manager refuses a transaction whole and a name it will not
+remove must not take the rest with it.  Nothing the medium's own package list
+declares is on that list: @code{debian-niri-clean-packages} subtracts it.
+
+The first question is whether the chroot already carries the two binaries, for
+the reason the Emacs hook asks it: live-build re-runs the hooks over a kept
+chroot, and a second compile is minutes for programs that are already there."
+  (format #f "#!/bin/sh
+# ====== Heks-Linux: the Debian medium's compositors ======
+#
+# auto-generated file, DO NOT EDIT!  Edit (heks-linux image debian) instead.
+
+set -eu
+
+# The binaries by path: the chroot's PATH is live-build's, and a compositor
+# found by name is one found on whichever machine ran the build.
+if /usr/local/bin/niri --version >/dev/null 2>&1 \\
+   && /usr/local/bin/xwayland-satellite -version >/dev/null 2>&1; then
+    echo 'niri is already in this chroot: nothing to build'
+else
+    apt-get update -qq
+    apt-get install -y --no-install-recommends ~a
+    cargo install --locked --git https://github.com/YaLTeR/niri \\
+        --tag ~a niri --root /usr/local
+    cargo install --locked --git https://github.com/Supreeeme/xwayland-satellite \\
+        --tag ~a xwayland-satellite --root /usr/local
+    for package in ~a; do
+        apt-get remove -y \"$package\" || true
+    done
+    rm -rf /root/.cargo
+fi
+/usr/local/bin/niri --version
+/usr/local/bin/xwayland-satellite -version
+"
+          (string-join (debian-niri-build-packages) " ")
+          (debian-niri-tag)
+          (debian-xwayland-satellite-tag)
+          (string-join (debian-niri-clean-packages) " ")))
+
 ;; ===========================================
 ;; The boot menu
 ;; ===========================================
@@ -1279,6 +1392,11 @@ live root - and the script that builds it.
                (upgrade-systemd-timer))
          (cons "config/hooks/normal/0100-heks-services.hook.chroot"
                (debian-services-hook))
+         ;; Niri and xwayland-satellite, the two compositor-side programs no
+         ;; Debian 13 package carries: built from tagged releases in the chroot,
+         ;; into /usr/local, which the installed machine inherits.
+         (cons "config/hooks/normal/0400-heks-niri.hook.chroot"
+               (debian-niri-hook))
          (cons "config/hooks/normal/0500-heks-emacs.hook.chroot"
                (debian-emacs-hook))
          ;; The boot menus, both of them: the installer is the first entry and

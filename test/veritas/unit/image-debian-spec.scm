@@ -138,10 +138,17 @@
                     ;; mate-polkit above is only the dialog it asks through.
                     "pkexec"))
         ;; Debian 13 carries no Niri, so live-build cannot put one on the
-        ;; medium: the tiling session is built from source on the machine, and
-        ;; the Debian page is where that step lives.
+        ;; medium: the tiling session is built by the hook below, and the
+        ;; libraries the built binaries link are on this list because no package
+        ;; depends on them - the list is what keeps `apt autoremove' on an
+        ;; installed machine from taking a library nothing declares.
         (assert-true (not (member "niri" names))
-          #:name "Niri is not on it: there is no Debian package to carry")))
+          #:name "Niri is not on it: there is no Debian package to carry")
+        (for-each (lambda (name)
+                    (assert-true (if (member name names) #t #f)
+                      #:name (string-append name " is on the medium")))
+                  '("libdisplay-info2" "libseat1" "libxcb-cursor0"
+                    "libpipewire-0.3-0t64"))))
     (test "And Is Sorted, And Names Each Package Once"
       (let ((names (debian-medium-packages)))
         (assert-equal #:expect (length names)
@@ -182,6 +189,39 @@
           #:name "Asked of the binary the recipe installed, not of a PATH")
         (assert-true (not (contains? hook "command -v emacs"))
           #:name "Which is what a chroot's PATH could not answer")))
+    (test "Niri And Its Satellite Are Built By A Hook On The Medium"
+      ;; Debian 13 carries neither Niri nor xwayland-satellite, and the tiling
+      ;; session is this tree's default: the medium builds both in the chroot
+      ;; with the distribution's own Cargo, from tagged releases - v26.04 and
+      ;; v0.8.3 both declare Rust 1.85, which is what trixie ships - installs
+      ;; them into /usr/local, and asks the binaries by path because a chroot's
+      ;; PATH is live-build's.  What the hook removes afterwards is its own
+      ;; build dependencies: a medium that carried the headers it used once is a
+      ;; medium with a gigabyte nobody asked for.
+      (let ((hook (described "config/hooks/normal/0400-heks-niri.hook.chroot")))
+        (assert-true (string-prefix? "#!" hook)
+          #:name "Written as a program, which is what live-build runs")
+        (assert-true (contains? hook "/usr/local/bin/niri --version")
+          #:name "The build is not over until the compositor answers, by path")
+        (assert-true (contains? hook "cargo install")
+          #:name "Both are built from their own repositories")
+        (assert-true (contains? hook "YaLTeR/niri")
+          #:name "The compositor from its own repository")
+        (assert-true (contains? hook "v26.04")
+          #:name "At a tagged release, not whatever the branch says today")
+        (assert-true (contains? hook "--locked")
+          #:name "Built from the lock file the release shipped")
+        (assert-true (contains? hook "xwayland-satellite")
+          #:name "And the satellite its X11 clients need")
+        (assert-true (not (contains? hook "rustup"))
+          #:name "With the distribution's own Rust, which the pins are new enough for")
+        (assert-true (contains? hook "apt-get remove")
+          #:name "And the headers go, so the medium carries the programs")
+        (assert-equal #:expect '()
+          #:got (filter-map (lambda (name)
+                              (and (member name (debian-medium-packages)) name))
+                            (debian-niri-clean-packages))
+          #:name "Nothing the medium itself declares is removed with them")))
     (test "The Daemon A Package Ships Is Enabled, Not Only Installed"
       ;; bluez carries bluetooth.service, and a live-build rootfs is the
       ;; installed system: a unit no hook enabled is a machine with the package,
@@ -234,19 +274,19 @@
     (test "The Login Prompt Is The One This Tree Draws"
       ;; Debian's greetd package ships an agreety file: a text prompt that starts
       ;; a shell.  This medium carries a desktop, so it carries the prompt and the
-      ;; session list too - and two facts in that file are Debian's rather than
-      ;; Void's: the account greetd runs the prompt as, and the session behind it,
-      ;; because niri is not a Debian 13 package and a default session that is not
-      ;; installed is a login that fails.
+      ;; session list too - and one fact in that file is Debian's rather than
+      ;; Void's: the account greetd runs the prompt as.  The session behind it is
+      ;; the tree's default now that the medium builds Niri; LabWC, which Debian
+      ;; packages, stays the second row.
       (let ((config (described (format #f "config/includes.chroot~a"
                                        greetd-config-path))))
         (assert-true (contains? config (debian-greeter-user))
           #:name "The prompt runs as the account Debian's package creates")
         (assert-true (and (contains? config "tuigreet --cmd")
-                       (contains? config "labwc"))
-          #:name "And starts the session the medium actually installs")
-        (assert-true (not (contains? config "niri"))
-          #:name "Not the tiling session, which Debian's archive does not carry")
+                       (contains? config (greeter-session)))
+          #:name "And starts the tiling session the medium builds")
+        (assert-true (not (contains? config "labwc"))
+          #:name "Which is the tree's default, not the session Debian ships")
         (assert-true (not (contains? config "_greeter"))
           #:name "Not as Void's account, which Debian does not create"))
       (let* ((dir (format #f "config/includes.chroot~a" greeter-session-dir))
@@ -262,7 +302,7 @@
         (assert-true (contains? (described niri)
                                 (format #f "Exec=~a niri"
                                         greeter-session-wrapper))
-          #:name "Niri is offered, greyed out until a machine builds it")))
+          #:name "Niri is offered, and the medium builds the binary it names")))
     (test "The Quickstart Says What To Do Next"
       (let ((quickstart (described (format #f "config/includes.chroot~a/quickstart.txt"
                                            (debian-share-dir)))))
@@ -420,7 +460,7 @@
       ;; from the first row of its own list.
       (assert-true (contains? (described (format #f "config/includes.chroot~a"
                                                  greetd-config-path))
-                              (format #f "~a labwc" greeter-session-wrapper))
+                              (greeter-session))
         #:name "The session behind the prompt is the wrapper's"))
     (test "The Console Greetd Takes Has One Owner"
       ;; Debian's systemd enables getty@tty1 and Debian's greetd opens the same
