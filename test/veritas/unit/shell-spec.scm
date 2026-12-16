@@ -43,26 +43,36 @@
   "Call @var{thunk} with an @env{PATH} that does or does not hold an Emacs.
 
 The plan asks `command -v', so the test asks it the same way: a directory with a
-stub @command{emacs} in front of the real path, or one with nothing in it."
+stub @command{emacs} in front of the real path, or one with nothing in it.
+
+The path is put back by a `catch' and not by a `dynamic-wind': the runner runs
+the suite as concurrent fibers, a winder fires on a fiber switch, and the one
+`dynamic-wind' handler that put @env{PATH} back therefore restored the *real*
+path - which holds this repository's Emacs - in the middle of the case that asks
+whether a machine without an editor builds one.  One run in eight failed on
+that, in a case that had passed a moment before."
   (let* ((directory (format #f "/tmp/heks-shell-spec-~a-~a"
                             (if present? "with" "without") (getpid)))
          (path (or (getenv "PATH") "")))
-    (dynamic-wind
-      (lambda ()
-        (unless (file-exists? directory)
-          (mkdir directory)))
-      (lambda ()
-        (if present?
-          (let ((stub (format #f "~a/emacs" directory)))
-            (unless (file-exists? stub)
-              (call-with-output-file stub
-                                     (lambda (port)
-                                       (display "#!/bin/sh\nexit 0\n" port)))
-              (chmod stub #o755))
-            (setenv "PATH" (string-append directory ":" path)))
-          (setenv "PATH" directory))
-        (thunk))
-      (lambda () (setenv "PATH" path)))))
+    (unless (file-exists? directory)
+      (mkdir directory))
+    (if present?
+      (let ((stub (format #f "~a/emacs" directory)))
+        (unless (file-exists? stub)
+          (call-with-output-file stub
+                                 (lambda (port)
+                                   (display "#!/bin/sh\nexit 0\n" port)))
+          (chmod stub #o755))
+        (setenv "PATH" (string-append directory ":" path)))
+      (setenv "PATH" directory))
+    (catch #t
+           (lambda ()
+             (let ((result (thunk)))
+               (setenv "PATH" path)
+               result))
+           (lambda (key . args)
+             (setenv "PATH" path)
+             (apply throw key args)))))
 
 (define (package-cases)
   (suite "The Editor Is The One Built From Master"
