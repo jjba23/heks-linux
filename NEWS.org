@@ -6,6 +6,73 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.23.0 — a release you can download, and a feed to follow it with
+
+Released 2026-12-16.
+
+** A release carries its media, and signs them
+
+The notes were a release's whole content: the ISO `maak image` built stayed in
+`dist/image` on the machine that built it.  `maak release X.Y.Z` now attaches
+every file whose name carries the version - the live ISO and its `.sha256`, the
+rootfs and its checksum, the Debian medium - to the GitHub release it opens, so
+`maak image` before `maak release` is what makes a release downloadable.  A
+release cut before the medium was baked carries the notes and says so;
+`--dry-run` lists the artefacts it found.
+
+GitHub caps one release asset at 2 GiB, and this tree's media are larger - 7.5
+GiB for the live ISO, 5 GiB for the rootfs, 2.5 GiB for the Debian medium - so a
+file over the limit is named on the way past and is a mirror's job; what the
+release carries for it is the checksum that names it.
+
+With `HEKS_RELEASE_GPG_KEY` naming a key, each checksum is signed beside itself
+as `.asc` and the signatures travel with the media.  With no key named the
+checksums are published unsigned and the task says so: the digest comes from the
+same place as the download, and the signature is the half of the answer that
+says where the file came from.
+
+** A download page
+
+`docs/download.org` is the page a distribution is asked for: which medium is
+which, what a machine needs (x86_64, UEFI or MBR, 8 GiB of disk, 4 GiB of memory,
+a network that is optional), the two commands that verify a download, and the
+one command that builds the same medium from the tag.  It is on the site as
+`download.html`, in the header beside `Install`, and the README's front line
+points at it.
+
+** The notes are a feed
+
+`news.xml` is the release notes as Atom: one entry per release, newest first,
+each carrying the section `NEWS.org` writes rendered the way `news.html` renders
+it.  Every page points at it, so a reader can follow the releases without
+visiting.  A release the notes give no date to is filed under the newest date
+rather than under the start of time.
+
+** Pages describe themselves
+
+Every page of the site now carries a `<meta name="description">` and the Open
+Graph tags a link preview reads - title, description, url and the logo as the
+image - taken from the page's own `#+description:` where it has one.
+
+** A staged render no longer touches the environment
+
+11.22.0's staged render set `HEKS_RENDER_DIR` for the length of a render and put
+it back afterwards.  That is a process-wide variable for four seconds, and the
+suite runs its specs as concurrent fibers: a spec that ran in those four seconds
+recorded its writes into another spec's scratch tree.  In CI that is whichever
+spec the scheduler happened to interleave, which is why 11.22.0 passed and this
+release did not.
+
+`render-dir` answers a parameter first and the environment second, so the fiber
+that stages a render sees its own scratch tree and no other fiber sees a thing.
+A process started with `HEKS_RENDER_DIR` in its environment is unchanged.
+
+** After pulling
+
+`maak website` writes `dist/site/news.xml` beside the pages; `maak release`
+uploads what is in `dist/image` and `dist/image-debian`.  A machine that wants
+to sign sets `HEKS_RELEASE_GPG_KEY` before running it.
+
 * 11.22.0 — a render is a transaction, and a release is a command
 
 Released 2026-12-16.
