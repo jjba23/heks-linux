@@ -75,6 +75,10 @@
                run-scripts
                render-surface!
                render-surfaces!
+               render-writes
+               validate-writes!
+               install-writes!
+               render-configs!
                install-config-file!
                nix-profile-install
                fill-template
@@ -894,6 +898,136 @@ A surface that cannot be written raises here, in the caller, so the render fails
 loudly rather than leaving one file of the session rendered."
   (for-each render-surface! surfaces))
 
+;;; ====== A render is a transaction ======
+;;;
+;;; `install-config-file!' makes each file atomic: a reader sees the old file or
+;;; the new one, never half of one.  Nothing made the *set* of them atomic - the
+;;; eighth surface of a reconfigure to raise left the first seven written, and
+;;; the session that watched those seven files reloaded into a desktop nobody
+;;; asked for.  This is the other half, and the cheap one: render every surface
+;;; into a scratch tree first, ask each changed file's own reader, and write only
+;;; a set that came through whole.
+;;;
+;;; The recording is the one `heks-audit' already reads - `render-dir' points the
+;;; installers at a scratch directory instead of the machine - so there is still
+;;; one answer to "what would this render write".
+
+(define (make-render-scratch-directory)
+  "Return a scratch directory for one staged render.
+
+@code{mkstemp!} names it, so two renders in one process cannot share one, and
+the render that made it is the one that removes it."
+  (let* ((template (format #f "~a/heks-render-XXXXXX"
+                           (or (getenv "TMPDIR") "/tmp")))
+         (port (mkstemp! template)))
+    (close-port port)
+    (delete-file template)
+    (mkdir template)
+    template))
+
+(define (remove-render-scratch-directory directory)
+  "Delete DIRECTORY and what a staged render recorded in it.
+
+Removed even in a dry run: the directory is this process's own, and a run that
+leaked one per render would fill a machine's @file{/tmp}."
+  (catch #t
+         (lambda () (system* "rm" "-rf" directory))
+         (lambda (key . args) #f)))
+
+(define (read-staged-writes directory)
+  "Return what a staged render recorded in DIRECTORY, as @code{(TARGET PERMS CONTENTS)}.
+
+The manifest is read as text rather than as Scheme: it is written by
+`record-render!', one line per write, with three tab-separated fields - the
+numbered content file, the permissions, the target.  A malformed line is skipped,
+because a render that died mid-write is already an error and a half line is not
+worth a second one."
+  (let ((manifest (format #f "~a/manifest.tsv" directory)))
+    (if (file-exists? manifest)
+      (let loop ((lines (call-with-input-file manifest
+                                              (lambda (port)
+                                                (let collect ((acc '()))
+                                                  (let ((line (read-line port)))
+                                                    (if (eof-object? line)
+                                                      (reverse acc)
+                                                      (collect (cons line acc))))))))
+                 (writes '()))
+        (if (null? lines)
+          (reverse writes)
+          (let ((fields (string-split (car lines) #\tab)))
+            (loop (cdr lines)
+                  (if (= (length fields) 3)
+                    (cons (list (third fields)
+                                (string->number (second fields))
+                                (call-with-input-file
+                                 (format #f "~a/files/~a" directory
+                                         (first fields))
+                                 get-string-all))
+                          writes)
+                    writes)))))
+      '())))
+
+(define (render-writes surfaces)
+  "Return every write @var{surfaces} produce, rendered into a scratch tree.
+
+Nothing on the machine changes: `render-dir' points the installers at a scratch
+directory, so `install-config-file!' records what it would have written instead
+of writing it.  The answer is a list of @code{(TARGET PERMS CONTENTS)}, in the
+order the surfaces produced them, and it is what `install-writes!' writes.
+
+A surface that raises leaves nothing behind - the scratch tree goes, the render
+directory is the one the process had, and the error travels up to a caller that
+has written no file."
+  (let ((directory (make-render-scratch-directory))
+        (previous (getenv "HEKS_RENDER_DIR")))
+    (setenv "HEKS_RENDER_DIR" directory)
+    (catch #t
+           (lambda ()
+             (render-surfaces! surfaces)
+             (let ((writes (read-staged-writes directory)))
+               (setenv "HEKS_RENDER_DIR" previous)
+               (remove-render-scratch-directory directory)
+               writes))
+           (lambda (key . args)
+             (setenv "HEKS_RENDER_DIR" previous)
+             (remove-render-scratch-directory directory)
+             (apply throw key args)))))
+
+(define (validate-writes! writes)
+  "Ask each write's own reader about the ones that would change a file.
+
+A write the machine already holds is not asked about: it is not going to be
+written, so it needs no second opinion - and the readers are subprocesses, one
+per changed file.  A refusal raises here, before the first file of the set has
+been written."
+  (when (validate-configs?)
+    (for-each (lambda (write)
+                (let ((target (first write))
+                      (perms (second write))
+                      (contents (third write)))
+                  (unless (config-file-current? target contents perms)
+                    (let ((problem (validate-config-contents
+                                    (basename target)
+                                    (dirname target)
+                                    contents)))
+                      (when problem
+                        (error (format #f "refusing to write ~a: ~a"
+                                       target problem)))))))
+              writes)))
+
+(define (install-writes! writes)
+  "Write @var{writes}, each file atomically, and leave the current ones alone.
+
+The readers were asked by `validate-writes!' before the first file of the set
+was written, so every file here is a write and not a decision."
+  (parameterize ((validate-configs? #f))
+    (for-each (lambda (write)
+                (install-config-file! #:name (basename (first write))
+                                      #:dir (dirname (first write))
+                                      #:contents (third write)
+                                      #:perms (second write)))
+              writes)))
+
 (define (run-scripts . paths)
   "Run each script in @var{paths} in order, and return @code{#t} when they ran.
 
@@ -910,6 +1044,26 @@ palette switch must not stop because a machine has no dconf.
                        (zero? (status:exit-val (system* path))))
                      (lambda (key . args) #f)))
             paths))
+
+(define* (render-configs! gtk others #:key (scripts '()))
+  "Render @var{gtk}, run @var{scripts}, then render @var{others} - as a transaction.
+
+@var{gtk} is the pass that has to be on disk before the dconf keys are applied,
+@var{others} is everything after it and @var{scripts} are the dconf writers that
+sit between the two; the order is the one the icons need, and
+@file{maak.scm}'s `render-configs' is where it is argued.
+
+Both passes are rendered into scratch trees before either is written, and every
+file that would change is asked of its own reader.  A surface that raises, or a
+file its reader refuses, therefore leaves the machine as it was: the GTK files
+are written first, then the scripts run, and only then is the rest written -
+which is the only ordering the dock's icons survive."
+  (let ((gtk-writes (render-writes gtk))
+        (other-writes (render-writes others)))
+    (validate-writes! (append gtk-writes other-writes))
+    (install-writes! gtk-writes)
+    (apply run-scripts scripts)
+    (install-writes! other-writes)))
 
 (define (create-temp-file target)
   "Create a temporary file beside @var{target} and return its open output port.

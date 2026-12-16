@@ -323,21 +323,27 @@ steps are one expression, and the dconf writers are called from inside it.
 where a reconfigure needs them: the prose is translated when it is rendered, so a
 session that wants Dutch needs the Dutch @file{.mo} on disk before the first file
 is written.  It is the same process as the render rather than a crossing of its
-own."
+own.
+
+The three steps are one transaction: @code{(heks-linux prelude)}'s
+@code{render-configs!} renders both passes into a scratch tree and asks each
+changed file's own reader before it writes the first of them, so a surface that
+raises leaves the machine as it was rather than with the seven files before it
+written and the session reloaded into them.  The files it then writes are the
+same ones, in the same order - GTK, the dconf writers, the rest."
   (time-machine-manifest-shell
    (list "guile" "-L" "./src" "-c"
          (format #f
-                 "'(begin ~a ((@(heks-linux prelude) render-surfaces!) (quote ~s)) \
-((@(heks-linux prelude) run-scripts) ~a) \
-((@(heks-linux prelude) render-surfaces!) (quote ~s)))'"
+                 "'(begin ~a ((@(heks-linux prelude) render-configs!) (quote ~s) \
+(quote ~s) (list ~a)))'"
                  (if locale?
                    "((@(heks-linux prelude) install-locale-catalogue))"
                    "")
                  theme-gtk-surfaces
+                 (lset-difference equal? surfaces theme-gtk-surfaces)
                  (string-join (map (lambda (path) (format #f "~s" path))
                                    (dconf-writer-paths))
-                              " ")
-                 (lset-difference equal? surfaces theme-gtk-surfaces)))
+                              " ")))
    #:verbose? verbose?))
 
 (define (apply-dconf-settings)

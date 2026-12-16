@@ -371,8 +371,12 @@ the other order.
 ** The palette switch left the desktop half-repainted
 
 A palette switch re-renders a dozen files and then asks each surface to reload.
-If one of those renders fails, the first ones are already on disk and you are
-looking at a half-repainted desktop: there is no session-level rollback.
+The *render* is one transaction: every surface is staged into a scratch tree and
+every changed file is asked of its own reader before the first of them is
+written, so a render that fails writes nothing and the desktop is the one you
+had. What is not a transaction is the reload after it — the programs watching
+those files find out one at a time — so a switch that wrote everything and then
+lost one surface to a program that would not reload is a desktop in two palettes.
 
 The way out is to render the set again rather than to unpick it:
 

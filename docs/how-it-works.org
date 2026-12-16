@@ -38,7 +38,7 @@ palette symbol you picked.
 ** The write path
 
 Step three is the same procedure everywhere, ~install-config-file!~ in
-~src/heks-linux/prelude.scm~, and it is worth knowing because five of its
+~src/heks-linux/prelude.scm~, and it is worth knowing because six of its
 promises are what the rest of the tree relies on.
 
 *It is atomic.* The content goes to a temporary file created beside the real
@@ -85,6 +85,21 @@ instead of being written and discovered on the next login, and the reason it
 gives is the line the reader complained about, not the reader's name. A
 validator that is not installed skips its check rather than failing it, so a
 machine with part of the stack still renders the rest.
+
+*A set of files is staged before any of them is written.* A ~mkstemp!~ and a
+~rename~ make one *file* atomic; nothing made thirty of them atomic, and the
+eighth surface of a reconfigure to raise used to leave the first seven written —
+which the session watching those files had already reloaded into. So a
+reconfigure, a palette switch or a home render is one transaction
+(~render-configs!~ in ~src/heks-linux/prelude.scm~): every surface of both passes
+renders into a scratch tree first — the recording above — every file that would
+change is asked of its own reader, and only a set that came through whole is
+written. A render that fails writes nothing at all; a render that comes through
+writes the files that change, in the order the icons need (GTK, the dconf
+writers, the rest). What it does not do is undo a *reload*: the files are written
+and the programs that watch them find out one at a time, which is
+[[file:troubleshooting.org][the half a transaction cannot cover]] and why the way
+out of a bad switch is to render the set again.
 
 ** Overrides: a profile is data, an override is code
 
