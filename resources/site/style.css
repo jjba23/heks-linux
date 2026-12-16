@@ -1,0 +1,287 @@
+/* heks-linux — the manual's stylesheet.
+ *
+ * The colours are two of the tree's own palettes: `ef-melissa-light' on a light
+ * screen and `ef-dream' where the reader asked for a dark one, so the site is
+ * drawn in the ink the desktop draws itself in rather than in a third set
+ * invented for the web.  Nothing is fetched: the faces are the three the README
+ * names, and a machine that has none of them reads it in its own.
+ */
+
+:root {
+  --paper: #fff6d8;
+  --paper-sunk: #f5e9cb;
+  --ink: #484431;
+  --ink-soft: #585542;
+  --accent: #ba5205;
+  --gold: #efbf00;
+  --rule: rgba(72, 68, 49, 0.16);
+  --shadow: rgba(72, 68, 49, 0.09);
+  --sans: "Work Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --mono: "JuliaMono", ui-monospace, "SF Mono", "DejaVu Sans Mono", monospace;
+  --measure: 74ch;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #232025;
+    --paper-sunk: #2b272e;
+    --ink: #efd5c5;
+    --ink-soft: #dec4b4;
+    --accent: #b0a0cf;
+    --gold: #675072;
+    --rule: rgba(239, 213, 197, 0.18);
+    --shadow: rgba(0, 0, 0, 0.28);
+  }
+}
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 17px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a { color: var(--accent); text-underline-offset: 0.18em; }
+a:hover { color: var(--ink); }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
+
+/* ---------- the header ---------- */
+
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  padding: 0.7rem clamp(1rem, 4vw, 2.25rem);
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--ink);
+  text-decoration: none;
+  font-family: var(--serif);
+  font-size: 1.2rem;
+  letter-spacing: 0.01em;
+}
+.brand b { font-weight: 700; }
+.brand img { display: block; border-radius: 6px; }
+.brand:hover { color: var(--accent); }
+
+.site-links { display: flex; flex-wrap: wrap; gap: 0.35rem 1.1rem; font-size: 0.92rem; }
+.site-links a { color: var(--ink-soft); text-decoration: none; }
+.site-links a:hover { color: var(--accent); text-decoration: underline; }
+
+/* ---------- the frame ---------- */
+
+.site-body {
+  display: grid;
+  grid-template-columns: minmax(15rem, 17rem) minmax(0, 1fr);
+  gap: clamp(1.5rem, 4vw, 3.5rem);
+  align-items: start;
+  max-width: 84rem;
+  margin: 0 auto;
+  padding: clamp(1.25rem, 3vw, 2.5rem) clamp(1rem, 4vw, 2.25rem) 3rem;
+}
+
+.site-nav {
+  position: sticky;
+  top: 5.25rem;
+  max-height: calc(100vh - 6.5rem);
+  overflow-y: auto;
+  padding-right: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.site-nav h2 {
+  margin: 1.4rem 0 0.35rem;
+  font-family: var(--sans);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.site-nav h2:first-child { margin-top: 0; }
+
+.site-nav ol { list-style: none; margin: 0; padding: 0; }
+.site-nav li { margin: 0; }
+
+.site-nav a {
+  display: block;
+  padding: 0.22rem 0.6rem;
+  border-left: 2px solid transparent;
+  color: var(--ink-soft);
+  text-decoration: none;
+  border-radius: 0 4px 4px 0;
+}
+.site-nav a:hover { color: var(--ink); background: var(--paper-sunk); }
+.site-nav a[aria-current="page"] {
+  color: var(--ink);
+  border-left-color: var(--accent);
+  background: var(--paper-sunk);
+  font-weight: 600;
+}
+
+.site-main { min-width: 0; max-width: var(--measure); }
+
+/* ---------- the page ---------- */
+
+.page-title {
+  margin: 0 0 1.6rem;
+  font-family: var(--serif);
+  font-size: clamp(1.9rem, 3.4vw, 2.4rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--serif);
+  line-height: 1.25;
+  margin: 2.2rem 0 0.7rem;
+  scroll-margin-top: 5.5rem;
+}
+h1 { font-size: 1.7rem; font-weight: 700; }
+h2 { font-size: 1.32rem; font-weight: 700; }
+h3 { font-size: 1.12rem; font-weight: 700; }
+h4, h5, h6 { font-size: 1rem; font-weight: 700; }
+
+p { margin: 0 0 0.95rem; }
+
+strong { font-weight: 650; }
+em { font-style: italic; }
+
+ul, ol { padding-left: 1.35rem; margin: 0 0 1rem; }
+li { margin: 0.25rem 0; }
+
+dl { margin: 0 0 1.1rem; }
+dt { font-weight: 650; margin-top: 0.65rem; }
+dd { margin: 0.1rem 0 0.4rem 1.2rem; color: var(--ink-soft); }
+
+hr { border: 0; border-top: 1px solid var(--rule); margin: 2rem 0; }
+
+blockquote {
+  margin: 1.4rem 0;
+  padding: 0.85rem 1.15rem;
+  border-left: 3px solid var(--gold);
+  border-radius: 0 8px 8px 0;
+  background: var(--paper-sunk);
+  color: var(--ink-soft);
+}
+blockquote p:last-child { margin-bottom: 0; }
+
+/* ---------- code ---------- */
+
+code, pre, kbd, samp {
+  font-family: var(--mono);
+  font-size: 0.86em;
+}
+
+code {
+  padding: 0.08em 0.26em;
+  border-radius: 4px;
+  background: var(--paper-sunk);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+pre {
+  margin: 1.1rem 0;
+  padding: 0.9rem 1.05rem;
+  border: 1px solid var(--rule);
+  border-radius: 9px;
+  background: var(--paper-sunk);
+  overflow-x: auto;
+  line-height: 1.5;
+  box-shadow: 0 1px 0 var(--shadow);
+}
+pre code { padding: 0; background: none; font-size: 1em; }
+
+/* ---------- tables ---------- */
+
+table {
+  width: 100%;
+  margin: 1.3rem 0;
+  border-collapse: collapse;
+  font-size: 0.93rem;
+}
+tbody { display: table-row-group; }
+th, td {
+  padding: 0.5rem 0.7rem;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--rule);
+}
+th {
+  font-family: var(--sans);
+  font-size: 0.78rem;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  border-bottom-width: 2px;
+}
+tbody tr:hover { background: var(--paper-sunk); }
+td code { white-space: nowrap; }
+
+/* ---------- pictures ---------- */
+
+img { max-width: 100%; height: auto; border-radius: 6px; }
+p img { display: block; margin: 1.2rem 0; }
+h1 + p img, p:first-of-type img { margin-top: 0.2rem; }
+
+/* A paragraph that is nothing but a picture - a badge, a diagram, the logo - is
+ * not a paragraph, and the space around it should say so. */
+p:has(> img:only-child) { margin: 0.3rem 0; }
+p:has(> img:only-child) img { margin: 0; }
+
+/* ---------- the footer ---------- */
+
+.site-footer {
+  border-top: 1px solid var(--rule);
+  padding: 1.6rem clamp(1rem, 4vw, 2.25rem) 2.4rem;
+  font-size: 0.86rem;
+  color: var(--ink-soft);
+  text-align: center;
+}
+.site-footer p { margin: 0.25rem 0; }
+
+/* ---------- a narrower screen ---------- */
+
+@media (max-width: 60rem) {
+  .site-body { grid-template-columns: minmax(0, 1fr); }
+  .site-nav {
+    position: static;
+    max-height: none;
+    padding: 0 0 1rem;
+    border-bottom: 1px solid var(--rule);
+  }
+  .site-nav ol { display: flex; flex-wrap: wrap; gap: 0.15rem 0.5rem; }
+  .site-nav a { border-left: 0; border-radius: 6px; padding: 0.2rem 0.5rem; }
+  .site-nav a[aria-current="page"] { border-left: 0; }
+  .site-main { max-width: none; }
+}
+
+@media print {
+  .site-header, .site-nav, .site-footer { display: none; }
+  .site-body { display: block; padding: 0; }
+  body { background: #fff; color: #000; }
+}

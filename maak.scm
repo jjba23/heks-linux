@@ -64,7 +64,7 @@
                    template-field test test-spec thermal
                    time-machine-manifest-container-shell update update-apt
                    update-flatpak update-guix update-nix update-xbps
-                   users users-check validate xbps-build
+                   users users-check validate website xbps-build
                    xbps-package-built? xbps-template-packages)
   #:declarative? #t
   #:use-module (maak maak)
@@ -135,6 +135,12 @@
 ;;; The path to the directory where the API documentation will be deployed.
 (define deploy-api-docs-dir
   "/srv/http/jointhefreeworld.org")
+
+;;; Where the website is published.  The directory is served at its own path, so
+;;; the manual is read at https://jointhefreeworld.org/heks-linux/ - beside the
+;;; reference at /api-docs/heks-linux/ rather than in place of it.
+(define deploy-website-dir
+  "/srv/http/jointhefreeworld.org/heks-linux")
 
 ;;; The name of the project, represented as a symbol.
 (define project-name
@@ -2925,22 +2931,25 @@ whether the tree is ready is not the task that should be rewriting it, and
   (~ "~a/api-docs/~a" deploy-api-docs-dir project-name))
 
 (define (deploy)
-  "Publish the API reference to the web directory.
+  "Publish the API reference and the website to the web directory.
 
 `maak docs' builds the reference and can put it nowhere a reader reaches; this
 is the copy that makes
 https://jointhefreeworld.org/api-docs/heks-linux/index.html - the link at the
 top of the README, and the bar's right click - the page dokgen just wrote
 rather than whatever was there when somebody last remembered to copy it.
+`maak website' is the same move for the prose: the manual is read at
+https://jointhefreeworld.org/heks-linux/, from the pages under `docs/` that the
+suite already checks.
 
 CI runs it on every push to trunk, in the job that follows the gates, and that
 job lands on the machine that serves the site: a Byggsteg job runs its tasks
 where the daemon runs, which is where /srv/http is, so the copy is the
 publication rather than a write into a container that is thrown away.
 
-The directory is emptied first, so a module that was renamed does not leave a
-page on the server beside the one that replaced it, and the build is removed
-afterwards: what the tree keeps is the source."
+Each directory is emptied first, so a module that was renamed does not leave a
+page on the server beside the one that replaced it, and the reference's build is
+removed afterwards: what the tree keeps is the source."
   (docs)
   (log-info "publishing doc/api-dist to ~a" (api-docs-directory))
   ;; The parent is made rather than assumed: `cp' creates the directory it is
@@ -2950,7 +2959,31 @@ afterwards: what the tree keeps is the source."
   (mkdir-p (dirname (api-docs-directory)))
   (delete-file-recursively (api-docs-directory))
   (cp "doc/api-dist" (api-docs-directory))
-  (delete-file-recursively "doc"))
+  (delete-file-recursively "doc")
+  (website)
+  (log-info "publishing dist/site to ~a" deploy-website-dir)
+  (mkdir-p (dirname deploy-website-dir))
+  (delete-file-recursively deploy-website-dir)
+  (cp "dist/site" deploy-website-dir))
+
+(define (website . args)
+  "Render the manual as a website into `dist/site'.
+
+The manual is the pages under `docs/`, the README, the release notes and the
+packaging page; this renders each of them to HTML with OrgWebAlchemy, beside one
+stylesheet and the images and the diagrams the pages draw.  A link between two
+Org pages becomes the link between the two pages it points at, an anchor
+survives the move, and a src block is a src block - `docs/website.org` is the
+page that explains the whole of it and
+https://jointhefreeworld.org/heks-linux/ is where it is published.
+
+@var{args} go to the renderer, so `maak website -- --output /tmp/site' writes
+the site somewhere else; with none, it goes to `dist/site'.
+
+It runs in the development manifest shell, like `maak docs', because it wants
+guile-orgwebalchemy - a library no machine rendering its own home needs."
+  (run-heks-command "website"
+                    (if (null? args) '("--output" "dist/site") args)))
 
 (define (docs)
   "Generate technical API documentation, and render it as HTML.

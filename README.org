@@ -6,7 +6,7 @@
 
 [[./badges/scheme-guile.svg]] [[./badges/maak.svg]] [[./badges/license-mit.svg]] [[./badges/gnu-guix.svg]]
 
-*[[file:docs/installation.org][Install]]* · *[[file:docs/index.org][The manual]]* · [[https://github.com/jjba23/heks-linux][GitHub]] · [[https://github.com/jjba23/heks-linux/issues][Issues]] · [[https://jointhefreeworld.org/api-docs/heks-linux/index.html][API reference]] · [[https://bmc.link/jjbigorra][Buy me a coffee ☕]]
+*[[file:docs/installation.org][Install]]* · *[[file:docs/index.org][The manual]]* · *[[https://jointhefreeworld.org/heks-linux/][The website]]* · [[https://github.com/jjba23/heks-linux][GitHub]] · [[https://github.com/jjba23/heks-linux/issues][Issues]] · [[https://jointhefreeworld.org/api-docs/heks-linux/index.html][API reference]] · [[https://bmc.link/jjbigorra][Buy me a coffee ☕]]
 
 #+attr_html: :width 1080 :alt Heks GNU/Linux screenshot 2026-12-02_12-45-47-63739
 [[file:resources/img/ascreen-2026-12-02_12-45-47-63739.png]]
@@ -561,6 +561,7 @@ reading order for the three kinds of reader.
 | [[file:docs/sandbox.org][One program, in a sandbox]] | A profile is a program and the paths it may write: the runner, the backend, and what it does not isolate |
 | [[file:docs/philosophy.org][Philosophy]] | Why Guix, and the four ideas worth internalizing |
 | [[file:docs/contributing.org][Contributing]] | Ways to contribute, the development quick start and review |
+| [[file:docs/website.org][The website]] | How the manual is rendered as a site: the page table, the wrap, the links and the stylesheet |
 | [[file:docs/troubleshooting.org][When it does not work]] | The failures that actually happen, and the page that explains each one |
 
 The pages that describe the distribution this tree is built for:

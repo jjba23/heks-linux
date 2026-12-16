@@ -1,0 +1,689 @@
+;; heks-linux
+;;;
+;;; SPDX-License-Identifier: MIT
+;;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
+
+;;; Commentary:
+;;;
+;;; The manual as a website.
+;;;
+;;; The tree already has one projection of itself onto a screen: the pages under
+;;; @file{docs/}, checked by @file{docs-spec.scm} for links, titles and task
+;;; names.  This is the second one - those same Org files rendered to HTML - and
+;;; it is a projection rather than another manuscript for the reason the surface
+;;; table is one: a page written twice is a page that disagrees with itself.
+;;;
+;;; OrgWebAlchemy does the Org: it parses a real AST and renders it to HTML.
+;;; What it cannot know is the five things that turn a directory of pages into a
+;;; site, and they are all this module's:
+;;;
+;;; - *The wrap.* The manual is written for a 72-column reader, so a paragraph is
+;;;   a run of lines and that is what Org means by a paragraph.  OrgWebAlchemy
+;;;   reads one line as one paragraph, which is right for the line-oriented text
+;;;   it was written against and wrong for a document - a sentence would become
+;;;   six paragraphs and a link broken across two lines would become two
+;;;   brackets nobody can click.  `website-unwrap' joins a paragraph's lines
+;;;   back into the one line it was written as, dedents a block marker written
+;;;   inside a list item, and leaves a src block exactly as it was typed.
+;;;
+;;; - *The links.* A link in the manual names a file: `file:docs/x.org', or
+;;;   `file:../README.org' from a page under @file{docs/}.  On the site those are
+;;;   pages, so a link becomes the page it points at and an anchor survives the
+;;;   move - the source is resolved against the page it is written in and mapped
+;;;   through the page table.  An image is served at the path it already has.
+;;;
+;;; - *The anchors Org wrote down.* A heading that carries a `:CUSTOM_ID:' is
+;;;   anchored by that id, which is what every link into the section points at;
+;;;   the drawer itself is read for the id and is not rendered as a paragraph of
+;;;   colons.
+;;;
+;;; - *The backticks.* The manual writes inline code with a backtick where Org's
+;;;   own are `~code~' and `=verbatim='; a backticked span becomes the Org code
+;;;   Org means, and one holding a tilde is written verbatim because that tilde
+;;;   is a path.
+;;;
+;;; - *The frame.* A `<title>`, a sidebar built from the page table, a header
+;;;   that reaches the front door and a footer that names the licence.
+;;;
+;;; The site is written into @file{dist/site} by `maak website', and `maak
+;;; deploy' puts it beside the API reference on the machine that serves the
+;;; site.  Nothing here is installed on a machine: it is the documentation's own
+;;; build, like `maak docs'.
+
+;;; Code:
+
+(define-module (heks-linux website)
+  #:declarative? #t
+  #:use-module (ice-9 format)
+  #:use-module (ice-9 regex)
+  #:use-module (ice-9 textual-ports)
+  #:use-module (srfi srfi-1)
+  #:use-module (orgwebalchemy html)
+  #:use-module (orgwebalchemy peg)
+  #:use-module (heks-linux prelude)
+  #:export (website-groups
+            website-links
+            website-assets
+            website-output
+            website-title
+            website-metadata
+            website-unwrap
+            website-code-spans
+            website-rewrite-links
+            website-link-target
+            website-page-html
+            website-build
+            main))
+
+;; ===========================================
+;; What the site is made of
+;; ===========================================
+
+;;; The pages, grouped the way @file{docs/index.org} groups them.  The group is
+;;; the sidebar's heading and the pair is `(SOURCE . OUTPUT)': the Org file that
+;;; is read and the HTML file that is written.  Every page sits at the site's
+;;; root, so a link between two pages is a file name and an anchor is never more
+;;; than a page away.
+;;;
+;;; The list is data rather than a walk of @file{docs/} for one reason: the order
+;;; of a manual is an editorial decision and a directory listing has no opinion.
+;;; A page under @file{docs/} that nobody wrote a row for fails the suite, which
+;;; is what stops the table drifting from the directory.
+(define website-groups
+  '(("The manual"
+     ("README.org" . "index.html")
+     ("docs/index.org" . "manual.html")
+     ("NEWS.org" . "news.html"))
+    ("Start here"
+     ("docs/installation.org" . "installation.html")
+     ("docs/install-void.org" . "install-void.html")
+     ("docs/install-debian.org" . "install-debian.html")
+     ("docs/portable.org" . "portable.html")
+     ("docs/snapshots.org" . "snapshots.html")
+     ("docs/upgrades.org" . "upgrades.html")
+     ("docs/commands.org" . "commands.html")
+     ("docs/how-it-works.org" . "how-it-works.html")
+     ("docs/configuration.org" . "configuration.html")
+     ("docs/troubleshooting.org" . "troubleshooting.html"))
+    ("The desktop"
+     ("docs/desktop.org" . "desktop.html")
+     ("docs/welcome.org" . "welcome.html")
+     ("docs/bar.org" . "bar.html")
+     ("docs/capture.org" . "capture.html")
+     ("docs/media.org" . "media.html")
+     ("docs/keybindings.org" . "keybindings.html")
+     ("docs/kitty.org" . "kitty.html")
+     ("docs/mime-types.org" . "mime-types.html")
+     ("docs/palettes.org" . "palettes.html")
+     ("docs/eca.org" . "eca.html")
+     ("docs/guides.org" . "guides.html"))
+    ("The machine"
+     ("docs/void-image.org" . "void-image.html")
+     ("docs/debian-image.org" . "debian-image.html")
+     ("docs/users.org" . "users.html")
+     ("docs/surfaces.org" . "surfaces.html")
+     ("docs/distrobox.org" . "distrobox.html")
+     ("docs/sandbox.org" . "sandbox.html")
+     ("docs/about-ssh.org" . "about-ssh.html"))
+    ("What it is for"
+     ("docs/philosophy.org" . "philosophy.html")
+     ("docs/contributing.org" . "contributing.html")
+     ("docs/website.org" . "website.html")
+     ("HACKING.org" . "hacking.html")
+     ("packaging/README.org" . "packaging.html"))))
+
+;;; The things the pages point at that are not pages.  A directory is copied
+;;; whole; the stylesheet lives under @file{resources/site/} so that it travels
+;;; with the images it sits beside rather than being one more thing this module
+;;; spells in Scheme.
+;;;
+;;; The three files at the end are the ones the manual links to by name and that
+;;; are not prose it renders: the licence a page points at for the full text, the
+;;; AI policy the README quotes a line of, and the vision the philosophy page
+;;; argues from.  They are served as they are rather than written twice.
+(define website-assets
+  '("logo.svg"
+    "badges"
+    "resources/img"
+    "resources/diagrams"
+    "resources/site"
+    "LICENSE"
+    "AI_POLICY.md"
+    "VISION.md"))
+
+(define (website-links)
+  "Return every page of the site as a @code{(SOURCE . OUTPUT)} pair."
+  (append-map (lambda (group) (cdr group)) website-groups))
+
+(define (website-output source)
+  "Return the HTML file SOURCE is written as, or @code{#f} when it is no page."
+  (let ((found (assoc source (website-links))))
+    (and found (cdr found))))
+
+;; ===========================================
+;; Reading a page
+;; ===========================================
+
+(define (website-slurp path)
+  "Return the whole of PATH as a string."
+  (call-with-input-file path get-string-all))
+
+(define (website-basename path)
+  "Return PATH's last segment: the file's own name, without its directory."
+  (let ((segments (string-split path #\/)))
+    (list-ref segments (- (length segments) 1))))
+
+(define (website-keyword-line line)
+  "Return @code{(KEY . VALUE)} when LINE is an Org keyword line, or @code{#f}."
+  (let ((match (string-match "^[ \t]*#\\+([A-Za-z0-9_-]+):[ \t]*(.*)$" line)))
+    (and match
+      (cons (string-downcase (match:substring match 1))
+            (string-trim-both (match:substring match 2))))))
+
+(define website-instruction-keys
+  '("title" "subtitle" "author" "email" "options" "language" "description"
+    "keywords" "attr_html" "html_head"))
+
+(define (website-metadata text)
+  "Return the keyword alist at the head of TEXT, as @code{(KEY . VALUE)} pairs.
+
+The keywords before a page begins are instructions - its title, its options -
+and the alist is what the frame reads; the rest of the file is its body."
+  (let loop ((lines (string-split text #\newline)) (found '()))
+    (if (null? lines)
+      (reverse found)
+      (let ((keyword (website-keyword-line (car lines))))
+        (cond
+          [(and keyword
+             (not (string-prefix? "begin_" (car keyword)))
+             (not (string-prefix? "end_" (car keyword))))
+           (loop (cdr lines) (cons keyword found))]
+          [(string-null? (string-trim-both (car lines)))
+           (loop (cdr lines) found)]
+          [else (reverse found)])))))
+
+(define (website-strip-instructions text)
+  "Return TEXT without the @code{#+title:}-shaped lines HTML does not show."
+  (string-join
+   (remove (lambda (line)
+             (let ((keyword (website-keyword-line line)))
+               (and keyword (member (car keyword) website-instruction-keys))))
+           (string-split text #\newline))
+   "\n"))
+
+(define (website-strip-drawers text)
+  "Return TEXT without its @code{:PROPERTIES:} ... @code{:END:} drawers.
+
+A drawer is Org's bookkeeping: the manual uses it for the @code{:CUSTOM_ID:} that
+anchors a heading, and OrgWebAlchemy - which parses the document rather than a
+drawer - would render it as a paragraph of colons.  The ids are read out by
+`website-custom-ids' before the drawer goes."
+  (let loop ((lines (string-split text #\newline)) (drawer? #f) (out '()))
+    (cond
+      [(null? lines) (string-join (reverse out) "\n")]
+      [drawer?
+        (loop (cdr lines)
+              (not (string=? (string-trim-both (car lines)) ":END:"))
+              out)]
+      [(string=? (string-trim-both (car lines)) ":PROPERTIES:")
+       (loop (cdr lines) #t out)]
+      [else (loop (cdr lines) #f (cons (car lines) out))])))
+
+(define (website-custom-ids text)
+  "Return the @code{(ANCHOR . CUSTOM-ID)} pairs TEXT's headings declare.
+
+ANCHOR is the id the renderer would give the heading's own text; the custom id is
+what the author wrote, which is what every link to that heading already points
+at.  Renaming the heading is then one edit rather than a hunt through the
+manual, which is the whole reason Org has the keyword."
+  (let ((heading-pattern "^\\*+[ \t]+(.*)$")
+        (custom-pattern "^[ \t]*:CUSTOM_ID:[ \t]*(.+)$"))
+    (let loop ((lines (string-split text #\newline)) (heading #f) (found '()))
+      (if (null? lines)
+        (reverse found)
+        (let* ((line (car lines))
+               (heading-match (string-match heading-pattern line))
+               (custom-match (string-match custom-pattern line)))
+          (cond
+            [heading-match
+              (loop (cdr lines)
+                    (org-anchor (string-trim-both
+                                 (match:substring heading-match 1)))
+                    found)]
+            [(and custom-match heading)
+             (loop (cdr lines)
+                   #f
+                   (cons (cons heading
+                               (string-trim-both (match:substring custom-match 1)))
+                         found))]
+            [else (loop (cdr lines) heading found)]))))))
+
+(define (website-remap-anchor html pair)
+  "Return HTML with the heading anchored by PAIR's custom id instead."
+  (regexp-substitute/global
+   #f
+   (format #f "id=\"~a\"" (regexp-quote (car pair)))
+   html
+   'pre
+   (format #f "id=\"~a\"" (cdr pair))
+   'post))
+
+(define (website-title source)
+  "Return the title SOURCE's own @code{#+title:} gives it.
+
+A page with no title is named after its file, which is a name the sidebar can
+still print; a missing file is an error rather than an empty title."
+  (let* ((text (website-slurp source))
+         (metadata (website-metadata text)))
+    (or (assoc-ref metadata "title")
+      (website-basename source))))
+
+;; ===========================================
+;; The wrap
+;; ===========================================
+
+;;; Blocks whose content is what it is: a shell command, a table drawn in text,
+;;; a verse.  A quote is not one of them - its content is prose and is wrapped
+;;; like every other paragraph.
+(define website-literal-blocks '("src" "example" "export" "verse" "comment"))
+
+(define (website-block-marker line)
+  "Return @code{(BEGIN? . NAME)} when LINE opens or closes a block, or #f."
+  (let ((match (string-match
+                "^[ \t]*#\\+(begin|end)_([A-Za-z0-9_-]+)"
+                line)))
+    (and match
+      (cons (string=? (match:substring match 1) "begin")
+            (string-downcase (match:substring match 2))))))
+
+(define (website-line-kind trimmed)
+  "Return what kind of Org line TRIMMED is, as a symbol.
+
+The kinds are what the wrap has to tell apart: a blank line ends a paragraph, a
+bullet can be continued by the next line, and everything else - a heading, a
+table row, a keyword, a fixed-width line, a separator - begins something of its
+own and is never a continuation."
+  (cond
+    [(string-null? trimmed) 'blank]
+    [(string-match "^\\*+ " trimmed) 'heading]
+    [(string-prefix? "#" trimmed) 'keyword]
+    [(string-prefix? "|" trimmed) 'table]
+    [(or (string-prefix? ": " trimmed) (string=? trimmed ":")) 'fixed]
+    [(string-match "^[-+] " trimmed) 'bullet]
+    [(string-match "^\\* " trimmed) 'bullet]
+    [(string-match "^[0-9]+[.)] " trimmed) 'bullet]
+    [(string-match "^-----" trimmed) 'separator]
+    [(string-prefix? "[fn:" trimmed) 'footnote]
+    [else 'text]))
+
+(define (website-unwrap text)
+  "Return TEXT with the hard-wrapped lines of its prose joined.
+
+The manual is written for a reader with a 72-column window, and Org says a run of
+lines is one paragraph.  OrgWebAlchemy parses a line at a time, so the wrap is
+undone here: a paragraph becomes one line, a bullet and its indented
+continuations become one bullet, and a src, example, verse or export block is
+left exactly as it was typed.
+
+A block marker is dedented.  Org ends a list item at a block that is indented
+inside it and OrgWebAlchemy never sees an indented marker at all, so a command
+the manual shows inside a numbered step would otherwise arrive as the text
+`#+begin_src shell' - the one thing a reader cannot paste."
+  (let loop ((lines (string-split text #\newline))
+             (block #f)
+             (joinable? #f)
+             (out '()))
+    (if (null? lines)
+      (string-join (reverse out) "\n")
+      (let* ((line (car lines))
+             (trimmed (string-trim-both line))
+             (marker (website-block-marker line)))
+        (cond
+          [block
+            (loop (cdr lines)
+                  (if (and marker
+                        (not (car marker))
+                        (string=? (cdr marker) block))
+                    #f
+                    block)
+                  #f
+                  (cons (if marker trimmed line) out))]
+          [(or (and marker (car marker)) #f)
+           ;; A block is only literal when its name says so; a quote's content
+           ;; is prose and is wrapped like any other paragraph.
+           (loop (cdr lines)
+                 (if (member (cdr marker) website-literal-blocks)
+                   (cdr marker)
+                   #f)
+                 #f
+                 (cons trimmed out))]
+          [else
+            (let ((kind (website-line-kind trimmed)))
+              (cond
+                [(eq? kind 'blank) (loop (cdr lines) #f #f (cons "" out))]
+                [(eq? kind 'text)
+                 (if joinable?
+                   (loop (cdr lines)
+                         #f
+                         #t
+                         (cons (string-append (car out) " " trimmed)
+                               (cdr out)))
+                   (loop (cdr lines) #f #t (cons trimmed out)))]
+                [else
+                  (loop (cdr lines) #f (eq? kind 'bullet) (cons line out))]))])))))
+
+;; ===========================================
+;; The links
+;; ===========================================
+
+(define (website-normalize-path path)
+  "Return PATH with its @file{.} and @file{..} segments resolved.
+
+The result has no leading slash: it is a path from the site's root, which is
+where every page is written."
+  (let loop ((parts (string-split path #\/)) (out '()))
+    (cond
+      [(null? parts) (string-join (reverse out) "/")]
+      [(member (car parts) '("" ".")) (loop (cdr parts) out)]
+      [(string=? (car parts) "..")
+       (loop (cdr parts) (if (pair? out) (cdr out) out))]
+      [else (loop (cdr parts) (cons (car parts) out))])))
+
+(define (website-relative-directory source)
+  "Return the directory SOURCE's links are resolved against."
+  (let ((directory (dirname source)))
+    (if (string=? directory ".") "" directory)))
+
+(define (website-search-fragment search page)
+  "Return the fragment a @code{::} search asks for, or the empty string.
+
+An Org link names a place inside a page in one of two ways: @code{::#id}, which
+is the id already, and @code{::*Heading}, which is the anchor the heading is
+rendered with - the same @code{org-anchor} the renderer gives it, so the link
+and the heading cannot disagree.  PAGE is the file the link points at: when the
+heading there declares a @code{:CUSTOM_ID:}, that id is the anchor the heading is
+written with, so the link goes to it rather than to the one its title implies."
+  (cond
+    [(not search) ""]
+    [(string-prefix? "#" search) search]
+    [(string-prefix? "*" search)
+     (let* ((anchor (org-anchor (string-trim-both (substring search 1))))
+            (declared (and (file-exists? page)
+                        (assoc-ref (website-custom-ids (website-slurp page))
+                                   anchor))))
+       (format #f "#~a" (or declared anchor)))]
+    [else ""]))
+
+(define (website-link-target target source)
+  "Return what the Org link TARGET becomes when SOURCE is rendered into the site.
+
+A URL, a link into the same page and a heading inside it are already what the
+reader wants and are given back untouched.  A file is resolved against the page
+that names it, mapped through the page table when it is a page, and left at the
+path it has when it is an image or a diagram - which is where the site serves
+it.  A link to a directory is the link to that directory's @file{index.org}
+page, which is what @code{[[file:docs/][docs/]]} means on a site whose pages all
+sit at the root."
+  (let* ((split (string-contains target "::"))
+         (path (if split (substring target 0 split) target))
+         (search (if split (substring target (+ split 2)) #f)))
+    (cond
+      [(string-contains path "://") target]
+      [(string-prefix? "#" path) target]
+      [(string-prefix? "*" path) target]
+      [else
+        (let* ((bare (if (string-prefix? "file:" path) (substring path 5) path))
+               (resolved (website-normalize-path
+                          (if (string-prefix? "/" bare)
+                            bare
+                            (format #f "~a/~a"
+                                    (website-relative-directory source)
+                                    bare))))
+               (page (or (website-output resolved)
+                       (and (file-exists? resolved)
+                         (website-output (format #f "~a/index.org" resolved))))))
+          (format #f "file:~a~a" (or page resolved)
+                  (website-search-fragment search resolved)))])))
+
+(define (website-rewrite-line line source)
+  "Return LINE with every local Org link mapped to the site's own target."
+  (regexp-substitute/global
+   #f
+   "\\[\\[([^][]+)\\](\\[[^]]*\\])?\\]"
+   line
+   'pre
+   (lambda (match)
+     (let ((target (match:substring match 1))
+           (description (match:substring match 2)))
+       (format #f "[[~a]~a]"
+               (website-link-target target source)
+               (or description ""))))
+   'post))
+
+(define (website-map-prose text line-fn)
+  "Return TEXT with LINE-FN applied to every line that is not inside a block.
+
+A src, example, verse, export or comment block holds what was typed, so what a
+line in one means is the program's business and not the site's: a link in a
+shell example is an example of a link, and a backtick in a command is the
+command's own quoting."
+  (let loop ((lines (string-split text #\newline))
+             (block #f)
+             (out '()))
+    (if (null? lines)
+      (string-join (reverse out) "\n")
+      (let* ((line (car lines))
+             (marker (website-block-marker line)))
+        (cond
+          [block
+            (loop (cdr lines)
+                  (if (and marker
+                        (not (car marker))
+                        (string=? (cdr marker) block))
+                    #f
+                    block)
+                  (cons line out))]
+          [(and marker (car marker) (member (cdr marker) website-literal-blocks))
+           (loop (cdr lines) (cdr marker) (cons line out))]
+          [else
+            (loop (cdr lines) #f (cons (line-fn line) out))])))))
+
+(define (website-rewrite-links text source)
+  "Return TEXT with its local links pointing at the pages the site serves."
+  (website-map-prose text (lambda (line) (website-rewrite-line line source))))
+
+(define (website-backtick-code line)
+  "Return LINE with its backticked spans written as the Org code Org means.
+
+The manual, and the notes above all, write inline code with the backtick - the
+convention every other repository in the collection uses - and Org's own is
+@code{~...~} or @code{=...=}.  OrgWebAlchemy reads the two Org ones and not the
+backtick, so a paragraph about @command{dnsmasq} arrived with the backticks
+printed around the word.  A span that holds a tilde is written verbatim, because
+a tilde inside code is a path - @file{~/.config/x} - and not the delimiter
+Org would read it as."
+  (regexp-substitute/global
+   #f
+   "`([^`]+)`"
+   line
+   'pre
+   (lambda (match)
+     (let ((text (match:substring match 1)))
+       (cond
+         [(not (string-contains text "~")) (format #f "~a~a~a" "~" text "~")]
+         [(not (string-contains text "=")) (format #f "=~a=" text)]
+         [else (match:substring match 0)])))
+   'post))
+
+(define (website-code-spans text)
+  "Return TEXT with the backticks the manual writes inline code with converted."
+  (website-map-prose text website-backtick-code))
+
+;; ===========================================
+;; The frame
+;; ===========================================
+
+(define (website-escape text)
+  "Return TEXT with the characters HTML reserves replaced by entities."
+  (string-concatenate
+   (map (lambda (character)
+          (case character
+            [(#\&) "&amp;"]
+            [(#\<) "&lt;"]
+            [(#\>) "&gt;"]
+            [(#\") "&quot;"]
+            [else (string character)]))
+        (string->list text))))
+
+(define (website-org-html text source)
+  "Return TEXT, an Org page, as the HTML fragment that sits in the site."
+  (fold (lambda (pair html) (website-remap-anchor html pair))
+        (org->html (website-code-spans
+                    (website-rewrite-links
+                     (website-unwrap
+                      (website-strip-drawers (website-strip-instructions text)))
+                     source)))
+        (website-custom-ids text)))
+
+(define (website-header)
+  "Return the site's header: the mark, the name and the four doors out."
+  (string-append
+   "<header class=\"site-header\">\n"
+   "  <a class=\"brand\" href=\"index.html\">"
+   "<img src=\"logo.svg\" alt=\"\" width=\"36\" height=\"36\">"
+   "<span>Heks <b>GNU/Linux</b></span></a>\n"
+   "  <nav class=\"site-links\" aria-label=\"The project\">\n"
+   "    <a href=\"installation.html\">Install</a>\n"
+   "    <a href=\"manual.html\">Manual</a>\n"
+   "    <a href=\"news.html\">Releases</a>\n"
+   "    <a href=\"contributing.html\">Contributing</a>\n"
+   "    <a href=\"https://github.com/jjba23/heks-linux\">Source</a>\n"
+   "  </nav>\n"
+   "</header>\n"))
+
+(define (website-nav current)
+  "Return the sidebar: every page of the manual, grouped, CURRENT marked."
+  (string-append
+   "<nav class=\"site-nav\" aria-label=\"The manual\">\n"
+   (string-join
+    (map (lambda (group)
+           (format #f "  <h2>~a</h2>\n  <ol>\n~a  </ol>\n"
+                   (website-escape (car group))
+                   (string-join
+                    (map (lambda (link)
+                           (format #f "    <li><a href=\"~a\"~a>~a</a></li>\n"
+                                   (cdr link)
+                                   (if (string=? (cdr link) current)
+                                     " aria-current=\"page\""
+                                     "")
+                                   (website-escape (website-title (car link)))))
+                         (cdr group))
+                    "")))
+         website-groups)
+    "")
+   "</nav>\n"))
+
+(define (website-footer)
+  "Return the site's footer: the licence, the source and the reference."
+  (string-append
+   "<footer class=\"site-footer\">\n"
+   "  <p>Heks GNU/Linux — the witch's Void. Free software under the "
+   "<a href=\"https://opensource.org/license/mit\">MIT licence</a>.</p>\n"
+   "  <p><a href=\"https://github.com/jjba23/heks-linux\">Source</a> · "
+   "<a href=\"news.html\">Releases</a> · "
+   "<a href=\"https://jointhefreeworld.org/api-docs/heks-linux/index.html\">"
+   "API reference</a></p>\n"
+   "</footer>\n"))
+
+(define (website-document title current body)
+  "Return the whole HTML document for a page called TITLE with BODY in it."
+  (string-append
+   "<!doctype html>\n<html lang=\"en\">\n<head>\n"
+   "<meta charset=\"utf-8\">\n"
+   "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
+   (format #f "<title>~a — Heks GNU/Linux</title>\n" (website-escape title))
+   "<link rel=\"stylesheet\" href=\"resources/site/style.css\">\n"
+   "<link rel=\"icon\" href=\"logo.svg\">\n"
+   "</head>\n<body>\n"
+   (website-header)
+   "<div class=\"site-body\">\n"
+   (website-nav current)
+   "<main class=\"site-main\">\n"
+   (format #f "<h1 class=\"page-title\">~a</h1>\n" (website-escape title))
+   body
+   "\n</main>\n</div>\n"
+   (website-footer)
+   "</body>\n</html>\n"))
+
+(define (website-page-html source)
+  "Return the whole HTML document for the page at SOURCE."
+  (let* ((text (website-slurp source))
+         (output (website-output source)))
+    (website-document (website-title source)
+                      output
+                      (website-org-html text source))))
+
+;; ===========================================
+;; Writing the site
+;; ===========================================
+
+(define (website-copy-asset path dir)
+  "Copy PATH into DIR, at the same path relative to the site's root."
+  (let ((target (format #f "~a/~a" dir path)))
+    (ensure-directory-tree! (dirname target))
+    (unless (zero? (status:exit-val (system* "cp" "-R" "--" path target)))
+      (error "website: could not copy" path))))
+
+(define (website-copy-assets dir)
+  "Copy every image, badge and stylesheet the pages link into DIR."
+  (for-each (lambda (path) (website-copy-asset path dir)) website-assets))
+
+(define* (website-build #:key (dir "dist/site"))
+  "Write the site into DIR: a page per source, the stylesheet and the images.
+
+Every page is written through `install-config-file!', so a build that changes
+one paragraph rewrites one file and a build that changes nothing writes
+nothing - which is what makes the task cheap enough to run on every deploy."
+  (for-each (lambda (link)
+              (install-config-file! #:dir dir
+                                    #:name (cdr link)
+                                    #:contents (website-page-html (car link))))
+            (website-links))
+  (website-copy-assets dir)
+  dir)
+
+(define (website-usage port)
+  "Write the usage of @command{heks-website} to PORT."
+  (format port "usage: maak website [--output DIR]
+
+Render the manual as a static site: one page per Org file under docs/, the
+README as the front page, the notes, a shared stylesheet and the images the
+pages draw.  DIR defaults to dist/site.
+"))
+
+(define (main args)
+  "Entry point for @command{maak website}; ARGS is @code{(command-line)}."
+  (let loop ((remaining (cdr args)) (dir "dist/site"))
+    (cond
+      [(null? remaining)
+       (website-build #:dir dir)
+       (format #t "heks-website: ~a pages and ~a asset(s) into ~a~%"
+               (length (website-links))
+               (length website-assets)
+               dir)
+       (exit 0)]
+      [(member (car remaining) '("-h" "--help"))
+       (website-usage (current-output-port))
+       (exit 0)]
+      [(string=? (car remaining) "--output")
+       (if (null? (cdr remaining))
+         (begin
+           (format (current-error-port)
+                   "heks-website: --output needs a directory~%")
+           (exit 2))
+         (loop (cddr remaining) (cadr remaining)))]
+      [else
+        (format (current-error-port) "heks-website: unknown option ~a~%"
+                (car remaining))
+        (website-usage (current-error-port))
+        (exit 2)])))

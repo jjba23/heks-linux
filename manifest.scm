@@ -91,6 +91,10 @@
                           ;; channels.scm carries.
                           (specification->package "guile-dokgen")
                           jtf:guile-scriba
+                          ;; `maak website' renders the manual to HTML with
+                          ;; OrgWebAlchemy, which is what turns an Org page into
+                          ;; a page of the site.
+                          jtf:guile-orgwebalchemy
                           ;; `maak deb-build' byte-compiles every package's
                           ;; modules in this shell, and mutastructura's import
                           ;; `(dbi dbi)': the batch builds the deb that provides

@@ -152,7 +152,8 @@ do if it is interrupted.
 | ~maak docs~         | Generate the API documentation into ~doc/api-dist/~.             |
 | ~maak docs-keybindings~ | Regenerate [[file:keybindings.org][the keybinding reference]] from the table both sessions are rendered from. |
 | ~maak docs-surfaces~ | Regenerate [[file:surfaces.org][the surface manifest]] by rendering every surface into a scratch directory. |
-| ~maak deploy~       | Publish the API documentation to jointhefreeworld.org. CI runs it after the gates on every push to ~trunk~. |
+| ~maak website~      | Render [[file:website.org][the manual as a website]] into ~dist/site/~: every page under ~docs/~, the README as the front page, and the stylesheet and images they draw. |
+| ~maak deploy~       | Publish the API documentation and the website to jointhefreeworld.org. CI runs it after the gates on every push to ~trunk~. |
 | ~maak coverage-report~ | Build the HTML coverage report.                               |
 | ~maak install-kotlin-lsp~ | Install JetBrains' Kotlin Language Server.                 |
 

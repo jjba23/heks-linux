@@ -16,7 +16,8 @@
 ;;; configuration file, and the package had nothing to do with the desktop.
 ;;;
 ;;; What a render needs is what the tree in `src/' imports - Guile, its JSON, its
-;;; SXML and Scriba - and @command{msgfmt}, which the catalogue the prose is
+;;; SXML, Scriba and OrgWebAlchemy, which the website module imports and the
+;;; compiler gate reads - and @command{msgfmt}, which the catalogue the prose is
 ;;; translated with is compiled by.  Every one of them is small, and the channel
 ;;; pinned in `channels.scm' carries Scriba at the version this tree is tested
 ;;; against.
@@ -41,6 +42,10 @@
                      guile-lib
                      ;; Every file this tree renders is written through Scriba.
                      jtf:guile-scriba
+                     ;; `(heks-linux website)' parses the manual with OrgWebAlchemy
+                     ;; and renders it to HTML.  It is imported by a module under
+                     ;; `src/', so the compiler gate needs it in this shell too.
+                     jtf:guile-orgwebalchemy
                      ;; `msgfmt' compiles po/ into the catalogue the rendered
                      ;; prose is translated with.
                      gnu-gettext))
