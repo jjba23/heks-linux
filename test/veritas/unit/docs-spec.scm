@@ -22,6 +22,7 @@
 (define-module (veritas unit docs-spec)
   #:use-module (veritas veritas)
   #:use-module (heks-linux image)
+  #:use-module (heks-linux installer)
   #:use-module (heks-linux system)
   #:use-module (ice-9 ftw)
   #:use-module (ice-9 regex)
@@ -385,8 +386,25 @@ with no docstring is a name nobody can choose without reading the body.
                       (scheme-files "src/heks-linux"))
     #:name "Every exported procedure of every module carries a docstring"))
 
+(define (count-cases)
+  "Return the case for the numbers the prose states about the tree.
+
+A count in a paragraph is a claim like any other: the installer's screens were
+called fourteen things in one place and eleven in another, and the wizard has
+nineteen - so the number the page states is the number the code has, or the
+suite says so.
+  "
+  (let ((steps (length (@@ (heks-linux installer) installer-screen-steps)))
+        (text (call-with-input-file "docs/installation.org" get-string-all)))
+    (assert-equal #:expect 19
+      #:got steps
+      #:name "installation.org says nineteen screens, so there are nineteen")
+    (assert-true (not (eq? #f (string-contains text "it is nineteen screens")))
+      #:name "And the page says so where it introduces the wizard")))
+
 (define docs-suite
   (suite "Documentation Suite"
+    (test "The Numbers The Prose States Are The Tree's" (count-cases))
     (test "Every Page Has The Shape Of A Page" (shape-cases))
     (test "The Pages Link To Things That Exist" (link-cases))
     (test "The Instructions Are Void's" (void-cases))

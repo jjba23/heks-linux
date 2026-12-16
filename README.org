@@ -48,7 +48,7 @@ the next machine is the same one.
 ** Start here
 
 - *Install it.* [[file:docs/installation.org][Installation]] is the whole path:
-  the requirements, the seven lines, full-disk encryption and the live medium.
+  the requirements, the six lines, full-disk encryption and the live medium.
 - *Install it, step by step.*
   [[file:docs/install-void.org][Void]] or
   [[file:docs/install-debian.org][Debian]]: every command, in order, with
@@ -499,9 +499,9 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
   the =config.sh= that runs in the chroot and the two build scripts are rendered
   from the same parameters the session reads, so the image and the desktop
   cannot disagree about a palette or a hostname.
-- The medium carries the disk tools and a guided installer, ~heks-install~: ten
-  questions, full-disk encryption, snapshots, and a system that boots into the
-  desktop rather than into a session with a bar and nothing else.
+- The medium carries the disk tools and a guided installer, ~heks-install~:
+  nineteen screens, full-disk encryption, snapshots, and a system that boots
+  into the desktop rather than into a session with a bar and nothing else.
 - See [[file:docs/void-image.org][docs/void-image.org]].
 - A Debian live medium as well, built by Debian's own live-build out of the apt
   backend's package list: Debian's installer, the same payload, and ~heks-setup~
@@ -689,11 +689,12 @@ shape. To iterate on one spec:
 guile -L ./src -L ./test -c '((@ (veritas unit desktop-spec) spec))'
 #+end_src
 
-CI runs ~maak ci~ and then ~maak deploy~ on every push to ~trunk~ through
-[[https://woodpecker-ci.org/][Woodpecker]], with
-[[https://github.com/jjba23/byggsteg-github][Byggsteg]] as the pipeline -- gates
-first, so a tree that fails its own checks is never the tree the site serves --
-and the published API reference tracks the docstrings in ~src/~.
+CI runs ~maak ci~ and then ~maak deploy~ on every push to ~trunk~ from
+[[https://github.com/jjba23/heks-linux/actions][GitHub Actions]], with
+[[https://github.com/jjba23/byggsteg-github][Byggsteg]] as the pipeline the job
+calls -- gates first, so a tree that fails its own checks is never the tree the
+site serves -- and the published website and API reference track the tree they
+were built from.
 
 ** AI policy
 

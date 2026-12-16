@@ -74,6 +74,7 @@ with ~maak deploy~.
 | [[file:philosophy.org][Philosophy]] | Why Guix, the four ideas worth internalizing, and the three faces |
 | [[file:contributing.org][Contributing]] | Ways in, the development shell, ~maak validate~, and what CI runs |
 | [[file:website.org][The website]] | The manual rendered as a site: ~maak website~, the page table, and how a page joins it |
+| [[file:../packaging/README.org][The collection's packages]] | What this repository builds for the machine's own manager, the two recipes, and which libraries come from where |
 | [[file:../HACKING.org][HACKING.org]] | The repository map, the conventions, and how to add a module or a palette, step by step |
 
 ** Three reading orders

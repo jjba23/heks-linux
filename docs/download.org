@@ -47,8 +47,8 @@ the checksums that name exactly which files those are.
 | Network | Optional.  The install, the partitioner, the encryption and the boot loader work offline; the store, the extras and the upgrade of the new system want a connection. |
 
 [[file:installation.org][The installation page]] has the requirements in full and
-[[file:installation.org::#installing-from-the-medium][the fourteen questions
-the wizard asks]].
+[[file:installation.org::#installing-from-the-medium][the screens the wizard
+asks]].
 
 ** Verifying the download
 

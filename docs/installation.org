@@ -71,10 +71,12 @@ experimental, and the Debian path that is solid is
 
 The medium this project builds carries its own installed system and one command
 that puts it on a disk: ~heks-install~.  It is a wizard, not a script you edit:
-it asks fourteen things - and one more on a virtual machine, whether to install
-its hypervisor's guest tools - every one of them a thing it cannot know, and defaults
-the rest.  Every screen's title counts them, so the wizard says how far along it
-is before you ask.
+it is nineteen screens, every one of them a thing it cannot know, and defaults
+the rest.  A screen that does not apply is skipped rather than answered - the
+network when the machine is already online, the passphrase when the layout keeps
+none, the partitions when the disk is one, the guest tools when the machine is
+not a virtual machine.  Every screen's title counts the steps, so the wizard
+says how far along it is before you ask.
 
 Two shapes of "on a stick" are not this: a live stick that keeps its changes
 without installing anything, and the medium itself, which forgets.  Both are
@@ -686,7 +688,7 @@ GRUB in front*.  =/boot= stays on its own unencrypted partition: Void's GRUB
 2.12 cannot derive an Argon2 key, so it cannot read a kernel from inside the
 encrypted volume.  The kernel and initramfs are readable; root, home and
 snapshots are not.  ~heks-install~ builds exactly this layout - the section
-above is the eleven questions it asks - and the rest of this section is the same
+above is the screens it asks - and the rest of this section is the same
 thing as commands, for a machine where the wizard cannot run.
 
 ** The layout
