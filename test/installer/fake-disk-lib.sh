@@ -149,7 +149,7 @@ cryptsetup() {
             [ -n "$opened" ] || { printf 'fake-disk: cryptsetup open: no name\n' >&2; return 1; }
             present "$src" || return 1
             fresh "/dev/mapper/$opened" ;;
-        close) : ;;
+        close) printf 'cryptsetup close %s\n' "$*" ;;
         *)
             printf 'fake-disk: cryptsetup %s: not modelled\n' "$what" >&2
             exit 1 ;;
@@ -347,6 +347,18 @@ chroot() {
                 { print }' "$root/etc/group" > "$root/etc/group.new"
             mv "$root/etc/group.new" "$root/etc/group"
             printf 'chroot %s\n' "$original" ;;
+        xbps-install)
+            # A mirror that refuses: the installer is asked to ask again, and
+            # `xbps-fail' is how many of the next transactions do not finish.
+            local left
+            left=$(cat "$scratch/xbps-fail" 2>/dev/null || printf 0)
+            if [ "$left" -gt 0 ]; then
+                printf '%s\n' "$((left - 1))" > "$scratch/xbps-fail"
+                printf 'ERROR: [trans] failed to download a signature\n'
+                printf 'chroot %s\n' "$*"
+                return 1
+            fi
+            printf 'chroot %s\n' "$*" ;;
         grub-mkconfig)
             local original="$*" out='' word cmdline kernel
             for word in "$@"; do

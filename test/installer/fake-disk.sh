@@ -42,6 +42,7 @@ export FAKE_DISK=${FAKE_DISK:-/dev/vda}
 export FAKE_SIZE=${FAKE_SIZE:-34359738368}
 export FAKE_OFFLINE=${FAKE_OFFLINE:-0}
 export FAKE_MOUNTED=${FAKE_MOUNTED:-}
+export FAKE_XBPS_FAIL=${FAKE_XBPS_FAIL:-0}
 export FAKE_NO_KERNEL=${FAKE_NO_KERNEL:-0}
 export FAKE_NO_PASSWORD=${FAKE_NO_PASSWORD:-0}
 export FAKE_NO_WHEEL=${FAKE_NO_WHEEL:-0}
@@ -98,6 +99,7 @@ export PATH
 seed_firmware
 mkdir -p "$(tree_of "$fake_disk")"
 : > "$pending"
+printf '%s\n' "$FAKE_XBPS_FAIL" > "$scratch/xbps-fail"
 
 # The connections the medium saved: one it was told to keep, one it invented for
 # a device - and that second one has a space in its file name, which is why the

@@ -1210,6 +1210,33 @@ Run heks-install again when you are ready.")
       (state-set! 'log-window #f)
       (state-set! 'console-log? #t))))
 
+(define (installer-unmount path)
+  "Unmount @var{path} and everything under it, detaching what will not come off.
+
+A bind mount cannot be forced: @samp{target is busy} is a process still holding
+it, and @code{umount -R} answers that by leaving the whole tree where it was.
+@option{-l} detaches the mount from the tree at once - the filesystem is let go
+when the last process closes it - so the unmounts above it go through."
+  (if (zero? (installer-forgive (list "umount" "-R" path)))
+    0
+    (installer-forgive (list "umount" "-R" "-l" path))))
+
+(define (installer-unmount-target)
+  "Take the target apart, the host's pseudo filesystems first.
+
+Those four mounts sit *inside* the target, so @code{umount -R} on the target
+meets one of them before the target itself: a @file{/dev} a process still holds
+answers @samp{target is busy}, the recursive unmount stops there, and the disk
+stays mounted with its container open - which is what then answers
+@samp{Device cryptroot is still in use}.  Each one is unmounted on its own
+first, so the tree comes apart from the inside out.  Answers the exit status of
+the target's own unmount."
+  (for-each
+   (lambda (tree)
+     (installer-unmount (format #f "~a/~a" (installer-target) tree)))
+   '("run" "dev" "sys" "proc"))
+  (installer-unmount (installer-target)))
+
 (define (installer-clean-up)
   "Put the machine back the way a second attempt wants to find it.
 
@@ -1220,7 +1247,7 @@ cannot says so without becoming a second failure."
   (when (and (state-ref 'disk-ready) (not (state-ref 'cleaning)))
     (state-set! 'cleaning #t)
     (installer-log-line "putting the machine back the way a second attempt wants it")
-    (if (zero? (installer-forgive (list "umount" "-R" (installer-target))))
+    (if (zero? (installer-unmount-target))
       (installer-log-line "the target is unmounted again")
       (installer-log-line
        (format #f "the target could not be unmounted: umount -R ~a"
@@ -3566,19 +3593,38 @@ account's home is validated, and no word of an answer is read as shell."
             (installer-log-line
              "the guest packages did not install: run maak install-vm-guest")]))]))
 
+(define (installer-upgrade-system)
+  "Upgrade the new system, once more when the transaction does not finish.
+
+A transaction that failed has not touched the disk: @code{xbps-install -Suy}
+asks for the same set again, and a signature the mirror did not hand over is
+worth a second ask.  Answers @code{#t} when the system is what the repositories
+carry."
+  (let loop ((tries 2))
+    (cond
+      [(zero? (installer-forgive
+               (list "chroot" (installer-target) "xbps-install" "-Suy" "--yes")))
+       #t]
+      [(> tries 1)
+       (installer-log-line
+        "the transaction did not finish: asking the repositories once more")
+       (loop (- tries 1))]
+      [else #f])))
+
 (define (installer-update-phase)
   "Phase: upgrade the new system before anybody is handed a login prompt."
   (if (installer-online?)
-    (begin
-      (installer-forgive
-       (list "chroot" (installer-target) "xbps-install" "-Suy" "--yes"))
+    (if (installer-upgrade-system)
+      (begin
+        (installer-log-line
+         "  ok upgrading the new system to what the repositories carry")
+        ;; An upgrade that replaced the kernel replaced the files the boot menu
+        ;; names, so the menu is written again.
+        (installer-forgive
+         (list "chroot" (installer-target) "grub-mkconfig" "-o"
+               "/boot/grub/grub.cfg")))
       (installer-log-line
-       "  ok upgrading the new system to what the repositories carry")
-      ;; An upgrade that replaced the kernel replaced the files the boot menu
-      ;; names, so the menu is written again.
-      (installer-forgive
-       (list "chroot" (installer-target) "grub-mkconfig" "-o"
-             "/boot/grub/grub.cfg")))
+       "the upgrade did not finish: the new system keeps the packages the medium carries"))
     (installer-log-line
      "no network: the new system keeps the packages the medium carries")))
 
@@ -3611,13 +3657,11 @@ machine it was meant to be, so this install does not call itself finished."
       (format #f "  ~a: ~a" (car part) (installer-elapsed (cdr part)))))
    (reverse (state-ref 'phase-times)))
   (installer-forgive (list "sync"))
-  (installer-forgive (list "umount" "-R" (installer-target)))
-  (installer-forgive (list "cryptsetup" "close" "cryptroot"))
-  (for-each
-   (lambda (tree)
-     (installer-forgive
-      (list "umount" "-R" (format #f "~a/~a" (installer-target) tree))))
-   '("run" "dev" "sys" "proc"))
+  (installer-unmount-target)
+  ;; Only a layout with a container has one to close; on the others cryptsetup
+  ;; answers that there is nothing called cryptroot, which reads like a failure.
+  (when (installer-layout-encrypted? (state-ref 'layout))
+    (installer-forgive (list "cryptsetup" "close" "cryptroot")))
   (let ((text (string-append
                (installer-G-format
                 "Heks GNU/Linux is installed on $target_label."

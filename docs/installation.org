@@ -233,9 +233,15 @@ wizard has met:
 When the install stops, the same care goes into leaving the machine as a second
 attempt wants it: the target is unmounted and the container closed before the
 failure is reported, so a re-run meets a disk it recognises instead of a
-=wipefs= on a busy device.  That is said in the record, and the failure names the
-phase it happened in - ="phase 4/12, the disk"= - because a line number and a
-command name are facts about the script, not about the install.
+=wipefs= on a busy device.  The medium's =/run=, =/dev=, =/sys= and =/proc= come
+off first, because they sit inside the target: =umount -R= on the target meets
+one of them before the target itself and stops there if a process still holds
+it, which leaves the disk mounted and the container open - =cryptsetup= then
+answers that the device is still in use.  A mount that will not come off is
+detached instead of stopping the rest.  That is said in the record, and the
+failure names the phase it happened in - ="phase 4/12, the disk"= - because a
+line number and a command name are facts about the script, not about the
+install.
 
 Nothing is called finished until it is: the last phase is *the proof*, and it
 reads the tree that is about to become the machine.  A kernel and an initramfs
@@ -413,7 +419,11 @@ package: enabling it installs nothing by itself.
    names.  The payload is a rootfs from the day the medium was built, so without
    this the first boot would spend itself downloading what already exists.  With
    no network the phase is skipped and said so, and the machine updates itself
-   once it is online.
+   once it is online.  A transaction that does not finish - a mirror that did
+   not hand over a signature - is asked again once, because the transaction
+   that failed has not touched the disk; if it keeps failing the record says
+   the new system keeps the packages the medium carries, and the install goes
+   on, because that is what an install with no network does.
 
 The swap file is =/swap= on the root filesystem, sized by the answer in GiB and
 made one way for every layout: an empty file with copy-on-write turned off before

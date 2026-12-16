@@ -145,6 +145,9 @@ should have to do - not answer fifteen questions again."
         (list "no-password" 'uefi #:case-name "no-password"
               #:no-password? #t)
         (list "no-wheel" 'uefi #:case-name "no-wheel" #:no-wheel? #t)
+        (list "uefi-blink" 'uefi #:case-name "blink" #:xbps-fail 1)
+        (list "uefi-mirror-down" 'uefi #:case-name "mirror-down"
+              #:xbps-fail 9)
         (list "uefi-guest" 'uefi #:case-name "guest" #:guest? #t)
         (list "uefi-guest-offline" 'uefi #:case-name "guest-offline"
               #:guest? #t #:offline? #t)
@@ -261,14 +264,15 @@ should have to do - not answer fifteen questions again."
                           (payload-broken? #f) (no-kernel? #f)
                           (no-password? #f) (no-wheel? #f)
                           (mounted #f) (disk-size #f) (guest? #f) (wizard? #f)
-                          (answers-file #f))
+                          (answers-file #f) (xbps-fail 0))
   "Write @var{mode}'s fake install into its own directory, and return the command
 that runs it, as a list of words.
 
 @var{guest?} gives the machine a firmware that names a hypervisor, so the guest
 phase has something to install into.  @var{wizard?} runs @code{main} instead of
 @code{installer-work}: the answers travel on the standard input, and the three
-lists a picked answer comes from are scratch directories."
+lists a picked answer comes from are scratch directories.  @var{xbps-fail} is
+how many of the next transactions inside the target the mirror refuses."
   (let* ((dir (scratch-of mode #:admin admin #:layout layout #:swap swap
                           #:offline? offline? #:case-name case-name))
          (driver (format #f "~a/driver.scm" dir))
@@ -355,6 +359,7 @@ lists a picked answer comes from are scratch directories."
                 (format #f "FAKE_NO_KERNEL=~a" (if no-kernel? "1" "0"))
                 (format #f "FAKE_NO_PASSWORD=~a" (if no-password? "1" "0"))
                 (format #f "FAKE_NO_WHEEL=~a" (if no-wheel? "1" "0"))
+                (format #f "FAKE_XBPS_FAIL=~a" xbps-fail)
                 (format #f "FAKE_MOUNTED=~a" (or mounted ""))
                 (format #f "FAKE_SIZE=~a"
                         (if disk-size (number->string disk-size) ""))
@@ -411,16 +416,21 @@ set -uo pipefail
           (call-with-input-file (format #f "~a/output" dir) get-string-all))))
 
 (define* (exit-status mode #:key (admin "yes") (layout "luks-btrfs") (swap "4")
-                      (offline? #f))
+                      (offline? #f) (case-name ""))
   "Return the exit status of @var{mode}'s fake install."
   (car (install-result mode #:admin admin #:layout layout #:swap swap
-                       #:offline? offline?)))
+                       #:offline? offline? #:case-name case-name)))
 
 (define* (output-of mode #:key (admin "yes") (layout "luks-btrfs") (swap "4")
-                    (offline? #f))
+                    (offline? #f) (case-name ""))
   "Return everything @var{mode}'s fake install printed."
   (cdr (install-result mode #:admin admin #:layout layout #:swap swap
-                       #:offline? offline?)))
+                       #:offline? offline? #:case-name case-name)))
+
+(define* (run-lines mode #:key (layout "luks-btrfs") (case-name ""))
+  "Return the lines of @var{mode}'s install run."
+  (string-split (output-of mode #:layout layout #:case-name case-name)
+                #\newline))
 
 (define* (line-position mode needle #:key (admin "yes") (layout "luks-btrfs")
                         (swap "4") (offline? #f))
@@ -429,6 +439,24 @@ set -uo pipefail
               (string-split (output-of mode #:admin admin #:layout layout
                                        #:swap swap #:offline? offline?)
                             #\newline)))
+
+(define* (exact-line-position mode line #:key (layout "luks-btrfs")
+                              (case-name ""))
+  "Return the position of the first line of @var{mode}'s run that is @var{line}.
+
+A line that is the whole line and not a piece of one: @code{umount /mnt} is
+also the start of @code{umount /mnt/dev}, and the two are not the same mount."
+  (list-index (lambda (each) (string=? each line))
+              (run-lines mode #:layout layout #:case-name case-name)))
+
+(define* (last-exact-line-position mode line #:key (layout "luks-btrfs")
+                                   (case-name ""))
+  "Return the position of the last line of @var{mode}'s run that is @var{line}."
+  (let loop ((lines (run-lines mode #:layout layout #:case-name case-name))
+             (index 0) (found #f))
+    (cond [(null? lines) found]
+          [(string=? (car lines) line) (loop (cdr lines) (+ index 1) index)]
+          [else (loop (cdr lines) (+ index 1) found)])))
 
 (define* (installed-file mode path #:key (admin "yes") (layout "luks-btrfs")
                          (swap "4") (offline? #f))
@@ -1405,6 +1433,72 @@ and fail in a pipeline on a virtual machine."
       (assert-equal #:expect #f
         #:got (line-position 'uefi "xbps-install -Suy" #:offline? #t)
         #:name "Offline it is skipped"))
+
+    (test "A Transaction That Failed Is Asked Again, And Never Called An Upgrade"
+      (assert-equal #:expect 0
+        #:got (exit-status 'uefi #:case-name "blink")
+        #:name "A mirror that blinks once does not stop the install")
+      (assert-equal #:expect 1
+        #:got (length (filter (lambda (line)
+                                (contains? line "asking the repositories once more"))
+                              (run-lines 'uefi #:case-name "blink")))
+        #:name "The transaction is asked a second time")
+      (assert-true (contains? (output-of 'uefi #:case-name "blink")
+                              "ok upgrading the new system")
+        #:name "And what it installed is what the repositories carry")
+      (assert-equal #:expect 2
+        #:got (length (filter (lambda (line)
+                                (and (contains? line "xbps-install -Suy")
+                                  (contains? line "did not run")))
+                              (run-lines 'uefi #:case-name "mirror-down")))
+        #:name "A mirror that keeps failing is asked twice, and not forever")
+      (assert-true (not (contains? (output-of 'uefi #:case-name "mirror-down")
+                                   "ok upgrading the new system"))
+        #:name "A transaction that keeps failing is not called an upgrade")
+      (assert-true (contains? (output-of 'uefi #:case-name "mirror-down")
+                              "the upgrade did not finish")
+        #:name "The record says the new system keeps the medium's packages"))
+
+    (test "The Pseudo Filesystems Come Off Before The Target They Sit In"
+      (let* ((target (format #f "~a/target" (scratch-of 'uefi)))
+             (root (last-exact-line-position
+                    'uefi (format #f "umount ~a" target))))
+        (assert-true (not (eq? #f root))
+          #:name "The target itself is unmounted at the end of the install")
+        (for-each
+         (lambda (tree)
+           (let ((tree-position
+                  (exact-line-position
+                   'uefi (format #f "umount ~a/~a" target tree))))
+             (assert-true (and (not (eq? #f tree-position))
+                            (< tree-position root))
+               #:name (format #f "/~a is unmounted before the target it sits in"
+                              tree))))
+         '("run" "dev" "sys" "proc"))))
+
+    (test "A Failed Install Puts The Machine Back The Same Way"
+      (let* ((target (format #f "~a/target"
+                             (scratch-of 'uefi #:case-name "no-kernel")))
+             (root (last-exact-line-position
+                    'uefi (format #f "umount ~a" target)
+                    #:case-name "no-kernel")))
+        (assert-equal #:expect 1
+          #:got (exit-status 'uefi #:case-name "no-kernel")
+          #:name "The install that could not prove itself still stops")
+        (assert-true (contains? (output-of 'uefi #:case-name "no-kernel")
+                                "the target is unmounted again")
+          #:name "And it says it put the machine back")
+        (for-each
+         (lambda (tree)
+           (let ((tree-position
+                  (exact-line-position
+                   'uefi (format #f "umount ~a/~a" target tree)
+                   #:case-name "no-kernel")))
+             (assert-true (and (not (eq? #f tree-position))
+                            (< tree-position root))
+               #:name (format #f "/~a comes off before the target it sits in"
+                              tree))))
+         '("run" "dev" "sys" "proc"))))
 
     (test "The Console Layout Is The Answer, In Void's Own File"
       (assert-true (contains? (installed-file 'uefi "etc/rc.conf") "KEYMAP=es")

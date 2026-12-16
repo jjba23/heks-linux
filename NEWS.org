@@ -6,6 +6,32 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.27.1 — the installer lets go of its disk, and asks a mirror twice
+
+Released 2026-12-17.
+
+** The target is unmounted from the inside out, so the container closes
+
+An install that ran to its last phase ended with `umount: /mnt/dev: target is
+busy`, `Device cryptroot is still in use`, a disk left mounted and a container
+left open: `umount -R /mnt` met a bind of the host's `/dev` that sits inside the
+target, stopped there, and left the whole tree where it was - and the pseudo
+filesystems were only unmounted afterwards, and never in the path an install
+takes when it fails.  Each of `/run`, `/dev`, `/sys` and `/proc` now comes off
+on its own first, and a mount that will not let go is detached (`umount -R -l`)
+instead of stopping the rest, in the last phase and in the clean-up a failed
+install runs.  `cryptsetup close cryptroot` no longer runs on the two layouts
+that have no container, where it was one more line of the record saying a
+command did not run.
+
+** A transaction that failed is asked again, and never called an upgrade
+
+`xbps-install -Suy` failing - a signature the mirror did not hand over - was
+followed by a record saying `ok upgrading the new system to what the
+repositories carry`.  The transaction is now asked a second time, and when it
+keeps failing the record says the new system keeps the packages the medium
+carries, which is what an install with no network already does.
+
 * 11.27.0 — more GNOME parts, and the lock wears the wallpaper
 
 Released 2026-12-16.
