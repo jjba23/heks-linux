@@ -293,13 +293,38 @@
 ;; @file{.deb} still works on a machine somebody installs it on by hand; nothing
 ;; here asks for it.  1Password is neither a Void package nor a catalog entry:
 ;; the Flatpak module carries its vendor @file{.flatpakref}.
+;;
+;; The GNOME entries are parts, never the desktop: the calendar the bar's clock
+;; and gagn's card open, the clocks the card next to it opens, the power
+;; statistics the battery card opens, the calculator the compositors float, the
+;; text editor and the font viewer, the image viewer, the PDF reader, the archive
+;; manager and the disk tools - and the character map beside them.  Each is a
+;; program this tree's menus or its file types already name, and none of them
+;; drags in a session.  @code{gnome}, @code{gnome-core}, @code{gnome-shell} and
+;; @code{gnome-session} are deliberately absent: this desktop is Niri plus its
+;; own bar, notification daemon and lock screen, and the metapackage would put a
+;; second set beside them.  @code{apps-spec} holds both halves - the parts
+;; present on both targets, the metapackages absent from both.
 (define heks-linux-apps-xbps
   (make-parameter '(firefox
                     chromium
                     nautilus
                     gimp
                     obs
-                    chromium)))
+                    chromium
+                    baobab
+                    eog
+                    file-roller
+                    gnome-calculator
+                    gnome-calendar
+                    gnome-characters
+                    gnome-clocks
+                    gnome-disk-utility
+                    gnome-font-viewer
+                    gnome-power-manager
+                    gnome-system-monitor
+                    gnome-text-editor
+                    papers)))
 
 ;; ===========================================
 ;; The command line

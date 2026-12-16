@@ -89,6 +89,42 @@
                       (assert-true (in? packages name)
                         #:name (string-append name " is installed on Debian")))
                     '("firefox-esr" "chromium" "nautilus" "gimp" "obs-studio")))))
+    (test "The GNOME Parts Are Installed On Both Targets"
+      ;; The bar and the cards run these by name - the clock opens
+      ;; `gnome-clocks', the calendar `gnome-calendar', the battery card
+      ;; `gnome-power-statistics' - and the file types this tree now renders
+      ;; point at the rest: a picture at eog, a PDF at papers, a font at the font
+      ;; viewer.  A part without its package is a double click that says nothing.
+      (for-each (lambda (name)
+                  (parameterize ((init-system 'runit))
+                    (assert-true (in? (map xbps-package-name (apps-packages)) name)
+                      #:name (string-append name " is installed on Void")))
+                  (parameterize ((init-system 'systemd))
+                    (assert-true (in? (map apt-package-name (apps-packages)) name)
+                      #:name (string-append name " is installed on Debian"))))
+                '("baobab" "eog" "file-roller" "gnome-calculator"
+                  "gnome-calendar" "gnome-characters" "gnome-clocks"
+                  "gnome-disk-utility" "gnome-font-viewer" "gnome-power-manager"
+                  "gnome-system-monitor" "gnome-text-editor" "papers")))
+    (test "The Full GNOME Desktop Is Never Installed"
+      ;; The parts are useful; the desktop environment is not what this tree is.
+      ;; The metapackage, its shell and its session would each drag in the whole
+      ;; of GNOME - a second bar, a second notification daemon and a second
+      ;; portal beside the session's own - so they stay out of both lists, and
+      ;; so does the shell these packages would otherwise have to belong to.
+      (for-each (lambda (name)
+                  (parameterize ((init-system 'runit))
+                    (assert-true (not (in? (map xbps-package-name (apps-packages))
+                                           name))
+                      #:name (string-append name " is not installed on Void")))
+                  (parameterize ((init-system 'systemd))
+                    (assert-true (not (in? (map apt-package-name (apps-packages))
+                                           name))
+                      #:name (string-append name
+                                            " is not installed on Debian"))))
+                '("gnome" "gnome-core" "gnome-shell" "gnome-session"
+                  "gnome-desktop" "gnome-control-center" "gnome-initial-setup"
+                  "gnome-tweaks")))
     (test "The Browser Super+I Runs Is The One The List Installs"
       ;; The key table and the package list are two files, and the failure this
       ;; pairs is the one a spelling drifts into: a browser renamed on one side

@@ -47,10 +47,14 @@ permanent change belongs in the module or in the override below.
 | *Type*                                     | *Program*            | *Why* |
 |--------------------------------------------+----------------------+-------|
 | =x-scheme-handler/http=, =https=, =text/html=, =application/xhtml+xml= | =chromium.desktop= | the browser @kbd{Super+I} opens; both targets carry the package |
-| =application/pdf=                          | =chromium.desktop=   | no PDF reader is installed, and Chromium has one |
+| =application/pdf=, =x-bzpdf=, =x-gzpdf=, =x-xzpdf=, =image/vnd.djvu=, =image/vnd.djvu+multipage=, =application/vnd.comicbook+zip=, =application/vnd.comicbook-rar=, =application/illustrator= | =org.gnome.Papers.desktop= | the PDF reader both targets package |
 | =inode/directory=                          | =org.gnome.Nautilus.desktop= | the file manager @kbd{Super+B} opens |
-| =application/zip=, =x-7z-compressed=, =x-tar=, =gzip= | =org.gnome.Nautilus.desktop= | it lists these itself and extracts through the tools the desktop carries |
-| =image/png=, =jpeg=, =gif=, =webp=, =svg+xml=, =tiff=, =avif=, =bmp=, =x-xcf= | =gimp.desktop= | the only program here that opens a picture |
+| =application/zip=, =x-7z-compressed=, =x-tar=, =gzip=, =x-bzip2=, =x-xz=, =x-rar-compressed=, =vnd.rar= | =org.gnome.FileRoller.desktop= | the archive manager, which opens the compression formats the file manager only hands to command line tools |
+| =image/png=, =jpeg=, =gif=, =webp=, =svg+xml=, =tiff=, =avif=, =bmp= | =org.gnome.eog.desktop= | the image viewer |
+| =image/x-xcf=                              | =gimp.desktop=       | GIMP's own project format |
+| =text/plain=, =application/x-zerosize=     | =org.gnome.TextEditor.desktop= | the text editor the application list installs |
+| =text/calendar=                            | =org.gnome.Calendar.desktop= | the calendar the bar's clock and gagn's card open |
+| =font/ttf=, =otf=, =woff=, =application/x-font-ttf=, =application/x-font-otf= | =org.gnome.font-viewer.desktop= | the font viewer |
 | =audio/*= and =video/*= (the twelve the file names) | =mpv.desktop= | it plays every format the session does |
 
 *Two rules decide the table, and both are about programs that are there.*
@@ -61,18 +65,21 @@ permanent change belongs in the module or in the override below.
   a silence. Every id in the table belongs to a package on both targets' lists,
   and the spec holds them there: a list that drops a package fails the test that
   keeps its association.
-- *The "Open With" list is the applications' own job.* Chromium, Nautilus, GIMP
-  and mpv each declare their types in their =.desktop= files, and the desktop
-  builds the chooser from those. That is why =[Added Associations]= is empty: it
-  exists for a program that does *not* declare what it opens, and the one
-  candidate - Firefox, the second browser - is spelled differently on the two
-  targets (=firefox.desktop= on Void, =firefox-esr.desktop= on Debian), which is
-  exactly the drift one file rendered for both should not carry.
+- *The "Open With" list is the applications' own job.* Chromium, Nautilus, GIMP,
+  mpv, Papers, eog, File Roller, Text Editor, Calendar and the font viewer each
+  declare their types in their =.desktop= files, and the desktop builds the
+  chooser from those. That is why =[Added Associations]= is empty: it exists for
+  a program that does *not* declare what it opens, and the one candidate -
+  Firefox, the second browser - is spelled differently on the two targets
+  (=firefox.desktop= on Void, =firefox-esr.desktop= on Debian), which is exactly
+  the drift one file rendered for both should not carry.
 
-=text/plain= is deliberately absent: no program here ships a desktop file that
-opens a text file. The editor is built from master into =/usr/local=, and
-=mg=, =ed= and =less= are console programs with no entry at all, so a default
-would be an invented answer - the chooser asks the first time instead.
+The GNOME handlers are the parts the application list installs - =papers=, =eog=,
+=file-roller=, =gnome-text-editor=, =gnome-calendar= and =gnome-font-viewer= - and
+never the GNOME desktop: the same list carries the calendar, clocks, calculator
+and other parts the bar and the cards open, and carries no =gnome=, =gnome-core=
+or =gnome-shell= package at all. A machine that would rather open a text file in
+Emacs sets =text/plain= in its own override below.
 
 ** The file
 
@@ -84,12 +91,14 @@ would be an invented answer - the chooser asks the first time instead.
   # Rendered by: maak install-mime
 
   [Default Applications]
-  application/gzip=org.gnome.Nautilus.desktop;
-  application/pdf=chromium.desktop;
+  application/gzip=org.gnome.FileRoller.desktop;
+  application/pdf=org.gnome.Papers.desktop;
   audio/mpeg=mpv.desktop;
-  image/png=gimp.desktop;
+  image/png=org.gnome.eog.desktop;
   inode/directory=org.gnome.Nautilus.desktop;
+  text/calendar=org.gnome.Calendar.desktop;
   text/html=chromium.desktop;
+  text/plain=org.gnome.TextEditor.desktop;
   video/mp4=mpv.desktop;
   x-scheme-handler/https=chromium.desktop;
 

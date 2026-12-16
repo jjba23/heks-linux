@@ -6,6 +6,37 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.25.0 — the GNOME parts, without GNOME
+
+Released 2026-12-16.
+
+** The applications are more than four
+
+`maak install-apps` installed the browser, the file manager, GIMP and OBS, and
+then a double click on a PDF opened Chromium because no reader was on the
+machine.  Both lists - Void's and Debian's - now carry the GNOME parts a
+workstation opens: `gnome-calendar`, `gnome-clocks`, `gnome-calculator`,
+`gnome-system-monitor`, `gnome-power-manager`, `gnome-text-editor`,
+`gnome-font-viewer`, `gnome-characters`, `gnome-disk-utility`, `baobab`, `eog`,
+`papers` and `file-roller`.  Three of them were already named by the desktop and
+installed by nothing: the bar's clock runs `gnome-calendar`, gagn's cards run
+`gnome-clocks` and `gnome-calendar`, and the battery card runs
+`gnome-power-statistics`.
+
+The full desktop stays out of the list, and that is a rule the suite keeps: no
+`gnome`, `gnome-core`, `gnome-shell`, `gnome-session` or `gnome-desktop` package
+is named on either target.  This session is Niri plus its own bar, notification
+daemon and lock screen, and the metapackage would put a second set beside them.
+
+** More file types have a program
+
+`mimeapps.list` answers more double clicks now that there are programs to answer
+them: a PDF, a DjVu or a comic book is Papers'; a picture is the image viewer's,
+with GIMP keeping its own `.xcf`; an archive is File Roller's; a text file is
+Text Editor's; an invitation is Calendar's; a font is the font viewer's.  Each
+handler is a package on both targets' lists, which is what the spec asserts -
+an association naming an absent program is a double click that says nothing.
+
 * 11.24.0 — the manual, read against the tree
 
 Released 2026-12-16.

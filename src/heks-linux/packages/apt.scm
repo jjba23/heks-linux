@@ -249,12 +249,33 @@
 ;; either, which is why the browser the keys open is `chromium' on both targets.
 ;; 1Password has no package on either - the Flatpak module carries its vendor
 ;; @file{.flatpakref}.
+;;
+;; The GNOME entries are the same parts the Void list names, in the same
+;; spellings - Debian calls every one of them what upstream does - and for the
+;; same reason: the menus, the cards and the file types this tree renders name
+;; those programs.  `gnome', `gnome-core', `gnome-shell' and `gnome-session' are
+;; not among them: apt with `--no-install-recommends' still installs a
+;; metapackage's depends, and these are the parts of GNOME a workstation opens
+;; rather than the desktop environment the session is not.
 (define heks-linux-apps-apt
   (make-parameter '(firefox-esr
                     chromium
                     nautilus
                     gimp
-                    obs-studio)))
+                    obs-studio
+                    baobab
+                    eog
+                    file-roller
+                    gnome-calculator
+                    gnome-calendar
+                    gnome-characters
+                    gnome-clocks
+                    gnome-disk-utility
+                    gnome-font-viewer
+                    gnome-power-manager
+                    gnome-system-monitor
+                    gnome-text-editor
+                    papers)))
 
 ;; ===========================================
 ;; The command line

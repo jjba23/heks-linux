@@ -28,25 +28,26 @@
 ;;     uninstalled application turns a double click into a silence.  Every
 ;;     desktop id below belongs to a package in the lists this tree installs -
 ;;     @code{chromium.desktop}, @code{org.gnome.Nautilus.desktop},
-;;     @code{gimp.desktop} and @code{mpv.desktop} - and the spec holds them
-;;     against the package lists so a list that drops a browser drops its
-;;     association with it.
+;;     @code{gimp.desktop}, @code{mpv.desktop} and the GNOME parts the
+;;     application list names - and the spec holds them against the package
+;;     lists so a list that drops an application drops its association with it.
 ;;   - *A default is one program, and the alternatives are not this file's job.*
 ;;     @code{[Default Applications]} answers the double click.  The "Open With"
 ;;     list is built by the desktop from every entry's own @code{MimeType} line,
-;;     which is where Chromium, Nautilus, GIMP and mpv already say what they
-;;     open, so @code{[Added Associations]} here would be a second copy of an
-;;     answer the programs give themselves - and one that would have to spell
-;;     Firefox's desktop file differently per target, since Void's package ships
+;;     which is where Chromium, Nautilus, GIMP, mpv, Papers, eog, File Roller,
+;;     Text Editor, Calendar and the font viewer already say what they open, so
+;;     @code{[Added Associations]} here would be a second copy of an answer the
+;;     programs give themselves - and one that would have to spell Firefox's
+;;     desktop file differently per target, since Void's package ships
 ;;     @code{firefox.desktop} and Debian's @code{firefox-esr.desktop}.
 ;;
-;; What is deliberately absent: @code{text/plain}.  No program here ships a
-;; @file{.desktop} file that opens a text file - the editor is built from master
-;; into @file{/usr/local}, and @command{mg}, @command{ed} and @command{less} are
-;; console programs with no entry at all - so a default would be an invented
-;; answer.  The desktop's own chooser asks the first time, and a machine with an
-;; editor that owns a desktop file sets @code{mime-default-applications} in
-;; @file{$XDG_CONFIG_HOME/heks-linux/mime-settings.scm}.
+;; The GNOME parts are the handlers for everything a workstation opens by name:
+;; a PDF, a DjVu or a comic book is Papers'; a picture is the image viewer's,
+;; with GIMP keeping its own @code{.xcf}; an archive is File Roller's, which
+;; lists the formats a file manager only extracts; a text file is Text Editor's,
+;; an invitation is Calendar's, and a font is the font viewer's.  The desktop ids
+;; are the ones Void's packages and Debian 13's both ship, so one file answers
+;; both targets.
 ;;
 ;; @code{[Removed Associations]} is written empty on purpose.  It exists to drop
 ;; an association inherited from a lower place, and there is nothing this
@@ -89,35 +90,57 @@
 ;; semicolon, which is what @command{xdg-mime} and GLib read.
 
 ;; The address and the double click: the browser the keys open, the file
-;; manager the desktop's own key opens, the image editor, and the media player
-;; that plays every format the session does.
+;; manager the desktop's own key opens, the GNOME parts the application list
+;; installs, and the media player that plays every format the session does.
 ;;
-;; @code{application/pdf} goes to the browser because no PDF reader is
-;; installed: Chromium carries one, and pointing the type at a reader that is
-;; not there is the silence this file exists to avoid.  The archive types go to
-;; the file manager for the same reason - it lists them itself, and it extracts
-;; through the command line tools the desktop carries.
+;; A document is Papers' - it is the viewer both targets package, and every
+;; variant the file lists is one its own desktop entry claims.  An archive is
+;; File Roller's: it opens the compressed formats a double click is aimed at,
+;; while the file manager stays the answer for the directory they are in.  A
+;; picture is the image viewer's, and GIMP keeps the one type it alone owns, its
+;; own @code{.xcf}.  @code{text/plain} is Text Editor's now that the application
+;; list installs an editor with a desktop file.
 (define mime-default-applications
   (make-parameter
    (list (cons "x-scheme-handler/http" '("chromium.desktop"))
          (cons "x-scheme-handler/https" '("chromium.desktop"))
          (cons "text/html" '("chromium.desktop"))
          (cons "application/xhtml+xml" '("chromium.desktop"))
-         (cons "application/pdf" '("chromium.desktop"))
+         (cons "application/pdf" '("org.gnome.Papers.desktop"))
+         (cons "application/x-bzpdf" '("org.gnome.Papers.desktop"))
+         (cons "application/x-gzpdf" '("org.gnome.Papers.desktop"))
+         (cons "application/x-xzpdf" '("org.gnome.Papers.desktop"))
+         (cons "image/vnd.djvu" '("org.gnome.Papers.desktop"))
+         (cons "image/vnd.djvu+multipage" '("org.gnome.Papers.desktop"))
+         (cons "application/vnd.comicbook+zip" '("org.gnome.Papers.desktop"))
+         (cons "application/vnd.comicbook-rar" '("org.gnome.Papers.desktop"))
+         (cons "application/illustrator" '("org.gnome.Papers.desktop"))
          (cons "inode/directory" '("org.gnome.Nautilus.desktop"))
-         (cons "application/zip" '("org.gnome.Nautilus.desktop"))
-         (cons "application/x-7z-compressed" '("org.gnome.Nautilus.desktop"))
-         (cons "application/x-tar" '("org.gnome.Nautilus.desktop"))
-         (cons "application/gzip" '("org.gnome.Nautilus.desktop"))
-         (cons "image/png" '("gimp.desktop"))
-         (cons "image/jpeg" '("gimp.desktop"))
-         (cons "image/gif" '("gimp.desktop"))
-         (cons "image/webp" '("gimp.desktop"))
-         (cons "image/svg+xml" '("gimp.desktop"))
-         (cons "image/tiff" '("gimp.desktop"))
-         (cons "image/avif" '("gimp.desktop"))
-         (cons "image/bmp" '("gimp.desktop"))
+         (cons "application/zip" '("org.gnome.FileRoller.desktop"))
+         (cons "application/x-7z-compressed" '("org.gnome.FileRoller.desktop"))
+         (cons "application/x-tar" '("org.gnome.FileRoller.desktop"))
+         (cons "application/gzip" '("org.gnome.FileRoller.desktop"))
+         (cons "application/x-bzip2" '("org.gnome.FileRoller.desktop"))
+         (cons "application/x-xz" '("org.gnome.FileRoller.desktop"))
+         (cons "application/x-rar-compressed" '("org.gnome.FileRoller.desktop"))
+         (cons "application/vnd.rar" '("org.gnome.FileRoller.desktop"))
+         (cons "image/png" '("org.gnome.eog.desktop"))
+         (cons "image/jpeg" '("org.gnome.eog.desktop"))
+         (cons "image/gif" '("org.gnome.eog.desktop"))
+         (cons "image/webp" '("org.gnome.eog.desktop"))
+         (cons "image/svg+xml" '("org.gnome.eog.desktop"))
+         (cons "image/tiff" '("org.gnome.eog.desktop"))
+         (cons "image/avif" '("org.gnome.eog.desktop"))
+         (cons "image/bmp" '("org.gnome.eog.desktop"))
          (cons "image/x-xcf" '("gimp.desktop"))
+         (cons "text/plain" '("org.gnome.TextEditor.desktop"))
+         (cons "application/x-zerosize" '("org.gnome.TextEditor.desktop"))
+         (cons "text/calendar" '("org.gnome.Calendar.desktop"))
+         (cons "font/ttf" '("org.gnome.font-viewer.desktop"))
+         (cons "font/otf" '("org.gnome.font-viewer.desktop"))
+         (cons "font/woff" '("org.gnome.font-viewer.desktop"))
+         (cons "application/x-font-ttf" '("org.gnome.font-viewer.desktop"))
+         (cons "application/x-font-otf" '("org.gnome.font-viewer.desktop"))
          (cons "audio/mpeg" '("mpv.desktop"))
          (cons "audio/ogg" '("mpv.desktop"))
          (cons "audio/flac" '("mpv.desktop"))

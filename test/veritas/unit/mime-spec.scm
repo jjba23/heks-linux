@@ -37,7 +37,13 @@
   '(("chromium.desktop" . "chromium")
     ("org.gnome.Nautilus.desktop" . "nautilus")
     ("gimp.desktop" . "gimp")
-    ("mpv.desktop" . "mpv")))
+    ("mpv.desktop" . "mpv")
+    ("org.gnome.Papers.desktop" . "papers")
+    ("org.gnome.eog.desktop" . "eog")
+    ("org.gnome.FileRoller.desktop" . "file-roller")
+    ("org.gnome.TextEditor.desktop" . "gnome-text-editor")
+    ("org.gnome.Calendar.desktop" . "gnome-calendar")
+    ("org.gnome.font-viewer.desktop" . "gnome-font-viewer")))
 
 (define (void-names)
   "Return the names the Void lists install, the applications included."
@@ -112,28 +118,53 @@
           #:got (assoc-ref defaults "inode/directory")
           #:name "A directory is the file manager's")
         (for-each (lambda (type)
-                    (assert-equal #:expect "org.gnome.Nautilus.desktop;"
+                    (assert-equal #:expect "org.gnome.FileRoller.desktop;"
                       #:got (assoc-ref defaults type)
-                      #:name (string-append type " is extracted there too")))
+                      #:name (string-append type " is the archive manager's")))
                   '("application/zip" "application/x-7z-compressed"
-                    "application/x-tar" "application/gzip"))
-        (assert-equal #:expect "chromium.desktop;"
-          #:got (assoc-ref defaults "application/pdf")
-          #:name "A PDF is the browser's, because no reader is installed")))
+                    "application/x-tar" "application/gzip"
+                    "application/x-bzip2" "application/x-xz"))
+        (for-each (lambda (type)
+                    (assert-equal #:expect "org.gnome.Papers.desktop;"
+                      #:got (assoc-ref defaults type)
+                      #:name (string-append type " is the document viewer's")))
+                  '("application/pdf" "application/x-bzpdf"
+                    "application/x-gzpdf" "application/x-xzpdf"
+                    "image/vnd.djvu" "application/vnd.comicbook+zip"
+                    "application/vnd.comicbook-rar"))))
     (test "A Picture, A Sound And A Video Reach Their Handler"
       (let ((defaults (section-entries "Default Applications")))
         (for-each (lambda (type)
-                    (assert-equal #:expect "gimp.desktop;"
+                    (assert-equal #:expect "org.gnome.eog.desktop;"
                       #:got (assoc-ref defaults type)
-                      #:name (string-append type " is the image editor's")))
+                      #:name (string-append type " is the image viewer's")))
                   '("image/png" "image/jpeg" "image/gif" "image/webp"
-                    "image/svg+xml" "image/tiff"))
+                    "image/svg+xml" "image/tiff" "image/bmp" "image/avif"))
+        (assert-equal #:expect "gimp.desktop;"
+          #:got (assoc-ref defaults "image/x-xcf")
+          #:name "The image editor keeps its own project format")
         (for-each (lambda (type)
                     (assert-equal #:expect "mpv.desktop;"
                       #:got (assoc-ref defaults type)
                       #:name (string-append type " is the player's")))
                   '("audio/mpeg" "audio/ogg" "audio/flac" "video/mp4"
-                    "video/webm" "video/x-matroska"))))))
+                    "video/webm" "video/x-matroska"))))
+    (test "A Text File, A Calendar And A Font Reach Their GNOME Parts"
+      (let ((defaults (section-entries "Default Applications")))
+        (for-each (lambda (type)
+                    (assert-equal #:expect "org.gnome.TextEditor.desktop;"
+                      #:got (assoc-ref defaults type)
+                      #:name (string-append type " is the text editor's")))
+                  '("text/plain" "application/x-zerosize"))
+        (assert-equal #:expect "org.gnome.Calendar.desktop;"
+          #:got (assoc-ref defaults "text/calendar")
+          #:name "A calendar invitation is the calendar's")
+        (for-each (lambda (type)
+                    (assert-equal #:expect "org.gnome.font-viewer.desktop;"
+                      #:got (assoc-ref defaults type)
+                      #:name (string-append type " is the font viewer's")))
+                  '("font/ttf" "font/otf" "font/woff"
+                    "application/x-font-ttf" "application/x-font-otf"))))))
 
 (define (format-suite)
   (suite "The File's Shape"
