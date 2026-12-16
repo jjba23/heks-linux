@@ -208,12 +208,18 @@ machine that wants another image or the NVIDIA driver.
 The install offers the applications this desktop's keys, cards and file types
 already open - Firefox, Nautilus, GIMP, OBS, Chromium and the GNOME parts
 (calendar, clocks, calculator, text editor, font viewer, image viewer, PDF
-reader, archive manager and the disk tools) - as its own checklist item, on by
-default, which runs:
+reader, archive manager, disk tools, maps, weather, contacts, music, photos,
+logs, notes) - as its own checklist item, on by default, which runs:
 
 #+begin_src shell
   maak install-apps
 #+end_src
+
+The GNOME parts come from the distribution first: ~xbps~ on Void and ~apt~ on
+Debian, which both carry almost all of them.  Where a distribution has no
+package - Void has no ~gnome-logs~, neither distribution packages ~gnome-notes~ -
+~maak install-apps~ installs the application's Flathub build instead, so the
+same checklist gives the same set of applications on both targets.
 
 That task also installs the applications that have no distribution package at
 all: Signal, Bruno and 1Password, as Flathub and the vendors ship them.  A

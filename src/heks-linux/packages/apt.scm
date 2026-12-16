@@ -253,8 +253,11 @@
 ;; The GNOME entries are the same parts the Void list names, in the same
 ;; spellings - Debian calls every one of them what upstream does - and for the
 ;; same reason: the menus, the cards and the file types this tree renders name
-;; those programs.  `gnome', `gnome-core', `gnome-shell' and `gnome-session' are
-;; not among them: apt with `--no-install-recommends' still installs a
+;; those programs.  Debian carries `gnome-logs' where Void has no package for
+;; it, so Debian installs it natively and Void gets the Flathub build; an
+;; application neither distribution packages (`gnome-notes') comes from
+;; Flathub on both.  `gnome', `gnome-core', `gnome-shell' and `gnome-session'
+;; are not among them: apt with `--no-install-recommends' still installs a
 ;; metapackage's depends, and these are the parts of GNOME a workstation opens
 ;; rather than the desktop environment the session is not.
 (define heks-linux-apps-apt
@@ -270,11 +273,24 @@
                     gnome-calendar
                     gnome-characters
                     gnome-clocks
+                    gnome-color-manager
+                    gnome-connections
+                    gnome-contacts
                     gnome-disk-utility
                     gnome-font-viewer
+                    ;; Debian 13 carries gnome-logs natively where Void has no
+                    ;; package for it; the Void list gets org.gnome.Logs from
+                    ;; Flathub instead (see (heks-linux packages apps)).
+                    gnome-logs
+                    gnome-maps
+                    gnome-music
+                    gnome-photos
                     gnome-power-manager
+                    gnome-screenshot
                     gnome-system-monitor
                     gnome-text-editor
+                    gnome-usage
+                    gnome-weather
                     papers)))
 
 ;; ===========================================

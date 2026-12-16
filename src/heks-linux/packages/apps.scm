@@ -58,6 +58,30 @@ one that says it does not know."
     [(systemd) 'debian]
     [else (error "no application list for this init system:" (init-system))]))
 
+;; GNOME parts one target's repositories do not carry are installed as the
+;; application's Flathub build: native first, Flatpak when the distribution has
+;; no package for it.  Each row is the Flathub id and the targets whose own
+;; repositories carry no name for that application.
+;;
+;; `gnome-logs' is Debian 13's package and Void has no `gnome-logs' at all - its
+;; `gnome-system-log' is a different program - so Void takes `org.gnome.Logs'
+;; from Flathub.  `gnome-notes' is in neither distribution, so both do.  An
+;; application a distribution does package is named in that target's list and
+;; never here: two copies of one application is not what "preferably native"
+;; means.
+(define apps-flatpak-fallbacks
+  (make-parameter
+   '(("org.gnome.Logs" void)
+     ("org.gnome.Notes" void debian))))
+
+(define (apps-flatpak-fallback-ids)
+  "Return the Flatpak ids standing in for the GNOME parts this target lacks."
+  (let ((distribution (apps-distribution)))
+    (map car
+         (filter (lambda (row)
+                   (if (member distribution (cdr row)) #t #f))
+                 (apps-flatpak-fallbacks)))))
+
 (define (apps-packages)
   "Return the distribution packages a workstation opens.
 
@@ -70,9 +94,17 @@ machine that adds its own installs them in the same order twice."
     [(debian)
      (package-sorted-set (heks-linux-apps-apt) apt-package-name)]))
 
+(define (apps-flatpak-apps)
+  "Return the Flatpak applications a workstation opens, as application records.
+
+The catalog's own two plus whatever GNOME parts this target's packages do not
+carry, which the fallback table names."
+  (append (heks-linux-apps-flatpak)
+          (map flatpak-app (apps-flatpak-fallback-ids))))
+
 (define (apps-flatpak)
   "Return the Flatpak applications a workstation opens, by id."
-  (map flatpak-app-id (heks-linux-apps-flatpak)))
+  (map flatpak-app-id (apps-flatpak-apps)))
 
 (define (apps-flatpakrefs)
   "Return the vendor @file{.flatpakref} URLs a workstation opens."
@@ -103,7 +135,7 @@ A machine without Flatpak gets nothing here: the four programs the desktop opens
 by itself arrive with the distribution's half, and the third-party applications
 wait for the development set that carries Flatpak."
   (if (program-on-path? "flatpak")
-    (append (map flatpak-install-args (heks-linux-apps-flatpak))
+    (append (map flatpak-install-args (apps-flatpak-apps))
             (map flatpakref-install-args (apps-flatpakrefs)))
     '()))
 
@@ -124,7 +156,12 @@ the setup runs them in, as its two owners."
 (define flatpak-dock-names
   '(("org.signal.Signal" . "Signal")
     ("com.usebruno.Bruno" . "Bruno")
-    ("com.onepassword.OnePassword" . "1Password")))
+    ("com.onepassword.OnePassword" . "1Password")
+    ;; The GNOME parts a target's repositories do not carry: their Flathub ids
+    ;; are on the dock when the native package is not (see
+    ;; `apps-flatpak-fallbacks').
+    ("org.gnome.Logs" . "Logs")
+    ("org.gnome.Notes" . "Notes")))
 
 (define (apps-dock)
   "Return the dock's applications on this target, as (NAME COMMAND ICON) rows.

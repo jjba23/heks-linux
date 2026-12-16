@@ -298,13 +298,16 @@
 ;; and gagn's card open, the clocks the card next to it opens, the power
 ;; statistics the battery card opens, the calculator the compositors float, the
 ;; text editor and the font viewer, the image viewer, the PDF reader, the archive
-;; manager and the disk tools - and the character map beside them.  Each is a
-;; program this tree's menus or its file types already name, and none of them
-;; drags in a session.  @code{gnome}, @code{gnome-core}, @code{gnome-shell} and
+;; manager and the disk tools - and the character map, maps, weather, contacts,
+;; music, photos, screenshot, usage and colour manager beside them.  Each is a
+;; program this tree's menus or its file types name, and none of them drags in a
+;; session.  @code{gnome}, @code{gnome-core}, @code{gnome-shell} and
 ;; @code{gnome-session} are deliberately absent: this desktop is Niri plus its
 ;; own bar, notification daemon and lock screen, and the metapackage would put a
-;; second set beside them.  @code{apps-spec} holds both halves - the parts
-;; present on both targets, the metapackages absent from both.
+;; second set beside them.  Void carries no @code{gnome-logs}, so that one comes
+;; from Flathub through the fallback table in (heks-linux packages apps).
+;; @code{apps-spec} holds both halves - the parts present on both targets, the
+;; metapackages absent from both.
 (define heks-linux-apps-xbps
   (make-parameter '(firefox
                     chromium
@@ -319,11 +322,20 @@
                     gnome-calendar
                     gnome-characters
                     gnome-clocks
+                    gnome-color-manager
+                    gnome-connections
+                    gnome-contacts
                     gnome-disk-utility
                     gnome-font-viewer
+                    gnome-maps
+                    gnome-music
+                    gnome-photos
                     gnome-power-manager
+                    gnome-screenshot
                     gnome-system-monitor
                     gnome-text-editor
+                    gnome-usage
+                    gnome-weather
                     papers)))
 
 ;; ===========================================

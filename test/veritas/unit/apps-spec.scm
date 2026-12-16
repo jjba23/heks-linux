@@ -105,8 +105,35 @@
                       #:name (string-append name " is installed on Debian"))))
                 '("baobab" "eog" "file-roller" "gnome-calculator"
                   "gnome-calendar" "gnome-characters" "gnome-clocks"
-                  "gnome-disk-utility" "gnome-font-viewer" "gnome-power-manager"
-                  "gnome-system-monitor" "gnome-text-editor" "papers")))
+                  "gnome-color-manager" "gnome-connections" "gnome-contacts"
+                  "gnome-disk-utility" "gnome-font-viewer" "gnome-maps"
+                  "gnome-music" "gnome-photos" "gnome-power-manager"
+                  "gnome-screenshot" "gnome-system-monitor" "gnome-text-editor"
+                  "gnome-usage" "gnome-weather" "papers")))
+    (test "A GNOME Part One Target Does Not Package Comes From Flatpak"
+      ;; Native first: a distribution that carries the package installs it; the
+      ;; one that does not gets the application from Flathub, which is what
+      ;; "preferably native, otherwise Flatpak" means for a GNOME part.  Debian
+      ;; 13 carries `gnome-logs' and Void has no `gnome-logs' - `gnome-system-log'
+      ;; is a different program - and neither carries `gnome-notes'.
+      (parameterize ((init-system 'systemd))
+        (assert-true (in? (map apt-package-name (apps-packages)) "gnome-logs")
+          #:name "Debian installs its own gnome-logs package")
+        (assert-true (not (in? (apps-flatpak) "org.gnome.Logs"))
+          #:name "A machine with the native package is not given a second copy"))
+      (parameterize ((init-system 'runit))
+        (assert-true (not (in? (map xbps-package-name (apps-packages)) "gnome-logs"))
+          #:name "Void names no package it does not have")
+        (assert-true (in? (apps-flatpak) "org.gnome.Logs")
+          #:name "And gets the Logs Flatpak instead"))
+      (for-each (lambda (system)
+                  (parameterize ((init-system system))
+                    (assert-true (in? (apps-flatpak) "org.gnome.Notes")
+                      #:name "What neither distribution packages comes from Flathub")))
+                '(runit systemd))
+      (assert-equal #:expect '()
+        #:got (remove flatpak-app-id? (apps-flatpak))
+        #:name "Every fallback id is one Flatpak accepts"))
     (test "The Full GNOME Desktop Is Never Installed"
       ;; The parts are useful; the desktop environment is not what this tree is.
       ;; The metapackage, its shell and its session would each drag in the whole
