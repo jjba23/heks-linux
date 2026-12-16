@@ -60,15 +60,24 @@
           #:name "And the surface that did render wrote nothing to the machine")))
 
     (test "A Render Leaves No Scratch Tree Or Setting Behind It"
+      ;; The render directory is a parameter and not the environment: the suite
+      ;; runs its specs as concurrent fibers, and an environment variable set by
+      ;; one of them is set for all of them - the first run of this transaction
+      ;; through the whole suite made every other spec's writes land in its
+      ;; scratch tree.
       (let* ((dir (scratch "restores"))
-             (before (getenv "HEKS_RENDER_DIR")))
+             (before (render-dir))
+             (environment (getenv "HEKS_RENDER_DIR")))
         (assert-error (lambda ()
                         (parameterize ((dconf-config-dir dir))
                           (render-configs! '() (list '(dconf dconf) broken-surface))))
           #:name "The same failure, asked a second time")
         (assert-equal #:expect before
+          #:got (render-dir)
+          #:name "The render directory is the one the caller had bound")
+        (assert-equal #:expect environment
           #:got (getenv "HEKS_RENDER_DIR")
-          #:name "The render directory is the one the process had before")))))
+          #:name "And no environment variable was touched on the way")))))
 
 (define (whole-cases)
   (suite "A Render That Comes Through Writes All Of It"

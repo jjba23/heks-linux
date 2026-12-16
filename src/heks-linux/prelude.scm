@@ -715,9 +715,20 @@ element by element, each one a node of the same level.
 ;;
 ;; The variable is consulted at call time rather than read once, so a process can
 ;; render, compare, and then render again for real.
+;; A staged render binds this for its own dynamic extent instead of setting the
+;; environment: the suite runs its specs as concurrent fibers, and an environment
+;; variable is shared by all of them - a render that set one for four seconds
+;; made every other spec's writes go into its scratch tree.  A parameter is the
+;; same thing to the code that asks, and belongs to the fiber that bound it.
+(define render-directory-override
+  (make-parameter #f))
+
 (define (render-dir)
-  "Return the directory a dry render records into, or @code{#f}."
-  (getenv "HEKS_RENDER_DIR"))
+  "Return the directory a dry render records into, or @code{#f}.
+
+@env{HEKS_RENDER_DIR} is what a process started for a dry render sets, and a
+staged render binds `render-directory-override' for the render it is doing."
+  (or (render-directory-override) (getenv "HEKS_RENDER_DIR")))
 
 (define (dry-run?)
   "Return @code{#t} when this process must not write to the live tree."
@@ -976,20 +987,17 @@ of writing it.  The answer is a list of @code{(TARGET PERMS CONTENTS)}, in the
 order the surfaces produced them, and it is what `install-writes!' writes.
 
 A surface that raises leaves nothing behind - the scratch tree goes, the render
-directory is the one the process had, and the error travels up to a caller that
+directory is the one the caller had, and the error travels up to a caller that
 has written no file."
-  (let ((directory (make-render-scratch-directory))
-        (previous (getenv "HEKS_RENDER_DIR")))
-    (setenv "HEKS_RENDER_DIR" directory)
+  (let ((directory (make-render-scratch-directory)))
     (catch #t
            (lambda ()
-             (render-surfaces! surfaces)
-             (let ((writes (read-staged-writes directory)))
-               (setenv "HEKS_RENDER_DIR" previous)
-               (remove-render-scratch-directory directory)
-               writes))
+             (parameterize ((render-directory-override directory))
+               (render-surfaces! surfaces)
+               (let ((writes (read-staged-writes directory)))
+                 (remove-render-scratch-directory directory)
+                 writes)))
            (lambda (key . args)
-             (setenv "HEKS_RENDER_DIR" previous)
              (remove-render-scratch-directory directory)
              (apply throw key args)))))
 
