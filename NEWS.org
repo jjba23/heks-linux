@@ -6,6 +6,44 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.24.0 — the manual, read against the tree
+
+Released 2026-12-16.
+
+** The numbers are the tree's again
+
+A pass over every page looking for what had drifted.  `VISION.md` counted a
+hundred module files where there are a hundred and two, fifty-one thousand lines
+of Scheme where there are fifty-three, eighty-four spec files where there are
+eighty-seven, a hundred and seventy-seven keybinding rows where there are a
+hundred and eighty-three, forty surfaces where there are forty-one, and
+thirty-one manual pages where there are thirty-three.
+
+The installer was described three ways in three places: "fourteen things" in
+`docs/installation.org`, "the eleven questions" further down the same page, and
+"ten questions" in the README.  It is nineteen screens - the count
+`installer-screen-steps` has - and the page now says so where it introduces the
+wizard, with the four screens that get skipped rather than answered.
+
+Also corrected: the README called the quickstart seven lines where it is six,
+the CI paragraph named Woodpecker where the workflows call Byggsteg from GitHub
+Actions, and the manual's map had no row for `packaging/README.org`.
+
+** The count is a claim the suite can fail
+
+`docs/installation.org` says nineteen screens and `installer-screen-steps` has
+nineteen, and `docs-spec` now asserts both halves - so the next screen added
+fails the suite until the page and the expectation move together.
+
+** A flaky spec, found by the same pass
+
+`shell-spec` put `PATH` back with a `dynamic-wind`, and the runner runs the
+suite as concurrent fibers: a winder fires on a fiber switch, so the real path -
+which holds this repository's Emacs - came back in the middle of the case that
+asks whether a machine without an editor builds one.  One run in eight failed on
+it.  The path is restored with a `catch` now, the way `install-config-file!`
+already restores a temporary file.
+
 * 11.23.0 — a release you can download, and a feed to follow it with
 
 Released 2026-12-16.
