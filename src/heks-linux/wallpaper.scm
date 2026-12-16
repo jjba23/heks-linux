@@ -26,6 +26,7 @@
 (define-module (heks-linux wallpaper)
   #:declarative? #t
   #:use-module (ice-9 exceptions)
+  #:use-module (ice-9 rdelim)
   #:use-module (ice-9 ftw)
   #:use-module (ice-9 regex)
   #:use-module (srfi srfi-1)
@@ -34,7 +35,9 @@
   #:use-module (heks-linux user-settings)
   #:use-module (scriba scriba)
   #:use-module (scriba auto)
-  #:export (wallpapers wallpaper-catalog-dir
+  #:export (wallpapers wallpaper-current
+                       wallpaper-state-file
+                       wallpaper-catalog-dir
                        wallpaper-user-dir
                        wallpaper-scaling
                        wallpaper-rotation-interval
@@ -302,6 +305,74 @@ setting existed."
     (if (pair? own-pictures)
       own-pictures
       (catalogue-wallpapers))))
+
+;; ===========================================
+;; The picture on screen
+;; ===========================================
+
+;; Skýla's control verbs write the picture they drew to
+;; `$XDG_STATE_HOME/skyla/current`, and that is the one record of what is on
+;; screen.  A surface that wants the same picture behind itself - the lock screen
+;; - reads this file rather than choosing again: the engine owns the answer, and
+;; a second chooser would draw a different picture from the one just locked.
+;;
+;; A parameter holding `#f` computes the path from the environment at call time,
+;; so a render on the account's machine reads that account's state and an image
+;; render reads the image home's: `install-image-home!' binds it beside
+;; `wallpaper-catalog-dir' for the same reason.
+(define wallpaper-state-file
+  (make-parameter #f))
+
+(define (wallpaper-state-path)
+  "Return the file Skýla records the picture on screen in.
+
+@env{XDG_STATE_HOME} is honoured, with the documented @file{~/.local/state}
+fallback, which is where the engine writes it."
+  (or (wallpaper-state-file)
+    (let* ((state (getenv "XDG_STATE_HOME"))
+           (base (if (and state (not (string-null? state)))
+                   state
+                   (format #f "~a/.local/state" (or (getenv "HOME") "/tmp")))))
+      (format #f "~a/skyla/current" base))))
+
+(define (wallpaper-recorded-picture)
+  "Return the picture the state file records, or @code{#f} when it names none.
+
+A record naming a file that is gone or is not a picture is no record: the engine
+wrote it yesterday and somebody removed the file since.  A video is not a
+picture and is passed over - see @code{wallpaper-current}."
+  (let ((path (wallpaper-state-path)))
+    (and (file-exists? path)
+      (let ((recorded (string-trim-both
+                       (call-with-input-file path
+                                             (lambda (port)
+                                               (or (read-line port) ""))))))
+        (and (not (string-null? recorded))
+          (any (lambda (extension)
+                 (string-suffix? extension (string-downcase recorded)))
+               %picture-extensions)
+          (catch #t
+                 (lambda ()
+                   (and (eq? 'regular (stat:type (stat recorded))) recorded))
+                 (lambda arguments #f)))))))
+
+(define (wallpaper-current)
+  "Return the picture on screen, or the palette's own first when none is recorded.
+
+The record is Skýla's state file; the fallback is the first picture of the
+palette's set, so a lock screen on a machine whose engine has not run yet - the
+image, a first login - still wears a picture that matches the colours.
+
+@example
+(wallpaper-current)
+@result{} \"/home/me/.config/digital-art-dreams/wallpapers/sss/1362745.png\"
+@end example"
+  ;; shortcut: a video wallpaper is not in %picture-extensions and the palette's
+  ;; picture stands in behind the lock; revisit if loka's background-video is to
+  ;; follow Skýla's video rotations.
+  (or (wallpaper-recorded-picture)
+    (let ((pictures (wallpapers)))
+      (and (pair? pictures) (car pictures)))))
 
 ;; --- The engine Skýla owns ---
 ;;

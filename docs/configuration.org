@@ -261,7 +261,11 @@ own files and their own modules:
 
 ;;; ~/.config/heks-linux/loka-settings.scm
 ;; The lock screen is the one surface that must never fail to appear, so every
-;; key has a working default behind it.
+;; key has a working default behind it.  The picture behind the lock is the
+;; wallpaper Skýla records as on screen, blurred and dimmed; the palette's own
+;; first picture stands in when no engine has run yet, and 0 is a sharp lock.
+(loka-background-blur 40)
+(loka-background-dim 25)
 ;;; ~/.config/heks-linux/gagn-settings.scm
 ;; The cards are a list of forms; see the module for the whole set.
 

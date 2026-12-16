@@ -302,7 +302,9 @@ the windows rather than over them.  They are a starting layout, not a fixed one:
   one watcher is chosen at login.
 - *loka* covers the session and verifies the password through PAM.  It reads its
   colours and its clock from ~loka.scm~, and a settings file that cannot be read
-  still leaves a working lock.
+  still leaves a working lock.  The picture behind it is the wallpaper Skýla
+  records as on screen, blurred and dimmed; the palette's own first picture
+  stands in when no engine has run yet, so the lock always matches the colours.
 - *kveld* warms the screen on a schedule: it is enabled at login, fades from
   19:00 to 07:00 at 3400 K, and ~kveld --toggle~ flips a running daemon.
 

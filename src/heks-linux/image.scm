@@ -624,6 +624,13 @@ the dock this desktop's shelf rather than lambdock's fallback."
                         (wallpaper-catalog-dir
                          (format #f "~a/.config/digital-art-dreams"
                                  (image-user-home)))
+                        ;; The lock screen reads the picture the engine recorded
+                        ;; from the target home's state file, never the building
+                        ;; account's: the medium has no such record, so the lock
+                        ;; falls back to the palette's own first picture.
+                        (wallpaper-state-file
+                         (format #f "~a/.local/state/skyla/current"
+                                 (image-user-home)))
                         ;; The bar and the launcher a machine without the
                         ;; collection draws with, and the two session files both
                         ;; shells read.

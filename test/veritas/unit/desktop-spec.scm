@@ -27,6 +27,7 @@
   #:use-module (heks-linux kveld)
   #:use-module (heks-linux loka)
   #:use-module (heks-linux skyla)
+  #:use-module (heks-linux wallpaper)
   #:use-module (srfi srfi-1)
   #:export (spec))
 
@@ -330,6 +331,47 @@
           #:name "The lock names a background")
         (assert-true (not (eq? #f (keyword-value tree #:foreground)))
           #:name "The lock names an ink")))
+    (test "The lock wears the wallpaper on screen, blurred"
+      ;; Skýla's control verbs record the picture on screen in its state file;
+      ;; loka draws that picture, blurred and dimmed, so the lock is the
+      ;; desktop it locked rather than a flat palette colour.
+      (let* ((dir (format #f "/tmp/heks-loka-wallpaper-~a" (getpid)))
+             (picture (format #f "~a/wall.png" dir))
+             (state (format #f "~a/current" dir)))
+        (catch #t (lambda () (mkdir dir)) (lambda arguments #f))
+        (call-with-output-file picture (lambda (port) (display "png" port)))
+        (call-with-output-file state
+                               (lambda (port) (display (string-append picture "\n") port)))
+        (parameterize ((wallpaper-state-file state))
+          (let ((tree (rendered (loka-config))))
+            (assert-equal #:expect picture
+              #:got (keyword-value tree #:background-image)
+              #:name "The picture the engine records is the one behind the lock")
+            (assert-true (> (keyword-value tree #:background-blur) 0)
+              #:name "Blurred, so the lock is not a readable copy of the screen")
+            (assert-true (>= (keyword-value tree #:background-dim) 0)
+              #:name "And dimmed behind the panel")
+            (assert-equal #:expect 0
+              #:got (parameterize ((loka-background-blur 0))
+                      (keyword-value (rendered (loka-config)) #:background-blur))
+              #:name "A machine can turn the blur off")))))
+    (test "A lock without a recorded wallpaper uses the palette's own"
+      (let ((state (format #f "/tmp/heks-loka-missing-~a.current" (getpid))))
+        (parameterize ((wallpaper-state-file state))
+          (let* ((tree (rendered (loka-config)))
+                 (image (keyword-value tree #:background-image)))
+            (assert-true (and (string? image) (not (string-null? image)))
+              #:name "There is still a wallpaper, not a blank lock")
+            (assert-true (if (member image (wallpapers)) #t #f)
+              #:name "And it is one of the palette's own pictures"))
+          ;; A record naming a picture that is gone is the same case: the engine
+          ;; wrote it yesterday and the file was removed since.
+          (call-with-output-file state
+                                 (lambda (port)
+                                   (display "/tmp/heks-no-such-picture.png\n" port)))
+          (let ((image (keyword-value (rendered (loka-config)) #:background-image)))
+            (assert-true (if (member image (wallpapers)) #t #f)
+              #:name "A stale record falls back to the palette too")))))
     (test "The lock is one command"
       (assert-equal #:expect "loka --lock" #:got (loka-lock-command)))))
 

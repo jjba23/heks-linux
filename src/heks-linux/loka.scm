@@ -28,11 +28,13 @@
   #:use-module (heks-linux palette)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux user-settings)
+  #:use-module (heks-linux wallpaper)
   #:use-module (scriba scriba)
   #:use-module (scriba auto)
   #:export (loka-config install-loka-config
                         loka-config-dir loka-config-filename
-                        loka-settings loka-lock-command loka-watch-command))
+                        loka-settings loka-lock-command loka-watch-command
+                        loka-background-blur loka-background-dim))
 
 (define s
   (scriba-auto-logger))
@@ -45,17 +47,38 @@ refusal is a fixed pair chosen for the palette's kind: a soft coral on a dark
 surface and a deep red on a light one, both read against the panel."
   (if (is-dark-palette palette) "#ff8f8f" "#b3261e"))
 
+;; How the lock treats the wallpaper behind it: blurred and dimmed, so a locked
+;; screen is the desktop it locked without being a readable copy of it.  loka's
+;; own defaults are 32 and 20; `0` blur is a sharp picture, and the parameters
+;; exist so a machine can choose the veil it wants.
+(define loka-background-blur
+  (make-parameter 40))
+
+(define loka-background-dim
+  (make-parameter 25))
+
 (define* (loka-settings #:key (palette (heks-linux-palette))
-                        (sans-font (heks-linux-sans-font)))
+                        (sans-font (heks-linux-sans-font))
+                        (background-image (wallpaper-current))
+                        (background-blur (loka-background-blur))
+                        (background-dim (loka-background-dim)))
   "Return the loka settings file as one S-expression.
 
 @var{palette} supplies the background, the panel, the accent and the ink;
 @var{sans-font} is the face the lock screen is drawn in, the same one the rest
-of the desktop uses."
+of the desktop uses.  @var{background-image} is the picture behind the lock: the
+wallpaper on screen as Skýla records it, or the palette's own first picture when
+no engine has run yet - a flat palette colour next to a photograph reads as a
+different machine.  @var{background-blur} and @var{background-dim} soften it the
+way a lock screen should."
   `(loka!
     #:message "Locked"
     #:prompt "Enter your password"
     #:background ,(get-color palette 'background)
+    ;; Empty is loka's "no picture": the palette colour above stays visible.
+    #:background-image ,(if (string? background-image) background-image "")
+    #:background-blur ,background-blur
+    #:background-dim ,background-dim
     #:panel ,(get-color palette 'background-l)
     #:foreground ,(readable-ink (get-color palette 'background-l)
                                 (list (get-color palette 'text)

@@ -6,6 +6,35 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.27.0 — more GNOME parts, and the lock wears the wallpaper
+
+Released 2026-12-16.
+
+** The GNOME application set is wider, native first
+
+`maak install-apps` carried the GNOME parts the bar, cards and file types name;
+it now carries the rest of the family a workstation opens too: `gnome-weather`,
+`gnome-maps`, `gnome-contacts`, `gnome-music`, `gnome-connections`,
+`gnome-screenshot`, `gnome-color-manager`, `gnome-usage` and `gnome-photos` -
+installed from the distribution's own packages on both Void and Debian.  Where a
+target carries no package, the application comes from Flathub: Debian 13's
+`gnome-logs` is native there and `org.gnome.Logs` is the Flatpak on Void, which
+has no `gnome-logs` package; `org.gnome.Notes` is the Flatpak on both because
+neither distribution packages it.  The fallback table is in
+`(heks-linux packages apps)`, so the checklist and the dock give the same set of
+applications on both targets.
+
+** The lock screen wears the wallpaper on screen, blurred
+
+`loka`'s settings file carried only a flat palette colour behind the panel.
+`(heks-linux loka)` now reads the picture Skýla records as on screen -
+`$XDG_STATE_HOME/skyla/current` - and writes it as `#:background-image`, blurred
+(`loka-background-blur`, 40) and dimmed (`loka-background-dim`, 25); a machine
+whose engine has not run yet, and an image being rendered, fall back to the
+first picture of the palette's own set, so the lock still matches the colours.
+A video wallpaper is not mirrored behind the lock - the palette's picture stands
+in - see the `shortcut:` note in `(heks-linux wallpaper)`.
+
 * 11.26.1 — the vault the tree installs, and a render that runs
 
 Released 2026-12-16.
