@@ -129,6 +129,60 @@
           #:got text
           #:name "The file gh is handed holds the notes")))))
 
+(define (artifact-cases)
+  (suite "The Media A Release Carries"
+    (test "Only This Version's Files Are Its Artefacts"
+      ;; A build directory holds last release's ISO beside this one's, and the
+      ;; build names each file with the version it carries - so the name is the
+      ;; whole of what makes a file this release's.
+      (let* ((dir (format #f "/tmp/heks-release-artifacts-~a" (getpid))))
+        (system* "rm" "-rf" dir)
+        (mkdir dir)
+        (for-each (lambda (name)
+                    (call-with-output-file (format #f "~a/~a" dir name)
+                                           (lambda (port) (display "x" port))))
+                  '("heks-linux-12.0.0-live.x86_64.iso"
+                    "heks-linux-12.0.0-live.x86_64.iso.sha256"
+                    "heks-linux-12.0.0-rootfs.x86_64.tar.xz"
+                    "heks-linux-12.0.0-debian-x86_64.iso"
+                    "heks-linux-11.9.0-live.x86_64.iso"
+                    "heks-linux-12.0.0-notes.txt"
+                    "build-iso.sh"))
+        (assert-equal #:expect
+          (list (format #f "~a/heks-linux-12.0.0-debian-x86_64.iso" dir)
+                (format #f "~a/heks-linux-12.0.0-live.x86_64.iso" dir)
+                (format #f "~a/heks-linux-12.0.0-live.x86_64.iso.sha256" dir)
+                (format #f "~a/heks-linux-12.0.0-rootfs.x86_64.tar.xz" dir))
+          #:got ((@@ (maak) release-artifacts) "12.0.0" (list dir))
+          #:name "The media and their checksums, and nothing else in the directory")
+        (system* "rm" "-rf" dir)))
+    (test "A Directory That Was Never Built Is Not An Error"
+      (assert-equal #:expect '()
+        #:got ((@@ (maak) release-artifacts) "12.0.0"
+               (list (format #f "/tmp/heks-no-such-build-~a" (getpid))))
+        #:name "A release cut before the medium was built carries the notes"))))
+
+(define (asset-limit-cases)
+  (suite "What A Release Can Carry"
+    (test "A File Over GitHub's Asset Limit Is Not Attachble"
+      ;; GitHub caps one release asset at 2 GiB and this tree's live ISO is
+      ;; 7.5 GiB, so "attach the medium" cannot mean the medium.  The limit is
+      ;; asked of the file's size, and a sparse file is a size without 3 GB of
+      ;; disk.
+      (let ((small (format #f "/tmp/heks-release-small-~a" (getpid)))
+            (large (format #f "/tmp/heks-release-large-~a" (getpid))))
+        (call-with-output-file small (lambda (port) (display "x" port)))
+        (call-with-output-file large
+                               (lambda (port)
+                                 (seek port 3000000000 SEEK_SET)
+                                 (display "x" port)))
+        (assert-true ((@@ (maak) release-attachable?) small)
+          #:name "A checksum, a signature or a small image can be attached")
+        (assert-false ((@@ (maak) release-attachable?) large)
+          #:name "A medium over 2 GiB cannot")
+        (delete-file small)
+        (delete-file large)))))
+
 (define (refusal-cases)
   (suite "What The Ritual Refuses Before It Does Anything"
     (test "A Version That Is Not A Version Is Refused"
@@ -143,4 +197,6 @@
     (notes-cases)
     (markdown-cases)
     (body-file-cases)
+    (artifact-cases)
+    (asset-limit-cases)
     (refusal-cases)))

@@ -79,6 +79,7 @@
   ;; three below read a package's version out of a template and a changelog, and
   ;; an escalation command out of its own words.
   #:use-module ((srfi srfi-13) #:select (string-drop-right string-prefix?
+                                                           string-suffix?
                                                            string-trim-both))
   #:use-module (srfi srfi-1))
 
@@ -3082,6 +3083,72 @@ GitHub puts the date on the release itself."
       "\n\n"
       'post))))
 
+(define (release-artifacts version directories)
+  "Return the files built for @var{version} in @var{directories}.
+
+@var{directories} are where the two builds write: @file{dist/image} for the Void
+ISO and the rootfs and @file{dist/image-debian} for the Debian medium.  A file is
+this release's when the build named it with the version it carries -
+@code{heks-linux-<version>-live.x86_64.iso}, its @code{.sha256}, the rootfs and
+its checksum, the Debian ISO - so a directory holding last release's medium
+beside this one's answers the question on its own.
+
+A directory that was never built answers nothing, which is not an error: a
+release cut before the medium was baked carries the notes."
+  (let ((prefix (~ "heks-linux-~a-" version)))
+    (sort (append-map
+           (lambda (directory)
+             (if (file-exists? directory)
+               (filter-map
+                (lambda (name)
+                  (let ((path (~ "~a/~a" directory name)))
+                    (and (string-prefix? prefix name)
+                      (any (lambda (ext) (string-suffix? ext name))
+                           '(".iso" ".tar.xz" ".sha256" ".asc"))
+                      path)))
+                (scandir directory))
+               '()))
+           directories)
+          string<?)))
+
+;; GitHub caps one release asset at 2 GiB, and this tree's live ISO is 7.5 GiB:
+;; "attach the medium" cannot mean the medium.  The task attaches what fits and
+;; names what does not - a file that large is a mirror's job, and `maak image`
+;; builds it from the tag in one command either way.
+(define release-asset-limit
+  (* 2 1024 1024 1024))
+
+(define (release-attachable? path)
+  "Return @code{#t} when @var{path} is small enough to be a GitHub release asset."
+  (<= (stat:size (stat path)) release-asset-limit))
+
+(define release-gpg-key (getenv "HEKS_RELEASE_GPG_KEY"))
+
+(define (release-sign-artifacts artifacts)
+  "Sign each checksum of @var{artifacts} when this machine has a key for it.
+
+The digest beside a medium is written by the build that wrote the medium, so it
+travels through the same hands; a detached signature over it is the only part of
+a download that answers where the file came from.  The key is named by
+@env{HEKS_RELEASE_GPG_KEY}, because a machine's default key is an accident.
+
+Returns the signatures made.  A machine with no key named signs nothing and says
+so — an unsigned release is a release with one fewer answer, not a failed one."
+  (if (or (not release-gpg-key) (string=? release-gpg-key ""))
+    (begin
+      (log-info "no HEKS_RELEASE_GPG_KEY: the checksums are published unsigned")
+      '())
+    (filter-map (lambda (artifact)
+                  (and (string-suffix? ".sha256" artifact)
+                    (let ((signature (~ "~a.asc" artifact)))
+                      (run (list "gpg" "--batch" "--yes"
+                                 "--local-user" release-gpg-key
+                                 "--armor" "--detach-sign"
+                                 "--output" signature artifact)
+                           #:verbose? #t)
+                      signature)))
+                artifacts)))
+
 (define (release-body-file body)
   "Write @var{body} to a temporary file and return its name.
 
@@ -3094,18 +3161,24 @@ died here after the tag was already pushed."
     (close-port port)
     path))
 
-(define (release-publish tag version title body)
+(define (release-publish tag version title body artifacts)
   "Open the GitHub release for @var{tag}, with @var{body} as its notes.
 
 The body is the release's section of @file{NEWS.org}, written to a temporary file
 and handed over as a file: an argument list is what `run' takes, and a note that
-is a thousand words long is a file."
+is a thousand words long is a file.  @var{artifacts} are the media built for this
+version, and `gh release create' takes them as arguments beside the tag."
   (let ((path (release-body-file body)))
-    (run (list "gh" "release" "create" tag
-               "--title" (~ "~a — ~a" version title)
-               "--notes-file" path)
+    (run (append (list "gh" "release" "create" tag)
+                 artifacts
+                 (list "--title" (~ "~a — ~a" version title)
+                       "--notes-file" path))
          #:verbose? #t)
     (delete-file path)))
+
+(define (release-artifact-directories)
+  "Return the directories the two media builds write their artefacts into."
+  '("dist/image" "dist/image-debian"))
 
 (define* (release version . flags)
   "Cut and publish release @var{version} from this tree.
@@ -3138,7 +3211,8 @@ maak release 11.22.0 -- --dry-run
       (error (~ "release: ~a is not a version number, which is X.Y.Z" version)))
     (let* ((found (release-notes-from (slurp "NEWS.org") version))
            (title (and found (car found)))
-           (body (and found (release-markdown (cdr found) version))))
+           (body (and found (release-markdown (cdr found) version)))
+           (artifacts (release-artifacts version (release-artifact-directories))))
       (unless found
         (error (~ "release: NEWS.org has nothing under `* ~a — ...'; write the notes first"
                   version)))
@@ -3150,14 +3224,29 @@ maak release 11.22.0 -- --dry-run
         (begin
           (format #t "~a — ~a~%~%~a~%~%" version title body)
           (format #t "would run: maak validate, git tag -a ~a, git push origin trunk, ~%~
-                      git push origin ~a, gh release create ~a~%"
-                  tag tag tag))
+                      git push origin ~a, gh release create ~a with ~a artefact(s)~%"
+                  tag tag tag (length (filter release-attachable? artifacts)))
+          (for-each (lambda (artifact)
+                      (format #t "  ~a~%" artifact))
+                    (filter release-attachable? artifacts))
+          (for-each (lambda (artifact)
+                      (format #t "  ~a is over GitHub's 2 GiB asset limit: a mirror's job~%"
+                              artifact))
+                    (remove release-attachable? artifacts)))
         (begin
           (validate)
-          (git-tag tag #:message (~ "~a — ~a\n\n~a" version title body))
-          (git (list "push" "origin" "trunk"))
-          (git (list "push" "origin" tag))
-          (release-publish tag version title body))))))
+          (let* ((signatures (release-sign-artifacts artifacts))
+                 (all (append artifacts signatures))
+                 (attached (filter release-attachable? all)))
+            (for-each (lambda (artifact)
+                        (format #t "release: ~a is over the 2 GiB asset limit: ~%~
+                                    nothing is attached for it - a mirror carries it~%"
+                                artifact))
+                      (remove release-attachable? all))
+            (git-tag tag #:message (~ "~a — ~a\n\n~a" version title body))
+            (git (list "push" "origin" "trunk"))
+            (git (list "push" "origin" tag))
+            (release-publish tag version title body attached)))))))
 
 (define (docs)
   "Generate technical API documentation, and render it as HTML.

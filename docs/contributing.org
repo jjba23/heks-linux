@@ -104,7 +104,32 @@ maak release 11.22.0                # the gate, the tag, the push, the release
 ~maak release~ refuses a dirty tree, a version the notes do not mention and a
 tag that exists; then runs ~maak validate~, makes the annotated tag ~vX.Y.Z~
 carrying the notes, pushes ~trunk~ and the tag, and opens the GitHub release
-whose body is that section. The pipeline the push starts publishes
+whose body is that section.
+
+The release carries what was built for it: every file in ~dist/image~ and
+~dist/image-debian~ whose name holds the version -
+~heks-linux-<version>-live.x86_64.iso~, its ~.sha256~, the rootfs and its
+checksum, the Debian medium - is attached to it, so ~maak image~ before
+~maak release~ is what puts the media on the release.  A release cut before the
+medium was built carries the notes and says so; nothing is invented.
+
+GitHub caps one release asset at 2 GiB, and the live ISO is 7.5 GiB, the rootfs
+5 GiB and the Debian ISO 2.5 GiB: a file over the limit is named on the way past
+and belongs on a mirror, and what the release carries for it is the checksum
+that names it.
+
+A key is what makes a download checkable rather than merely arriving:
+
+#+begin_src shell
+export HEKS_RELEASE_GPG_KEY=0xYOURFINGERPRINT
+maak release 11.23.0
+#+end_src
+
+Each ~.sha256~ is signed beside itself as ~.asc~, and the signatures travel with
+the media.  With no key named the checksums are published unsigned and the task
+says so - an unsigned release is a release with one fewer answer.
+
+The pipeline the push starts publishes
 [[https://jointhefreeworld.org/heks-linux/][the website]] and the API reference.
 The notes are a page of the site already - ~NEWS.org~ is ~news.html~ - so a
 release is one file and one command.
