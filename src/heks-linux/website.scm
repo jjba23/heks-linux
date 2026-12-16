@@ -64,6 +64,9 @@
   #:export (website-groups
             website-links
             website-assets
+            website-releases
+            website-release-heading
+            website-feed
             website-output
             website-title
             website-metadata
@@ -92,6 +95,7 @@
 (define website-groups
   '(("The manual"
      ("README.org" . "index.html")
+     ("docs/download.org" . "download.html")
      ("docs/index.org" . "manual.html")
      ("NEWS.org" . "news.html"))
     ("Start here"
@@ -520,6 +524,118 @@ Org would read it as."
   (website-map-prose text website-backtick-code))
 
 ;; ===========================================
+;; The releases, as a feed
+;; ===========================================
+
+(define website-base-url
+  "https://jointhefreeworld.org/heks-linux/")
+
+(define (website-release-heading line)
+  "Return @code{(VERSION . TITLE)} when LINE heads a release, or @code{#f}.
+
+A release in the notes is a heading at column zero: `* 11.22.0 — what it is
+about'.  The version and the dash are what tell it from a heading inside a
+release."
+  (let ((match (string-match "^\\* ([0-9]+\\.[0-9]+\\.[0-9]+) — (.+)$" line)))
+    (and match
+      (cons (match:substring match 1) (string-trim-both (match:substring match 2))))))
+
+(define (website-releases text)
+  "Return the releases in the notes TEXT, newest first.
+
+Each release is @code{(VERSION TITLE DATE SECTION)}: DATE is what the
+@code{Released ...} line under the heading says, or @code{#f} when the notes
+have none, and SECTION is everything under the heading up to the next one."
+  (let loop ((lines (string-split text #\newline))
+             (version #f)
+             (title #f)
+             (date #f)
+             (section '())
+             (out '()))
+    (define (finished)
+      (if version
+        (cons (list version title date
+                    (string-trim-both (string-join (reverse section) "\n")))
+              out)
+        out))
+    (if (null? lines)
+      (reverse (finished))
+      (let* ((line (car lines))
+             (heading (website-release-heading line)))
+        (cond
+          [heading
+            (loop (cdr lines) (car heading) (cdr heading) #f '() (finished))]
+          [(and version (string-prefix? "Released " line))
+           ;; The line ends in a full stop - "Released 2026-12-16." - and a date
+           ;; with a full stop on it is not a date an Atom entry can carry.
+           (loop (cdr lines) version title
+                 (string-trim-both (substring line 9) (char-set #\. #\space))
+                 section out)]
+          [(and version (string-prefix? "* " line))
+           ;; A top-level heading that is not a release ends the one before it.
+           (loop (cdr lines) #f #f #f '() (finished))]
+          [version (loop (cdr lines) version title date (cons line section) out)]
+          [else (loop (cdr lines) version title date section out)])))))
+
+(define (website-feed-date date fallback)
+  "Return DATE as the timestamp an Atom entry wants, or FALLBACK when it has none.
+
+An entry that cannot say when it was written says when the newest one was: an
+Atom reader sorts by that timestamp, and filing this year's notes under the
+start of time would put them below a release from 2027."
+  (let ((day (if (and date (string-match "^[0-9]+-[0-9]+-[0-9]+$" date))
+               date
+               fallback)))
+    (if day (format #f "~aT00:00:00Z" day) "1970-01-01T00:00:00Z")))
+
+(define (website-feed-entry release fallback)
+  "Return RELEASE as one Atom @code{<entry>, dated FALLBACK when it has no date.
+
+The content is the section NEWS.org writes, rendered the way the page renders
+it - so a feed reader and `news.html` show the same prose, and a link in one is
+a link in the other."
+  (let ((version (first release))
+        (title (second release))
+        (date (third release))
+        (section (fourth release)))
+    (string-append
+     "  <entry>\n"
+     (format #f "    <title>~a — ~a</title>\n" version (website-escape title))
+     (format #f "    <link rel=\"alternate\" type=\"text/html\" href=\"~anews.html\"/>\n"
+             website-base-url)
+     (format #f "    <id>tag:jointhefreeworld.org,2026:heks-linux/release-~a</id>\n"
+             version)
+     (format #f "    <updated>~a</updated>\n" (website-feed-date date fallback))
+     (format #f "    <content type=\"html\">~a</content>\n"
+             (website-escape (website-org-html section "NEWS.org")))
+     "  </entry>\n")))
+
+(define (website-feed)
+  "Return the release notes as an Atom feed: one entry per release, newest first.
+
+A distro is read by people who follow it rather than visit it, and a feed of
+the same sections `news.html` prints costs nothing to serve: `NEWS.org` is
+already the list."
+  (let* ((releases (website-releases (website-slurp "NEWS.org")))
+         (newest (if (pair? releases) (third (car releases)) #f)))
+    (string-append
+     "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+     "<feed xmlns=\"http://www.w3.org/2005/Atom\">\n"
+     "  <title>Heks GNU/Linux — release notes</title>\n"
+     (format #f "  <link rel=\"alternate\" type=\"text/html\" href=\"~anews.html\"/>\n"
+             website-base-url)
+     (format #f "  <link rel=\"self\" type=\"application/atom+xml\" href=\"~anews.xml\"/>\n"
+             website-base-url)
+     "  <id>tag:jointhefreeworld.org,2026:heks-linux/news</id>\n"
+     (format #f "  <updated>~a</updated>\n" (website-feed-date newest newest))
+     "  <author><name>Josep Bigorra</name><email>jjbigorra@gmail.com</email></author>\n"
+     (string-join (map (lambda (release)
+                         (website-feed-entry release newest))
+                       releases)
+                  "")
+     "</feed>\n")))
+
+;; ===========================================
 ;; The frame
 ;; ===========================================
 
@@ -546,13 +662,14 @@ Org would read it as."
         (website-custom-ids text)))
 
 (define (website-header)
-  "Return the site's header: the mark, the name and the four doors out."
+  "Return the site's header: the mark, the name and the doors out."
   (string-append
    "<header class=\"site-header\">\n"
    "  <a class=\"brand\" href=\"index.html\">"
    "<img src=\"logo.svg\" alt=\"\" width=\"36\" height=\"36\">"
    "<span>Heks <b>GNU/Linux</b></span></a>\n"
    "  <nav class=\"site-links\" aria-label=\"The project\">\n"
+   "    <a href=\"download.html\">Download</a>\n"
    "    <a href=\"installation.html\">Install</a>\n"
    "    <a href=\"manual.html\">Manual</a>\n"
    "    <a href=\"news.html\">Releases</a>\n"
@@ -595,13 +712,39 @@ Org would read it as."
    "API reference</a></p>\n"
    "</footer>\n"))
 
-(define (website-document title current body)
-  "Return the whole HTML document for a page called TITLE with BODY in it."
+(define (website-description text title)
+  "Return what the page says about itself: its @code{#+description:} or its title.
+
+A search result and the card a chat window draws from a link both need a
+sentence; the manual's pages do not carry one each, so the title is the
+sentence and a page that has more to say writes the keyword."
+  (let ((metadata (website-metadata text)))
+    (or (assoc-ref metadata "description")
+      (format #f "~a — the Heks GNU/Linux manual" title))))
+
+(define (website-document title description current body)
+  "Return the whole HTML document for a page called TITLE with BODY in it.
+
+DESCRIPTION is the sentence a search result prints, and CURRENT is the page's
+own file name: it is what the sidebar marks and what the card links to."
   (string-append
    "<!doctype html>\n<html lang=\"en\">\n<head>\n"
    "<meta charset=\"utf-8\">\n"
    "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
    (format #f "<title>~a — Heks GNU/Linux</title>\n" (website-escape title))
+   (format #f "<meta name=\"description\" content=\"~a\">\n"
+           (website-escape description))
+   (format #f "<meta property=\"og:title\" content=\"~a — Heks GNU/Linux\">\n"
+           (website-escape title))
+   (format #f "<meta property=\"og:description\" content=\"~a\">\n"
+           (website-escape description))
+   (format #f "<meta property=\"og:url\" content=\"~a~a\">\n"
+           website-base-url current)
+   (format #f "<meta property=\"og:image\" content=\"~alogo.svg\">\n"
+           website-base-url)
+   "<meta property=\"og:type\" content=\"website\">\n"
+   "<link rel=\"alternate\" type=\"application/atom+xml\" \
+title=\"Heks GNU/Linux release notes\" href=\"news.xml\">\n"
    "<link rel=\"stylesheet\" href=\"resources/site/style.css\">\n"
    "<link rel=\"icon\" href=\"logo.svg\">\n"
    "</head>\n<body>\n"
@@ -618,8 +761,10 @@ Org would read it as."
 (define (website-page-html source)
   "Return the whole HTML document for the page at SOURCE."
   (let* ((text (website-slurp source))
+         (title (website-title source))
          (output (website-output source)))
-    (website-document (website-title source)
+    (website-document title
+                      (website-description text title)
                       output
                       (website-org-html text source))))
 
@@ -649,6 +794,7 @@ nothing - which is what makes the task cheap enough to run on every deploy."
                                     #:name (cdr link)
                                     #:contents (website-page-html (car link))))
             (website-links))
+  (install-config-file! #:dir dir #:name "news.xml" #:contents (website-feed))
   (website-copy-assets dir)
   dir)
 
@@ -657,8 +803,8 @@ nothing - which is what makes the task cheap enough to run on every deploy."
   (format port "usage: maak website [--output DIR]
 
 Render the manual as a static site: one page per Org file under docs/, the
-README as the front page, the notes, a shared stylesheet and the images the
-pages draw.  DIR defaults to dist/site.
+README as the front page, the notes and their Atom feed, a shared stylesheet
+and the images the pages draw.  DIR defaults to dist/site.
 "))
 
 (define (main args)

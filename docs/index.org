@@ -27,6 +27,7 @@ with ~maak deploy~.
 
 | Page | Answers |
 |------+---------|
+| [[file:download.org][Download]] | The media a release carries, what each file is, the checksum and the signature, and how to build one from the tag |
 | [[file:installation.org][Installation]] | What it needs, the ways in, the quick start, full-disk encryption, the live medium, its questions, and the eight languages it speaks |
 | [[file:snapshots.org][BTRFS and snapshots]] | The three subvolumes, the five commands, going back to a snapshot on Void and on Debian, and what a rollback does not touch |
 | [[file:upgrades.org][The machine upgrades itself]] | The two halves of the daily upgrade - root's and the account's - which managers it runs, and the one line that turns it off |

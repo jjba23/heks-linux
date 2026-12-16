@@ -1,0 +1,95 @@
+#+title: Download
+#+options: toc:nil
+#+description: The Heks GNU/Linux media, the checksum that verifies each one, and how to build them from the tag.
+
+[[file:../README.org][← Back to the README]]
+
+* Download
+
+Heks is installed from a medium this tree builds itself: a live Void Linux ISO
+with the installer on it, the rootfs tarball that ISO installs from, and a
+Debian live medium.  Both are rendered by the same modules the session is
+rendered by - the medium and the disk it writes are the same desktop, not a
+description of one.
+
+** The current release
+
+Every release is a tag, and the newest one is at the top of
+[[file:../NEWS.org][the release notes]] and on
+[[https://github.com/jjba23/heks-linux/releases][the releases page]], with the
+source of that tag in the archive GitHub keeps for it.
+
+A release carries what was built for its version.  `maak image` and
+`maak image-debian` bake the media, and `maak release` attaches every artefact
+whose name carries the version: the checksum written beside each medium, its
+signature when the release was signed, and the medium itself while it fits an
+asset.  GitHub caps one release asset at 2 GiB and the media below are larger
+than that - 7.5 GiB for the live ISO, 5 GiB for the rootfs and 2.5 GiB for the
+Debian one - so a medium comes from a mirror or from
+[[#build-it-yourself][the one command that builds it]], and the release carries
+the checksums that name exactly which files those are.
+
+| File | What it is |
+|------+------------|
+| ~heks-linux-<version>-live.x86_64.iso~ | the bootable live Void medium, with ~heks-install~ on tty1 |
+| ~heks-linux-<version>-rootfs.x86_64.tar.xz~ | the rootfs the ISO installs from, and the whole of the installed system |
+| ~heks-linux-<version>-debian-x86_64.iso~ | the Debian live-build medium - *experimental*, see [[file:debian-image.org][the Debian medium]] |
+| ~*.sha256~ | the digest each file is checked against |
+
+** What it needs
+
+| Requirement | What that means |
+|-------------+-----------------|
+| Architecture | x86_64.  There is no arm64 medium. |
+| Firmware | UEFI with an ESP, or a machine that boots MBR.  The wizard preselects whichever the machine booted as. |
+| Disk | 8 GiB or more: the layout refuses a smaller one before it writes anything. |
+| Memory | 4 GiB for the encrypted layout.  Below that the wizard picks a cheaper passphrase KDF rather than failing at boot. |
+| Network | Optional.  The install, the partitioner, the encryption and the boot loader work offline; the store, the extras and the upgrade of the new system want a connection. |
+
+[[file:installation.org][The installation page]] has the requirements in full and
+[[file:installation.org::#installing-from-the-medium][the fourteen questions
+the wizard asks]].
+
+** Verifying the download
+
+#+begin_src shell
+sha256sum -c heks-linux-<version>-live.x86_64.iso.sha256
+#+end_src
+
+A release that was signed carries a detached signature beside the checksum,
+~heks-linux-<version>-live.x86_64.iso.sha256.asc~:
+
+#+begin_src shell
+gpg --verify heks-linux-<version>-live.x86_64.iso.sha256.asc
+#+end_src
+
+The digest comes from the same place as the download, so it is a check against a
+truncated or substituted file and not against the server; the signature is the
+one that answers the second question.
+
+** Build it yourself
+:PROPERTIES:
+:CUSTOM_ID: build-it-yourself
+:END:
+
+#+begin_src shell
+git clone https://github.com/jjba23/heks-linux.git
+cd heks-linux && git checkout v<version>
+maak image            # the Void ISO and the rootfs, into dist/image
+maak image-debian     # the Debian medium, into dist/image-debian
+#+end_src
+
+Both builds take about an hour and a spare partition: [[file:void-image.org][the Void
+image]] says where the time goes.
+
+** After the install
+
+- [[file:installation.org][Installation]] - the wizard's questions, the disk layouts and the encryption
+- [[file:snapshots.org][BTRFS and snapshots]] - the daily snapshot and going back to one
+- [[file:upgrades.org][The machine upgrades itself]] - the two halves of the daily upgrade
+- [[file:troubleshooting.org][When it does not work]] - the failures that actually happen
+
+Bugs and questions are at
+[[https://github.com/jjba23/heks-linux/issues][the issue tracker]].  What a bug
+report should carry is at the top of [[file:contributing.org][the contributing
+page]].

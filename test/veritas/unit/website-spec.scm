@@ -201,7 +201,56 @@
         (assert-false (has? html "#+begin_src")
           #:name "A block marker the renderer did not read is code the reader cannot run")
         (assert-true (has? html "<pre class=\"shell\">")
-          #:name "The commands the installer prints are a block, not a paragraph")))))
+          #:name "The commands the installer prints are a block, not a paragraph")))
+    (test "A Page Describes Itself To A Reader That Never Sees It"
+      (let ((html (website-page-html "docs/installation.org")))
+        (assert-true (has? html "<meta name=\"description\" content=\"")
+          #:name "A search result and a link preview need a description")
+        (assert-true (has? html "property=\"og:title\"")
+          #:name "And the card a chat window draws needs a title")
+        (assert-true (has? html "rel=\"alternate\" type=\"application/atom+xml\"")
+          #:name "Every page points at the feed")))))
+
+(define (feed-cases)
+  (suite "The Releases As A Feed"
+    (test "A Release Heading Is A Version And A Title"
+      (assert-equal #:expect '("11.22.0" . "a render is a transaction")
+        #:got (website-release-heading "* 11.22.0 — a render is a transaction")
+        #:name "The heading NEWS.org already writes is the one the feed reads")
+      (assert-false (website-release-heading "* After pulling")
+        #:name "A subheading is not a release"))
+    (test "The Feed Is Well-Formed Atom With One Entry Per Release"
+      (let* ((dir (scratch-directory "feed"))
+             (path (format #f "~a/news.xml" dir))
+             (headings (filter website-release-heading
+                               (string-split (slurp "NEWS.org") #\newline))))
+        (website-build #:dir dir)
+        (assert-true (file-exists? path)
+          #:name "The site carries news.xml")
+        (assert-true (zero? (status:exit-val (system* "xmllint" "--noout" path)))
+          #:name "A feed a reader cannot parse is not a feed")
+        (assert-equal #:expect (length headings)
+          #:got (length (matches-of (make-regexp "<entry>") (slurp path)))
+          #:name "Every release in the notes is an entry")
+        (assert-true (has? (slurp path) "<content type=\"html\">")
+          #:name "And each entry carries the notes as HTML")))
+    (test "Every Entry Carries The Date The Notes Give It"
+      (let* ((dir (scratch-directory "feed-date"))
+             (feed (begin (website-build #:dir dir)
+                     (slurp (format #f "~a/news.xml" dir)))))
+        (assert-false (has? feed "1970-01-01")
+          #:name "A dated release is not filed under the start of time")
+        (assert-true (has? feed "<updated>20")
+          #:name "And the timestamp is the day the notes name")))
+    (test "The Newest Release Is The First Entry"
+      (let* ((dir (scratch-directory "feed-order"))
+             (newest (car (filter website-release-heading
+                                  (string-split (slurp "NEWS.org") #\newline))))
+             (version (car (website-release-heading newest))))
+        (website-build #:dir dir)
+        (assert-true (has? (slurp (format #f "~a/news.xml" dir))
+                           (format #f "heks-linux/release-~a</id>" version))
+          #:name "The first entry is the release the notes put first")))))
 
 (define (scratch-directory name)
   "Return an empty directory for NAME to build a site into."
@@ -291,4 +340,5 @@ without writing the same loop three times."
     (link-cases)
     (code-span-cases)
     (html-cases)
+    (feed-cases)
     (build-cases)))
