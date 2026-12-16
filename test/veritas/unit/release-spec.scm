@@ -22,6 +22,7 @@
 (define-module (veritas unit release-spec)
   #:use-module (veritas veritas)
   #:use-module (ice-9 format)
+  #:use-module (ice-9 textual-ports)
   #:export (spec))
 
 ;; (maak) is reached through `(@@ (maak) ...)' rather than imported: the module
@@ -115,6 +116,19 @@
                "Read [[https://guix.gnu.org/][the web]].\n" "12.0.0")
         #:name "And an external link is not re-rooted"))))
 
+(define (body-file-cases)
+  (suite "The Notes File The Release Opens With"
+    (test "A Body Is Written To A Temporary File"
+      ;; `mkstemp!' fills its template in place, so the template has to be a
+      ;; mutable string - a literal is read-only, and the first release this task
+      ;; cut died here, after the tag had been pushed.
+      (let* ((path ((@@ (maak) release-body-file) "a note\n"))
+             (text (call-with-input-file path get-string-all)))
+        (delete-file path)
+        (assert-equal #:expect "a note\n"
+          #:got text
+          #:name "The file gh is handed holds the notes")))))
+
 (define (refusal-cases)
   (suite "What The Ritual Refuses Before It Does Anything"
     (test "A Version That Is Not A Version Is Refused"
@@ -128,4 +142,5 @@
   (veritas-run (version-cases)
     (notes-cases)
     (markdown-cases)
+    (body-file-cases)
     (refusal-cases)))

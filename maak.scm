@@ -3082,16 +3082,25 @@ GitHub puts the date on the release itself."
       "\n\n"
       'post))))
 
+(define (release-body-file body)
+  "Write @var{body} to a temporary file and return its name.
+
+@code{mkstemp!} fills the template in place, so the template has to be a mutable
+string: a literal is read-only in this Guile, and the first release this task cut
+died here after the tag was already pushed."
+  (let* ((port (mkstemp! (string-copy "/tmp/heks-release-XXXXXX")))
+         (path (port-filename port)))
+    (display body port)
+    (close-port port)
+    path))
+
 (define (release-publish tag version title body)
   "Open the GitHub release for @var{tag}, with @var{body} as its notes.
 
 The body is the release's section of @file{NEWS.org}, written to a temporary file
 and handed over as a file: an argument list is what `run' takes, and a note that
 is a thousand words long is a file."
-  (let* ((port (mkstemp! "/tmp/heks-release-XXXXXX"))
-         (path (port-filename port)))
-    (display body port)
-    (close-port port)
+  (let ((path (release-body-file body)))
     (run (list "gh" "release" "create" tag
                "--title" (~ "~a — ~a" version title)
                "--notes-file" path)
