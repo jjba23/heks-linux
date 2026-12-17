@@ -6,6 +6,28 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.30.0 — Monokai, and a session entry the validator had no business judging
+
+Released 2026-12-17.
+
+** Monokai is the forty-fifth palette
+
+`monokai` joins the registry: the warm charcoal ground (`#272822`), the pink
+accent (`#f92672`), the off-white ink (`#f8f8f2`), the pink Tela variant, btop's
+own `monokai`, its own Emacs theme name, and a wallpaper set that is the warm
+colour the accent is.  Nothing is hand-filled per surface: GTK, the cursors and
+the dock answer by the rule every other palette answers by.
+
+** A Wayland session entry is not desktop-file-validate's to judge
+
+11.29.0 gave `.desktop` files to `desktop-file-validate`, and the tree's own
+session entries were refused for the key the Desktop Entry spec gives them:
+`DesktopNames`, which the login manager sets `XDG_CURRENT_DESKTOP` from and
+desktop-file-validate 0.29 does not know, so `maak image-render` stopped on
+`heks-niri.desktop`.  A launcher in an `applications` directory is still
+checked; a file written into a `wayland-sessions` directory has no reader that
+can judge it, and the table says so.
+
 * 11.29.0 — a desktop entry is validated before it is written
 
 Released 2026-12-17.

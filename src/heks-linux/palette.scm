@@ -77,6 +77,7 @@
                                             ayu-mirage
                                             ayu-light
                                             kanagawa
+                                            monokai
                                             golden-gate-light
                                             golden-gate-dark
                                             palette-registry
@@ -902,6 +903,26 @@ the answer is legible whatever the palette did."
 ;; System translucency is the other half of the look: the Golden Gate pair asks
 ;; every app for a lower opacity than the rest of the registry, so its windows
 ;; and panels let more of the wallpaper through.
+;; Monokai, as the editor that made it draws it: the warm charcoal ground the
+;; palette is recognised by, the pink the eye lands on and the green a string is
+;; written in.  The ink is the original's off-white - the one value a "dark
+;; theme" copying the hexes usually replaces, and the reason a copy reads grey.
+(define monokai
+  `((dark? . #t)
+    (terminal-opacity . 0.82)
+    (waybar-opacity . 0.68)
+    (rofi-opacity . 0.80)
+    (surface-opacity . 0.68)
+    (mako-opacity . 0.86)
+    (gtk-accent . pink)
+    (ansi-color . magenta)
+    (primary . "#f92672")
+    (primary-l . "#a6e22e")
+    (text . "#f8f8f2")
+    (text-l . "#c5c5bc")
+    (background . "#272822")
+    (background-l . "#3e3d32")))
+
 (define golden-gate-light
   `((dark? . #f)
     (terminal-opacity . 0.68)
@@ -996,6 +1017,7 @@ the answer is legible whatever the palette did."
     (rose-pine-moon unquote rose-pine-moon)
     (rose-pine-dawn unquote rose-pine-dawn)
     (kanagawa unquote kanagawa)
+    (monokai unquote monokai)
     (ayu-dark unquote ayu-dark)
     (ayu-mirage unquote ayu-mirage)
     (ayu-light unquote ayu-light)
@@ -1094,6 +1116,7 @@ between the light and dark variant of a theme."
     (catppuccin-macchiato . "\"dracula\"")
     (catppuccin-mocha . "\"dracula\"")
     (kaolin-dark . "\"matcha-dark-sea\"")
+    (monokai . "\"monokai\"")
     (doom-tomorrow-night . "\"dracula\"")
     (doom-molokai . "\"gruvbox_dark_v2\"")
     (doom-one . "\"dracula\"")

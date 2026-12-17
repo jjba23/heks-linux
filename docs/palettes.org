@@ -47,6 +47,21 @@ machine can wear.
 - ~nord~
 - ~rose-pine~, ~rose-pine-moon~ and ~rose-pine-dawn~
 
+** Monokai
+
+~monokai~ is the editor theme kept rather than re-derived: the warm charcoal
+ground (~#272822~) it is recognised by, the pink the eye lands on (~#f92672~),
+and the off-white ink (~#f8f8f2~) a copy of the palette usually greys.
+
+- *Semantic colours:* ~background~ ~#272822~, ~background-l~ ~#3e3d32~,
+  ~primary~ ~#f92672~, ~primary-l~ ~#a6e22e~, ~text~ ~#f8f8f2~, ~text-l~
+  ~#c5c5bc~
+- *Tela accent:* ~pink~, the palette's own accent
+- *Emacs:* ~'monokai~, the theme of its own name
+- *btop and the dock:* btop ships a ~monokai~ theme, so the panel is the
+  palette's; the dock's brightness default is already right
+- *Wallpapers:* a pink sun and paper lanterns, the warm colour the accent is
+
 ** The Doom pantheon
 
 - ~doom-one~ and ~doom-one-light~

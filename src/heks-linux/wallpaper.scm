@@ -258,6 +258,13 @@ because a machine that keeps none of its own is the usual machine."
         '(("wallpapers/mac"
            "10-14-Night-6k.jpg" "10-15-Night-6k.jpg" "11-Big-Sur-Night-6k.jpg"
            "12-Monterey-Dark.jpg" "10-13-6k.jpg")))]
+      ;; The pink sun and the paper lanterns: Monokai's accent is the one warm
+      ;; colour on a charcoal ground, which is what these photographs are.
+      [(monokai)
+       (build-set
+        '(("wallpapers/sss" "tempel-pink-sun.jpg" "ei-chiyo.jpg" "miyabi.jpeg")
+          ("wallpapers" "kanagawa.jpg")))]
+
       [(kanagawa)
        (build-set
         '(("wallpapers" "kanagawa.jpg")
