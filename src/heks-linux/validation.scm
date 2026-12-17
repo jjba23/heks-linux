@@ -190,7 +190,16 @@ file."
     ;; check that reads one and exits, and it comes with the desktop
     ;; (`desktop-file-utils'), so a machine without it skips the check the way
     ;; it skips niri's.
-    [(string-suffix? ".desktop" name)
+    ;;
+    ;; A Wayland session entry is the exception, and it is the validator's and
+    ;; not this tree's: the Desktop Entry spec gives a session file
+    ;; `DesktopNames' - the name the login manager sets XDG_CURRENT_DESKTOP
+    ;; from - and desktop-file-validate 0.29 does not know the key, so the one
+    ;; file that announces itself is refused for announcing itself.  A launcher
+    ;; is judged; a session entry has no reader that can.
+    [(and (string-suffix? ".desktop" name)
+       (not (and (string? directory)
+              (string-suffix? "wayland-sessions" directory))))
      (list 'program "desktop-file-validate")]
     [else #f]))
 

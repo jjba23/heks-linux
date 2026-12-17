@@ -70,6 +70,18 @@
       (assert-equal #:expect '(program "desktop-file-validate")
         #:got (validator-for "unsloth-desktop.desktop" "/tmp")
         #:name "A desktop entry is checked by the program that reads one"))
+    (test "A Session Entry Is Not desktop-file-validate's To Judge"
+      ;; The Desktop Entry spec gives a session file DesktopNames, and
+      ;; desktop-file-validate 0.29 does not know the key: pointed at one it
+      ;; refuses the file for the very key the session announces itself with,
+      ;; so a launcher is checked and a session entry is not.
+      (assert-equal #:expect #f
+        #:got (validator-for "heks-niri.desktop" "/usr/share/wayland-sessions")
+        #:name "A session entry has no desktop-file-validate to check it")
+      (assert-equal #:expect '(program "desktop-file-validate")
+        #:got (validator-for "unsloth-desktop.desktop"
+                             "/home/joe/.local/share/applications")
+        #:name "A launcher is still checked"))
     (test "An Unknown File Has No Validator"
       (assert-equal #:expect #f
         #:got (validator-for "notes.txt" "/tmp")
