@@ -33,11 +33,7 @@ which programs a machine has has to hand one over.  The directory alone rather
 than in front of the host's: a program the host happens to have - the CI machine
 has a polkit agent, the developer's has none - is not what the case is about.
   "
-  (let ((path (or (getenv "PATH") "")))
-    (dynamic-wind
-      (lambda () #f)
-      (lambda () (setenv "PATH" directory) (thunk))
-      (lambda () (setenv "PATH" path)))))
+  (with-environment (list (cons "PATH" directory)) thunk))
 
 (define (path-without program)
   "Return this process's @env{PATH} with every directory holding @var{program} gone.

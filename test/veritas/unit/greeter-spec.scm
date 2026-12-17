@@ -17,6 +17,7 @@
 
 (define-module (veritas unit greeter-spec)
   #:use-module (veritas veritas)
+  #:use-module (veritas support)
   #:use-module (heks-linux greeter)
   #:use-module (heks-linux prelude)
   #:use-module (ice-9 format)
@@ -259,23 +260,19 @@
 @var{contents} is written under a scratch @env{XDG_CONFIG_HOME} - nothing is
 written when it is @code{#f} - and the module is loaded again, so the file is
 read the way a render reads it."
-  (let* ((dir (scratch-config-directory name))
-         (previous (getenv "XDG_CONFIG_HOME")))
-    (dynamic-wind
+  (let ((dir (scratch-config-directory name)))
+    (with-environment (list (cons "XDG_CONFIG_HOME" dir))
       (lambda ()
         (when contents
           (ensure-directory-tree! (format #f "~a/heks-linux" dir))
           (call-with-output-file (format #f "~a/heks-linux/greeter-settings.scm"
                                          dir)
                                  (lambda (port) (display contents port))))
-        (setenv "XDG_CONFIG_HOME" dir)
-        (reload-greeter!))
-      thunk
-      (lambda ()
-        (if previous
-          (setenv "XDG_CONFIG_HOME" previous)
-          (unsetenv "XDG_CONFIG_HOME"))
-        (reload-greeter!)))))
+        (reload-greeter!)
+        (thunk)))
+    ;; The module read the file it was pointed at, so it is loaded again with
+    ;; the directory this case found.
+    (reload-greeter!)))
 
 (define (settings-cases)
   (suite "The Prompt A Machine's Settings File Renders" #:concurrent? #f

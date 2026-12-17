@@ -24,6 +24,7 @@
 
 (define-module (veritas unit upgrade-spec)
   #:use-module (veritas veritas)
+  #:use-module (veritas support)
   #:use-module (heks-linux services)
   #:use-module (heks-linux upgrade)
   #:use-module (ice-9 format)
@@ -173,10 +174,8 @@ The stamp is what makes `heks-upgrade --user --daily' one run a day.  A read tha
 failed silently is a login that runs the whole upgrade every time, so the case
 that matters is the one that reads back what the run wrote and asks whether the
 machine is due again."
-  (let ((state (format #f "/tmp/heks-upgrade-spec-~a" (getpid)))
-        (previous (getenv "XDG_STATE_HOME")))
-    (dynamic-wind
-      (lambda () (setenv "XDG_STATE_HOME" state))
+  (let ((state (format #f "/tmp/heks-upgrade-spec-~a" (getpid))))
+    (with-environment (list (cons "XDG_STATE_HOME" state))
       (lambda ()
         (list
          (assert-equal #:expect #f
@@ -191,12 +190,8 @@ machine is due again."
            #:got (upgrade-due?
                   (current-time)
                   ((@@ (heks-linux upgrade) upgrade-stamp)))
-           #:name "So the day it ran is a day it does not run again")))
-      (lambda ()
-        (if previous
-          (setenv "XDG_STATE_HOME" previous)
-          (unsetenv "XDG_STATE_HOME"))
-        (when (file-exists? state) (system* "rm" "-rf" state))))))
+           #:name "So the day it ran is a day it does not run again"))))
+    (when (file-exists? state) (system* "rm" "-rf" state))))
 
 (define (debian-cases)
   "Return the cases for a machine whose manager is Debian's."

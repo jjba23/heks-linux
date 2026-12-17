@@ -451,19 +451,10 @@ the stubs recorded, and everything the program printed."
 ;; writes it.  A pid of 0 is one /proc never has, which is a slurp that has gone.
 (define (with-selection-file file pid thunk)
   "Call THUNK with the launcher's selection variables pointed at FILE and PID."
-  (let ((before-file (getenv "CAPTURE_SELECTION_FILE"))
-        (before-pid (getenv "CAPTURE_SELECTION_PID"))
-        (before-geometry (getenv "CAPTURE_GEOMETRY")))
-    (dynamic-wind
-      (lambda ()
-        (setenv "CAPTURE_SELECTION_FILE" (or file ""))
-        (setenv "CAPTURE_SELECTION_PID" (or pid ""))
-        (setenv "CAPTURE_GEOMETRY" ""))
-      thunk
-      (lambda ()
-        (setenv "CAPTURE_SELECTION_FILE" (or before-file ""))
-        (setenv "CAPTURE_SELECTION_PID" (or before-pid ""))
-        (setenv "CAPTURE_GEOMETRY" (or before-geometry ""))))))
+  (with-environment (list (cons "CAPTURE_SELECTION_FILE" (or file ""))
+                          (cons "CAPTURE_SELECTION_PID" (or pid ""))
+                          (cons "CAPTURE_GEOMETRY" ""))
+    thunk))
 
 (define (program-suite)
   (suite "The program"

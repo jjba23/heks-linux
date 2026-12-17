@@ -18,6 +18,7 @@
 
 (define-module (veritas unit unsloth-spec)
   #:use-module (veritas veritas)
+  #:use-module (veritas support)
   #:use-module (heks-linux unsloth)
   #:use-module (heks-linux prelude)
   #:use-module (ice-9 textual-ports)
@@ -109,10 +110,8 @@ directory would write one machine's stamp over the other's."
       (let* ((directory (scratch-directory "current"))
              (state (format #f "~a/state" directory))
              (binary (format #f "~a/unsloth-desktop" directory))
-             (stamp (format #f "~a/unsloth-desktop.version" state))
-             (previous (getenv "XDG_STATE_HOME")))
-        (dynamic-wind
-          (lambda () (setenv "XDG_STATE_HOME" state))
+             (stamp (format #f "~a/unsloth-desktop.version" state)))
+        (with-environment (list (cons "XDG_STATE_HOME" state))
           (lambda ()
             (parameterize ((unsloth-desktop-dir directory))
               (assert-equal #:expect #f #:got (unsloth-desktop-current?)
@@ -127,11 +126,7 @@ directory would write one machine's stamp over the other's."
                 #:name "The artefact and the stamp of the same release is current")
               (delete-file binary)
               (assert-equal #:expect #f #:got (unsloth-desktop-current?)
-                #:name "A stamp whose artefact is gone is not current")))
-          (lambda ()
-            (if previous
-              (setenv "XDG_STATE_HOME" previous)
-              (unsetenv "XDG_STATE_HOME"))))))))
+                #:name "A stamp whose artefact is gone is not current"))))))))
 
 (define (spec)
   ;; Sequential: the cases set @env{XDG_STATE_HOME} for the process, which is not

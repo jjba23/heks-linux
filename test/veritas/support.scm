@@ -50,7 +50,8 @@
             machine-run
             find-bash
             make-directories
-            source-tree))
+            source-tree
+            with-environment))
 
 (define-record-type <test-machine>
   (%test-machine root)
@@ -58,6 +59,40 @@
   (root machine-root))
 
 (define machine-counter 0)
+
+;; ===========================================
+;; The environment a case is handed
+
+(define (with-environment settings thunk)
+  "Call @var{thunk} with each variable in @var{settings} set, and put them back.
+
+@var{settings} is an alist of @code{(NAME . VALUE)}; a @code{#f} value takes the
+variable out of the environment for as long as @var{thunk} runs.
+
+The variables are put back from a @code{catch} handler and not from a
+@code{dynamic-wind}: the runner runs the suite as concurrent fibers, a winder
+fires on a fiber switch, and a winder that put @env{PATH} back restored the
+machine's real path in the middle of a case that was asking about a machine
+without an editor - one run in eight, in a case that passed alone.  A handler
+runs when the case is over, which is the only moment the case is over."
+  (define (apply-settings pairs)
+    (for-each (lambda (setting)
+                (if (cdr setting)
+                  (setenv (car setting) (cdr setting))
+                  (unsetenv (car setting))))
+              pairs))
+  (let ((before (map (lambda (setting)
+                       (cons (car setting) (getenv (car setting))))
+                     settings)))
+    (apply-settings settings)
+    (catch #t
+           (lambda ()
+             (let ((result (thunk)))
+               (apply-settings before)
+               result))
+           (lambda (key . args)
+             (apply-settings before)
+             (apply throw key args)))))
 
 (define (make-directories path)
   "Create @var{path} and its parents when they are not there already."

@@ -13,6 +13,7 @@
 
 (define-module (veritas unit prelude-spec)
   #:use-module (veritas veritas)
+  #:use-module (veritas support)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux dconf)
   #:use-module (json)
@@ -446,11 +447,7 @@ with a regular file?"
 A @code{#f} value unsets it, and the previous value goes back afterwards: the
 suite runs its cases in one process, and a variable one case left set is a
 variable the next one reads."
-  (let ((previous (getenv name)))
-    (dynamic-wind
-      (lambda () (if value (setenv name value) (unsetenv name)))
-      thunk
-      (lambda () (if previous (setenv name previous) (unsetenv name))))))
+  (with-environment (list (cons name value)) thunk))
 
 (define (settings-file path contents)
   "Write a settings file holding @var{contents} at @var{path}."

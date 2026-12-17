@@ -573,12 +573,23 @@ because the value is a *path inside other people's files* - the clone the picker
 runs in, the folder the capture stack writes to - and every module that expands
 @file{~/} asks @env{HOME} for it at render time.  Renders are one at a time (see
 @code{render-surfaces!}), so the variable is this render's for as long as it
-takes, and it is put back the way it was found."
+takes, and it is put back the way it was found.
+
+It is put back from a @code{catch} handler and not from a @code{dynamic-wind}:
+the suite runs its cases as fibers, a winder fires on a fiber switch, and a
+render the suite is holding would give the machine's real home back in the
+middle of itself.  Two renders at once would still share the one value - the
+environment is process-wide - which is what @code{render-surfaces!} prevents."
   (let ((previous (getenv "HOME")))
-    (dynamic-wind
-      (lambda () (setenv "HOME" (image-user-home)))
-      thunk
-      (lambda () (setenv "HOME" (or previous "/tmp"))))))
+    (setenv "HOME" (image-user-home))
+    (catch #t
+           (lambda ()
+             (let ((result (thunk)))
+               (setenv "HOME" (or previous "/tmp"))
+               result))
+           (lambda (key . args)
+             (setenv "HOME" (or previous "/tmp"))
+             (apply throw key args)))))
 
 (define* (install-image-home! #:key dir)
   "Render the home the image carries into @var{dir}.

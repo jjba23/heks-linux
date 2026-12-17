@@ -17,6 +17,7 @@
 
 (define-module (veritas unit validation-spec)
   #:use-module (veritas veritas)
+  #:use-module (veritas support)
   #:use-module (heks-linux validation)
   #:use-module (srfi srfi-1)
   #:export (spec))
@@ -79,21 +80,18 @@ message and nothing else, so that message is what the stub is for."
   (let* ((directory (format #f "/tmp/heks-validation-spec-~a" (getpid)))
          (stub (format #f "~a/niri" directory))
          (path (or (getenv "PATH") "")))
-    (dynamic-wind
-      (lambda ()
-        (unless (file-exists? directory)
-          (mkdir directory))
-        (unless (file-exists? stub)
-          (call-with-output-file stub
-                                 (lambda (port)
-                                   (display "#!/bin/sh\n" port)
-                                   (display "echo 'config.kdl:3: unexpected token' >&2\n"
-                                            port)
-                                   (display "exit 1\n" port)))
-          (chmod stub #o755))
-        (setenv "PATH" (string-append directory ":" path)))
-      thunk
-      (lambda () (setenv "PATH" path)))))
+    (unless (file-exists? directory)
+      (mkdir directory))
+    (unless (file-exists? stub)
+      (call-with-output-file stub
+                             (lambda (port)
+                               (display "#!/bin/sh\n" port)
+                               (display "echo 'config.kdl:3: unexpected token' >&2\n"
+                                        port)
+                               (display "exit 1\n" port)))
+      (chmod stub #o755))
+    (with-environment (list (cons "PATH" (string-append directory ":" path)))
+      thunk)))
 
 (define (contents-suite)
   (suite "Checking contents"

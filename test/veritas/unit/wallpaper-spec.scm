@@ -19,6 +19,7 @@
 
 (define-module (veritas unit wallpaper-spec)
   #:use-module (veritas veritas)
+  #:use-module (veritas support)
   #:use-module (heks-linux wallpaper)
   #:use-module (heks-linux skyla)
   #:use-module (heks-linux prelude)
@@ -272,18 +273,15 @@
             #:name "With nothing beside it, the catalogue answers"))))
     (test "A Configured Path Expands Its Tilde"
       (let* ((home (fresh-picture-root))
-             (picture (format #f "~a/pics/rose-pine/a.jpg" home))
-             (previous (getenv "HOME")))
+             (picture (format #f "~a/pics/rose-pine/a.jpg" home)))
         (write-picture! (format #f "~a/pics/rose-pine" home) "a.jpg")
-        (dynamic-wind
-          (lambda () (setenv "HOME" home))
+        (with-environment (list (cons "HOME" home))
           (lambda ()
             (parameterize ((wallpaper-user-dir "~/pics")
                            (heks-linux-palette 'rose-pine))
               (assert-equal #:expect (list picture)
                 #:got (wallpapers)
-                #:name "The picture is found under the home directory")))
-          (lambda () (if previous (setenv "HOME" previous) (unsetenv "HOME"))))))))
+                #:name "The picture is found under the home directory"))))))))
 
 (define (spec)
   (veritas-run

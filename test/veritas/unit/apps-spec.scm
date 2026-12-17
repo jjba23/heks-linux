@@ -26,6 +26,7 @@
 
 (define-module (veritas unit apps-spec)
   #:use-module (veritas veritas)
+  #:use-module (veritas support)
   #:use-module (heks-linux keybindings)
   #:use-module (heks-linux packages)
   #:use-module (heks-linux packages apps)
@@ -260,17 +261,14 @@
       ;; A machine that has not installed the development set has no flatpak, and
       ;; the browser and the file manager must still arrive: they are what the
       ;; desktop opens by itself.
-      (let ((path (or (getenv "PATH") "")))
-        (dynamic-wind
-          (lambda () (setenv "PATH" "/nonexistent"))
-          (lambda ()
-            (parameterize ((init-system 'runit))
-              (assert-true (plan-occurs? "xbps-install -S --yes")
-                #:name "The packages are still installed")
-              (assert-equal #:expect 1
-                #:got (length (apps-install-plan))
-                #:name "And nothing asks for Flatpak")))
-          (lambda () (setenv "PATH" path)))))))
+      (with-environment '(("PATH" . "/nonexistent"))
+                        (lambda ()
+                          (parameterize ((init-system 'runit))
+                            (assert-true (plan-occurs? "xbps-install -S --yes")
+                              #:name "The packages are still installed")
+                            (assert-equal #:expect 1
+                              #:got (length (apps-install-plan))
+                              #:name "And nothing asks for Flatpak")))))))
 
 (define (spec)
   ;; Sequential: one case hands the process a @env{PATH} with no `flatpak' on it,
