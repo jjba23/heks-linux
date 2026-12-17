@@ -186,6 +186,12 @@ file."
      (list 'program "xmllint" "--noout")]
     [(string-suffix? ".sh" name)
      (list 'program "bash" "-n")]
+    ;; A session entry or a desktop launcher: `desktop-file-validate' is the
+    ;; check that reads one and exits, and it comes with the desktop
+    ;; (`desktop-file-utils'), so a machine without it skips the check the way
+    ;; it skips niri's.
+    [(string-suffix? ".desktop" name)
+     (list 'program "desktop-file-validate")]
     [else #f]))
 
 (define (validate-config-contents name directory contents)

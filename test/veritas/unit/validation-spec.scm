@@ -66,6 +66,10 @@
       (assert-equal #:expect '(json)
         #:got (validator-for "settings.json" "/tmp")
         #:name "JSON is checked by a JSON parser"))
+    (test "A Desktop Entry Is desktop-file-validate's To Check"
+      (assert-equal #:expect '(program "desktop-file-validate")
+        #:got (validator-for "unsloth-desktop.desktop" "/tmp")
+        #:name "A desktop entry is checked by the program that reads one"))
     (test "An Unknown File Has No Validator"
       (assert-equal #:expect #f
         #:got (validator-for "notes.txt" "/tmp")
@@ -89,6 +93,35 @@ message and nothing else, so that message is what the stub is for."
                                (display "echo 'config.kdl:3: unexpected token' >&2\n"
                                         port)
                                (display "exit 1\n" port)))
+      (chmod stub #o755))
+    (with-environment (list (cons "PATH" (string-append directory ":" path)))
+      thunk)))
+
+(define (with-desktop-validator thunk)
+  "Call @var{thunk} with a stub @command{desktop-file-validate} on @env{PATH}.
+
+The stub answers the way the real one does: an entry with no
+@code{[Desktop Entry]} group is refused with a message naming the group, and
+one that carries it is accepted.  The program is not in the manifest - it lives
+with the desktop it checks - so what the case plays is the call and the answer,
+not the program's own reading."
+  (let* ((directory (format #f "/tmp/heks-validation-desktop-~a" (getpid)))
+         (stub (format #f "~a/desktop-file-validate" directory))
+         (path (or (getenv "PATH") "")))
+    (unless (file-exists? directory)
+      (mkdir directory))
+    (unless (file-exists? stub)
+      (call-with-output-file stub
+                             (lambda (port)
+                               (display (string-append
+                                         "#!/bin/sh\n"
+                                         "for entry in \"$@\"; do :; done\n"
+                                         "if grep -q '^\\[Desktop Entry\\]' \"$entry\"; then\n"
+                                         "    exit 0\n"
+                                         "fi\n"
+                                         "echo \"$entry: error: file contains no group\" >&2\n"
+                                         "exit 1\n")
+                                        port)))
       (chmod stub #o755))
     (with-environment (list (cons "PATH" (string-append directory ":" path)))
       thunk)))
@@ -118,7 +151,21 @@ message and nothing else, so that message is what the stub is for."
         #:name "Nothing is checked when nothing can check it"))
     (test "JSON That Does Not Parse Is Refused"
       (assert-true (string? (validate-config-contents "bad.json" "/tmp" "{"))
-        #:name "An unclosed object is a reason"))))
+        #:name "An unclosed object is a reason"))
+    (test "A Desktop Entry Is Checked As One Before It Is Written"
+      (with-desktop-validator
+        (lambda ()
+          (assert-equal #:expect #f
+            #:got (validate-config-contents
+                   "unsloth-desktop.desktop" "/tmp"
+                   "[Desktop Entry]\nType=Application\nName=Unsloth\nExec=unsloth\n")
+            #:name "An entry the program reads is accepted")
+          (let ((reason (validate-config-contents "unsloth-desktop.desktop" "/tmp"
+                                                  "Name=Unsloth\n")))
+            (assert-true (and (string? reason)
+                           (not (eq? #f (string-contains
+                                         reason "file contains no group"))))
+              #:name "And one it refuses is refused, with the message it wrote")))))))
 
 (define (path-suite)
   (suite "Programs on the path"

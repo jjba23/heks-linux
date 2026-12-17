@@ -6,6 +6,20 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.29.0 — a desktop entry is validated before it is written
+
+Released 2026-12-17.
+
+** desktop-file-validate reads the desktop entry the installer writes
+
+`(heks-linux validation)` names the readers for KDL, Scheme, JSON, XML and shell,
+and `.desktop` had none: the Unsloth Desktop entry `install-config-file!` writes
+was written unchecked, and so would any launcher a surface renders next.  The
+table now names `desktop-file-validate`, the check `desktop-file-utils` carries,
+so a broken entry is refused before the atomic rename with the message the
+program wrote.  A machine without the program skips the check, the way it skips
+niri's and xmllint's.
+
 * 11.28.0 — the site sizes its pictures, and the counts in VISION are asserted
 
 Released 2026-12-17.
