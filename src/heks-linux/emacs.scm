@@ -47,6 +47,7 @@
             emacs-native-compilation
             emacs-configure-flags
             emacs-void-build-packages
+            emacs-void-runtime-packages
             emacs-debian-build-packages
             emacs-build-script-filename
             emacs-build-script
@@ -128,6 +129,24 @@ built-in."
      "git" "libgccjit-devel" "tree-sitter-devel" "gtk+3-devel" "librsvg-devel"
      "sqlite-devel" "gnutls-devel" "dbus-devel" "libmagick-devel"
      "libxml2-devel" "jansson-devel" "harfbuzz-devel" "ncurses-devel")))
+
+;; What the built editor links at run time, in Void's names: one package per
+;; `-devel' package the build asked for.  No package depends on them - the
+;; editor is not a Void package, so nothing in xbps' database says it needs
+;; `libgccjit' or `tree-sitter' - and that is what makes them the image's own
+;; list's business: `heks-emacs-build clean' removes the build dependencies
+;; recursively, so a library installed only for a `-devel' package is an orphan
+;; to xbps, and an orphan is what `xbps-remove -R' takes.  A package installed
+;; *by name* it leaves alone, and the image's list is where a name makes it one.
+;;
+;; The Debian medium names its build packages from (heks-linux image debian) and
+;; does not list the editor's runtime libraries yet, which is why the recipe's
+;; clean is one transaction on Void and one name at a time on Debian.
+(define emacs-void-runtime-packages
+  (make-parameter
+   '("libgccjit" "tree-sitter" "gtk+3" "librsvg" "sqlite" "gnutls"
+     "dbus-libs" "libmagick" "libxml2" "jansson" "libharfbuzz"
+     "ncurses-libs")))
 
 (define emacs-debian-build-packages
   (make-parameter

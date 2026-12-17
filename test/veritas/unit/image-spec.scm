@@ -272,6 +272,15 @@ phase, with nobody watching."
           #:name "The shell comes from Nix, so the store is on the image")
         (assert-true (packaged? "git")
           #:name "The build clones the checkouts with the image's own git")
+        ;; The editor's recipe removes its build dependencies recursively, and
+        ;; xbps takes what nothing else needs: a runtime library that only an
+        ;; installed `-devel' package pulled in would go with it.  Naming them
+        ;; on the image's own list is what makes them installed by name, which
+        ;; is the one thing `xbps-remove -R' leaves alone.
+        (assert-true (packaged? "libgccjit")
+          #:name "The image names native compilation's library, so no clean takes it")
+        (assert-true (packaged? "tree-sitter")
+          #:name "And the parser library the editor links")
         (assert-true (packaged? "curl")
           #:name "And fetches with the image's own curl")
         (assert-true (packaged? "wget")

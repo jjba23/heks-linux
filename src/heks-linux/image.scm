@@ -1098,6 +1098,11 @@ package, and the image installs it, so the system the medium unpacks has it."
         (append (image-base-packages)
                 image-toolchain-packages
                 image-network-packages
+                ;; The libraries the editor the build compiles links: named here
+                ;; rather than pulled in as dependencies of the `-devel' packages
+                ;; the build asks for, because `heks-emacs-build clean' removes
+                ;; those recursively and xbps takes what only they needed.
+                (emacs-void-runtime-packages)
                 (heks-linux-repository-xbps)
                 greeter-packages
                 plymouth-packages

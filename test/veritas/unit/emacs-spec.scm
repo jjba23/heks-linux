@@ -255,7 +255,7 @@ tree - and the editor at @code{PREFIX/bin/emacs} it asks for its version.
          #:name "And says what is left on PATH")))))
 
 (define (clean-cases)
-  "Return the cases for the clean verb: one package at a time, and the tree."
+  "Return the cases for the clean verb: one transaction, and the tree."
   (let* ((machine (made-machine "emacs-clean"))
          (path (launcher machine #:target 'void #:keep '("git"))))
     (let ((result (run machine path "clean" #:stubs (manager-stubs))))
@@ -263,17 +263,19 @@ tree - and the editor at @code{PREFIX/bin/emacs} it asks for its version.
        (assert-equal #:expect 0
          #:got (car result)
          #:name "The clean finishes")
-       (assert-equal #:expect
-         (- (length (emacs-void-build-packages)) 1)
+       (assert-equal #:expect 1
          #:got (length (calls-named machine "xbps-remove"))
-         #:name "Every build package is one removal, minus the one the caller keeps")
+         #:name "The build packages go in one transaction, so xbps orders them")
+       (assert-equal #:expect
+         (append (escalation)
+                 (list "xbps-remove" "-R" "-y")
+                 (remove (lambda (name) (string=? name "git"))
+                         (emacs-void-build-packages)))
+         #:got (first (calls-named machine "xbps-remove"))
+         #:name "With -R, so the headers the build pulled in go with them")
        (assert-true (not (any (lambda (call) (member "git" call))
                               (calls-named machine "xbps-remove")))
          #:name "And the package the caller keeps is not removed")
-       (assert-equal #:expect
-         (append (escalation) (list "xbps-remove" "-y" "base-devel"))
-         #:got (first (calls-named machine "xbps-remove"))
-         #:name "One manager call per name, so one refusal is one package staying")
        (assert-equal #:expect
          (list "rm" "-rf" "--" (machine-bin machine))
          #:got (call-named machine "rm")
@@ -414,13 +416,28 @@ quoting, and the proof is that configure receives the prefix as one argument.
        #:name "And Debian trixie's, which is gcc 14's")
      (assert-true (if (member "libmagick-devel" void) #t #f)
        #:name "Void splits ImageMagick, and the build asks for the headers")
+     ;; What the built editor links, as the packages that carry it.  Nothing in
+     ;; xbps' database says the editor needs them - it is not a Void package - so
+     ;; the image's own list is what makes them installed by name, and that is
+     ;; what the clean's recursive removal leaves alone.
+     (assert-equal #:expect
+       '("libgccjit" "tree-sitter" "gtk+3" "librsvg" "sqlite" "gnutls"
+         "dbus-libs" "libmagick" "libxml2" "jansson" "libharfbuzz"
+         "ncurses-libs")
+       #:got (emacs-void-runtime-packages)
+       #:name "The libraries the editor links are named, one per -devel package")
+     (assert-equal #:expect '()
+       #:got (lset-intersection string=?
+                                (emacs-void-runtime-packages)
+                                (emacs-void-build-packages))
+       #:name "And none of them is a package the clean removes")
      (assert-true (if (member "libmagickwand-dev" debian) #t #f)
        #:name "Debian spells the whole of it in one package")
      (assert-true (if (member "mailutils" debian) #t #f)
        #:name "Mailutils is Debian's, and the program asks for it where movemail is")
-     (assert-equal #:expect (length void)
+     (assert-equal #:expect 1
        #:got (length (emacs-build-clean-argv 'xbps void))
-       #:name "The clean is one command per package")
+       #:name "The clean is one transaction, so the order is the manager's")
      (assert-equal #:expect
        (list (list "apt-get" "update" "-qq")
              (append (list "apt-get" "install" "-y" "--no-install-recommends")

@@ -112,18 +112,33 @@ index, then install - and xbps has one."
       [else '()])))
 
 (define (emacs-build-clean-argv manager packages)
-  "Return one argv per package of @var{packages}, removing it with @var{manager}.
+  "Return the argv lists that remove @var{packages} with @var{manager}.
 
-One command per name, because a package manager answers a transaction as a
-whole: a name it refuses because something installed depends on it used to take
-the rest of the list with it, and the medium kept every header the clean was
-meant to take.  The caller ignores a failure here, which is why the answer is a
-list of commands rather than one."
+xbps gets the whole list in one transaction, with @option{-R}: the build's
+packages depend on each other - `automake' on `autoconf', `libgccjit-devel' on
+`gcc' - and the manager installed the headers between them too (`cups-devel' and
+`pango-devel' came with `gtk+3-devel').  Asked one name at a time, a transaction
+aborts on a package the list is about to remove itself - `autoconf-2.73_1 in
+transaction breaks installed pkg automake-1.16.5_1' - and the image built for
+11.32.1 kept `gcc', `autoconf' and ten `-devel' packages the clean was meant to
+take.  One transaction lets xbps order the removals, and @option{-R} takes what
+it installed for them and nothing else needs.
+
+@option{-R} removes dependencies, not reverse dependencies: a library an
+*installed* package still needs stays, and so does one installed by name - which
+is why @code{emacs-void-runtime-packages} is on the image's own list.  The
+editor is not a Void package, so nothing in xbps' database says it links
+`libgccjit' or `tree-sitter', and a recursive removal would take them.
+
+apt is still one name at a time: Debian's medium does not name the editor's
+runtime libraries, and @code{--auto-remove} would take them the way @option{-R}
+would here.  A removal that fails is the caller's to report - the status is not
+checked here."
   (let ((names (or packages '())))
     (case manager
-      [(xbps) (map (lambda (package)
-                     (list "xbps-remove" "-y" package))
-                   names)]
+      [(xbps) (if (null? names)
+                '()
+                (list (append (list "xbps-remove" "-R" "-y") names)))]
       [(apt) (map (lambda (package)
                     (list "apt-get" "remove" "-y" package))
                   names)]
