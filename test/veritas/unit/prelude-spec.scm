@@ -663,19 +663,23 @@ before the write the file makes is undone."
   "Return @code{(STANDARD-OUTPUT . STANDARD-ERROR)} of @var{expression}.
 
 The child runs with @var{config-dir} as its @env{XDG_CONFIG_HOME}, so it reads
-the settings this case wrote and nothing of the machine's own."
+the settings this case wrote and nothing of the machine's own.  The variable is
+set by the child's own first form and not by the parent before the fork: the
+runner has every case of the suite in flight at once, and a child forked while
+another case held @env{XDG_CONFIG_HOME} read that case's settings - a render
+with no @code{vt} in it, which is the failure this case was written to catch."
   (let ((error-file (format #f "~a/stderr" config-dir)))
-    (let ((output (with-variable
-                   "XDG_CONFIG_HOME" config-dir
+    (let ((output (with-error-to-file
+                   error-file
                    (lambda ()
-                     (with-error-to-file
-                      error-file
-                      (lambda ()
-                        (let ((port (open-pipe* OPEN_READ "guile"
-                                                "-L" "./src" "-c" expression)))
-                          (let ((text (slurp-port port)))
-                            (close-pipe port)
-                            text))))))))
+                     (let ((port (open-pipe* OPEN_READ "guile" "-L" "./src" "-c"
+                                             (format #f "(putenv ~s) ~a"
+                                                     (format #f "XDG_CONFIG_HOME=~a"
+                                                             config-dir)
+                                                     expression))))
+                       (let ((text (slurp-port port)))
+                         (close-pipe port)
+                         text))))))
       (cons output (call-with-input-file error-file slurp-port)))))
 
 (define (render-stream-cases)
