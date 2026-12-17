@@ -84,6 +84,8 @@
             installer-pbkdf-memory
             installer-bootloader-id
             installer-target
+            installer-proc-directory
+            installer-target-processes
             installer-log
             installer-lock
             installer-partitions
@@ -293,6 +295,12 @@
 ;; is what a lock left by a crash is asked about.
 (define installer-lock
   (make-parameter "/run/heks-install.lock"))
+
+;; Where the kernel says where a process runs.  A parameter because the spec
+;; asks which of a made-up /proc's processes are inside a made-up target, and
+;; stopping the ones that answer would end a stranger's process.
+(define installer-proc-directory
+  (make-parameter "/proc"))
 
 ;; The lists the three picked answers come from.  They are parameters because a
 ;; spec asks the questions without a machine that carries a zone database or a
@@ -1214,6 +1222,79 @@ Run heks-install again when you are ready.")
       (state-set! 'log-window #f)
       (state-set! 'console-log? #t))))
 
+(define (installer-process-root process)
+  "Return @var{process}'s root directory as @code{(DEV . INO)}, or @code{#f}.
+
+The kernel is asked rather than a command line or a name: @file{/proc/<pid>/root}
+is a link to the root of the process's namespace, so it names the mount the
+process runs in and nothing else.  A process that ended between the scan and
+this question answers @code{#f}, as does one whose root the kernel will not
+show this user."
+  (catch #t
+         (lambda ()
+           (let ((info (stat (format #f "~a/~a/root"
+                                     (installer-proc-directory) process))))
+             (cons (stat:dev info) (stat:ino info))))
+         (lambda (key . args) #f)))
+
+(define (installer-target-processes)
+  "Return the pids of the processes running inside the target.
+
+The desktop's stores are daemons, and in the installer's chroot they are started
+by @command{heks-setup}: they serve the rootfs inside the target, wait on the
+socket they bound there, and outlive the phase that started them.  A target
+held open that way is what answers @samp{target is busy} to @command{umount} at
+the end of a successful install, @samp{Device cryptroot is still in use} to
+@command{cryptsetup close} after it, and a disk a second install cannot have.
+
+A finished install has nothing running in the target, which is the point: what
+this finds is what the wizard started and did not stop, found by the one fact
+the kernel keeps - the target's mountpoint is the process's root."
+  (let ((root (catch #t
+                     (lambda () (stat (installer-target)))
+                     (lambda (key . args) #f)))
+        (directory (installer-proc-directory)))
+    (if (or (not root) (not (file-exists? directory)))
+      '()
+      (filter-map
+       (lambda (entry)
+         (let ((pid (string->number entry)))
+           (and pid
+             (let ((process (installer-process-root entry)))
+               (and process
+                 (= (car process) (stat:dev root))
+                 (= (cdr process) (stat:ino root))
+                 pid)))))
+       (catch #t
+              (lambda () (scandir directory))
+              (lambda (key . args) '()))))))
+
+(define (installer-stop-target-processes)
+  "Stop every process still running in the target, and answer their pids.
+
+SIGTERM first: what this stops is a store's daemon, which has a database to
+close, and a daemon killed outright is a store that needs repairing.  One that
+does not go in three seconds is killed, because it is holding the disk this
+install has finished with."
+  (let ((pids (installer-target-processes)))
+    (for-each (lambda (pid)
+                (catch #t (lambda () (kill pid SIGTERM))
+                       (lambda (key . args) #f)))
+              pids)
+    (let loop ((tries 30) (alive pids))
+      (cond
+        [(null? alive) pids]
+        [(zero? tries)
+         (for-each (lambda (pid)
+                     (catch #t (lambda () (kill pid SIGKILL))
+                            (lambda (key . args) #f)))
+                   alive)
+         pids]
+        [else
+          (sleep 0.1)
+          (loop (- tries 1)
+                (filter installer-process-alive? alive))]))))
+
 (define (installer-unmount path)
   "Unmount @var{path} and everything under it, detaching what will not come off.
 
@@ -1234,7 +1315,17 @@ answers @samp{target is busy}, the recursive unmount stops there, and the disk
 stays mounted with its container open - which is what then answers
 @samp{Device cryptroot is still in use}.  Each one is unmounted on its own
 first, so the tree comes apart from the inside out.  Answers the exit status of
-the target's own unmount."
+the target's own unmount.
+
+What is still running inside the target is stopped before any of them goes: a
+mount is busy because a process holds it, and the daemons @command{heks-setup}
+started in its chroot are processes that were never the install's to leave
+behind."
+  (let ((stopped (installer-stop-target-processes)))
+    (unless (null? stopped)
+      (installer-log-line
+       (format #f "stopped ~a process(es) still running in the target"
+               (length stopped)))))
   (for-each
    (lambda (tree)
      (installer-unmount (format #f "~a/~a" (installer-target) tree)))

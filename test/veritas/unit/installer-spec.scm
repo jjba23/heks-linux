@@ -1775,6 +1775,42 @@ and fail in a pipeline on a virtual machine."
             #:name "A lock left by a process the kernel no longer has is taken over"))
         (catch #t (lambda () (delete-file lock)) (lambda (key . args) #f))))))
 
+(define (teardown-suite)
+  (suite "The Install Lets Go Of Its Disk"
+    (test "The Processes Running Inside The Target Are The Ones Found"
+      ;; The stores are daemons, and in the installer's chroot they are started
+      ;; by `heks-setup': they serve the rootfs inside the target and outlive the
+      ;; phase that started them, so the target is still busy when the install is
+      ;; finished - `umount' answers `target is busy' and `cryptsetup close'
+      ;; answers `Device cryptroot is still in use'.  The kernel is what says
+      ;; where a process runs: /proc/<pid>/root is the target's own inode for a
+      ;; process inside it and another one for a process outside.
+      (let* ((base (format #f "/tmp/heks-proc-~a" (getpid)))
+             (target (format #f "~a/target" base))
+             (other (format #f "~a/other" base))
+             (proc (format #f "~a/proc" base)))
+        (system* "rm" "-rf" base)
+        (mkdir base)
+        (mkdir target)
+        (mkdir other)
+        (mkdir proc)
+        (mkdir (format #f "~a/4321" proc))
+        (symlink target (format #f "~a/4321/root" proc))
+        (mkdir (format #f "~a/8765" proc))
+        (symlink other (format #f "~a/8765/root" proc))
+        ;; A pid directory whose root the kernel no longer shows: the process is
+        ;; gone between the scan and the question, and a gone process is nothing
+        ;; to stop.
+        (mkdir (format #f "~a/9999" proc))
+        (call-with-output-file (format #f "~a/meminfo" proc)
+                               (lambda (port) (display "MemTotal: 0 kB\n" port)))
+        (parameterize ((installer-target target)
+                       (installer-proc-directory proc))
+          (assert-equal #:expect '(4321)
+            #:got (installer-target-processes)
+            #:name "The process inside the target is found, and the one outside it is not"))
+        (system* "rm" "-rf" base)))))
+
 (define (secret-suite)
   (suite "The passphrase waits in a file only its owner can read"
     (test "The File Is Created 0600, Not Chmodded To It"
@@ -1964,6 +2000,7 @@ and fail in a pipeline on a virtual machine."
       (wizard-suite)
       (safety-suite)
       (lock-suite)
+      (teardown-suite)
       (secret-suite)
       (offline-suite)
       (refusal-suite))))

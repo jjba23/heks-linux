@@ -243,6 +243,17 @@ failure names the phase it happened in - ="phase 4/12, the disk"= - because a
 line number and a command name are facts about the script, not about the
 install.
 
+A mount is busy because a process holds it, and the ones that hold this one are
+the install's own: =heks-setup= starts =guix-daemon= and =nix-daemon= inside the
+target's chroot, where they serve the rootfs, and they outlive the phase that
+started them.  So both endings - the finished install and the one that stopped -
+stop what is still running inside the target before the first =umount=: the
+processes are found through =/proc/<pid>/root=, the one fact the kernel keeps
+about where a process runs, and SIGTERM goes first because a store's daemon has
+a database to close.  One that has not gone in three seconds is killed.  The
+record says how many there were, and the unmounts that follow come off without a
+word.
+
 Nothing is called finished until it is: the last phase is *the proof*, and it
 reads the tree that is about to become the machine.  A kernel and an initramfs
 in =/boot=, a boot menu whose root UUID is the one this install made, a container

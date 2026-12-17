@@ -6,6 +6,27 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.33.0 — a finished install lets go of its disk
+
+Released 2026-12-17.
+
+** The install stops what is still running in the target before it unmounts
+
+An install that ran to its last phase said `umount: /mnt/dev: target is busy`,
+`umount: /mnt: target is busy` and `Device cryptroot is still in use` after the
+screen that calls it finished: `heks-setup` starts `guix-daemon` and `nix-daemon`
+inside the target's chroot, where they serve the rootfs, and both outlive the
+phase that started them - so the target was held open, the mount would not come
+off, and the container could not be closed.
+
+The teardown now stops every process whose root is the target before it unmounts
+anything, found through `/proc/<pid>/root`; SIGTERM first, because a store's
+daemon has a database to close, and SIGKILL three seconds later for one that
+does not go.  The record says how many there were, and the unmounts that follow -
+and the `cryptsetup close` after them - come off without a word.  It is the same
+path a failed install takes in its clean-up, which is what leaves the disk a
+second attempt can use.
+
 * 11.32.2 — the clean takes the compiler, and a stalled clone says so
 
 Released 2026-12-17.
