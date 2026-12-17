@@ -609,7 +609,7 @@ the phase is one wall clock, not the sum of two.
        #:name "The checkouts are started in the background")
      (assert-true (contains? config "collection=$!")
        #:name "And so is the wallpaper collection")
-     (assert-true (contains? config "(\ngit -C")
+     (assert-true (contains? config "(\nclone_checkout ")
        #:name "In a subshell, so every clone in the block is backgrounded")
      (assert-true (< (string-contains config "heks-emacs-build build")
                      (string-contains config "wait \"$checkouts\""))
@@ -618,7 +618,16 @@ the phase is one wall clock, not the sum of two.
                      (string-contains config "wait \"$collection\""))
        #:name "Both of them")
      (assert-true (contains? config "chown -R ")
-       #:name "What they cloned belongs to the account, not to root"))))
+       #:name "What they cloned belongs to the account, not to root")
+     ;; A clone that stalls is `wait' that never answers, and the phase it
+     ;; blocks is the last one of the build: the editor is done, the log says
+     ;; nothing new, and the build is still there in the morning.
+     (assert-true (contains? config "timeout 900 git clone")
+       #:name "Every clone is given a deadline, so a stalled download cannot hang the build")
+     (assert-true (contains? config "for attempt in 1 2 3")
+       #:name "And is asked again, because the forge is not always the one that failed")
+     (assert-true (contains? config "die \"$name did not clone")
+       #:name "A checkout that never arrives names itself in the record"))))
 
 (define (first-home-cases)
   "Return the cases for the home the image carries."

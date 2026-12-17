@@ -527,19 +527,27 @@ and a =trap= that names the line and the command that stopped it:
 6. *the editor* - GNU Emacs, built from master by the recipe the payload carries
    (see [[file:guides.org][the guide]]): the phase installs the build dependencies,
    clones, configures, compiles and installs into =/usr/local=, and then runs the
-   recipe's own =clean=, which takes the headers back off the image one name at a
-   time - a package manager answers a transaction as a whole, and =gnutls-devel=
-   is what =cups-devel= depends on, so one call with the whole list was refused
-   and left every header behind.  What stays is what something else depends on,
-   and what this image declares itself: the recipe is rendered with the image's
-   own package list as names it may not take, because =git= is a build dependency
-   *and* the tool the next two phases clone with, and a clean that took it stopped
-   the build with =git: command not found=.
+   recipe's own =clean=, which takes the headers back off the image in *one*
+   transaction: =xbps-remove -R -y= with every name the image does not declare.
+   One name at a time is what left =gcc=, =autoconf= and ten =-devel= packages in
+   the image, because xbps answers a transaction as a whole and the build's
+   packages depend on each other (=automake= on =autoconf=) and on headers between
+   them (=cups-devel= and =pango-devel= came with =gtk+3-devel=).
+   Two things survive the recursion and neither survives by accident.  A package
+   the image declares itself is installed *by name*, which =xbps-remove -R= never
+   takes: that is =git=, which is a build dependency *and* the tool the next two
+   phases clone with, and the rest of the image's list.  And the libraries the
+   editor links - =emacs-void-runtime-packages=, from =libgccjit= to
+   =libharfbuzz= - are on the image's list for exactly that reason: nothing in
+   xbps' database says the editor needs them, so they would be orphans the moment
+   the =-devel= package that pulled them in went.
    The phase ends by running the binary it installed, =/usr/local/bin/emacs
    --version=: the chroot's =PATH= is the calling shell's, so an editor found by
    name is an editor found on whichever machine ran the build.
 7. *the checkouts* - =git clone --depth 1= at the branches in
-   =image-checkouts=, owned by the live user.
+   =image-checkouts=, owned by the live user.  Each clone has a deadline and two
+   more tries: a download that stalls is =wait= that never answers, at the end of
+   a build the log says nothing more about.
 8. *the tools that finish the job* - =heks-render=, =heks-setup=,
    =heks-snapshot= and =heks-install= are installed into =/usr/local/bin=, so
    the medium and the installed system both carry the four commands that render

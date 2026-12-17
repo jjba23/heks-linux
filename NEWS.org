@@ -6,6 +6,42 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.32.2 — the clean takes the compiler, and a stalled clone says so
+
+Released 2026-12-17.
+
+** The image's clean removes its build dependencies, instead of keeping ten of them
+
+`heks-emacs-build clean` asked xbps for one package at a time, and xbps answers a
+transaction as a whole: `autoconf-2.73_1 in transaction breaks installed pkg
+automake-1.16.5_1`, `gnutls-devel in transaction breaks installed pkg
+cups-devel`, and so on down the list - so `gcc`, `autoconf` and ten `-devel`
+packages stayed in the image the medium and the rootfs are packed from, with
+every header they carry.
+
+Void's side is one transaction now: `xbps-remove -R -y` with every name the image
+does not declare.  The recursion takes the headers the `-devel` packages pulled
+in, and leaves what is installed by name - the image's own packages, which is why
+`git` and `guile` were never at risk - and the libraries the built editor links.
+Those are the one thing nothing in xbps' database declares, so the image names
+them: `emacs-void-runtime-packages` in `(heks-linux emacs)` is `libgccjit`,
+`tree-sitter`, `gtk+3`, `librsvg`, `sqlite`, `gnutls`, `dbus-libs`, `libmagick`,
+`libxml2`, `jansson`, `libharfbuzz` and `ncurses-libs`, and a recursive removal
+that took them would leave an editor with no native compilation.
+
+Debian's clean is still one name at a time: its medium does not name the editor's
+runtime libraries, and `apt-get remove --auto-remove` would take them the way
+`-R` would here.
+
+** A clone that stalls is a line in the record, not a hung build
+
+The three checkouts and the wallpaper collection are cloned in the background
+while GNU Emacs compiles, and joined by `wait` after it.  A clone whose connection
+stalls leaves the build waiting at that `wait` with nothing more in the log, and
+one that fails leaves `wait` to report that something failed without saying
+which of the four.  Each clone now runs under `timeout 900`, is tried three
+times, and the last word is its own name: `heks-linux did not clone: ...`.
+
 * 11.32.1 — the wizard starts, and the medium boots the kernel it was built with
 
 Released 2026-12-17.

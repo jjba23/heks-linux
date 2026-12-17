@@ -1353,14 +1353,38 @@ back is undone by the next boot; a build-time removal would not be."
 rm -f /usr/share/dbus-1/system-services/org.freedesktop.login1.service
 ")
 
+(define (image-clone-helper-lines)
+  "Return the shell function the build's own downloads clone through.
+
+A clone that stalls is not a slow phase: the checkouts are fetched in the
+background while the editor compiles, so a connection that never answers is a
+`wait' that never returns - the log's last line is the phase that announces
+them, the editor is finished, and the build is still there in the morning.  A
+clone that fails outright is the same silence one silence later: `wait' says
+that something failed, not which of the four.
+
+So each one gets a deadline and two more tries, and the last word is its own
+name.  Fifteen minutes is a shallow clone of a few hundred megabytes on a link
+that works; a clone still silent at that point is not going to finish."
+  "clone_checkout() {
+    dir=\"$1\"; name=\"$2\"; shift 2
+    for attempt in 1 2 3; do
+        rm -rf \"$dir/$name\"
+        timeout 900 git clone --quiet \"$@\" \"$dir/$name\" && return 0
+        log \"the clone of $name did not finish: attempt $attempt of 3\"
+        sleep 10
+    done
+    die \"$name did not clone: $*\"
+}")
+
 (define (image-checkout-lines)
   "Return the lines that clone the three projects into the live user's home."
   (let ((home (image-user-home)))
     (string-join
      (map (lambda (checkout)
-            (format #f "git -C ~a/Hacking clone --quiet --depth 1 --branch ~a ~a/~a.git ~a"
-                    home (cdr checkout) (image-upstream)
-                    (car checkout) (car checkout)))
+            (format #f "clone_checkout ~a/Hacking ~a --depth 1 --branch ~a ~a/~a.git"
+                    home (car checkout) (cdr checkout) (image-upstream)
+                    (car checkout)))
           (image-checkouts))
      "\n")))
 
@@ -1386,8 +1410,8 @@ a line that says so: a build that spends a minute there is not stuck."
   (let ((home (image-user-home))
         (name (image-wallpaper-collection)))
     (format #f "install -d -o ~a -g users ~a/.config
-git -C ~a/.config clone --quiet --depth 1 ~a/~a.git ~a"
-            (image-user) home home (image-upstream) name name)))
+clone_checkout ~a/.config ~a --depth 1 ~a/~a.git"
+            (image-user) home home name (image-upstream) name)))
 
 (define* (image-check-lines #:key paths commands user)
   "Return the shell that checks @var{paths} and @var{commands} and counts what is missing.
@@ -1588,6 +1612,7 @@ phase \"the editor, and the downloads beside it\"
 # joined after it.  The editor is an hour of every core and the clones are two
 # minutes of network - an hour and two minutes of wall clock bought nothing, and
 # a git clone wants the opposite of what `make -j' wants.
+~a
 install -d -o ~a -g users ~a/Hacking
 # In a subshell, not one command at a time: `&' binds to a single command, and a
 # block of three clones backgrounded that way runs the first two in the
@@ -1629,6 +1654,7 @@ log \"the collection is in the home: the first login has a wallpaper\"
              user user user home home user home
              (image-home-dir) (image-home-dir) home user home
              (image-guix-install-lines) (image-store-enable-lines)
+             (image-clone-helper-lines)
              user home (image-checkout-lines) (image-wallpaper-clone-lines)
              (image-emacs-lines)
              user home user home)
