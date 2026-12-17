@@ -42,6 +42,52 @@
   "Return @code{#t} when @var{needle} occurs in the string @var{haystack}."
   (not (eq? #f (string-contains haystack needle))))
 
+(define (module-import-names name)
+  "Return every module @var{name}'s source imports, as lists of words.
+
+@var{name} is a module name, @code{(heks-linux installer)}: the file is read
+where Guile would look for it.  A module this tree has no file for answers
+@code{'()}, which is what stops the walk below at a module a medium gets from
+its packages."
+  (let ((path (format #f "src/~a.scm" (string-join name "/"))))
+    (if (file-exists? path)
+      (let ((pattern (make-regexp "#:use-module[ \t]+\\(([^)]*)\\)")))
+        (let loop ((source (call-with-input-file path get-string-all))
+                   (at 0)
+                   (found '()))
+          (let ((match (regexp-exec pattern source at)))
+            (if match
+              (loop source (match:end match)
+                    (cons (string-tokenize (match:substring match 1)) found))
+              (reverse found)))))
+      '())))
+
+(define (installer-foreign-imports)
+  "Return every import the installer reaches that Guile does not carry itself.
+
+The walk follows this tree's own modules: the loader of a medium has the payload
+and @command{guile}, and nothing a package would have had to put there - so a
+module of this tree is loaded if it is written in Guile's own libraries, and
+anything else is what the medium may not have."
+  (let* ((guile? (lambda (name) (member (car name) '("ice-9" "srfi"))))
+         (tree? (lambda (name) (string=? (car name) "heks-linux"))))
+    (let loop ((queue '(("heks-linux" "installer")))
+               (seen '())
+               (foreign '()))
+      (if (null? queue)
+        (reverse foreign)
+        (let* ((name (car queue))
+               (imports (module-import-names name)))
+          (if (member name seen)
+            (loop (cdr queue) seen foreign)
+            (loop (append (cdr queue) (filter tree? imports))
+                  (cons name seen)
+                  (delete-duplicates
+                   (append (filter (lambda (import)
+                                     (not (or (tree? import) (guile? import))))
+                                   imports)
+                           foreign)))))))))
+
 (define (partition-of mode kind)
   "Return @var{mode}'s partition whose @code{kind} is @var{kind}, or @code{#f}."
   (find (lambda (partition)
@@ -1186,14 +1232,18 @@ and fail in a pipeline on a virtual machine."
 
     (test "The Installer Module Stays Free Of The Libraries A Medium May Not Carry"
       ;; The program runs on a medium with guile and the payload: a medium built
-      ;; without `maak xbps-build' has no guile-scriba, so the module may not
-      ;; import the modules that do.
+      ;; without `maak xbps-build' has no guile-scriba and no guile-json either,
+      ;; and one of this tree's modules that imports them breaks the wizard
+      ;; before its first screen - `no code for module (json)', on tty1.
       (let ((source (call-with-input-file "src/heks-linux/installer.scm"
                                           get-string-all)))
         (assert-true (not (contains? source "#:use-module (scriba scriba)"))
           #:name "The installer imports no scriba")
         (assert-true (not (contains? source "#:use-module (heks-linux image)"))
-          #:name "Nor the image module that carries it")))))
+          #:name "Nor the image module that carries it")
+        (assert-equal #:expect '()
+          #:got (installer-foreign-imports)
+          #:name "Nor does anything it loads reach outside Guile's own libraries")))))
 
 ;; ===========================================
 ;; Running it

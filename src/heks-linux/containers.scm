@@ -31,15 +31,19 @@
   #:declarative? #t
   #:use-module (json)
   #:use-module (heks-linux prelude)
+  #:use-module (heks-linux containers subids)
   #:use-module (scriba scriba)
   #:use-module (scriba auto)
+  ;; The subids are a module of their own because the installer imports them and
+  ;; runs on a medium with neither guile-scriba nor guile-json; the names stay
+  ;; here so a reader of this module finds every file it writes.
+  #:re-export (containers-subid-first containers-subid-count
+                                      containers-subid-range containers-subordinate-ids
+                                      containers-subuid-path containers-subgid-path)
   #:export (install-containers-registries-config
             install-containers-policy-config containers-config-dir
             containers-registries-config-filename
             containers-policy-config-filename
-            containers-subid-first containers-subid-count
-            containers-subid-range containers-subordinate-ids
-            containers-subuid-path containers-subgid-path
             install-containers-subids))
 
 (define s
@@ -93,48 +97,6 @@ Local overrides are read from
 ;; ===========================================
 ;; The ids a rootless container maps
 ;; ===========================================
-
-;; The range shadow hands out first, so a machine whose account was given one
-;; by `usermod --add-subuids' and a medium this tree builds agree on the
-;; numbers: an existing line is not a different answer to the same question.
-(define containers-subid-first
-  (make-parameter 100000))
-
-(define containers-subid-count
-  (make-parameter 65536))
-
-(define containers-subuid-path
-  (make-parameter "/etc/subuid"))
-
-(define containers-subgid-path
-  (make-parameter "/etc/subgid"))
-
-(define (containers-subid-range)
-  "Return the range of ids the account may map, as @command{usermod} spells it.
-
-@code{usermod --add-subuids} takes two ids with a dash between them, which is
-the same range @file{/etc/subuid} writes as a start and a count: the two spellings
-are computed from the same two parameters so they cannot disagree.
-
-@example
-(containers-subid-range)
-@result{} \"100000-165535\"
-@end example"
-  (format #f "~a-~a" (containers-subid-first)
-          (+ (containers-subid-first) (containers-subid-count) -1)))
-
-(define (containers-subordinate-ids user)
-  "Return the line @file{/etc/subuid} and @file{/etc/subgid} carry for @var{user}.
-
-@var{user} is the account rootless containers run as - the one that runs
-@command{podman} and @command{distrobox} - and the line is the same in both
-files: the user ids the account maps and the group ids it maps are one range.
-
-@example
-(containers-subordinate-ids \"joe\")
-@result{} \"joe:100000:65536\\n\"
-@end example"
-  (format #f "~a:~a:~a\n" user (containers-subid-first) (containers-subid-count)))
 
 (define* (install-containers-subids #:key (dir "/etc") user)
   "Write @file{subuid} and @file{subgid} into @var{dir} for @var{user}.

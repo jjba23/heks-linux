@@ -54,7 +54,10 @@
   #:use-module (ice-9 ftw)
   #:use-module (srfi srfi-1)
   #:use-module (heks-linux command)
-  #:use-module (heks-linux containers)
+  ;; The subids alone, and not the module that renders the container's registry:
+  ;; this one runs on a medium with guile and the payload, and that module needs
+  ;; guile-json and guile-scriba, which the medium has neither of.
+  #:use-module (heks-linux containers subids)
   #:use-module (heks-linux dialog)
   #:export (installer-facts
             installer-state
