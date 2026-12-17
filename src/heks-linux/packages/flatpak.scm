@@ -421,16 +421,28 @@ them.  Two calls, so a failure names the step that failed."
 ;;
 ;; Flatpak calls these overrides: the arguments `flatpak override' takes for one
 ;; application, which narrow - or widen - what its upstream manifest asked for.
-;; They are a parameter because they are a machine's decision, and the default
-;; is empty: a grant narrows a program somebody uses every day, so this tree
-;; declares none of its own.  A machine declares them in
+;; They are a parameter because they are a machine's decision, and the tree
+;; declares one of its own.  A machine declares more in
 ;; $XDG_CONFIG_HOME/heks-linux/flatpak-settings.scm:
 ;;
 ;;   (flatpak-grants
 ;;    '(("ai.jan.Jan" "--nofilesystem=home"
 ;;                    "--filesystem=~/Documents:ro")))
+;;
+;; The one it declares is not a narrowing.  1Password's manifest asks for
+;; `--socket=x11' beside `--socket=wayland', and Electron takes X11 when it is
+;; offered - so the vault runs under XWayland, and its clipboard is the X11
+;; selection, which reaches the desktop's own clipboard only across the
+;; compositor's bridge.  On Niri (xwayland-satellite) that bridge carries
+;; nothing: what a Wayland application copies is refused to an X11 one, and the
+;; other way round, so nothing can be copied out of the vault or pasted into
+;; it.  The hint is the whole grant - Electron takes Wayland when the session
+;; has one, and X11 when it does not, which is what a machine without a Wayland
+;; compositor wants.
 (define flatpak-grants
-  (make-parameter '()))
+  (make-parameter
+   '(("com.onepassword.OnePassword"
+      "--env=ELECTRON_OZONE_PLATFORM_HINT=auto"))))
 
 (define (flatpak-grant-check! grant)
   "Raise unless @var{grant} is an application id and the options it takes.

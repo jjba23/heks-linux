@@ -273,6 +273,21 @@ at it:
   (heks-linux-password-command "1password")
 #+end_src
 
+The Flatpak runs as a Wayland client, because `flatpak-grants` gives it
+~ELECTRON_OZONE_PLATFORM_HINT=auto~: its manifest asks for both displays,
+Electron takes X11 when it is offered, and an X11 clipboard under Niri reaches
+the desktop's own only across `xwayland-satellite`'s bridge, which carries
+nothing.  So a copy made in the vault could not be pasted anywhere and a copy
+made anywhere could not be pasted into it.  ~maak install-flatpak-overrides~
+applies the grant - ~maak install-flatpak~ runs that task after the
+applications - and a 1Password that was already running picks it up at its next
+start:
+
+#+begin_src shell
+  maak install-flatpak-overrides
+  flatpak override --user --show com.onepassword.OnePassword
+#+end_src
+
 * Diagrams as code
 
 Mermaid, without a global npm install - Nix is a better fit:

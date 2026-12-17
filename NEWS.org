@@ -6,7 +6,7 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
-* 11.33.0 — a finished install lets go of its disk, and a stalled package is skipped
+* 11.33.0 — a finished install lets go of its disk, a stalled package is skipped, and 1Password copies again
 
 Released 2026-12-17.
 
@@ -39,6 +39,24 @@ package no cache carries, built on the machine - and a package that still does
 not install is asked twice more, ten seconds apart, and then skipped.  The rest
 of the list goes in, and the last line names what is missing together with the
 `maak install-nix-packages` that finishes it.
+
+** 1Password runs as a Wayland client, so its clipboard is the session's
+
+Copy in the vault and paste anywhere, copy anywhere and paste into the vault:
+neither worked in the Flatpak.  Its manifest asks for `--socket=x11` beside
+`--socket=wayland`, and Electron takes X11 when it is offered, so 1Password ran
+under XWayland - where its clipboard is the X11 selection, which reaches the
+desktop's clipboard only across the compositor's bridge.  On Niri (with
+`xwayland-satellite`) that bridge carries nothing: a value copied in a Wayland
+application is refused to an X11 one, and the other way round.
+
+`flatpak-grants` now declares one default,
+`--env=ELECTRON_OZONE_PLATFORM_HINT=auto` for `com.onepassword.OnePassword`:
+Electron takes Wayland when the session has one and X11 when it does not, and a
+Wayland client's clipboard is the compositor's own.
+`maak install-flatpak-overrides` applies it, and `maak install-flatpak` runs
+that task after the applications, so a machine that reconfigures gets it too.
+A running 1Password picks it up at its next start.
 
 * 11.32.2 — the clean takes the compiler, and a stalled clone says so
 

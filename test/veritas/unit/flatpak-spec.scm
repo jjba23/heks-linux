@@ -289,9 +289,28 @@
         (assert-equal #:expect 2
           #:got (length (flatpak-override-plan))
           #:name "The parameter is read at call time"))
+      (parameterize ((flatpak-grants '()))
+        (assert-equal #:expect '()
+          #:got (flatpak-override-plan)
+          #:name "A machine that declares no grants plans no command")))
+
+    (test "The One Grant The Tree Declares Puts 1Password On Wayland"
+      ;; 1Password's manifest asks for both displays, and Electron takes X11
+      ;; when it is there - so the vault runs under XWayland, where the
+      ;; clipboard reaches it only across a bridge.  On Niri that bridge does
+      ;; not carry it: a value copied in a Wayland application is refused to an
+      ;; X11 one and the other way round.  The hint is the whole grant: Electron
+      ;; takes Wayland when the session has one and X11 when it does not.
+      (assert-equal #:expect
+        '(("flatpak" "override" "--user" "--reset" "com.onepassword.OnePassword")
+          ("flatpak" "override" "--user" "com.onepassword.OnePassword"
+           "--env=ELECTRON_OZONE_PLATFORM_HINT=auto"))
+        #:got (flatpak-override-plan-for
+               (flatpak-grants) '("com.onepassword.OnePassword"))
+        #:name "An installed 1Password is reset, then asked for Wayland")
       (assert-equal #:expect '()
-        #:got (flatpak-override-plan)
-        #:name "A machine that declares no grants plans no command"))
+        #:got (flatpak-override-plan-for (flatpak-grants) '())
+        #:name "A machine without it is planned for nothing"))
 
     (test "A Grant That Is Not An Option Is Refused"
       ;; A grant reaching flatpak in the position after the id would be read as

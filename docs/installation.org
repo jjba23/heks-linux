@@ -1321,13 +1321,23 @@ the session, the shell and the palette are the same objects either way.
 
 ** Flatpak permissions, declared in Lisp
 
-A Flatpak's permissions are whatever its upstream manifest asked for, and this
-tree never touched them.  `flatpak-grants` is the override: an association list
-from an application id to the arguments `flatpak override` takes for it, kept in
-the per-machine settings file because which folder a program may read is the
-machine owner's decision, not the tree's.  Nothing is declared by default: a
-grant narrows a program somebody uses every day, so this tree narrows none of
-its own.
+A Flatpak's permissions are whatever its upstream manifest asked for.  `flatpak-grants`
+is the override: an association list from an application id to the arguments
+`flatpak override` takes for it, kept in the per-machine settings file because
+which folder a program may read is the machine owner's decision, not the tree's.
+The tree declares one grant of its own and narrows nothing with it:
+`--env=ELECTRON_OZONE_PLATFORM_HINT=auto` for `com.onepassword.OnePassword`.
+
+That grant is the clipboard.  1Password's manifest asks for `--socket=x11` beside
+`--socket=wayland`, and Electron takes X11 when it is offered, so the vault ran
+under XWayland - where its clipboard is the X11 selection, and the two
+clipboards meet only across the compositor's bridge.  On Niri, whose Xwayland is
+`xwayland-satellite`, that bridge carries nothing: what a Wayland application
+copies is refused to an X11 one and the other way round, so nothing could be
+copied out of the vault or pasted into it.  With the hint, Electron takes Wayland
+when the session has one and X11 when it does not, and a Wayland client's
+clipboard is the compositor's own.  A machine that narrows some other program
+still does it in its own settings file, which is read beside this one.
 
 A grant may name any option `flatpak override --help` lists, and the ones worth
 knowing are `--filesystem=PATH[:ro|rw]`, `--nofilesystem=PATH`,
