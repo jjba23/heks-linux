@@ -29,6 +29,7 @@
   #:use-module (veritas veritas)
   #:use-module (heks-linux image)
   #:use-module (heks-linux render)
+  #:use-module (heks-linux containers)
   #:use-module (heks-linux polkit)
   #:use-module (heks-linux emacs)
   #:use-module (heks-linux greeter)
@@ -467,7 +468,9 @@ runit machine is a script that did nothing and said nothing."
          (text (and (file-exists? rule) (call-with-input-file rule get-string-all)))
          (config (image-config-script))
          (polkit (format #f "~a/root~a" directory (polkit-rules-path)))
-         (polkit-text (slurp-or-empty polkit)))
+         (polkit-text (slurp-or-empty polkit))
+         (subuid (format #f "~a/root~a" directory (containers-subuid-path)))
+         (subgid (format #f "~a/root~a" directory (containers-subgid-path))))
     (list (assert-true (packaged? "sudo")
             #:name "The image carries sudo, which every install task in this tree runs")
           (assert-true (contains? text "%wheel ALL=(ALL:ALL) ALL")
@@ -497,7 +500,20 @@ runit machine is a script that did nothing and said nothing."
             #:name "0644, readable by the account polkitd drops to")
           (assert-true (contains? config
                                   (format #f "check_path ~s" (polkit-rules-path)))
-            #:name "And the build checks for it, as it checks for sudoers"))))
+            #:name "And the build checks for it, as it checks for sudoers")
+          ;; The ids a rootless container maps: without a line for the account,
+          ;; `podman run' and distrobox stop at "cannot find UID mapping".
+          (assert-equal #:expect (containers-subordinate-ids (image-user))
+            #:got (slurp-or-empty subuid)
+            #:name "And the payload carries the account's subordinate user ids")
+          (assert-equal #:expect (containers-subordinate-ids (image-user))
+            #:got (slurp-or-empty subgid)
+            #:name "And the same range for its group ids")
+          (assert-equal #:expect 420 #:got (stat:perms (stat subuid))
+            #:name "0644, the mode the shadow tools read")
+          (assert-true (contains? config
+                                  (format #f "check_path ~s" (containers-subuid-path)))
+            #:name "And the build checks for the file it packs"))))
 
 (define (slurp-or-empty path)
   "Return @var{path}'s contents, or the empty string when it is not there.

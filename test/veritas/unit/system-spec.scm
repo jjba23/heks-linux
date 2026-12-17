@@ -32,6 +32,7 @@
 
 (define-module (veritas unit system-spec)
   #:use-module (veritas veritas)
+  #:use-module (heks-linux containers)
   #:use-module (heks-linux polkit)
   #:use-module (heks-linux system)
   #:use-module (ice-9 format)
@@ -215,7 +216,9 @@ module asks whether a group exists."
                                            '("etc/runit/runsvdir/default/libvirtd"
                                              "etc/runit/runsvdir/default/virtlogd"))
                                    '("etc/sv/agetty-tty1/down"))
-                    #:files (list (polkit-file) (sudoers-file) (firewall-file))
+                    #:files (list (polkit-file) (sudoers-file) (firewall-file)
+                                  (containers-file "joe")
+                                  (cons "etc/subgid" (containers-subordinate-ids "joe")))
                     #:groups void-groups))
      (commands (system-pending-commands #:root root #:init 'runit
                                         #:groups void-groups
@@ -381,10 +384,39 @@ one can both be checked without a terminal or a password.
      (assert-true (string=? printed again)
        #:name "It changes nothing, so the second run prints the same plan"))))
 
+(define (containers-file user)
+  "Return the two @file{/etc/subuid} files a machine already carrying the range holds."
+  (cons "etc/subuid" (containers-subordinate-ids user)))
+
+(define (subid-cases)
+  "Return the cases for the ids a rootless container maps the account onto."
+  (let* ((without (machine #:dirs (append (void-services) (void-links))
+                           #:groups void-groups))
+         (commands (system-pending-commands #:root without #:init 'runit
+                                            #:groups '("wheel" "video")
+                                            #:user "joe" #:stage "/stage"))
+         (with (machine #:dirs (append (void-services) (void-links))
+                        #:files (list (containers-file "joe"))
+                        #:groups void-groups))
+         (settled (system-pending-commands #:root with #:init 'runit
+                                           #:groups '("wheel" "video")
+                                           #:user "joe" #:stage "/stage")))
+    (list
+     (assert-true (wants? commands (list "usermod"
+                                         "--add-subuids"
+                                         (containers-subid-range)
+                                         "--add-subgids"
+                                         (containers-subid-range)
+                                         "joe"))
+       #:name "An account with no subordinate ids is given the first range shadow hands out")
+     (assert-true (not (mentions? settled "subuid"))
+       #:name "And an account that has them is not given them again"))))
+
 (define system-suite
   (suite "The Machine Is Caught Up With The Tree"
     (test "A Void Machine Gets The Links, Groups And Rules It Is Missing"
       (runit-cases))
+    (test "An Account With No Subordinate Ids Is Given Them" (subid-cases))
     (test "A Group The Machine Does Not Have Is Not Joined"
       (unshipped-group-cases))
     (test "A Debian Machine Gets The Units And Groups It Is Missing"

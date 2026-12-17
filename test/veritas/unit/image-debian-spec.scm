@@ -22,6 +22,7 @@
   #:use-module (veritas veritas)
   #:use-module (veritas support)
   #:use-module (heks-linux image)
+  #:use-module (heks-linux containers)
   #:use-module (heks-linux emacs)
   #:use-module (heks-linux greeter)
   #:use-module (heks-linux image debian)
@@ -510,7 +511,18 @@
         (assert-true (contains? program "heks-setup")
           #:name "And hands it to the setup")
         (assert-true (contains? program "firstboot-done")
-          #:name "Leaving the marker that says this machine is finished")))
+          #:name "Leaving the marker that says this machine is finished")
+        ;; The ids a rootless container maps: Debian's installer chose the
+        ;; account's name, so the range is written here, for that account,
+        ;; before the setup that installs podman runs.
+        (assert-true (contains? program "subuid")
+          #:name "It writes the subordinate user ids for the account it found")
+        (assert-true (contains? program "subgid")
+          #:name "And the group ids, in the same range")
+        (assert-true (contains? program
+                                (string-trim-right
+                                 (containers-subordinate-ids "$account")))
+          #:name "Which are the ones the registry hands out first")))
     (test "The Hook Enables It, And The Setup Marks It Done"
       (assert-true (if (member (debian-firstboot-unit-name) debian-enabled-services)
                      #t

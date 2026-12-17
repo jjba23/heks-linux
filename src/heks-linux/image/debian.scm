@@ -43,6 +43,7 @@
   #:use-module (heks-linux packages)
   #:use-module (heks-linux packages apt)
   #:use-module (heks-linux platform)
+  #:use-module (heks-linux containers)
   #:use-module (heks-linux polkit)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux services)
@@ -871,6 +872,16 @@ if [ -z \"$account\" ]; then
     exit 0
 fi
 
+# The ids a rootless container maps: podman and distrobox run the account's
+# containers as a range of ids the account does not own, and these two files
+# say which range is whose.  Debian's installer chose the account's name, so
+# the line is written here rather than at build time - and only when the
+# account has none, because a machine that came with one keeps it.
+for ids in subuid subgid; do
+    [ -f \"/etc/$ids\" ] || install -m 644 /dev/null \"/etc/$ids\"
+    grep -q \"^$account:\" \"/etc/$ids\" || echo ~a >> \"/etc/$ids\"
+done
+
 # The collection's packages, when the medium carried them: maak is one of them
 # and the setup is a task runner.
 if ! command -v maak >/dev/null 2>&1; then
@@ -892,6 +903,7 @@ install -d -m 755 \"$(dirname \"$marker\")\"
 touch \"$marker\"
 "
           (debian-firstboot-marker)
+          (string-trim-right (containers-subordinate-ids "$account") #\newline)
           (debian-deb-dir) (debian-deb-dir) (debian-deb-dir)))
 
 (define (debian-firstboot-unit)

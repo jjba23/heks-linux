@@ -2828,8 +2828,10 @@ administering account belongs in, per target, because Void's administrator is in
 `wheel' and Debian's in `sudo'; the three files that make that membership and the
 network mean something - sudo's drop-in, the polkit rule that stops asking the
 administrator for a password, and the host firewall, written and loaded with
-`nft -f' only when the machine's copy is not the tree's; and the tty1 getty
-parked so greetd owns the console.  The lists and the text come from
+`nft -f' only when the machine's copy is not the tree's; the ids a rootless
+container maps, which an account with no line in /etc/subuid and /etc/subgid is
+given with `usermod --add-subuids'; and the tty1 getty parked so greetd owns the
+console.  The lists and the text come from
 `(heks-linux system)', which is where both image modules get them.
 
 Idempotent and fast, in that order: every probe is a file, a directory listing or

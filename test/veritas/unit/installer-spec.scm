@@ -1419,6 +1419,21 @@ and fail in a pipeline on a virtual machine."
                                            #:admin "no"))
         #:name "Nor leaves the rule behind"))
 
+    (test "The Account Can Run Rootless Containers"
+      ;; Podman and distrobox run the account's containers as a range of ids it
+      ;; does not own, and /etc/subuid and /etc/subgid are what say which range
+      ;; is whose.  The payload's copy names the account the medium was built
+      ;; with; the machine's names the one this install created.
+      (assert-equal #:expect "joe:100000:65536\n"
+        #:got (installed-file 'uefi "etc/subuid")
+        #:name "The target's /etc/subuid names the account the wizard was given")
+      (assert-equal #:expect "joe:100000:65536\n"
+        #:got (installed-file 'uefi "etc/subgid")
+        #:name "And /etc/subgid carries the same range")
+      (assert-equal #:expect 420
+        #:got (installed-perms 'uefi "etc/subuid")
+        #:name "0644, the mode the shadow tools read it as the account"))
+
     (test "The Clock And The Language Are The Answers, Not The Medium's"
       (assert-equal #:expect "LANG=en_US.UTF-8\n"
         #:got (installed-file 'uefi "etc/locale.conf")

@@ -54,6 +54,7 @@
   #:use-module (ice-9 ftw)
   #:use-module (srfi srfi-1)
   #:use-module (heks-linux command)
+  #:use-module (heks-linux containers)
   #:use-module (heks-linux dialog)
   #:export (installer-facts
             installer-state
@@ -3378,6 +3379,18 @@ table"))
      (list "chroot" target "chpasswd" "-c" "SHA512")
      (format #f "root:~a\n" (state-ref 'rootpass)))
     (state-set! 'rootpass #f)
+    ;; Rootless Podman and distrobox run the account's containers as a range of
+    ;; ids it does not own, and these two files say which range is whose.  The
+    ;; payload's copy names the account the medium was built with - a name this
+    ;; install has just renamed - so the target's is written here, for the
+    ;; account a person answered with, or `podman run' stops at "cannot find
+    ;; UID mapping" on the machine this is installing.
+    (for-each (lambda (name)
+                (installer-write-file-mode
+                 (installer-target-file (format #f "etc/~a" name))
+                 (containers-subordinate-ids user)
+                 #o644))
+              '("subuid" "subgid"))
     ;; `sudo' skips an include directory that is not root's and does not say so,
     ;; so the directory is handed to root on both answers.
     (installer-mkdir-p (installer-target-file "etc/sudoers.d"))

@@ -52,6 +52,7 @@
   #:use-module (heks-linux lambdock)
   #:use-module (heks-linux logging)
   #:use-module (heks-linux mako)
+  #:use-module (heks-linux containers)
   #:use-module (heks-linux niri)
   #:use-module (heks-linux packages)
   #:use-module (heks-linux packages xbps)
@@ -824,6 +825,13 @@ them there before the wizard draws its second screen."
          ;; without a dialog.
          (cons (polkit-rules-path)
                "the administrator's power and network rule")
+         ;; The ids a rootless container maps the account onto: without a line in
+         ;; these two, `podman run' as the account stops at "cannot find UID
+         ;; mapping" before the image is unpacked.
+         (cons (containers-subuid-path)
+               "the ids rootless podman and distrobox map the account onto")
+         (cons (containers-subgid-path)
+               "the group ids rootless podman and distrobox map the account onto")
          ;; The first login's own files: a session with no configuration is a
          ;; screen with a cursor on it until a store can render one.
          (cons (image-home-path ".config/niri/config.kdl")
@@ -3394,6 +3402,12 @@ build fails at the render and not an hour into mkrootfs.sh."
                         #:dir (format #f "~a/root~a" dir (polkit-rules-dir))
                         #:contents (polkit-wheel-rules)
                         #:perms 420)
+  ;; The ids a rootless container maps: Podman and distrobox run the account's
+  ;; containers as a range of ids it does not own, and these two files are what
+  ;; says which range is whose.  The payload names the account it is built for;
+  ;; the installer writes them again for the account a person answers with.
+  (install-containers-subids #:dir (format #f "~a/root/etc" dir)
+                             #:user (image-user))
   ;; And the first login's own files, at the path the configuration phase copies
   ;; them from: see install-image-home!.
   ;;

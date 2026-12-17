@@ -18,6 +18,23 @@ What Distrobox cannot do on its own is put the guest-side libraries in place: a
 bare Debian image has nothing to speak to PipeWire with and nothing to drive the
 GPU.  That is the half this configuration renders.
 
+** The ids a rootless container maps
+
+A rootless Podman run - and distrobox, which runs one - does not run as the
+account: it maps the account onto a range of ids the account does not own, and
+=/etc/subuid= and =/etc/subgid= are the two files that say which range is whose.
+Without a line for the account, the first =podman run= answers =cannot find UID
+mapping= before the image is unpacked.
+
+The line is rendered by the tree and written where the account is made: a
+machine installed from the Void medium carries it from the install (the payload
+names the account it was built for, and the installer writes it again for the
+one you answer with), a machine installed from the Debian medium has it written
+by its first boot, and a machine that predates both gets it from =maak
+system-reconfigure=.  The range starts at =100000= and is =65536= ids wide - what
+~usermod --add-subuids~ hands out first - and both are parameters of
+=(heks-linux containers)= for a machine that wants another range.
+
 ** Install it
 
 =maak install-xbps= brings =podman=.  =distrobox= is not a Void package, so

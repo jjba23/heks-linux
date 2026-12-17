@@ -48,9 +48,11 @@
   #:declarative? #t
   #:use-module (ice-9 format)
   #:use-module (ice-9 ftw)
+  #:use-module (ice-9 rdelim)
   #:use-module (ice-9 textual-ports)
   #:use-module (srfi srfi-1)
   #:use-module (heks-linux command)
+  #:use-module (heks-linux containers)
   #:use-module (heks-linux greeter)
   #:use-module (heks-linux logging)
   #:use-module (heks-linux polkit)
@@ -579,6 +581,28 @@ unit enabled and not started is the state this module exists to end."
     [else
       (error "system-enable-command: unknown init system:" init)]))
 
+(define* (system-subids-present? #:key (root "") (user (system-account)))
+  "Return @code{#t} when @var{user} has a range in @file{/etc/subuid} and subgid.
+
+A line counts when it names the account: the files are a list of accounts, not
+one account's file, so a machine with a second person's line and not this one's
+is still a machine where this account cannot run a rootless container."
+  (every (lambda (path)
+           (catch 'system-error
+                  (lambda ()
+                    (call-with-input-file path
+                                          (lambda (port)
+                                            (let loop ((line (read-line port)))
+                                              (cond
+                                                [(eof-object? line) #f]
+                                                [(string-prefix?
+                                                  (format #f "~a:" user) line)
+                                                 #t]
+                                                [else (loop (read-line port))])))))
+                  (lambda arguments #f)))
+         (list (format #f "~a~a" root (containers-subuid-path))
+               (format #f "~a~a" root (containers-subgid-path)))))
+
 (define* (system-pending-commands #:key (root "") (init (init-system))
                                   (groups (system-account-groups))
                                   (user (system-account))
@@ -616,6 +640,16 @@ files' new text was written."
    (map (lambda (group)
           (list "usermod" "-aG" group user))
         (system-pending-groups #:root root #:init init #:groups groups))
+   ;; The ids a rootless container maps: podman and distrobox run the account's
+   ;; containers as a range it does not own, and `usermod' is what writes the
+   ;; line shadow's own tools read.  Only when the account has none - the files
+   ;; hold every account, and a second line for one of them is not a fix.
+   (if (system-subids-present? #:root root #:user user)
+     '()
+     (list (list "usermod"
+                 "--add-subuids" (containers-subid-range)
+                 "--add-subgids" (containers-subid-range)
+                 user)))
    (map (lambda (service)
           (system-enable-command service #:init init))
         (system-pending-services #:root root #:init init))

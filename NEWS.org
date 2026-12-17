@@ -6,6 +6,30 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.32.0 — the ids a rootless container maps, written where they belong
+
+Released 2026-12-17.
+
+** Podman and distrobox get their subordinate ids, declaratively
+
+A rootless Podman run - and distrobox, which runs one - maps the account onto a
+range of ids the account does not own, and `/etc/subuid` and `/etc/subgid` are
+what say which range is whose.  Nothing in the tree wrote them: a machine
+installed from the medium answered `cannot find UID mapping` on the first
+`podman run` as the account, because the line a distribution's tools add with
+`usermod --add-subuids` was a step nobody ran.
+
+`(heks-linux containers)` renders both files now, for a named account: `100000`
+and a count of `65536`, the range shadow hands out first, both parameters so a
+machine can choose another.  Four places write them - the Void payload (for the
+account the medium is built for), the installer's account phase (for the account
+a person answers with, replacing the payload's), the Debian first boot (for the
+account Debian's installer created), and `maak system-reconfigure` for a machine
+that predates all of it, through `usermod --add-subuids` so shadow's own tools
+see the line they read.  The probe is the line for that account and not the
+file: a second person's entry does not make this account able to run a
+container.
+
 * 11.31.0 — a restore says what it will do before it does it
 
 Released 2026-12-17.
