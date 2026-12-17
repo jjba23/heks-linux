@@ -87,6 +87,8 @@
                         nix-profile-elements-of
                         nix-backend
                         nix-argv
+                        nix-install-deadline
+                        nix-bounded-argv
                         nix-profile-command
                         shell-quoted
                         install-nix-package
@@ -521,19 +523,48 @@ a @code{-N} suffix - see @code{nix-profile-name}."
             (string=? (nix-profile-name (car element)) attribute))
           present))
 
+;; The seconds one nix command may take before it is given up on.  A store that
+;; stops answering - a daemon that died, a download that never lands - is not a
+;; slow package: `nix profile add' waits on it forever, and the setup that runs
+;; this has a rendered desktop to hand over with thirty attributes queued behind
+;; the one that stalled.  Half an hour is a package no cache carries, built on
+;; the machine; one still silent at that point is not going to finish.
+(define nix-install-deadline
+  1800)
+
+;; @code{timeout} sends SIGTERM and waits, so a command that does not answer it -
+;; a nix waiting on a store lock - is killed a minute later rather than holding
+;; the deadline open.
+(define nix-kill-after 60)
+
+(define (nix-bounded-argv args)
+  "Return @var{args} run behind @code{timeout}'s deadline.
+
+@var{args} is a @command{nix} vector as @code{nix-argv} builds it, and the
+deadline is the same for every command this module runs: the install and the
+removal the migration does before it wait on one store, and a store that has
+stopped answering does not answer either of them."
+  (cons* "timeout" "-k" (number->string nix-kill-after)
+         (number->string nix-install-deadline)
+         args))
+
 (define (run-nix args)
-  "Run @var{args} with @command{nix}, the experimental features on.
+  "Run @var{args} with @command{nix}, the experimental features on, behind a deadline.
 
 @var{args} is a @command{nix} vector as @code{nix-argv} builds it - the program
-first - so the flags the tasks depend on travel with every command."
-  (run-package-command (car args) (cdr args)))
+first - so the flags the tasks depend on travel with every command.  A command
+the deadline took answers the exit status @code{run-package-command} reads, so
+what it says is what any command that did not work says."
+  (let ((bounded (nix-bounded-argv args)))
+    (run-package-command (car bounded) (cdr bounded))))
 
 (define (install-nix-package package)
   "Install @var{package} into the profile, and answer whether it went in."
   (run-nix (apply nix-argv (nix-add-args package))))
 
 (define* (install-nix-package-list packages #:key (available? (nix-installed?))
-                                   (install install-nix-package))
+                                   (install install-nix-package)
+                                   (sleep sleep))
   "Install @var{packages} into the current Nix profile, and answer what failed.
 
 A package the profile already holds is skipped, because
@@ -547,6 +578,11 @@ and @code{gifski-1} - which is what the migration leaves behind, because
 @command{nix profile add} appends @code{-1} to a name that is taken - counts as
 holding one package and hands both copies to the removal.
 
+A package that does not install - the deadline took it, the store refused it - is
+asked for twice more, ten seconds apart, and then left where it is: one
+attribute out of thirty is not the task, and a store that stalls on one package
+must not take the other twenty-nine with it.
+
 Nothing here is fatal, and that is the point of the signature.  A machine with
 no store is a machine whose desktop still comes from Guix and the distribution,
 and a package that will not install is one entry in a profile that keeps the
@@ -555,18 +591,27 @@ on stderr with the command that finishes it, and the failed ones are answered so
 a caller can say so - the setup that runs this has already rendered a desktop by
 then, and a store that says no must not undo it.
 
-@var{available?} and @var{install} are arguments rather than calls so the
-installer can be driven without a store - see the cases that hand it one that
-refuses half its list."
+@var{available?}, @var{install} and @var{sleep} are arguments rather than calls
+so the installer can be driven without a store - see the cases that hand it one
+that refuses half its list, and the ones that count how often it was asked."
   (if available?
     (let ((present (nix-profile))
           (failed '()))
+      (define (install-or-give-up package attribute)
+        (let loop ((attempt 1))
+          (cond
+            [(install package) #t]
+            [(< attempt 3)
+             (format #t "~a did not install: attempt ~a of 3\n" attribute attempt)
+             (sleep 10)
+             (loop (+ attempt 1))]
+            [else #f])))
       (for-each (lambda (package)
                   (let* ((attribute (nix-package-attribute package))
                          (elements (nix-profile-elements-of present attribute)))
                     (cond
                       [(null? elements)
-                       (unless (install package)
+                       (unless (install-or-give-up package attribute)
                          (set! failed (cons attribute failed)))]
                       [(every (lambda (element)
                                 (string=? (cdr element) nix-registry-origin))
@@ -581,7 +626,7 @@ refuses half its list."
                                    (run-nix (append (nix-argv "profile" "remove")
                                                     (list (car element)))))
                                  elements)
-                       (unless (install package)
+                       (unless (install-or-give-up package attribute)
                          (set! failed (cons attribute failed)))]
                       [else
                         (format #t "~a is already in the nix profile\n"

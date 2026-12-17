@@ -6,7 +6,7 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
-* 11.33.0 — a finished install lets go of its disk
+* 11.33.0 — a finished install lets go of its disk, and a stalled package is skipped
 
 Released 2026-12-17.
 
@@ -26,6 +26,19 @@ does not go.  The record says how many there were, and the unmounts that follow 
 and the `cryptsetup close` after them - come off without a word.  It is the same
 path a failed install takes in its clean-up, which is what leaves the disk a
 second attempt can use.
+
+** One package that stalls is a package skipped, not the whole nix profile
+
+`maak install-nix-packages` ran one `nix profile add` per attribute with no
+deadline: a store that stopped answering left the extras phase sitting there
+until somebody noticed, which in an install is an hour of a handover that had
+already happened.
+
+Every nix command now runs behind `timeout -k 60 1800` - half an hour is a
+package no cache carries, built on the machine - and a package that still does
+not install is asked twice more, ten seconds apart, and then skipped.  The rest
+of the list goes in, and the last line names what is missing together with the
+`maak install-nix-packages` that finishes it.
 
 * 11.32.2 — the clean takes the compiler, and a stalled clone says so
 

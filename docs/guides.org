@@ -170,6 +170,14 @@ database shells - ~pgcli~, ~mycli~, ~usql~, ~dbeaver-bin~, ~duckdb~ and
 ~sqlite-utils~ - and the Guile modules Void has no package for. A package the
 profile already holds is skipped, so the task is safe to re-run.
 
+Every ~nix profile add~ has a deadline of half an hour.  A store that stops
+answering - a daemon that died, a download that never lands - is not a slow
+package, and the install that runs this has a rendered desktop behind it and
+thirty attributes queued after the one that stalled.  A package that does not
+arrive in that time is asked twice more, ten seconds apart, and then skipped:
+the rest of the list is installed, and the run's last line names what is missing
+together with the ~maak install-nix-packages~ that picks it up.
+
 A machine that wants more adds it in
 ~$XDG_CONFIG_HOME/heks-linux/nix-settings.scm~, which is evaluated in the
 module's scope before the list is read:

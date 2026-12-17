@@ -128,7 +128,21 @@
         '("nix" "--extra-experimental-features" "nix-command flakes"
           "profile" "add" ".#nil")
         #:got (apply nix-argv (nix-add-args (nix-package "nil")))
-        #:name "And an install is the same vector plus its arguments"))))
+        #:name "And an install is the same vector plus its arguments"))
+    (test "Every Install Is Given A Deadline"
+      ;; A store that stops answering is an install that never finishes: the
+      ;; setup that runs it has a desktop to hand over and thirty packages queued
+      ;; behind the one that stalled.  Half an hour is a large binary fetched
+      ;; from the cache on a link that works, and `-k' takes back a command that
+      ;; does not answer its SIGTERM either.
+      (assert-equal #:expect
+        '("timeout" "-k" "60" "1800" "nix" "--extra-experimental-features"
+          "nix-command flakes" "profile" "add" ".#nil")
+        #:got (nix-bounded-argv
+               (apply nix-argv (nix-add-args (nix-package "nil"))))
+        #:name "The install runs behind `timeout', with the deadline in seconds")
+      (assert-true (< 900 nix-install-deadline)
+        #:name "And the deadline is a generous one: a package can be a build"))))
 
 ;;; What `nix profile list' prints, with an element from the registry and one
 ;;; from a checkout: that difference is the whole question the installer asks,
@@ -374,12 +388,13 @@
                        (nix-package refused)
                        (nix-package "c-three"))
                  #:available? #t
+                 #:sleep (lambda (seconds) #f)
                  #:install (lambda (package)
                              (let ((attribute (nix-package-attribute package)))
                                (set! tried (cons attribute tried))
                                (not (string=? attribute refused))))))))
-        (assert-equal #:expect '("c-three" "b-two" "a-one")
-          #:got tried
+        (assert-equal #:expect '("a-one" "b-two" "c-three")
+          #:got (sort (delete-duplicates tried) string<?)
           #:name "Every package was still offered after one was refused")
         (assert-equal #:expect '("b-two")
           #:got answer
@@ -388,6 +403,35 @@
           #:name "And it is said on stderr, once")
         (assert-true (contains? (get-output-string said) "maak install-nix-packages")
           #:name "With the command that finishes it")))
+
+    (test "A Package That Stalls Is Asked Twice More, And Then Left Behind"
+      ;; `nix profile add' of one attribute that will not finish - a daemon that
+      ;; stopped answering, a download that never lands - is the whole task
+      ;; waiting: the store is asked again twice, and a package that still says
+      ;; no is one entry skipped out of thirty.
+      (let* ((tries '())
+             (said (open-output-string))
+             (answer
+              (parameterize ((current-output-port said))
+                (install-nix-package-list
+                 (list (nix-package "slow")
+                       (nix-package "quick"))
+                 #:available? #t
+                 #:sleep (lambda (seconds) #f)
+                 #:install (lambda (package)
+                             (let ((attribute (nix-package-attribute package)))
+                               (set! tries (cons attribute tries))
+                               (string=? attribute "quick")))))))
+        (assert-equal #:expect 3
+          #:got (length (filter (lambda (attribute)
+                                  (string=? attribute "slow"))
+                                tries))
+          #:name "The one that stalled is tried once and twice more")
+        (assert-equal #:expect '("slow")
+          #:got answer
+          #:name "And then skipped, with the rest of the list installed")
+        (assert-true (contains? (get-output-string said) "slow did not install: attempt 1 of 3")
+          #:name "The record says which package is being asked again")))
 
     (test "A Machine With No Store Is A Line, Not A Failure"
       ;; The desktop's programs are Guix's and the distribution's; the store is
