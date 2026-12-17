@@ -651,15 +651,118 @@ already the list."
             [else (string character)]))
         (string->list text))))
 
+;; ===========================================
+;; The pictures
+;; ===========================================
+
+(define (website-attr-pairs line)
+  "Return the attribute alist an @code{#+attr_html:} LINE asks for.
+
+@code{:width 900 :alt the installer's screens} is two pairs, and a value runs
+to the next key, so an alt text holds the spaces the author wrote."
+  (let ((text (or (cdr (website-keyword-line line)) "")))
+    (let loop ((offset 0) (out '()))
+      (let ((match (string-match ":([A-Za-z0-9_-]+)[ \t]+" text offset)))
+        (if match
+          (let* ((key (string-downcase (match:substring match 1)))
+                 (start (match:end match))
+                 (next (string-match ":[A-Za-z0-9_-]+[ \t]+" text start))
+                 (end (if next (match:start next) (string-length text))))
+            (loop end
+                  (cons (cons key (string-trim-both (substring text start end)))
+                        out)))
+          (reverse out))))))
+
+(define (website-image-link line)
+  "Return the picture LINE links, or @code{#f} when it links something else.
+
+An Org image is a link of its own on a line with nothing beside it: a badge, a
+screenshot, a diagram.  Its target ends in the suffix of a format a browser
+draws, which is what tells it from the page links between the prose."
+  (let ((match (string-match "^[ \t]*\\[\\[([^][]+)\\]\\][ \t]*$" line)))
+    (and match
+      (let ((target (match:substring match 1)))
+        (and (string-match "\\.(svg|png|jpe?g|gif|webp)$" target) target)))))
+
+(define (website-image-source target source)
+  "Return the @code{src} the site writes for the picture TARGET in SOURCE."
+  (let ((resolved (website-link-target target source)))
+    (if (string-prefix? "file:" resolved) (substring resolved 5) resolved)))
+
+(define (website-image-attributes text source)
+  "Return the @code{(SRC . ATTRIBUTES)} pairs TEXT asks its pictures for.
+
+Each @code{#+attr_html:} line describes the picture below it - the next line
+that is one names which - and the pair is keyed by the @code{src} the site
+writes for it, which is what the HTML can be matched on afterwards.  A line
+that is neither blank nor a picture ends the wait: the keyword belonged to
+what stands in its place, and that was not a picture."
+  (let loop ((lines (string-split text #\newline)) (pending #f) (out '()))
+    (if (null? lines)
+      (reverse out)
+      (let* ((line (car lines))
+             (keyword (website-keyword-line line))
+             (picture (and pending (website-image-link line))))
+        (cond
+          [(and keyword (string=? (car keyword) "attr_html"))
+           (loop (cdr lines) (website-attr-pairs line) out)]
+          [picture
+            (loop (cdr lines) #f
+                  (cons (cons (website-image-source picture source) pending) out))]
+          [(string-null? (string-trim-both line))
+           (loop (cdr lines) pending out)]
+          [else (loop (cdr lines) #f out)])))))
+
+(define (website-image-tag tag attributes)
+  "Return the @code{<img>} TAG with ATTRIBUTES written into it.
+
+An attribute the tag carries already is replaced - the renderer's alt is the
+file name - and one it does not is written before the tag closes."
+  (let* ((empty? (string-suffix? "/>" tag))
+         (close (if empty? " />" ">"))
+         (open (string-trim-right
+                (substring tag 0 (- (string-length tag) (string-length close)))
+                #\space)))
+    (string-append
+     (fold (lambda (pair html)
+             (let* ((name (car pair))
+                    (written (format #f " ~a=\"~a\"" name
+                                     (website-escape (cdr pair))))
+                    (match (string-match
+                            (format #f " ~a=\"[^\"]*\"" (regexp-quote name))
+                            html)))
+               (if match
+                 (regexp-substitute #f match 'pre written 'post)
+                 (string-append html written))))
+           open
+           attributes)
+     close)))
+
+(define (website-apply-image-attributes html pictures)
+  "Return HTML with the width and the alt PICTURES asks its images for."
+  (regexp-substitute/global
+   #f
+   "<img[ \t]+src=\"([^\"]*)\"[^>]*>"
+   html
+   'pre
+   (lambda (match)
+     (let* ((tag (match:substring match 0))
+            (attributes (assoc-ref pictures (match:substring match 1))))
+       (if attributes (website-image-tag tag attributes) tag)))
+   'post))
+
 (define (website-org-html text source)
   "Return TEXT, an Org page, as the HTML fragment that sits in the site."
-  (fold (lambda (pair html) (website-remap-anchor html pair))
-        (org->html (website-code-spans
-                    (website-rewrite-links
-                     (website-unwrap
-                      (website-strip-drawers (website-strip-instructions text)))
-                     source)))
-        (website-custom-ids text)))
+  (let ((pictures (website-image-attributes text source)))
+    (website-apply-image-attributes
+     (fold (lambda (pair html) (website-remap-anchor html pair))
+           (org->html (website-code-spans
+                       (website-rewrite-links
+                        (website-unwrap
+                         (website-strip-drawers (website-strip-instructions text)))
+                        source)))
+           (website-custom-ids text))
+     pictures)))
 
 (define (website-header)
   "Return the site's header: the mark, the name and the doors out."

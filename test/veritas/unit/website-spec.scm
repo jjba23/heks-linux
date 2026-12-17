@@ -209,7 +209,25 @@
         (assert-true (has? html "property=\"og:title\"")
           #:name "And the card a chat window draws needs a title")
         (assert-true (has? html "rel=\"alternate\" type=\"application/atom+xml\"")
-          #:name "Every page points at the feed")))))
+          #:name "Every page points at the feed")))
+
+    (test "A Picture Is The Width And The Text The Page Asks For"
+      (let ((html (website-page-html "README.org")))
+        (assert-true (has? html
+                           "<img src=\"logo.svg\" alt=\"Heks GNU/Linux logo\" width=\"160\" />")
+          #:name "The logo is drawn at the width the README names, with its alt")
+        (assert-true (has? html
+                           (string-append "alt=\"Heks GNU/Linux screenshot "
+                                          "2026-12-02_12-45-47-63739\""))
+          #:name "An :alt with spaces in it is the whole alt")
+        (assert-true (has? html
+                           (string-append "<img src=\"badges/scheme-guile.svg\""
+                                          " alt=\"badges/scheme-guile.svg\" />"))
+          #:name "A picture the page names no width for is left at its own")))
+
+    (test "A Narrow Screen Still Wins Over The Width The Page Names"
+      (assert-true (has? (slurp "resources/site/style.css") "img { max-width: 100%;")
+        #:name "The stylesheet caps every picture at the column it sits in"))))
 
 (define (feed-cases)
   (suite "The Releases As A Feed"
