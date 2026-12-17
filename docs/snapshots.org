@@ -69,6 +69,7 @@ because a snapshot belongs to the filesystem, and it always says what it did:
 | ~sudo heks-snapshot delete NAME...~      | delete the snapshots named, and nothing else                    |
 | ~sudo heks-snapshot cleanup [KEEP]~      | delete the oldest, keeping the newest KEEP (14 by default)      |
 | ~sudo heks-snapshot restore NAME --top=MOUNT~ | make NAME the root subvolume again; runs from a live system |
+| ~heks-snapshot restore NAME --top=MOUNT --plan~ | print the steps a restore would run, and run none of them |
 
 The program is ~(heks-linux snapshot)~, a module of this tree, and
 ~heks-snapshot~ is the launcher that finds it: the verbs are argument vectors,
@@ -212,6 +213,12 @@ snapshot the new =@=; it turns it writeable (a snapshot is read-only, and a root
 cannot be); and it deletes the name the old root was moved to, because a
 read-only snapshot of it now exists. Then it tells you the name to restore if you
 change your mind.
+
+~--plan~ prints those steps, one per line, and runs none of them: the snapshot it
+keeps, the rename, the snapshot that becomes the root and the name it deletes,
+written the way a person types them.  A restore is the one verb here that can
+lose a home, so the reading comes before the doing, and ~--plan~ needs no root
+and touches nothing.
 
 #+begin_src shell
   [heks-snapshot] restored 2026-12-01T030405-daily into /mnt/@

@@ -570,7 +570,42 @@ written for."
             #:name "The old root is kept, then the name becomes @")
           (assert-equal #:expect '("@" "@snapshots")
             #:got (top-level-of machine)
-            #:name "The snapshot is the root again and the staging name is gone"))))))
+            #:name "The snapshot is the root again and the staging name is gone"))))
+
+    (test "A Plan Prints What A Restore Would Do And Runs Nothing"
+      ;; A restore renames the root subvolume, and a verb that cannot be undone
+      ;; says what it would run before it runs it.  `--plan' is that reading: the
+      ;; snapshot it keeps, the rename, the name it deletes - printed, and not one
+      ;; of them run.
+      (let* ((machine (make-machine))
+             (top (machine-path machine 'top))
+             (root (format #f "~a/@" top))
+             (name "2026-01-01T030405-daily")
+             (stamp "2026-01-02T030405")
+             (kept (format #f "~a/@snapshots/~a-before-restore" top stamp))
+             (moved (format #f "~a/@restore-~a" top stamp))
+             (text (begin
+                     (make-directory (format #f "~a/@snapshots/~a" top name))
+                     (run-output machine (list "restore" name
+                                               (format #f "--top=~a" top)
+                                               "--plan")))))
+        (assert-true (found? text
+                             (format #f "btrfs subvolume snapshot -r ~a ~a" root kept))
+          #:name "The plan names the snapshot the restore keeps")
+        (assert-true (found? text (format #f "rename ~a ~a" root moved))
+          #:name "It names the rename, which no program runs")
+        (assert-true (found? text (format #f "btrfs subvolume snapshot ~a/@snapshots/~a ~a"
+                                          top name root))
+          #:name "And the snapshot that becomes the root")
+        (assert-true (found? text (format #f "btrfs subvolume delete ~a" moved))
+          #:name "And the name it deletes")
+        (assert-equal #:expect '()
+          #:got (remove (lambda (line) (string-prefix? "date " line))
+                        (commands machine))
+          #:name "Nothing that touches the disk ran: the plan is a thing to read")
+        (assert-equal #:expect '("@" "@snapshots")
+          #:got (top-level-of machine)
+          #:name "And the disk is where it was")))))
 
 ;; -------------------------------------------
 ;; The schedule

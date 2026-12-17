@@ -6,6 +6,21 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.31.0 — a restore says what it will do before it does it
+
+Released 2026-12-17.
+
+** `heks-snapshot restore --plan` prints the steps and runs none
+
+A restore is the one verb that can lose a home, and it was the one verb that
+only printed what it had done, afterwards.  `heks-snapshot restore NAME
+--top=MOUNT --plan` prints the six steps - the snapshot it keeps, the rename,
+the snapshot that becomes the root, the writeable property, the name it deletes -
+one per line, written the way a person types them, and runs none of them: no
+root, no btrfs, nothing touched.  The steps are one list the restore itself
+runs, so the plan and the doing cannot drift, and a case runs the program
+against its fake btrfs and asserts the plan and that nothing was called.
+
 * 11.30.0 — Monokai, and a session entry the validator had no business judging
 
 Released 2026-12-17.

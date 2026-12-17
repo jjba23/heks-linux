@@ -388,6 +388,35 @@ cleanup that deleted the newest snapshot leaves nothing to roll back to."
       (snapshot-log "kept the newest ~a, deleted ~a of ~a"
                     wanted (length deleted) (+ (length deleted) (length kept))))))
 
+(define* (snapshot-restore-steps name top #:key (stamp (snapshot-clock)))
+  "Return what restoring @var{name} at @var{top} would do, as argument vectors.
+
+The steps are the ones @code{snapshot-restore} runs, in the order it runs them,
+and the move is written @code{(rename ROOT KEPT)} because no program is asked
+for it: the directory itself is renamed, and the vector is what a plan prints so
+a person reads every step that touches the root before one of them runs."
+  (let* ((top (string-trim-right top #\/))
+         (root (format #f "~a/@" top))
+         (snapshot (format #f "~a/@snapshots/~a" top name))
+         (before (format #f "~a/@snapshots/~a-before-restore" top stamp))
+         (kept (format #f "~a/@restore-~a" top stamp)))
+    (list (snapshot-show-argv root)
+          (list "btrfs" "subvolume" "snapshot" "-r" root before)
+          (list "rename" root kept)
+          (list "btrfs" "subvolume" "snapshot" snapshot root)
+          (snapshot-writable-argv root)
+          (snapshot-delete-argv kept))))
+
+(define (snapshot-print-restore-plan name top)
+  "Print what restoring @var{name} at @var{top} would run, and run nothing.
+
+Each step is one line, written the way a person types it, so the plan is a
+thing to read and to compare with the snapshot list before it is acted on."
+  (format #t "heks-snapshot: restore ~a from ~a~%" name top)
+  (for-each (lambda (step)
+              (format #t "  ~a~%" (string-join step " ")))
+            (snapshot-restore-steps name top)))
+
 (define* (snapshot-restore name top #:key (stamp (snapshot-clock)))
   "Make the snapshot @var{name} the root subvolume of the filesystem at @var{top}.
 
@@ -399,7 +428,14 @@ snapshot beside the others, so a second restore is how this one is undone."
          (root (format #f "~a/@" top))
          (snapshot (format #f "~a/@snapshots/~a" top name))
          (before (format #f "~a/@snapshots/~a-before-restore" top stamp))
-         (kept (format #f "~a/@restore-~a" top stamp)))
+         (kept (format #f "~a/@restore-~a" top stamp))
+         (steps (snapshot-restore-steps name top #:stamp stamp))
+         (show (first steps))
+         (keep (second steps))
+         (move (third steps))
+         (make (fourth steps))
+         (writable (fifth steps))
+         (drop (sixth steps)))
     (unless (file-exists? snapshot)
       (snapshot-die "no snapshot named ~a under ~a/@snapshots" name top))
     (unless (command-on-path? "findmnt")
@@ -411,28 +447,26 @@ snapshot beside the others, so a second restore is how this one is undone."
                     (or (command-output (list "findmnt" "-no" "MAJ:MIN" "/")) "")
                     (or (command-output (list "findmnt" "-no" "MAJ:MIN" top)) ""))))
       (when refusal (snapshot-die "~a" refusal)))
-    (unless (zero? (command-run (snapshot-show-argv root)))
+    (unless (zero? (command-run show))
       (snapshot-die "~a is not a subvolume: ~a is the top level, not a directory in it"
                     root top))
-    (unless (zero? (command-run (list "btrfs" "subvolume" "snapshot" "-r"
-                                      root before)))
+    (unless (zero? (command-run keep))
       (snapshot-die "could not keep ~a: nothing was changed" root))
     (catch #t
-           (lambda () (rename-file root kept))
+           (lambda () (rename-file (second move) (third move)))
            (lambda arguments
              (snapshot-die "could not move ~a aside: nothing was changed" root)))
-    (unless (zero? (command-run (list "btrfs" "subvolume" "snapshot"
-                                      snapshot root)))
+    (unless (zero? (command-run make))
       (snapshot-die "could not make ~a from ~a: the system is in ~a"
                     root name kept))
-    (unless (zero? (command-run (snapshot-writable-argv root)))
+    (unless (zero? (command-run writable))
       (snapshot-die
        "~a is still read-only: it is a copy of ~a and ~a holds the system that was there"
        root name kept))
     ;; A snapshot is read-only and a root cannot be, so the new root is a
     ;; writable copy; and the old root is a snapshot of its own now, which makes
     ;; the name it was moved to a second name for the same data.
-    (unless (zero? (command-run (snapshot-delete-argv kept)))
+    (unless (zero? (command-run drop))
       (snapshot-die
        "~a is the root again, and ~a still holds the system that was there"
        root kept))
@@ -453,7 +487,7 @@ snapshot beside the others, so a second restore is how this one is undone."
        heks-snapshot list
        heks-snapshot delete NAME...
        heks-snapshot cleanup [KEEP]
-       heks-snapshot restore NAME --top=MOUNT
+       heks-snapshot restore NAME --top=MOUNT [--plan]
 
 create      one read-only snapshot of /, named by the time it was taken and by
             DESCRIPTION - the daily service calls it with 'daily'
@@ -463,7 +497,7 @@ cleanup     delete the oldest, keeping the newest KEEP (~a by default)
 restore     make the snapshot NAME the root subvolume again.  MOUNT is the top
             level of the filesystem (mount -o subvolid=5 DEV MOUNT), and this
             runs from a live system: a machine cannot replace the root it is
-            running from
+            running from.  --plan prints the steps and runs none of them
 
 The snapshots are the subvolume mounted at ~a.
 "
@@ -471,12 +505,13 @@ The snapshots are the subvolume mounted at ~a.
   (exit 2))
 
 (define (snapshot-restore-arguments arguments)
-  "Return @code{(@var{name} . @var{top})} from a restore's arguments.
+  "Return @code{(@var{name} @var{top} @var{plan?})} from a restore's arguments.
 
 An argument that begins with a dash is refused rather than guessed at, and one
 snapshot is restored at a time: a restore is a rename, and two renames of the same
-root is not a thing a person meant to ask for."
-  (let loop ((rest arguments) (name #f) (top #f))
+root is not a thing a person meant to ask for.  @code{--plan} is the one flag
+there is: the steps are printed and none of them runs."
+  (let loop ((rest arguments) (name #f) (top #f) (plan? #f))
     (cond
       [(null? rest)
        (unless name
@@ -484,15 +519,18 @@ root is not a thing a person meant to ask for."
           "restore needs the name of a snapshot: heks-snapshot list shows them"))
        (unless top
          (snapshot-die "restore needs --top=MOUNT - the top level of the filesystem"))
-       (cons name top)]
+       (list name top plan?)]
       [(string-prefix? "--top=" (car rest))
-       (loop (cdr rest) name (substring (car rest) (string-length "--top=")))]
+       (loop (cdr rest) name (substring (car rest) (string-length "--top="))
+             plan?)]
+      [(string=? "--plan" (car rest))
+       (loop (cdr rest) name top #t)]
       [(string-prefix? "-" (car rest))
        (snapshot-die "restore does not take '~a'" (car rest))]
       [name (snapshot-die "restore takes one snapshot at a time")]
       [(not (snapshot-name? (car rest)))
        (snapshot-die "not a snapshot name: '~a'" (car rest))]
-      [else (loop (cdr rest) (car rest) top)])))
+      [else (loop (cdr rest) (car rest) top plan?)])))
 
 (define* (snapshot-main args #:key (dir snapshot-default-dir)
                         (keep snapshot-default-keep))
@@ -516,7 +554,9 @@ so in one place and this program cannot read that place."
        (snapshot-cleanup dir #:keep keep #:argument (and (pair? rest) (first rest)))]
       [(string=? command "restore")
        (let ((arguments (snapshot-restore-arguments rest)))
-         (snapshot-restore (car arguments) (cdr arguments)))]
+         (if (third arguments)
+           (snapshot-print-restore-plan (first arguments) (second arguments))
+           (snapshot-restore (first arguments) (second arguments))))]
       [else (snapshot-usage #:directory dir #:keep keep)])
     (exit 0)))
 
