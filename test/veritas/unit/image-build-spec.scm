@@ -430,6 +430,9 @@ particular order.
         (assert-equal #:expect "bash curl"
           #:got (argument-value mklive "-p")
           #:name "It is handed the package list as one word")
+        (assert-equal #:expect (image-kernel)
+          #:got (argument-value mklive "-v")
+          #:name "And the kernel, which is the one the image boots and not mklive's own")
         (assert-equal #:expect payload
           #:got (argument-value mklive "-I")
           #:name "And the payload directory")

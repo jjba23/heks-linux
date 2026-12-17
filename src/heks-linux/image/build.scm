@@ -423,7 +423,8 @@ priority: this build runs for an hour beside a desktop somebody is using.
         "-r" repository "-o" out arch))
 
 (define* (build-mklive-argv #:key arch cache repository packages payload kernel-arguments
-                            services squashfs initramfs keymap language title out)
+                            (kernel "linux") services squashfs initramfs keymap language
+                            title out)
   "Return the argv that builds the live medium with void-mklive.
 
 mklive.sh takes the package list as one argument, the payload as a directory to
@@ -431,6 +432,13 @@ copy into the rootfs, and the services to enable at boot; it runs no configurati
 phase, so the medium boots to a session that `heks-render' has not drawn yet - the
 medium is how the desktop is looked at, and the installer on it is what puts it on
 a disk.
+
+@option{-v} is the kernel the medium boots, and left out it is mklive.sh's own
+answer: the `linux' metapackage, which Void points at the newest long-term series
+and not at the newest kernel.  The package list names the kernel the image is
+built with, and this is the flag that makes the medium's boot menu load it - a
+name passed, and a kernel mklive.sh did not choose, since a medium that boots a
+series its package list did not install is a menu entry for the other one.
 
 Two flags are about the artefact's size rather than its contents.
 @option{-s} and @option{-i} are the squashfs the live system is unpacked from and
@@ -451,6 +459,7 @@ were already on disk.
         "-r" repository
         "-b" "base-system"
         "-p" packages
+        "-v" kernel
         "-I" payload
         "-C" kernel-arguments
         "-S" services
@@ -862,6 +871,7 @@ already patched is patched to the same bytes."
                          (packages-file "packages.txt")
                          (payload-dir "root")
                          (live-dir "live")
+                         (kernel "linux")
                          (kernel-arguments "quiet")
                          (services "")
                          (keymap "us")
@@ -938,6 +948,7 @@ mklive into the medium's own tree."
                                               #:cache (format #f "~a/xbps-cache/~a" dir arch)
                                               #:repository repository
                                               #:packages packages
+                                              #:kernel kernel
                                               #:payload payload
                                               #:kernel-arguments kernel-arguments
                                               #:services services

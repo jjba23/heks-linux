@@ -28,7 +28,12 @@ the build finishes, beside the path of the artefact it belongs to.
 - *Void Linux*, glibc, from Void's own repositories, on the architecture
   =xbps-arch= names.  The kernel is =image-kernel= (=linux-mainline= today):
   Void's metapackage for the newest mainline kernel, so the image follows the
-  repositories instead of a version that has to be bumped here.
+  repositories instead of a version that has to be bumped here.  Both artefacts
+  get it and both boot it: the rootfs installs the package, and the medium is
+  built with mklive's =-v=, because mklive left to itself installs and boots its
+  own default (=linux=, the newest long-term series) whatever the package list
+  says - a medium built that way boots 6.x while the kernel it was built with
+  sits unloaded in the same =/boot=.
 - *A generic initramfs.*  dracut is what Void's kernel hook runs after every
   install and upgrade, and it builds a host-only image whenever it can - one
   carrying the modules and the firmware of the machine it runs on, which is
@@ -962,10 +967,11 @@ Everything that describes the image is in =src/heks-linux/image.scm=:
 
 - =image-user=, =image-checkouts=, =image-upstream= - who it is and what is
   pre-loaded.
-- =image-kernel= - which kernel Void's packages provide.  It is
-  =linux-mainline=, the metapackage void-packages points at the newest mainline
-  kernel, rather than a versioned package that stops installing the day the
-  repository drops it.
+- =image-kernel= - which kernel Void's packages provide, and which kernel both
+  artefacts boot: the rootfs installs it and the medium hands it to mklive's
+  =-v=.  It is =linux-mainline=, the metapackage void-packages points at the
+  newest mainline kernel, rather than a versioned package that stops installing
+  the day the repository drops it.
 - =image-kernel-arguments= - what the medium appends to the kernel command line:
   =plymouth.enable=0= (the console asks for the passphrase), and whatever a medium
   of your own needs - ~rd.overlay=LABEL=heks-overlay~ for one that keeps its
@@ -1072,7 +1078,7 @@ payload are the same kind of file and are checked the same way.
 | What you want to change            | Where it is                                                  |
 |------------------------------------+--------------------------------------------------------------|
 | the packages on the medium         | =image-base-packages=, =image-toolchain-packages=, =image-network-packages= in =src/heks-linux/image.scm=; the session, desktop, command line and font lists come from =packages/xbps.scm= |
-| the kernel                         | =image-kernel= - a Void kernel *metapackage* (~linux-mainline~), not a versioned package that stops installing when the repository drops it |
+| the kernel                         | =image-kernel= - a Void kernel *metapackage* (~linux-mainline~), not a versioned package that stops installing when the repository drops it; the rootfs installs it and the medium boots it through mklive's =-v= |
 | the kernel command line            | =image-kernel-arguments= - one string, rendered into mklive's =--cmdline=; the splash switch lives there, and so does ~rd.overlay=LABEL=heks-overlay~ when the medium should keep its changes ([[file:portable.org::#live-persistence][a live stick that remembers]]) |
 | the title the boot menu shows      | mklive's =-T=, rendered as =Heks GNU/Linux <version>=; the version is =git describe= of the checkout - =9.7.3= on the tag, =9.7.3-4-gabc1234= four commits after it, =-dirty= with uncommitted changes - so a medium says which tree made it |
 | the keymap and the locale          | =heks-linux-keyboard-layout= and =heks-linux-language=, which are the machine's settings file, not the image's: the medium boots with what the person who built it uses |
@@ -1104,12 +1110,18 @@ only finds an interpreter for it:
   cd void-mklive
   ./mklive.sh -a x86_64 -b base-system \
       -p "$(tr '\n' ' ' < ../heks-linux/dist/image/packages.txt)" \
+      -v linux-mainline \
       -I ../heks-linux/dist/image/payload-iso \
       -T "Heks GNU/Linux, mine" \
       -C "plymouth.enable=0 rd.overlay=LABEL=heks-overlay" \
       -k us -l en_US.UTF-8 \
       -o mine.iso
 #+end_src
+
+=-v= is the kernel the medium boots and it is not optional here: the package
+list names =linux-mainline=, but mklive.sh adds the =linux= metapackage itself
+and puts *that* kernel in the boot menu, so a build without =-v= boots the
+newest long-term series while the mainline kernel sits in =/boot=.
 
 The last two knobs mklive has and this tree does not use are worth knowing: =-x
 script= runs a post-setup script inside the image before the initramfs is made -

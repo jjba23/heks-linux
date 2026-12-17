@@ -6,6 +6,36 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.32.1 — the wizard starts, and the medium boots the kernel it was built with
+
+Released 2026-12-17.
+
+** `heks-install` opens on a medium it has no packages for
+
+The installer stopped on tty1 before its first screen, with `no code for module
+(json)` and a shell on the console: it imported `(heks-linux containers)` for
+one format string, and that module imports `(json)` and `(scriba scriba)`, which
+the live medium carries neither of - a medium built without `maak xbps-build`
+has no guile-scriba, and guile-json is not in its package list at all.  The ids
+a rootless container maps are now `(heks-linux containers subids)`, which is
+arithmetic and a format string and imports nothing but `(ice-9 format)`;
+`(heks-linux containers)` re-exports them, so every other caller and the payload
+are unchanged, and the installer imports the subids alone.
+
+The spec that holds the line - "the installer stays free of the libraries a
+medium may not carry" - now walks the installer's imports through this tree's
+modules instead of reading one file, which is the check that would have caught
+this.
+
+** The live medium boots `image-kernel`, not Void's long-term series
+
+The medium's banner read `6.18.68_1 (void-live)` on an image built with
+`linux-mainline` in its package list.  mklive.sh adds the `linux` metapackage
+itself and puts that kernel in its boot menu unless it is told otherwise, and
+`-v` is how it is told: `build-iso.sh` now passes `image-kernel` there, so
+mklive ignores the `linux` metapackage and the medium boots the same mainline
+kernel its package list installs.
+
 * 11.32.0 — the ids a rootless container maps, written where they belong
 
 Released 2026-12-17.

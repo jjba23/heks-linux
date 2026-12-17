@@ -1800,7 +1800,7 @@ title, the kernel arguments, the keyboard and the language - travel here."
    (format #f "((@ (heks-linux image build) build-iso-main) \
 (cdr (command-line)) #:prefix ~s #:arch ~s #:repository ~s \
 #:packages-file ~s #:payload-dir ~s #:live-dir ~s \
-#:kernel-arguments ~s #:services ~s #:keymap ~s #:language ~s \
+#:kernel ~s #:kernel-arguments ~s #:services ~s #:keymap ~s #:language ~s \
 #:title ~s #:install-argument ~s)"
            (format #f "~a-~a" image-name (image-version))
            (xbps-arch)
@@ -1808,6 +1808,7 @@ title, the kernel arguments, the keyboard and the language - travel here."
            (image-packages-filename)
            (image-rootfs-payload-dir)
            (image-live-payload-dir)
+           (image-kernel)
            (image-kernel-arguments)
            (string-join (image-live-services) " ")
            (heks-linux-keyboard-layout)
