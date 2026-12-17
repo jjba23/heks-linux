@@ -23,6 +23,9 @@
   #:use-module (veritas veritas)
   #:use-module (heks-linux image)
   #:use-module (heks-linux installer)
+  #:use-module (heks-linux keybindings)
+  #:use-module (heks-linux palette)
+  #:use-module (heks-linux surface)
   #:use-module (heks-linux system)
   #:use-module (ice-9 ftw)
   #:use-module (ice-9 regex)
@@ -402,9 +405,64 @@ suite says so.
     (assert-true (not (eq? #f (string-contains text "it is nineteen screens")))
       #:name "And the page says so where it introduces the wizard")))
 
+(define (files-suffixed directory suffix)
+  "Return the names in @var{directory} that end in @var{suffix}."
+  (scandir directory (lambda (name) (string-suffix? suffix name))))
+
+(define (keybinding-reference-rows)
+  "Return the rows the keyboard reference prints, its headers aside.
+
+The reference is a page of tables - one per group, in two sessions - and a row
+of it is a chord a person reads, which is not the number of verbs the table
+declares: one binding carries a chord per layout and a second one for the
+session it was also given to."
+  (length (filter (lambda (line)
+                    (and (string-prefix? "| " line)
+                      (not (string-prefix? "| Key " line))))
+                  (string-split (keybindings-org) #\newline))))
+
+(define (vision-count-cases)
+  "Return the case for the counts VISION.md states about the tree.
+
+The page is the one a reader reaches before running anything, and none of its
+numbers is printed by a command the way `docs/surfaces.org` is: a count in a
+paragraph is a claim like any other, so the sentence the page writes is built
+here from the count the tree has and asserted to be there.
+
+The suite's own totals are deliberately not among them.  `maak test` prints
+those on its last line (`global totals: ...`), and they differ by one suite
+between a host with @command{gjs} and the container that runs the gate, because
+@code{polkit-spec} runs its JavaScript only where gjs is on @env{PATH}."
+  (let* ((vision (call-with-input-file "VISION.md" get-string-all))
+         (modules (length (scheme-files "src/heks-linux")))
+         (packages (length (scheme-files "src/heks-linux/packages")))
+         (media (length (scheme-files "src/heks-linux/image")))
+         (specs (length (files-suffixed "test/veritas/unit" "-spec.scm")))
+         (pages (length (files-suffixed "docs" ".org")))
+         (catalogues (length (files-suffixed "po" ".po")))
+         (surfaces-count (length surfaces))
+         (bindings (keybinding-reference-rows))
+         (palettes (length (palette-names))))
+    (for-each
+     (lambda (phrase)
+       (assert-true (not (eq? #f (string-contains vision phrase)))
+         #:name (format #f "VISION.md states ~s, which is what the tree has"
+                        phrase)))
+     (list (format #f "~a module files" modules)
+           (format #f "~a in `packages/`" packages)
+           (format #f "~a in `image/`" media)
+           (format #f "~a Veritas spec files" specs)
+           (format #f "~a pages under `docs/`" pages)
+           (format #f "~a message catalogues" catalogues)
+           (format #f "~a palettes" palettes)
+           (format #f "~a rows, each naming" surfaces-count)
+           (format #f "~a rows, rendered" bindings)))))
+
 (define docs-suite
   (suite "Documentation Suite"
     (test "The Numbers The Prose States Are The Tree's" (count-cases))
+    (test "The Counts VISION States Are The Counts The Tree Has"
+      (vision-count-cases))
     (test "Every Page Has The Shape Of A Page" (shape-cases))
     (test "The Pages Link To Things That Exist" (link-cases))
     (test "The Instructions Are Void's" (void-cases))

@@ -6,6 +6,43 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.28.0 — the site sizes its pictures, and the counts in VISION are asserted
+
+Released 2026-12-17.
+
+** A picture on the site is the width and the text the manual asks for
+
+`#+attr_html: :width 1080 :alt ...` is how the manual sizes a picture, and the
+website dropped the line: the README's logo was drawn at its natural size and
+every image carried its own file name as its alt text.  `(heks-linux website)`
+now reads the keyword into the picture it describes - width and alt written
+into the `<img>` the renderer emits, the renderer's own alt replaced - while
+the stylesheet's `max-width: 100%` is unchanged, so a narrow screen still wins
+over the width the page names.  `website-spec` asserts both on
+`website-page-html`.
+
+** The environment goes back from a handler, not from a winder
+
+A `dynamic-wind` winder fires on a fiber switch, and the suite runs its cases as
+concurrent fibers: nine specs set `PATH`, `HOME`, `XDG_CONFIG_HOME` or
+`XDG_STATE_HOME` and put it back from a winder, so the machine's real value came
+back in the middle of a case that was still asking about its own - the
+`shell-spec` failure of 11.24.0, which passed alone and failed one run in eight.
+`(veritas support)` gains `with-environment`, the nine specs and
+`with-image-home` in `(heks-linux image)` use it, and the new `support-spec`
+owns the rule: a case that yields keeps its value across the yield, and the
+fiber that ran in the middle of it saw the same.
+
+** The counts VISION states are the counts the tree has, asserted
+
+The numbers in `VISION.md` drifted with every change and nothing said so.  They
+are numerals now, and `docs-spec` builds each sentence from the count the tree
+has - module files, the two sub-packages, spec files, the pages under `docs/`,
+the message catalogues, the palettes, the surface rows and the keybinding rows -
+so a drift fails the suite until the page is updated.  The suite's own totals
+are left to `maak test`, which prints them on its last line; they differ by one
+suite on a host with gjs.
+
 * 11.27.1 — the installer lets go of its disk, and asks a mirror twice
 
 Released 2026-12-17.
