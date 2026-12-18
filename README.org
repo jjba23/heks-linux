@@ -459,7 +459,7 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
 
 *** Packages and system setup
 
-- Package lists for each target, curated rather than a pattern: the packages a
+- Package lists for each target, curated: the packages a
   session needs, in lists you can read and edit -
   [[https://github.com/void-linux/xbps][xbps]] on Void, apt on Debian.
 - The desktop's own programs -
