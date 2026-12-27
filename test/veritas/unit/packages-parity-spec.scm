@@ -82,6 +82,9 @@
     ;; bar reaches for when wtype is not the one that can type into it.
     ("the X11 typing tool" xdotool xdotool)
     ("the backlight" brightnessctl brightnessctl)
+    ;; The pointer: the same DMZ set on both targets under each distribution's
+    ;; own directory name, which is what the palette asks for.
+    ("the cursor the desktop wears" xcursor-vanilla-dmz dmz-cursor-theme)
     ("the terminal" kitty kitty)
     ("the dialogs" zenity zenity)
     ("the login prompt" greetd greetd)
@@ -233,6 +236,9 @@
                      "Niri, which needs 0.7 or newer"))
     ("the screenshot annotator" satty
      "no Debian package; the Debian list carries swappy, which the same capture script drives")
+    ("the dark cursor a light palette asks for" xcursor-vanilla-dmz-aa
+     ,(string-append "Debian's dmz-cursor-theme ships both DMZ sets in one package: "
+                     "DMZ-White is the light cursor and DMZ-Black the dark one"))
     ("the bar's symbol face" nerd-fonts-symbols-ttf
      ,(string-append "no package in Debian 13: install Symbols Nerd Font from the Nerd "
                      "Fonts release, or let the bar fall back to Font Awesome"))

@@ -113,6 +113,14 @@
                     ;; belong.  Its configuration is rendered by
                     ;; (heks-linux labwc) with the rest of the desktop.
                     labwc
+                    ;; The pointer, as the palette asks for it: the color
+                    ;; scheme's brightness picks the DMZ set, and the two
+                    ;; packages are the light cursor's artwork and the dark
+                    ;; one's.  A machine with neither draws whatever cursor its
+                    ;; toolkit fell back to, which is a pointer that changes
+                    ;; shape where a window ends.
+                    xcursor-vanilla-dmz
+                    xcursor-vanilla-dmz-aa
                     ;; X11 applications reach the session through this
                     ;; satellite; niri never speaks X11 itself.
                     xwayland-satellite

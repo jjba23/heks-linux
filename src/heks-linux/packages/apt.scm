@@ -117,6 +117,10 @@
                     libegl1
                     libgl1-mesa-dri
                     labwc
+                    ;; The pointer: Debian's package carries both DMZ sets,
+                    ;; DMZ-White and DMZ-Black, where Void splits them into the
+                    ;; light set and the dark one.
+                    dmz-cursor-theme
                     xwayland
                     swaybg
                     swayidle
