@@ -318,9 +318,11 @@
 ;; border.  Logical pixels are the point of it - the compositor scales a cursor
 ;; with the output it is drawn on, so a HiDPI screen and a scaled output need no
 ;; second number here, and one that had been multiplied by the scale would come
-;; out twice as large.  24 is the size niri, GNOME and KDE all default to.
+;; out twice as large.  32 is a third larger than the 24 every toolkit defaults
+;; to, which is the size that reads across a desk; 24 is the number to ask for
+;; in local settings when it does not.
 (define heks-linux-cursor-size
-  (make-parameter 24))
+  (make-parameter 32))
 
 ;; --- Which windows open how --------------------------------------------
 ;;

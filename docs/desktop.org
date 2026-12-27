@@ -504,7 +504,7 @@ palette switch moves the pointer along with everything else, and both images
 carry the packages.
 
 Size is one number for the whole session: ~heks-linux-cursor-size~, in logical
-pixels, 24 unless a machine says otherwise.  Logical pixels are the point - the
+pixels, 32 unless a machine says otherwise.  Logical pixels are the point - the
 compositor draws the cursor at the size it is given and scales it with the
 output it is on, so a HiDPI screen or a scaled output needs no second answer,
 and a number multiplied by the scale would be drawn twice as large.

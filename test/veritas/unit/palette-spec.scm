@@ -180,14 +180,14 @@ quotes are stripped here before the accent is handed to @code{tela-icon-theme}."
       ;; One number, in logical pixels: niri scales a cursor with the output it
       ;; is drawn on, so a HiDPI screen needs no second answer and a size that
       ;; was multiplied by the scale would be drawn twice as large.
-      (assert-equal #:expect "24"
+      (assert-equal #:expect "32"
         #:got (get-cursor-size 'nord)
-        #:name "The desktop's cursor is 24 logical pixels, niri's own default")
+        #:name "The desktop's cursor is 32 logical pixels by default")
       (assert-equal #:expect (get-cursor-size 'nord)
         #:got (get-cursor-size 'modus-operandi)
         #:name "A light palette wears the same size as a dark one")
-      (assert-equal #:expect "32"
-        #:got (parameterize ((heks-linux-cursor-size 32))
+      (assert-equal #:expect "48"
+        #:got (parameterize ((heks-linux-cursor-size 48))
                 (get-cursor-size 'nord))
         #:name "And the number is the machine's setting, not a constant"))
 

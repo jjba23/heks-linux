@@ -395,8 +395,8 @@ done"
       (assert-equal #:expect (get-cursor-size (heks-linux-palette))
         #:got (assoc-ref (session-environment) "XCURSOR_SIZE")
         #:name "And the size is the session's setting")
-      (assert-equal #:expect "32"
-        #:got (parameterize ((heks-linux-cursor-size 32))
+      (assert-equal #:expect "48"
+        #:got (parameterize ((heks-linux-cursor-size 48))
                 (assoc-ref (session-environment) "XCURSOR_SIZE"))
         #:name "A machine that asks for a bigger pointer gets one in every client")
       (assert-equal #:expect 1

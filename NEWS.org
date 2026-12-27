@@ -6,6 +6,21 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.35.1 — the cursor is 32 pixels unless a machine says otherwise
+
+Released 2026-12-27.
+
+** `heks-linux-cursor-size` defaults to 32
+
+24 was the number 11.35.0 shipped, on the grounds that niri, GNOME and KDE all
+default to it.  A 24-pixel pointer is small to read across a desk, and the one
+this desktop wore before the setting existed was 32.
+
+The setting is unchanged - it is still one number in logical pixels that the
+compositor, GTK, the dconf keys and `XCURSOR_THEME`/`XCURSOR_SIZE` all read -
+and its default is 32.  A machine that preferred the smaller pointer writes
+`(heks-linux-cursor-size 24)` in `~/.config/heks-linux/local-settings.scm`.
+
 * 11.35.0 — the cursor is DMZ, one size, chosen by the palette
 
 Released 2026-12-27.
