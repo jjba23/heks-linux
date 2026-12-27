@@ -6,6 +6,46 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.35.0 — the cursor is DMZ, one size, chosen by the palette
+
+Released 2026-12-27.
+
+** The pointer is the DMZ set, in the shade that contrasts with the palette
+
+The cursor theme was the word `Adwaita` in `(heks-linux palette)`, and no
+package list in this tree installed Adwaita's cursors: a machine assembled from
+the medium had no theme of that name and every client fell back to whatever its
+toolkit found.  The mouse pointer was then two cursors - one drawn by the
+compositor, one by whichever client did not follow it.
+
+The palette now names the DMZ sets, by the palette's own brightness rather than
+its accent: a dark desktop wears DMZ-White and a light one DMZ-Black, because a
+cursor is read against the surface it is over and a white pointer on a light
+window is a pointer nobody finds.  Each distribution ships the pair under its
+own directory name, which is what `get-cursor-theme` maps: `xcursor-vanilla-dmz`
+and `xcursor-vanilla-dmz-aa` on Void, where they install `Vanilla-DMZ` and
+`Vanilla-DMZ-AA`; `dmz-cursor-theme` on Debian, which keeps upstream's
+`DMZ-White` and `DMZ-Black`.  Both package lists carry the packages, and the
+parity table keeps them there, so a live medium and an installed machine have
+the cursor the palette asked for.
+
+** One cursor size, for the compositor and every client, in logical pixels
+
+`heks-linux-cursor-size` is the setting - 24 logical pixels unless a machine
+asks otherwise - and it is the one number `get-cursor-size` answers with, so
+niri's `cursor` block, GTK's `settings.ini`, the dconf keys and the session's
+environment cannot disagree.  Logical pixels are the point: the compositor
+scales a cursor with the output it is on, so a HiDPI screen or a scaled output
+needs no second answer, and a number multiplied by the scale would be drawn
+twice as large.
+
+`session-environment` now exports `XCURSOR_THEME` and `XCURSOR_SIZE`, which is
+what reaches the clients that read no settings file of this tree's - Qt,
+Electron and an X11 window through XWayland.  Niri's environment block and
+LabWC's `environment` file both take the pair from it, and LabWC's own two lines
+are gone: one place decides, so one pointer is drawn on both sides of a window
+border.
+
 * 11.34.0 — the kept arrangement comes back at login, and the studio is 0.4.2
 
 Released 2026-12-27.

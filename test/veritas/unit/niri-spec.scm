@@ -542,6 +542,27 @@ restore --if-present\"")
       (assert-true (niri-conf-occurs? "dbus-interfaces-in-non-session-instances")
         #:name "So the D-Bus services a session exports should be asked for"))
 
+    (test "The Cursor Is The Palette's, In One Size, For The Compositor And Its Clients"
+      ;; Niri draws the pointer itself and hands every client the display to
+      ;; draw its own on, so the two answers have to be one: a `cursor' block
+      ;; naming the DMZ set and an `environment' block carrying the same theme
+      ;; and the same size for GTK, Qt, Electron and XWayland.
+      (assert-true (niri-conf-occurs? "xcursor-theme \"Vanilla-DMZ\"")
+        #:name "A dark palette is given the light cursor, which contrasts with it")
+      (assert-true (niri-conf-occurs? "xcursor-size 24")
+        #:name "And the size is the session's setting")
+      (assert-true (niri-conf-occurs? "XCURSOR_THEME \"Vanilla-DMZ\"")
+        #:name "The clients are told the same theme")
+      (assert-true (niri-conf-occurs? "XCURSOR_SIZE \"24\"")
+        #:name "and the same size, so a pointer does not change across a border")
+      (assert-true (parameterize ((niri-palette 'modus-operandi))
+                     (niri-conf-occurs? "xcursor-theme \"Vanilla-DMZ-AA\""))
+        #:name "A light palette asks for the dark cursor")
+      (assert-true (parameterize ((heks-linux-cursor-size 32))
+                     (and (niri-conf-occurs? "xcursor-size 32")
+                       (niri-conf-occurs? "XCURSOR_SIZE \"32\"")))
+        #:name "One setting moves the compositor's cursor and its clients' together"))
+
     (test "A Command's Backslash Survives Into The KDL String"
       ;; `niri validate' rejects `\'` and reads `\n` as a newline, while the
       ;; session's own commands quote with shell syntax: the agent's

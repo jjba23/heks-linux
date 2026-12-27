@@ -7,6 +7,8 @@
   #:declarative? #t
   #:use-module (ice-9 exceptions)
   #:use-module (heks-linux icons)
+  #:use-module (heks-linux services)
+  #:use-module (heks-linux user-settings)
   #:export (raise-unknown-palette-exception get-color
                                             get-gtk-theme
                                             is-dark-palette
@@ -1208,19 +1210,48 @@ always match the accent and the contrast the rest of the desktop is asked for."
                                (lookup-palette palette-sym)))
                    #:dark? (is-dark-palette palette-sym)))
 
+;; The two DMZ cursor sets, as each distribution names the directory it installs
+;; them into.  Void's `xcursor-vanilla-dmz' installs DMZ-White's artwork as
+;; @file{Vanilla-DMZ} and its `xcursor-vanilla-dmz-aa' installs DMZ-Black's as
+;; @file{Vanilla-DMZ-AA}; Debian's `dmz-cursor-theme' keeps upstream's own two
+;; directories.  A compositor and a toolkit load a cursor theme by directory name
+;; and fall back to whatever they find when the name is not there, so this table
+;; is the difference between the cursor a palette asked for and an accidental
+;; one.
+(define cursor-theme-names
+  '((void . ((light . "Vanilla-DMZ")
+             (dark . "Vanilla-DMZ-AA")))
+    (debian . ((light . "DMZ-White")
+               (dark . "DMZ-Black")))))
+
+(define (cursor-distribution)
+  "Return which distribution's cursor names this machine's packages install.
+Read from the init system, as the application list and the package backends read
+it: runit is Void's, systemd is Debian's."
+  (case (init-system)
+    [(runit) 'void]
+    [(systemd) 'debian]
+    [else (error "no cursor theme names for this init system:" (init-system))]))
+
 (define (get-cursor-theme palette-sym)
   "Return the cursor theme the desktop wears.
-Adwaita is the one cursor set this desktop has: it arrives with the Adwaita
-icon theme that GTK is already told to use, so there is nothing to install and
-nothing to keep in step with a palette.  @var{palette-sym} is accepted so every
-palette getter can be called alike."
-  "Adwaita")
+DMZ, in the shade that contrasts with the palette: a dark desktop gets the light
+cursor and a light desktop the dark one, because a cursor is read against the
+surface it is over and a white cursor on a white window is a cursor nobody can
+find.  It follows @code{dark?} and not the accent, which is what
+@code{palette-registry} holds no entry for.  @var{palette-sym} is accepted so
+every palette getter can be called alike."
+  (let* ((names (cdr (assoc (cursor-distribution) cursor-theme-names)))
+         (shade (if (is-dark-palette palette-sym) 'light 'dark)))
+    (cdr (assoc shade names))))
 
 (define (get-cursor-size palette-sym)
   "Return the cursor size used with a palette.
-Every palette uses the same size, so @var{palette-sym} is accepted and ignored;
-the argument is kept so that all palette getters can be called alike."
-  "32")
+The machine's @code{heks-linux-cursor-size}, in logical pixels, which is one
+number for the compositor, GTK and every client that reads
+@env{XCURSOR_SIZE} - the argument exists so that all palette getters can be
+called alike."
+  (number->string (heks-linux-cursor-size)))
 
 ;; --- App Opacities ---
 ;;

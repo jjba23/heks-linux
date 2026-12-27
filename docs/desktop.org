@@ -490,6 +490,36 @@ themselves; Waybar and Mako do not, so ~maak install-theme~
 signals them after the render - ~SIGUSR2~ for the bar and ~makoctl reload~ for
 the notifications.
 
+** The pointer
+
+The cursor is the DMZ set, chosen by the palette's brightness rather than its
+accent: a dark desktop wears the light pointer (DMZ-White) and a light desktop
+the dark one (DMZ-Black), because a pointer is read against the surface it is
+over.  The two sets are packages, not artwork this tree draws -
+~xcursor-vanilla-dmz~ and ~xcursor-vanilla-dmz-aa~ on Void, where the light set
+is installed as ~Vanilla-DMZ~ and the dark one as ~Vanilla-DMZ-AA~, and
+~dmz-cursor-theme~ on Debian, which keeps upstream's ~DMZ-White~ and ~DMZ-Black~
+names.  ~get-cursor-theme~ in ~src/heks-linux/palette.scm~ is that table, so a
+palette switch moves the pointer along with everything else, and both images
+carry the packages.
+
+Size is one number for the whole session: ~heks-linux-cursor-size~, in logical
+pixels, 24 unless a machine says otherwise.  Logical pixels are the point - the
+compositor draws the cursor at the size it is given and scales it with the
+output it is on, so a HiDPI screen or a scaled output needs no second answer,
+and a number multiplied by the scale would be drawn twice as large.
+
+The pair is decided once, in ~session-environment~ in ~src/heks-linux/session.scm~,
+and reaches every surface from there:
+
+- Niri's ~cursor~ block, which is the pointer the compositor draws itself;
+- Niri's ~environment~ block and LabWC's ~environment~ file, which export
+  ~XCURSOR_THEME~ and ~XCURSOR_SIZE~ to every client the session starts - GTK,
+  Qt, Electron and an X11 window through XWayland read them, which is what keeps
+  a pointer from changing shape where a window ends;
+- GTK's ~settings.ini~ and the dconf keys beside it, for a program that reads
+  its own settings file instead.
+
 ** The wallpaper
 Skýla draws the background.  It owns one layer surface per monitor, the
 crossfade, the rotation interval and the collection; none of that is a second

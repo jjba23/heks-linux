@@ -17,6 +17,8 @@
   #:use-module (veritas veritas)
   #:use-module (heks-linux palette)
   #:use-module (heks-linux icons)
+  #:use-module (heks-linux services)
+  #:use-module (heks-linux user-settings)
   #:use-module (srfi srfi-1)
   #:export (spec))
 
@@ -110,9 +112,9 @@ quotes are stripped here before the accent is handed to @code{tela-icon-theme}."
       (assert-equal #:expect "Adwaita"
         #:got (get-gtk-theme 'nord)
         #:name "GTK takes the one theme that is installed")
-      (assert-equal #:expect "Adwaita"
+      (assert-equal #:expect "Vanilla-DMZ"
         #:got (get-cursor-theme 'nord)
-        #:name "The cursor set is the one the desktop already has")
+        #:name "The cursor is DMZ-White, which Void installs as Vanilla-DMZ")
       (assert-equal #:expect "'nord"
         #:got (get-emacs-theme 'nord)
         #:name "A palette with its own Emacs theme names it")
@@ -147,6 +149,47 @@ quotes are stripped here before the accent is handed to @code{tela-icon-theme}."
                                             (map car palette-btop-themes)
                                             (map car palette-lambdock-themes)))))
         #:name "An exception should name a registered palette"))
+
+    (test "The Cursor Contrasts With The Palette, Not With Its Accent"
+      ;; A cursor is seen against the surface it is over, so the palette's
+      ;; brightness - not its accent - picks the DMZ set: the light cursor for a
+      ;; dark desktop and the dark one for a light desktop.  Each distribution
+      ;; installs the same two sets under its own directory names, which is what
+      ;; makes this a table rather than a word.
+      (assert-equal #:expect "Vanilla-DMZ"
+        #:got (get-cursor-theme 'nord)
+        #:name "A dark palette wears the light cursor")
+      (assert-equal #:expect "Vanilla-DMZ-AA"
+        #:got (get-cursor-theme 'modus-operandi)
+        #:name "A light palette wears the dark cursor, which is the one that shows")
+      (assert-true (every (lambda (name)
+                            (string=? (get-cursor-theme name)
+                                      (if (is-dark-palette name)
+                                        "Vanilla-DMZ"
+                                        "Vanilla-DMZ-AA")))
+                          (palette-names))
+        #:name "Every palette's cursor follows its brightness, not a hand-filled field")
+      (assert-equal #:expect "DMZ-White"
+        #:got (parameterize ((init-system 'systemd)) (get-cursor-theme 'nord))
+        #:name "Debian's dmz-cursor-theme keeps upstream's DMZ-White name")
+      (assert-equal #:expect "DMZ-Black"
+        #:got (parameterize ((init-system 'systemd)) (get-cursor-theme 'modus-operandi))
+        #:name "And DMZ-Black for a light palette there too"))
+
+    (test "The Cursor Size Is One Setting For Every Surface"
+      ;; One number, in logical pixels: niri scales a cursor with the output it
+      ;; is drawn on, so a HiDPI screen needs no second answer and a size that
+      ;; was multiplied by the scale would be drawn twice as large.
+      (assert-equal #:expect "24"
+        #:got (get-cursor-size 'nord)
+        #:name "The desktop's cursor is 24 logical pixels, niri's own default")
+      (assert-equal #:expect (get-cursor-size 'nord)
+        #:got (get-cursor-size 'modus-operandi)
+        #:name "A light palette wears the same size as a dark one")
+      (assert-equal #:expect "32"
+        #:got (parameterize ((heks-linux-cursor-size 32))
+                (get-cursor-size 'nord))
+        #:name "And the number is the machine's setting, not a constant"))
 
     (test "Every Palette Wears A Tela Icon Theme"
       (assert-true (not (not (every (lambda (name)

@@ -24,6 +24,7 @@
   #:use-module (ice-9 format)
   #:use-module (heks-linux command)
   #:use-module (heks-linux launcher)
+  #:use-module (heks-linux palette)
   #:use-module (heks-linux power-menu)
   #:use-module (heks-linux session-start)
   #:use-module (heks-linux upgrade)
@@ -657,12 +658,22 @@ notification toggle and its night-light toggle resolve the program they need as
 @code{$HASP_BIN}, @code{$CHIME_BIN} and @code{$DUSK_BIN}.  Those variables still
 carry the collection's older program names, so the session points them at the
 programs that do the work now - loka, Gná and kveld.  They are exported on both
-init systems, because they are the desktop's contract rather than a manager's."
+init systems, because they are the desktop's contract rather than a manager's.
+
+@env{XCURSOR_THEME} and @env{XCURSOR_SIZE} are here for the same reason: the
+compositor draws the cursor it is given in its own block, and every client that
+draws its own - GTK, Qt, Electron, an X11 window through XWayland - reads the
+pair from its environment.  One line here is what makes the pointer the same
+size and shape on both sides of a window border, and it is written once so a
+surface that has its own file cannot end up agreeing with one and not the
+other."
   (append
    (if (eq? 'session (user-service-manager))
      (list (cons "SSH_AUTH_SOCK" (ssh-agent-session-socket)))
      '())
-   (list (cons "HASP_BIN" "loka")
+   (list (cons "XCURSOR_THEME" (get-cursor-theme (heks-linux-palette)))
+         (cons "XCURSOR_SIZE" (get-cursor-size (heks-linux-palette)))
+         (cons "HASP_BIN" "loka")
          (cons "CHIME_BIN" "gna")
          (cons "DUSK_BIN" "kveld"))))
 

@@ -588,8 +588,6 @@ machine asks for it."
             "XDG_SESSION_TYPE=wayland"
             (format #f "XKB_DEFAULT_LAYOUT=~a" (labwc-keyboard-layout))
             (format #f "XKB_DEFAULT_OPTIONS=~a" (string-join options ","))
-            (format #f "XCURSOR_THEME=~a" (get-cursor-theme (labwc-palette)))
-            (format #f "XCURSOR_SIZE=~a" (get-cursor-size (labwc-palette)))
             "QT_QPA_PLATFORM=wayland"
             "MOZ_ENABLE_WAYLAND=1")
       (map (lambda (variable)

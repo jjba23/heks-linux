@@ -31,6 +31,17 @@
   "Return #t when @var{text} contains @var{fragment}."
   (if (string-contains text fragment) #t #f))
 
+(define (environment-value name)
+  "Return what the session's @file{environment} gives @env{NAME}, or @code{#f}.
+
+The file is one @code{KEY=value} per line, so the value is what follows the
+name on its own line: a variable written twice is two lines, which is what the
+cases about one cursor count."
+  (let ((line (find (lambda (line)
+                      (holds? line (string-append name "=")))
+                    (string-split (labwc-environment) #\newline))))
+    (and line (substring line (+ 1 (string-length name))))))
+
 (define (section-of text open close)
   "Return the part of @var{text} from @var{open} through @var{close}, or #f.
 
@@ -377,6 +388,29 @@ only telling when it is the block it was meant for."
                                   "\"/usr/bin/vindauga\" restore --if-present"))
                         (labwc-autostart-commands))
         #:name "And the studio puts the arrangement it kept back at login"))
+    (test "The Environment Names One Cursor For Every Client"
+      ;; LabWC hands the session its environment before the first client
+      ;; starts, which is the one place an XWayland window and a toolkit that
+      ;; never reads GTK's settings file are told which pointer to draw.  The
+      ;; pair comes from the palette and the settings, not from this module, so
+      ;; the floating session and the tiling one draw the same cursor.
+      (assert-equal #:expect (get-cursor-theme (labwc-palette))
+        #:got (environment-value "XCURSOR_THEME")
+        #:name "The theme is the palette's DMZ set")
+      (assert-equal #:expect (get-cursor-size (labwc-palette))
+        #:got (environment-value "XCURSOR_SIZE")
+        #:name "and the size is the session's setting")
+      (assert-equal #:expect 1
+        #:got (count (lambda (line)
+                       (holds? line "XCURSOR_THEME="))
+                     (string-split (labwc-environment) #\newline))
+        #:name "The theme is written once, not once per block that carries it")
+      (assert-equal #:expect 1
+        #:got (count (lambda (line)
+                       (holds? line "XCURSOR_SIZE="))
+                     (string-split (labwc-environment) #\newline))
+        #:name "And so is the size"))
+
     (test "The Environment Names The Bar's Desktop"
       ;; The floating session wears the same bar as the tiling one; no
       ;; session-specific preset variable is exported any more.

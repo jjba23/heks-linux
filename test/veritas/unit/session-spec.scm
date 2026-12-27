@@ -20,6 +20,7 @@
   #:use-module (heks-linux services)
   #:use-module (heks-linux ssh)
   #:use-module (heks-linux labwc)
+  #:use-module (heks-linux palette)
   #:use-module (ice-9 textual-ports)
   #:use-module (heks-linux user-settings)
   #:use-module (srfi srfi-1)
@@ -381,6 +382,28 @@ done"
         #:got (parameterize ((init-system 'systemd))
                 (assoc-ref (session-environment) "SSH_AUTH_SOCK"))
         #:name "and environment.d exports the socket"))
+
+    (test "The Session Names One Cursor For Every Client"
+      ;; GTK drew one pointer from its settings file, a Wayland client that
+      ;; reads XCURSOR_SIZE drew another, and a session naming neither left the
+      ;; rest on whatever the toolkit guessed.  Both variables are the
+      ;; session's, so the tiling and the floating sessions hand every client
+      ;; the same pair and the compositor's own cursor block is the same pair.
+      (assert-equal #:expect (get-cursor-theme (heks-linux-palette))
+        #:got (assoc-ref (session-environment) "XCURSOR_THEME")
+        #:name "The theme is the palette's own DMZ set")
+      (assert-equal #:expect (get-cursor-size (heks-linux-palette))
+        #:got (assoc-ref (session-environment) "XCURSOR_SIZE")
+        #:name "And the size is the session's setting")
+      (assert-equal #:expect "32"
+        #:got (parameterize ((heks-linux-cursor-size 32))
+                (assoc-ref (session-environment) "XCURSOR_SIZE"))
+        #:name "A machine that asks for a bigger pointer gets one in every client")
+      (assert-equal #:expect 1
+        #:got (count (lambda (variable)
+                       (string=? "XCURSOR_THEME" (car variable)))
+                     (session-environment))
+        #:name "The theme is exported once, not once per toolkit"))
 
     (test "The Session Puts Its Own Programs On The PATH"
       ;; Every program this tree generates for the account lives in

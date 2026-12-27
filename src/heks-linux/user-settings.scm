@@ -27,6 +27,7 @@
                                heks-linux-blur?
                                heks-linux-caps-to-ctrl?
                                heks-linux-natural-scroll?
+                               heks-linux-cursor-size
                                heks-linux-maximized-apps
                                heks-linux-fullscreen-apps
                                heks-linux-floating-apps
@@ -310,6 +311,16 @@
 ;; touchpad and the wheel direction is inverted for mice.
 (define heks-linux-natural-scroll?
   (make-parameter #f))
+
+;; The mouse cursor, in logical pixels.  One number for the whole session: the
+;; compositor draws the cursor it is given and every client that draws its own
+;; reads the same size, so a pointer does not change shape crossing a window
+;; border.  Logical pixels are the point of it - the compositor scales a cursor
+;; with the output it is drawn on, so a HiDPI screen and a scaled output need no
+;; second number here, and one that had been multiplied by the scale would come
+;; out twice as large.  24 is the size niri, GNOME and KDE all default to.
+(define heks-linux-cursor-size
+  (make-parameter 24))
 
 ;; --- Which windows open how --------------------------------------------
 ;;
