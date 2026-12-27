@@ -371,8 +371,16 @@ its accent, whether a dragged edge snaps, and how long that countdown runs.
 Profiles are not rendered, because a profile names connectors (~DP-1~,
 ~eDP-1~) and those belong to the machine reading the file: ~vindauga dump~
 prints the arrangement on screen as a profile to paste into
-~.config/vindauga/settings.scm~, and ~vindauga autostart enable~ installs the
-login service that puts the kept arrangement back.
+~.config/vindauga/settings.scm~.
+
+The kept arrangement comes back at login in both sessions, because
+~session.scm~ starts it: Niri renders
+~spawn-sh-at-startup "\"/usr/bin/vindauga\" restore --if-present"~ into
+~config.kdl~ and LabWC runs the same line from its autostart.  It is the line
+~vindauga autostart enable~ would write into a Niri config by hand, and it is
+rendered here rather than enabled there because the compositor's file is
+generated: a line added to it is gone at the next ~maak install-niri~, while
+~restore --if-present~ is a no-op on a machine with no kept arrangement.
 
 ** The glass, and what the compositor blurs
 

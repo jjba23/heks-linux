@@ -368,7 +368,15 @@ only telling when it is the block it was meant for."
         #:got (length (filter (lambda (command)
                                 (holds? command "heks-window-notify"))
                               (labwc-autostart-commands)))
-        #:name "Niri's event watcher stays with Niri"))
+        #:name "Niri's event watcher stays with Niri")
+      ;; The floating session is arranged with the studio as the tiling one is,
+      ;; and the kept arrangement is what a login puts back - both sessions start
+      ;; the same restore, because the list it lives in is the desktop's.
+      (assert-true (any (lambda (command)
+                          (holds? command
+                                  "\"/usr/bin/vindauga\" restore --if-present"))
+                        (labwc-autostart-commands))
+        #:name "And the studio puts the arrangement it kept back at login"))
     (test "The Environment Names The Bar's Desktop"
       ;; The floating session wears the same bar as the tiling one; no
       ;; session-specific preset variable is exported any more.

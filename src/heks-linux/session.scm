@@ -534,6 +534,11 @@ presence check looks at its first word."
    ;; start a second watcher.
    (list (session-installed-command (session-clipboard-startup)))
    (map session-installed-command (heks-linux-session-startups))
+   ;; The arrangement the display studio kept, put back on the monitors: the
+   ;; file it would be enabled in is rendered here, so a line written by the
+   ;; studio is gone at the next install.  The path is one quoted shell word,
+   ;; the way the studio writes the same line.
+   (list "\"/usr/bin/vindauga\" restore --if-present")
    ;; The account's half of the unattended upgrade: the pins, Guix, Nix, Flatpak
    ;; and the collection's build, once a day, chosen and stamped by the program
    ;; itself - a login is not an upgrade, and four logins are one.

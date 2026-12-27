@@ -480,6 +480,17 @@
       (assert-true (niri-conf-occurs? "heks-session-start dock --wait")
         #:name "Restarting the dock should queue for the same lock"))
 
+    (test "The Arrangement The Studio Kept Is Restored At Login"
+      ;; The monitors' arrangement is the one a person kept in the studio, and
+      ;; this file is rendered rather than edited: a `vindauga autostart enable'
+      ;; line written by hand is gone at the next `maak install-niri'.  So the
+      ;; login restore is the renderer's line, and the path is quoted as one
+      ;; shell word inside the KDL string, the way the studio writes it itself.
+      (assert-true (niri-conf-occurs?
+                    "spawn-sh-at-startup \"\\\"/usr/bin/vindauga\\\" \
+restore --if-present\"")
+        #:name "Vindauga should put the kept arrangement back at login"))
+
     (test "The Session Is The Agent's Manager Under Runit"
       ;; Void has no per-user supervisor, so the session starts the agent and
       ;; names its socket for every program it starts.  Under systemd the user
