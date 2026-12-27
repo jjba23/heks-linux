@@ -6,6 +6,33 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.34.0 — the kept arrangement comes back at login, and the studio is 0.4.2
+
+Released 2026-12-27.
+
+** The arrangement vindauga kept is restored by the session
+
+A login came up with the compositor's own scale and position while the studio
+reported the restore as installed.  Niri reads no autostart directory, and the
+config the desktop renders is rewritten by every `maak install-niri`, so the
+line `vindauga autostart enable` writes by hand was either never read or gone.
+
+`(heks-linux session)`'s startup list now carries the restore itself, once for
+both sessions: `"/usr/bin/vindauga" restore --if-present`.  Niri renders that
+command as a `spawn-sh-at-startup` line, its quotes escaped for the KDL string
+the way the studio escapes them, and LabWC runs the same command from its
+autostart - so the arrangement is put back in the tiling session and in the
+floating one.  A machine with no kept arrangement loses nothing to it:
+`--if-present` is the studio's own answer to a login with nothing to restore.
+
+** vindauga 0.4.2
+
+The display studio is 0.4.2 in the Void template, its published archive
+checksum and the Debian changelog.  That release tells the truth about the
+restore: `autostart enable` writes the marked `spawn-sh-at-startup` line into a
+Niri config, `autostart status` names that line as the installed form, and
+`autostart disable` takes it back out leaving the rest of the file as it was.
+
 * 11.33.0 — a finished install lets go of its disk, a stalled package is skipped, and 1Password copies again
 
 Released 2026-12-17.

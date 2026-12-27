@@ -224,7 +224,7 @@ with no dependencies at all looks like."
                 '(("iter-vitae" . "/repo/dist/xbps/iter-vitae-2.1.4_1.x86_64.xbps")
                   ("guile-openapi-generator"
                    . "/repo/dist/xbps/guile-openapi-generator-0.1.23_1.x86_64.xbps")
-                  ("vindauga" . "/repo/dist/xbps/vindauga-0.4.0_1.x86_64.xbps"))))
+                  ("vindauga" . "/repo/dist/xbps/vindauga-0.4.2_1.x86_64.xbps"))))
     (test "The Runner Is Not Installed By The Runner"
       ;; `maak deb-build' builds Maak's package too, and a machine that already
       ;; runs it does not need a second copy from apt - the desktop's programs are

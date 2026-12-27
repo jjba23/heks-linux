@@ -16,7 +16,7 @@
 # release, and moving the three of them is the release that tags it.  The
 # checksum is the one `sha256sum` gives for the GitHub archive of that tag.
 pkgname=vindauga
-version=0.4.0
+version=0.4.2
 revision=1
 build_style=cargo
 hostmakedepends="pkg-config"
@@ -28,7 +28,7 @@ license="MIT"
 homepage="https://github.com/jjba23/vindauga"
 changelog="https://raw.githubusercontent.com/jjba23/vindauga/main/NEWS.org"
 distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
-checksum=41c8ef6c4936d29b4e174f015e52e48bd73048b42535d6537fa5809bcd6916e4
+checksum=aba9a0efe8156c0cab2e6121371e621cb73ba76bce68276e0b38634ec45dc36e
 
 pre_check() {
 	# The settings tests evaluate a real settings file, so libguile has to

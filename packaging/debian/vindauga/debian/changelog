@@ -1,3 +1,18 @@
+vindauga (0.4.2-1) unstable; urgency=medium
+
+  * New upstream release: `vindauga autostart enable` wires the login restore
+    into a niri session - niri reads no autostart directory - by writing a marked
+    `spawn-sh-at-startup "… restore --if-present"` line into the niri config and
+    removing the XDG entry that never ran; `autostart status` reports that line
+    as the installed form and `autostart disable` takes it back out without
+    touching the rest of the file; a niri session with no config is told the line
+    to add.
+  * The README, the man page and the troubleshooting list document the quirks
+    that leave a restore looking installed and doing nothing, and the README's
+    duplicated feature tables are gone.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Sun, 27 Dec 2026 21:20:00 +0100
+
 vindauga (0.4.0-1) unstable; urgency=medium
 
   * New upstream release: Apply is a persisted transaction that an interrupted
