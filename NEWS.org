@@ -6,6 +6,45 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.39.0 — the doctor, the report and the settings both media share
+
+Released 2026-12-28.
+
+** `maak image-doctor` asks the build machine first
+
+The questions an image build used to ask one at a time, in the middle of it,
+are one task now: free space, `unshare`, Guix, leftover mounts, void-mklive,
+xbps-src, the caches, root and - for the Debian medium - live-build or a
+container engine.  Each answers `ok`, `missing` or `unknown`, and a probe that
+cannot ask (`df` printing nothing) is `unknown`, never a yes.  `maak image`,
+`maak image-debian` and `maak images` run it before anything else and refuse
+with the missing answer; `maak image-doctor -- void|debian` narrows it to one
+medium.
+
+** `heks-upgrade --report` keeps the last run
+
+Each upgrade writes a report beside the account's stamp (the root half's is
+`/var/log/heks-upgrade.report`): one row per command with its manager, command,
+exit status and outcome, and the version changes the manager's own output names.
+xbps lines, apt's paragraph and guix's channel commits have parsers; a shape
+nobody recognises is `unknown`, not "nothing changed".  `heks-upgrade --report`
+prints it, `--system --report` prints the root half's, and `heks-describe`
+carries the account's report in its document.  A machine with no state directory
+is told so rather than given a report of nothing.
+
+** `image-parity-spec` compares the settings both media carry
+
+The hostname, language, timezone, palette, keyboard layout, session, terminal
+colours, icon theme and font are read out of both rendered media and compared as
+values, so changing one in a single medium's render fails the parity spec with
+the setting and both values.
+
+** One border width for the launcher and the banners
+
+`mako-border-size` is a parameter now, and the launcher's rim reads it instead
+of keeping a second copy: `rofi-spec` renders both surfaces and asserts the two
+move together.
+
 * 11.38.0 — the medium carries no model
 
 Released 2026-12-28.
