@@ -859,6 +859,8 @@ that file is the umask it was started under."
             #:name "The question is answered")
           (assert-true (contains? (cdr run) "session.scm answers it.")
             #:name "The answer the endpoint returned is printed")
+          (assert-true (contains? (cdr run) "heks-model: thinking")
+            #:name "It says it is thinking before the model answers")
           (assert-true
             (contains? (cdr run) (string-append "context: " session-source))
             #:name "--show-context prints the sections the answer came from")
@@ -987,6 +989,15 @@ that file is the umask it was started under."
           (assert-true (has? (welcome-row-labels) "Ask the local model")
             #:name "A machine that installed it gets the row"))))
 
+    (test "Progress Goes To The Error Port, Not The Answer"
+      (let ((said (open-output-string)))
+        (parameterize ((current-error-port said))
+          ((@@ (heks-linux model) model-progress)
+           "loading the model~@[ (~a)~]" "7B"))
+        (assert-equal #:expect "heks-model: loading the model (7B)\n"
+          #:got (get-output-string said)
+          #:name "A progress line names the action and lands on stderr")))
+
     (test "Ask Starts The Endpoint When It Is Down And Stops It When Done"
       (let* ((machine (test-machine "model-ask-start"))
              (home (machine-home machine))
@@ -1030,6 +1041,12 @@ that file is the umask it was started under."
             #:name "Ask answers through the endpoint it started")
           (assert-true (contains? (cdr run) "session.scm answers it.")
             #:name "And prints the answer")
+          (assert-true (contains? (cdr run) "heks-model: loading the local model")
+            #:name "It says the model is loading when it has to start it")
+          (assert-true (contains? (cdr run) " - ready")
+            #:name "And says when the model is ready")
+          (assert-true (contains? (cdr run) "heks-model: thinking")
+            #:name "And then that it is thinking")
           (let ((calls (machine-calls machine)))
             (assert-true (any (lambda (call) (string=? (car call) "llama-server"))
                               calls)

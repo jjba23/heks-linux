@@ -60,9 +60,11 @@ heks-model ask "why is every startup line wrapped in command -v?"
 #+end_src
 
 `heks-model ask` brings the endpoint up for the question and stops it when the
-answer is done, so nobody has to remember a service.  `--show-context` prints
-the corpus sections the answer came from, and `--json` prints a document a
-script can read.
+answer is done, so nobody has to remember a service.  It says on standard error
+when it is loading the model - a dot every two seconds on a terminal - and when
+it is thinking, so a slow CPU answer does not look like a hang; the answer
+itself stays on standard output.  `--show-context` prints the corpus sections
+the answer came from, and `--json` prints a document a script can read.
 
 ** The corpus, and keeping it fresh
 

@@ -1054,13 +1054,32 @@ endpoint is ready to answer a question."
                      "--unix-socket" (model-socket-path)
                      "http://localhost/v1/models")))))
 
+(define (model-progress control . args)
+  "Write one progress line on standard error.
+
+Progress is not part of the answer: standard output stays the text or JSON the
+person or script asked for, and the status line travels on the error port."
+  (apply format (current-error-port)
+         (string-append "heks-model: " control "\n")
+         args)
+  (force-output (current-error-port)))
+
 (define (model-wait-for-socket timeout-seconds)
-  "Wait for the endpoint to answer on its socket; return @code{#t} when it does."
-  (let loop ((remaining (* timeout-seconds 5)))
-    (cond
-      [(model-endpoint-ready?) #t]
-      [(<= remaining 0) #f]
-      [else (usleep 200000) (loop (- remaining 1))])))
+  "Wait for the endpoint to answer on its socket; return @code{#t} when it does.
+
+On a terminal a dot every two seconds says the wait is moving; a piped
+invocation gets no carriage-time noise."
+  (let ((interactive? (isatty? (current-error-port))))
+    (let loop ((remaining (* timeout-seconds 5)))
+      (cond
+        [(model-endpoint-ready?) #t]
+        [(<= remaining 0) #f]
+        [else
+          (when (and interactive? (zero? (modulo remaining 10)))
+            (display "." (current-error-port))
+            (force-output (current-error-port)))
+          (usleep 200000)
+          (loop (- remaining 1))]))))
 
 (define (model-stop-server pid)
   "Stop the endpoint @var{pid} started and wait for it to go."
@@ -1093,15 +1112,27 @@ be brought up.  An endpoint already listening is used and left alone."
                   "the local endpoint is not running and the runner is not "
                   "installed - run: maak install-model")))]
     [else
-      (let ((pid (model-start-server)))
+      (let* ((tier (model-installed-tier))
+             (pid (begin
+                    (format (current-error-port)
+                            "heks-model: loading the local model~@[ (~a)~]"
+                            (and tier (model-tier-model tier)))
+                    (force-output (current-error-port))
+                    (model-start-server))))
         (if (or (not pid)
               (not (model-wait-for-socket (model-start-timeout-seconds))))
-          (list (cons 'error
-                      (format #f "the local endpoint did not come up - see ~a"
-                              (model-server-log))))
-          (let ((result (thunk)))
-            (model-stop-server pid)
-            result)))]))
+          (begin
+            (format (current-error-port) " - failed~%")
+            (force-output (current-error-port))
+            (list (cons 'error
+                        (format #f "the local endpoint did not come up - see ~a"
+                                (model-server-log)))))
+          (begin
+            (format (current-error-port) " - ready~%")
+            (force-output (current-error-port))
+            (let ((result (thunk)))
+              (model-stop-server pid)
+              result))))]))
 
 (define (model-prompt-question)
   "Ask for a question in a zenity entry box; return it, or @code{#f} when closed."
@@ -1161,6 +1192,8 @@ stopped when the answer is done, so nobody has to remember a service.
       [else
         (let ((result (model-with-endpoint
                        (lambda ()
+                         (model-progress
+                          "thinking (searching the corpus and asking the model)...")
                          (retrieval-ask question
                                         #:socket (model-socket-path))))))
           (if (assoc-ref result 'error)
