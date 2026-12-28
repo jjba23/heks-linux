@@ -41,6 +41,7 @@
   #:use-module (heks-linux snapshots)
   #:use-module (heks-linux upgrade)
   #:use-module (heks-linux user-settings)
+  #:use-module (heks-linux model)
   #:use-module (heks-linux packages collection)
   #:use-module (ice-9 ftw)
   #:use-module (ice-9 popen)
@@ -532,6 +533,52 @@ names it rather than on an exception that says nothing about the image."
   (if (file-exists? path)
     (call-with-input-file path get-string-all)
     ""))
+
+(define (write-text-file! path contents)
+  "Write @var{contents} to @var{path}, making the directory above it."
+  (system* "mkdir" "-p" (dirname path))
+  (call-with-output-file path (lambda (port) (display contents port))))
+
+(define (tree-files root)
+  "Return every file below @var{root}, named relative to it."
+  (let walk ((relative "") (base root))
+    (append-map
+     (lambda (name)
+       (let ((rel (if (string-null? relative)
+                    name
+                    (format #f "~a/~a" relative name)))
+             (full (format #f "~a/~a" base name)))
+         (if (eq? 'directory (stat:type (lstat full)))
+           (walk rel full)
+           (list rel))))
+     (scandir base
+              (lambda (name) (not (member name '("." ".."))))))))
+
+(define (model-artefact? path)
+  "Return @code{#t} when @var{path} is a file only a machine with the model has."
+  (any (lambda (needle) (contains? path needle))
+       '(".gguf" "llama-server" "heks-model" "model.sock" "runner.version"
+         ".local/share/heks-linux/model" ".local/state/heks-linux/model")))
+
+(define (write-model-fixture! root)
+  "Write a fake installed model under @var{root} and return its three paths.
+
+A case that asks the medium about a builder with the model needs the runner,
+its stamp and a tier's weights and stamp: those are what
+@code{(model-installed?)} reads, and the files are empty stubs."
+  (let* ((tier (model-tier-named 'default))
+         (weights (format #f "~a/weights" root))
+         (runner (format #f "~a/runner" root))
+         (stamp (format #f "~a/runner.version" root)))
+    (write-text-file! (format #f "~a/llama-b~a/llama-server"
+                              runner (model-runner-version))
+                      "#!/bin/sh\n")
+    (write-text-file! stamp (model-runner-version))
+    (write-text-file! (format #f "~a/~a" weights (model-tier-weights tier)) "")
+    (write-text-file! (format #f "~a/~a.version" weights
+                              (model-tier-weights tier))
+                      (model-tier-digest tier))
+    (list weights runner stamp)))
 
 ;;; A machine installed from this medium boots into a session before it has a
 ;;; store to render one with: `heks-setup' is what writes every file of the
@@ -2485,6 +2532,35 @@ links nothing."
                                 "ln -sfn /etc/sv/virtlogd /etc/runit/runsvdir/default/")
           #:name "Enabled with the same link")))
 
+(define (model-cases)
+  "Return the cases for the model's absence from the medium.
+
+The builder running the suite may itself have the model installed; the render
+must not carry it into the medium, so the case plays such a builder with a
+fixture and asks the payload."
+  (let* ((fixture (format #f "/tmp/heks-image-model-fixture-~a" (getpid)))
+         (directory (format #f "/tmp/heks-image-no-model-spec-~a" (getpid)))
+         (paths (write-model-fixture! fixture)))
+    (system* "rm" "-rf" directory)
+    (parameterize ((model-weights-dir (first paths))
+                   (model-runner-dir (second paths))
+                   (model-runner-stamp (third paths)))
+      (let ((installed? (model-installed?)))
+        (install-image-config #:dir directory)
+        (let ((card (slurp-or-empty
+                     (format #f "~a/root/usr/local/lib/heks-linux/~a/.config/heill/settings.scm"
+                             directory (image-home-dir)))))
+          (list
+           (assert-true installed?
+             #:name "The builder this case plays has the model installed")
+           (assert-true (not (string-null? card))
+             #:name "The welcome card is still rendered into the payload")
+           (assert-true (not (contains? card "Ask the local model"))
+             #:name "And carries no row offering a model the medium has not got")
+           (assert-equal #:expect '()
+             #:got (filter model-artefact? (tree-files directory))
+             #:name "The medium carries no weights, runner, corpus or desktop entry")))))))
+
 (define image-suite
   (suite "Void Image Suite"
     (test "The Package List Is A Session" (package-cases))
@@ -2500,6 +2576,7 @@ links nothing."
     (test "The Downloads Run Beside The Editor" (download-cases))
     (test "The Editor Is Built From Master" (editor-cases))
     (test "The First Login Has A Home" (first-home-cases))
+    (test "The Medium Carries No Model" (model-cases))
     (test "The Machine Has A Log To Write To" (logging-cases))
     (test "The Prompt Offers Every Session" (session-list-cases))
     (test "The Desktop Is Rendered As Its Owner" (session-cases))

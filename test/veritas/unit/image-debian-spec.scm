@@ -30,6 +30,7 @@
   #:use-module (heks-linux system)
   #:use-module (heks-linux user-settings)
   #:use-module (heks-linux packages apt)
+  #:use-module (heks-linux model)
   #:use-module (ice-9 ftw)
   #:use-module (ice-9 format)
   #:use-module (ice-9 textual-ports)
@@ -40,6 +41,48 @@
 (define (contains? haystack needle)
   "Return @code{#t} when @var{needle} occurs in @var{haystack}."
   (not (eq? #f (string-contains haystack needle))))
+
+(define (write-text-file! path contents)
+  "Write @var{contents} to @var{path}, making the directory above it."
+  (system* "mkdir" "-p" (dirname path))
+  (call-with-output-file path (lambda (port) (display contents port))))
+
+(define (tree-files root)
+  "Return every file below @var{root}, named relative to it."
+  (let walk ((relative "") (base root))
+    (append-map
+     (lambda (name)
+       (let ((rel (if (string-null? relative)
+                    name
+                    (format #f "~a/~a" relative name)))
+             (full (format #f "~a/~a" base name)))
+         (if (eq? 'directory (stat:type (lstat full)))
+           (walk rel full)
+           (list rel))))
+     (scandir base
+              (lambda (name) (not (member name '("." ".."))))))))
+
+(define (model-artefact? path)
+  "Return @code{#t} when @var{path} is a file only a machine with the model has."
+  (any (lambda (needle) (contains? path needle))
+       '(".gguf" "llama-server" "heks-model" "model.sock" "runner.version"
+         ".local/share/heks-linux/model" ".local/state/heks-linux/model")))
+
+(define (write-model-fixture! root)
+  "Write a fake installed model under @var{root} and return its three paths."
+  (let* ((tier (model-tier-named 'default))
+         (weights (format #f "~a/weights" root))
+         (runner (format #f "~a/runner" root))
+         (stamp (format #f "~a/runner.version" root)))
+    (write-text-file! (format #f "~a/llama-b~a/llama-server"
+                              runner (model-runner-version))
+                      "#!/bin/sh\n")
+    (write-text-file! stamp (model-runner-version))
+    (write-text-file! (format #f "~a/~a" weights (model-tier-weights tier)) "")
+    (write-text-file! (format #f "~a/~a.version" weights
+                              (model-tier-weights tier))
+                      (model-tier-digest tier))
+    (list weights runner stamp)))
 
 (define (described path)
   "Return the contents the description writes at @var{path}."
@@ -1365,6 +1408,35 @@ exit 1")
                                                (debian-setup-filename))))
                               "tar -C \"$home\" -xf - --skip-old-files")
         #:name "And the setup gives it to the account, with tar, not cp -n"))))
+
+(test "The Medium Carries No Model"
+  ;; The same guarantee as the Void medium: a builder that has the model
+  ;; must not render it into a medium that is a download away from having
+  ;; one.  The case plays that builder with a fixture.
+  (let* ((fixture (format #f "/tmp/heks-image-debian-model-fixture-~a" (getpid)))
+         (dir (format #f "/tmp/heks-image-debian-model-spec-~a" (getpid)))
+         (paths (write-model-fixture! fixture)))
+    (system* "rm" "-rf" dir)
+    (parameterize ((model-weights-dir (first paths))
+                   (model-runner-dir (second paths))
+                   (model-runner-stamp (third paths)))
+      (let ((installed? (model-installed?)))
+        (install-debian-image-config #:dir dir)
+        (let* ((home (string-append
+                      "config/includes.chroot/usr/local/lib/heks-linux/"
+                      (image-home-dir)))
+               (card (format #f "~a/~a/.config/heill/settings.scm" dir home)))
+          (assert-true installed?
+            #:name "The builder this case plays has the model installed")
+          (assert-true (file-exists? card)
+            #:name "The welcome card is still on the medium")
+          (assert-true (not (contains? (call-with-input-file card
+                                                             get-string-all)
+                                       "Ask the local model"))
+            #:name "And carries no row offering a model the medium has not got")
+          (assert-equal #:expect '()
+            #:got (filter model-artefact? (tree-files dir))
+            #:name "The medium carries no weights, runner, corpus or desktop entry"))))))
 
 (define (deb-cases)
   (suite "A Medium Built After The Packages Carries Them"

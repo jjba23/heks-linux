@@ -18,6 +18,16 @@ answering about *this* tree in its own words - a surface, the collection,
 `maak`, the reason a startup line is wrapped in `command -v` - because the
 sentences that explain it are the corpus it reads.
 
+** The medium carries none of it
+
+No ISO ships the model: the weights, the llama.cpp runner, the corpus and the
+desktop entry are all absent, and the welcome card has no row for a model the
+medium has not got.  The installer's last screen offers one unchecked entry -
+*Download the local model (Qwen2.5-Coder, about 5 GB)* - which runs
+`maak install-model` in the new system.  A machine installed with the defaults
+has no model until someone runs that command itself; the medium stays the size
+of a desktop.
+
 ** The three commands
 
 Run `heks-model doctor` first: it measures the machine and says what it can

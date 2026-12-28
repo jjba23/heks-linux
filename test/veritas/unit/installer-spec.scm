@@ -943,17 +943,36 @@ and fail in a pipeline on a virtual machine."
   (suite "What the medium offers once the disk is written"
     (test "The Extras Are A List Of Defaults And Answers"
       (let ((extras (installer-extras)))
-        (assert-equal #:expect 8
+        (assert-equal #:expect 9
           #:got (length extras)
-          #:name "Eight things a machine can be left ready with")
+          #:name "Nine things a machine can be left ready with")
         (assert-equal #:expect '(checkouts packages apps shell-emacs assistant)
           #:got (map (lambda (extra) (assq-ref extra 'key))
                      (filter (lambda (extra) (assq-ref extra 'default?)) extras))
           #:name "The defaults are what a workstation wants")
-        (assert-equal #:expect '(flatpak sandbox emacs)
+        (assert-equal #:expect '(model flatpak sandbox emacs)
           #:got (map (lambda (extra) (assq-ref extra 'key))
                      (remove (lambda (extra) (assq-ref extra 'default?)) extras))
-          #:name "The three that cost the most are offered off")))
+          #:name "The four that cost the most are offered off")))
+
+    (test "The Local Model Is A Download, Not A Default"
+      ;; The weights, the runner and the corpus are a few gigabytes nobody
+      ;; asked for: the option is there and it is unchecked, and ticking it
+      ;; runs the same task the command line does.
+      (let ((model (find (lambda (extra) (eq? (assq-ref extra 'key) 'model))
+                         (installer-extras)))
+            (row (assoc "model" (installer-extras-checklist))))
+        (assert-equal #:expect #f
+          #:got (assq-ref model 'default?)
+          #:name "The local model is offered unchecked")
+        (assert-equal #:expect 'install-model
+          #:got (assq-ref model 'task)
+          #:name "Ticking it runs the download task")
+        (assert-true (contains? (assq-ref model 'label) "Qwen2.5-Coder")
+          #:name "The label names the family it fetches")
+        (assert-equal #:expect "off"
+          #:got (third row)
+          #:name "And the checklist row draws it off")))
 
     (test "Every Extra Names A Task And A Line For The Screen"
       (for-each (lambda (extra)
@@ -978,7 +997,7 @@ and fail in a pipeline on a virtual machine."
 
     (test "The Checklist Rows Are The Extras' Own Tags"
       (let ((rows (installer-extras-checklist)))
-        (assert-equal #:expect 8
+        (assert-equal #:expect 9
           #:got (length rows)
           #:name "One row per extra")
         (assert-equal #:expect "checkouts"
@@ -1258,6 +1277,10 @@ and fail in a pipeline on a virtual machine."
       (assert-equal #:expect 0
         #:got (exit-status 'mbr)
         #:name "And so does the MBR one"))
+
+    (test "The Default Extras Do Not Fetch The Model"
+      (assert-true (not (contains? (output-of 'uefi) "install-model"))
+        #:name "A machine installed with the defaults never downloads the model"))
 
     (test "The ESP Is Mounted Before GRUB Writes To It"
       (assert-true (< (line-position 'uefi "mount /dev/vda2 ")

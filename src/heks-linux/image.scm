@@ -52,6 +52,7 @@
   #:use-module (heks-linux lambdock)
   #:use-module (heks-linux logging)
   #:use-module (heks-linux mako)
+  #:use-module (heks-linux model)
   #:use-module (heks-linux containers)
   #:use-module (heks-linux niri)
   #:use-module (heks-linux packages)
@@ -670,6 +671,18 @@ the dock this desktop's shelf rather than lambdock's fallback."
                         ;; this is the difference between the first login being
                         ;; the desktop's greeting and being the program's demo.
                         (welcome-config-dir (format #f "~a/.config/heill" dir))
+                        ;; The medium carries no model: no weights, no runner,
+                        ;; no corpus and no desktop entry - the installer
+                        ;; offers the download unchecked.  A builder that has
+                        ;; the model installed would otherwise render its
+                        ;; welcome row into the payload, so the render asks a
+                        ;; path nothing is installed under.
+                        (model-weights-dir
+                         (format #f "~a/.no-model/weights" dir))
+                        (model-runner-dir
+                         (format #f "~a/.no-model/runner" dir))
+                        (model-runner-stamp
+                         (format #f "~a/.no-model/runner.version" dir))
                         (session-start-dir
                          (format #f "~a/.local/bin" dir))
                         (session-portals-dir

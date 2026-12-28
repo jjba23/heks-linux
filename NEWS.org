@@ -6,6 +6,29 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.38.0 — the medium carries no model
+
+Released 2026-12-28.
+
+** The ISO ships no weights, runner or corpus
+
+The medium carries no model: the weights, the llama.cpp runner, the corpus and
+the desktop entry for one never ride on the ISO - the model is an optional
+download.  A builder that has it installed used to render the welcome card's
+row into the payload, because the card asks whether the model is installed and
+the render ran on the account that had it; the image render now asks a path
+nothing is installed under, so the payload is the same whatever the builder
+holds.  Both the Void and the Debian media render their
+home through the same call and carry the same guarantee, and the specs assert it
+with a model fixture installed.
+
+** The installer offers it, unchecked
+
+The last screen's checklist has one new entry - *Download the local model
+(Qwen2.5-Coder, about 5 GB)* - which runs `maak install-model` in the new
+system.  It is off by default like the other large downloads, so a machine
+installed with the defaults never fetches it.
+
 * 11.37.0 — the eval counts the local model
 
 Released 2026-12-28.

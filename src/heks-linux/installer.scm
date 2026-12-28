@@ -786,11 +786,11 @@ desktop without the compilers and the command line it was built for is a
 desktop that asks for `maak install-xbps` on the first day, and the
 applications, because the keys that open a browser and a file manager are part
 of the desktop - a machine that installs neither has keys that say nothing.  The
-two that pull more than a few gigabytes are offered off - the Flatpak catalog
-registers Flathub and installs forty applications, and Emacs is an hour of
-compilation - because a wizard that starts those unless told otherwise is not a
-friendly wizard.  They are one keystroke away, which is what \"out of the box\"
-means here."
+ones that pull more than a few gigabytes are offered off - the Flatpak catalog
+registers Flathub and installs forty applications, Emacs is an hour of
+compilation and the local model's weights are about five - because a wizard
+that starts those unless told otherwise is not a friendly wizard.  They are one
+keystroke away, which is what \"out of the box\" means here."
   (list (list (cons 'key 'checkouts)
               (cons 'default? #t)
               (cons 'label "Clone the desktop programs into ~/Hacking")
@@ -812,6 +812,14 @@ means here."
               (cons 'default? #t)
               (cons 'label "Install the ECA assistant the editor runs (network)")
               (cons 'task 'install-eca))
+        (list (cons 'key 'model)
+              (cons 'default? #f)
+              ;; Off by default, and never on the medium: the ISO carries no
+              ;; weights, runner or corpus, so this is the one way the model
+              ;; arrives - and only when the person ticks it.
+              (cons 'label
+                    "Download the local model (Qwen2.5-Coder, about 5 GB)")
+              (cons 'task 'install-model))
         (list (cons 'key 'flatpak)
               (cons 'default? #f)
               (cons 'label "Install the Flatpak applications (Flathub, a few GB)")
