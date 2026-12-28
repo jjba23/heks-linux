@@ -6,6 +6,21 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.40.0 — `heks-model ask` says loading and thinking
+
+Released 2026-12-28.
+
+** Progress on standard error while the local model works
+
+`heks-model ask` was silent while it started the endpoint (a minute of model
+loading on CPU) and while the model generated an answer.  It now writes on
+standard error `heks-model: loading the local model (TIER)` while the runner
+starts, a dot every two seconds on a terminal, ` - ready` when it answers, and
+`heks-model: thinking (searching the corpus and asking the model)...` before the
+request.  The answer on standard output - text or `--json` - is unchanged, so a
+script piping it sees no extra line; a slow answer no longer looks like a hang.
+`model-spec` asserts the progress lines and that they land on the error port.
+
 * 11.39.3 — the settings loader is quiet unless asked
 
 Released 2026-12-28.
