@@ -688,19 +688,29 @@ with no @code{vt} in it, which is the failure this case was written to catch."
       ;; The reader of the Debian and Void pages writes a settings file first and
       ;; then renders, which is exactly when the loader has something to say.  A
       ;; log line in that pipe is a greetd config that will not parse, and the
-      ;; page would be blamed for it.
+      ;; page would be blamed for it.  The loader's own lines are debug now, so a
+      ;; default render is quiet; asking for debug puts them on the error port.
       (let* ((dir (case-config-dir "render-stream"))
              (settings (format #f "~a/heks-linux/greeter-settings.scm" dir)))
         (settings-file settings "(greeter-vt 3)\n")
         (let ((answer (render-in-a-child
                        dir
-                       "(display ((@ (heks-linux greeter) greetd-config)))")))
+                       "(display ((@ (heks-linux greeter) greetd-config)))"))
+              (debug
+               (render-in-a-child
+                dir
+                "(putenv \"SCRIBA_LOG_LEVEL=debug\")
+                 (display ((@ (heks-linux greeter) greetd-config)))")))
           (assert-true (contains? (car answer) "vt = 3")
             #:name "The rendered file reaches standard output")
           (assert-true (not (contains? (car answer) "load-local-overrides"))
             #:name "And no log line does")
-          (assert-true (contains? (cdr answer) "load-local-overrides")
-            #:name "The log went to the error port, where a reader can see it"))))))
+          (assert-true (not (contains? (cdr answer) "load-local-overrides"))
+            #:name "The loader is quiet at the default level")
+          (assert-true (not (contains? (car debug) "load-local-overrides"))
+            #:name "Debug lines still stay off the rendered file")
+          (assert-true (contains? (cdr debug) "load-local-overrides")
+            #:name "And at debug level they reach the error port"))))))
 
 (define (spec)
   (veritas-run prelude-suite

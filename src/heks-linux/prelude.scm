@@ -1196,20 +1196,20 @@ variable is absent."
   (if (and xdg-config
         (not (string=? xdg-config "")))
     (begin
-      (log-info s "load-local-overrides: Using $XDG_CONFIG_HOME: ~a"
-                xdg-config) xdg-config)
+      (log-debug s "load-local-overrides: Using $XDG_CONFIG_HOME: ~a"
+                 xdg-config) xdg-config)
     (let ((home (getenv "HOME")))
       (if home
         (begin
-          (log-info s
-                    (string-append "load-local-overrides: $XDG_CONFIG_HOME empty/unset, "
-                                   "falling back to $HOME/.config"))
+          (log-debug s
+                     (string-append "load-local-overrides: $XDG_CONFIG_HOME empty/unset, "
+                                    "falling back to $HOME/.config"))
           (format #f "~a/.config" home))
 
         (begin
-          (log-info s
-                    (string-append "load-local-overrides: Warning - Neither $XDG_CONFIG_HOME "
-                                   "nor $HOME is defined."))
+          (log-debug s
+                     (string-append "load-local-overrides: Warning - Neither $XDG_CONFIG_HOME "
+                                    "nor $HOME is defined."))
           #f)))))
 
 ;; Whether a module reads this machine's own override files at all.  A renderer
@@ -1303,26 +1303,26 @@ settings file that stopped the run would leave every surface after it unwritten.
 there is not a failure: @var{log-missing?} says whether it is worth a line."
   (if (file-exists? file)
     (begin
-      (log-info s
-                "load-local-overrides: Loading ~a into ~a scope..."
-                file module-name)
+      (log-debug s
+                 "load-local-overrides: Loading ~a into ~a scope..."
+                 file module-name)
       (save-module-excursion
        (lambda ()
          (set-current-module (resolve-module module-name))
          (catch #t
                 (lambda ()
                   (load file)
-                  (log-info s
-                            "load-local-overrides: Successfully loaded ~a"
-                            file))
+                  (log-debug s
+                             "load-local-overrides: Successfully loaded ~a"
+                             file))
                 (lambda (key . args)
                   (if (settings-strict?)
                     (apply throw key args)
                     (report-settings-failure module-name file key args)))))))
     (when log-missing?
-      (log-info s
-                "load-local-overrides: No override file found at ~a. Skipping."
-                file))))
+      (log-debug s
+                 "load-local-overrides: No override file found at ~a. Skipping."
+                 file))))
 
 (define (load-local-overrides module-name profile-name)
   "Apply this machine's own settings to @var{module-name}.
@@ -1348,10 +1348,10 @@ directory that is not there is the normal case and is not said.
 @end example"
   (if (local-overrides?)
     (begin
-      (log-info s
-                (string-append "load-local-overrides: Attempting override resolution for "
-                               "module ~a with profile '~a'")
-                module-name profile-name)
+      (log-debug s
+                 (string-append "load-local-overrides: Attempting override resolution for "
+                                "module ~a with profile '~a'")
+                 module-name profile-name)
       (let* ((xdg-config (getenv "XDG_CONFIG_HOME"))
              (config-dir (get-config-dir xdg-config)))
         ;; A profile is data and is applied first; the override files, when there
@@ -1369,12 +1369,12 @@ directory that is not there is the normal case and is not said.
                                 (format #f "~a/heks-linux/machines/~a/~a.scm"
                                         config-dir (heks-machine) profile-name)
                                 #:log-missing? #f))
-          (log-info s
-                    (string-append "load-local-overrides: Could not resolve a config "
-                                   "directory. Skipping.")))))
-    (log-info s
-              "load-local-overrides: read nothing for ~a: this render is for another machine"
-              module-name)))
+          (log-debug s
+                     (string-append "load-local-overrides: Could not resolve a config "
+                                    "directory. Skipping.")))))
+    (log-debug s
+               "load-local-overrides: read nothing for ~a: this render is for another machine"
+               module-name)))
 
 (define (json-escape text)
   "Return @var{text} with every character JSON wants escaped, and no others.

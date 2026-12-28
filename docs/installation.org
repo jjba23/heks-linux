@@ -1121,7 +1121,8 @@ which is exactly how the real install behaves.
 
 #+begin_quote
 ~SCRIBA_LOG_LEVEL=error~ hides Heks' informational logs so the rendered file
-is easy to read. Remove it if you want to see what the loader is doing.
+is easy to read.  The settings loader's own lines are debug; use
+~SCRIBA_LOG_LEVEL=debug~ to see which files it read and which it skipped.
 #+end_quote
 
 Prefer Niri? Render the compositor config instead:

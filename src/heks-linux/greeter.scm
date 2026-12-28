@@ -345,7 +345,7 @@ the same on a medium that can carry niri and one that cannot."
 ;; tree's defaults.
 ;;
 ;; A render piped straight out of Guile - the hand install in the manual, which
-;; tees this file into /etc - wants @env{SCRIBA_LOG_LEVEL=error}: the loader
-;; says on stdout what it read, and a log line at the top of a TOML file is a
-;; greetd that does not start.
+;; tees this file into /etc - wants @env{SCRIBA_LOG_LEVEL=error}: the loader's
+;; debug lines go to the error port, and anything a log wrote to standard output
+;; would be a line at the top of a TOML file that greetd does not start.
 (load-local-overrides '(heks-linux greeter) 'greeter-settings)
