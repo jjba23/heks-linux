@@ -332,7 +332,37 @@ echo 'spec-tool 1.2.3'
                             #:digest (digest-of archive))))
         (install-vendor-release tool)
         (assert-true (file-exists? (vendor-release-binary-path tool))
-          #:name "An archive whose digest the record names is installed")))))
+          #:name "An archive whose digest the record names is installed")))
+
+    (test "A Tree Release Is Placed Whole Beside Its Libraries"
+      ;; llama.cpp publishes a directory, and the binary finds its libraries
+      ;; through $ORIGIN: a record that placed only the program would land one
+      ;; that cannot start.  A tree record unpacks the archive into its
+      ;; destination and answers the binary inside it.
+      (let* ((directory (scratch-directory "tree"))
+             (payload (format #f "~a/payload" directory))
+             (archive (format #f "~a/tree.tar" directory))
+             (target (format #f "~a/tree-dest" directory))
+             (tool (vendor-release 'spec-tree
+                                   #:version "1.2.3"
+                                   #:urls (list (cons "x86_64"
+                                                      (format #f "file://~a" archive)))
+                                   #:binary "spec-1.2.3/spec-tool"
+                                   #:filename "spec-1.2.3/spec-tool"
+                                   #:dir target
+                                   #:tree? #t)))
+        (ensure-directory-tree! (format #f "~a/spec-1.2.3" payload))
+        (write-executable (format #f "~a/spec-1.2.3/spec-tool" payload)
+                          "#!/bin/sh\necho 'spec-tool 1.2.3'\n")
+        (call-with-output-file (format #f "~a/spec-1.2.3/libspec.so" payload)
+                               (lambda (port) (display "library" port)))
+        (unless (zero? (system* "tar" "-cf" archive "-C" payload "spec-1.2.3"))
+          (error "could not build the tree archive" archive))
+        (install-vendor-release tool)
+        (assert-equal #:expect (list #t #t)
+          #:got (list (file-exists? (vendor-release-binary-path tool))
+                      (file-exists? (format #f "~a/spec-1.2.3/libspec.so" target)))
+          #:name "The program and the library beside it both land where the record says")))))
 
 (define (spec)
   (veritas-run vendor-suite))

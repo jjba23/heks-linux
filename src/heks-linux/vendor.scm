@@ -66,6 +66,7 @@
             vendor-release-filename
             vendor-release-digest
             vendor-release-archive?
+            vendor-release-tree?
             vendor-machine
             vendor-architecture
             vendor-release-url
@@ -81,7 +82,7 @@
 
 (define-record-type <vendor-release>
   (%vendor-release name version urls binary dir filename digest archive?
-                   current-check)
+                   tree? current-check)
   vendor-release?
   (name vendor-release-name)
   (version vendor-release-version)
@@ -93,6 +94,10 @@
   ;; Whether what the vendor publishes holds the program (a tarball, unpacked
   ;; into a scratch directory) or is the program (an AppImage, copied whole).
   (archive? vendor-release-archive?)
+  ;; Whether the archive is a tree of programs and libraries, unpacked whole
+  ;; where it lives, instead of one program copied out of it.  A binary that
+  ;; finds its libraries through $ORIGIN needs the tree beside it.
+  (tree? vendor-release-tree?)
   (current-check %vendor-release-current-check))
 
 (define (url-entry? entry)
@@ -104,7 +109,7 @@
 (define* (vendor-release name
                          #:key version urls binary
                          (dir "~/.local/bin") (filename binary)
-                         (digest #f) (archive? #t) (current? #f))
+                         (digest #f) (archive? #t) (tree? #f) (current? #f))
   "Declare one program installed from a vendor's own archive.
 
 @var{name} is a symbol naming the program, and the only thing a log line and an
@@ -116,6 +121,12 @@ the archive, @var{dir} where it lands and @var{filename} what it is called there
 publishes none.  @var{archive?} says whether the artefact has to be unpacked to
 find @var{binary}: a tarball does, an AppImage does not - it is the program, so
 it is placed as it was downloaded.
+
+@var{tree?} says the archive is a tree of programs and libraries rather than a
+package holding one program: it is unpacked whole into @var{dir} and
+@var{binary} - which may be a path inside that tree - is the file that has to
+exist afterwards.  That is what a release like llama.cpp's needs, where the
+binary finds its libraries through @code{$ORIGIN}.
 
 @var{current?} is the question the installer asks before it downloads anything,
 and it is a thunk because the answer depends on the artefact: a binary asked for
@@ -140,7 +151,7 @@ is halfway through a download.
   (unless (and (string? binary) (string? dir) (string? filename))
     (error "vendor-release: a release needs a binary and a place for it:" name))
   (%vendor-release name version urls binary dir filename digest archive?
-                   current?))
+                   tree? current?))
 
 ;; --- Which machine, and which artefact ---
 
@@ -349,8 +360,8 @@ an AppImage.  A zip is not something @command{tar} reads, so the unpacker is
 chosen by the name of the artefact rather than guessed from the bytes."
   (string-suffix-ci? ".zip" url))
 
-(define (unpack-release release archive work url)
-  "Unpack @var{archive} into @var{work}.
+(define (unpack-archive archive directory url)
+  "Unpack @var{archive} into @var{directory} and answer @var{directory}.
 
 A tar is unpacked with @code{-xf} rather than @code{-xzf}: GNU tar reads the
 compression from the archive's own header, so a vendor that publishes
@@ -358,8 +369,13 @@ compression from the archive's own header, so a vendor that publishes
 which @command{unzip} reads and tar does not."
   (run-vendor-command
    (if (zip-artefact? url)
-     (list "unzip" "-q" "-o" archive "-d" work)
-     (list "tar" "-xf" archive "-C" work)))
+     (list "unzip" "-q" "-o" archive "-d" directory)
+     (list "tar" "-xf" archive "-C" directory)))
+  directory)
+
+(define (unpack-release release archive work url)
+  "Unpack @var{archive} into @var{work} and return the program inside it."
+  (unpack-archive archive work url)
   (let ((binary (format #f "~a/~a" work (vendor-release-binary release))))
     (unless (file-exists? binary)
       (error "install-vendor-release: the archive holds no"
@@ -428,10 +444,20 @@ that needs the program right after this has it without asking the record again.
                          (url (vendor-release-url release)))
                      (run-vendor-command (vendor-curl-argv archive url))
                      (verify-archive release archive)
-                     (place-binary release
-                                   (if (vendor-release-archive? release)
-                                     (unpack-release release archive work url)
-                                     archive))))
+                     (if (vendor-release-tree? release)
+                       (let* ((directory (home-path (vendor-release-dir release)))
+                              (binary (format #f "~a/~a" directory
+                                              (vendor-release-binary release))))
+                         (ensure-directory-tree! directory)
+                         (unpack-archive archive directory url)
+                         (unless (file-exists? binary)
+                           (error "install-vendor-release: the archive holds no"
+                                  (vendor-release-binary release)))
+                         (vendor-release-binary-path release))
+                       (place-binary release
+                                     (if (vendor-release-archive? release)
+                                       (unpack-release release archive work url)
+                                       archive)))))
                  (lambda (key . args)
                    (remove-directory-tree! work)
                    (apply throw key args)))
