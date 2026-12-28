@@ -6,6 +6,26 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.39.2 — the launchers start on a machine whose guile has no libraries
+
+Released 2026-12-28.
+
+** `heks-*` falls back to the tree's pinned render shell
+
+A machine whose own `guile` cannot load the tree - a profile guile with none of
+the collection's libraries - fell through to `guix shell -m manifest.scm`; the
+installer's `guix` carries only the default channels, so that answered
+`guile-dokgen: unknown package` and failed every `heks-*` command, `heks-model`
+included.  The module, machine and image-build launchers now run
+`guix time-machine --channels=channels.scm -- shell -m manifest-render.scm --
+guile ...`: the tree's pinned channels and the manifest its modules need, not
+the development manifest.  `heks-model help` is accepted as `--help`.
+
+** The Debian medium's no-model case is inside its suite
+
+`image-debian-spec` had the case at module top level, where it rendered at load
+and asserted nothing; it now runs as the suite's fourth render case.
+
 * 11.39.1 — the updater and the upgrade program run again
 
 Released 2026-12-28.
