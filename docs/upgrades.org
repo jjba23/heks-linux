@@ -105,8 +105,25 @@ running it, and a command that fails does not stop the ones after it - one
 manager's failure is not the next one's.  `heks-upgrade` exits 1 when anything
 failed, so a script or a runit service sees it.
 
+Each run also leaves a report that outlives the log: the account's is beside its
+stamp, at `$XDG_STATE_HOME/heks-linux/upgrade/last.report`, and the root half's
+is `/var/log/heks-upgrade.report`.  One row per command says the manager, the
+command, its exit status, the outcome and what the manager's own output said
+changed - the versions where it names them.  The outcome is `updated`,
+`unchanged`, `failed` or `unknown`; a manager shape no parser here recognises is
+`unknown`, never "nothing changed".
+
+#+begin_src shell
+  heks-upgrade --report             # the account's last run
+  heks-upgrade --system --report    # the root half's
+#+end_src
+
+`heks-describe` carries the account's report in its document, so a program can
+ask what the last upgrade did without reading the log.  A machine with no state
+directory is told so rather than being shown a report of nothing.
+
 A machine that upgraded itself overnight is read about in the morning, which is
-what those two files are for.
+what those files are for.
 
 * What this is not
 

@@ -40,6 +40,7 @@
   #:use-module (heks-linux kitty)
   #:use-module (heks-linux model)
   #:use-module (heks-linux surface)
+  #:use-module (heks-linux upgrade)
   #:export (describe-desktop
             describe-json
             describe-org
@@ -152,6 +153,10 @@ purpose."
               (adapter unquote (model-adapter))
               (endpoint unquote (model-socket-path))
               (running unquote (model-endpoint-running?))))
+    ;; The last unattended upgrade, as the account's report holds it: the half,
+    ;; when it ran and one row per command.  `#f` until the account's half has
+    ;; run - a machine that never upgraded itself has no report to carry.
+    (upgrade . ((report unquote (upgrade-report))))
     (surfaces unquote (map (lambda (surface)
                              (symbol->string (surface-name surface)))
                            surfaces))

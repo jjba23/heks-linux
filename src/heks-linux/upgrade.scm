@@ -46,6 +46,7 @@
   #:declarative? #t
   #:use-module (ice-9 format)
   #:use-module (ice-9 ftw)
+  #:use-module (ice-9 regex)
   #:use-module (ice-9 textual-ports)
   #:use-module (srfi srfi-1)
   #:use-module (heks-linux command)
@@ -65,6 +66,10 @@
             upgrade-program-dir
             upgrade-log-path
             upgrade-day
+            upgrade-report-path
+            upgrade-report
+            upgrade-report-text
+            upgrade-system-report-path
             upgrade-system-commands
             upgrade-user-commands
             upgrade-collection-files
@@ -442,27 +447,199 @@ It is not a failure: the run did what it should have done, which is nothing."
   "Return the log the account's half writes, under the state directory."
   (format #f "~a.log" (upgrade-stamp-path)))
 
+;; The way one command is run, as a parameter: the default captures both streams
+;; so the report can parse the manager's own shape, and a case hands back a canned
+;; answer without running a manager against the machine it is testing on.
+(define upgrade-run-command
+  (make-parameter
+   (lambda (argv)
+     (command-capture argv #:stderr "/dev/stdout"))))
+
+(define (upgrade-program-name argv)
+  "Return the program @var{argv} starts, without its directory."
+  (let ((parts (string-split (car argv) #\/)))
+    (car (reverse parts))))
+
+(define (upgrade-command-manager argv)
+  "Return the manager @var{argv} belongs to, as a symbol."
+  (let ((program (upgrade-program-name argv)))
+    (cond
+      [(string=? program "xbps-install") 'xbps]
+      [(string=? program "apt-get") 'apt]
+      [(string=? program "guix") 'guix]
+      [(string=? program "nix") 'nix]
+      [(string=? program "flatpak") 'flatpak]
+      [(string=? program "heks-pins") 'pins]
+      [(string=? program "maak") 'collection]
+      [else 'unknown])))
+
+(define (upgrade-lines output)
+  "Return @var{output}'s non-empty lines, trimmed."
+  (remove string-null? (map string-trim-both (string-split output #\newline))))
+
+(define (upgrade-parse-xbps output)
+  "Return @code{(OUTCOME . CHANGES)} for @code{xbps-install}'s output.
+
+xbps prints one line per package it moved, naming both versions - a line is
+read as @samp{name-old_rev -> name-new_rev}.  A run that printed only its
+repository header changed nothing; a shape nobody recognises is unknown."
+  (let* ((lines (upgrade-lines output))
+         (changes
+          (filter-map
+           (lambda (line)
+             (let ((m (string-match
+                       (string-append
+                        "^([A-Za-z0-9._+-]+)-([0-9][^_ ]*)_[0-9]+ -> "
+                        "[A-Za-z0-9._+-]+-([0-9][^_ ]*)_[0-9]+$")
+                       line)))
+               (and m
+                 (format #f "~a ~a -> ~a"
+                         (match:substring m 1)
+                         (match:substring m 2)
+                         (match:substring m 3)))))
+           lines)))
+    (cond
+      [(pair? changes) (cons 'updated changes)]
+      [(every (lambda (line)
+                (or (string-prefix? "[*]" line)
+                  (string-prefix? "Name" line)
+                  (string-prefix? "---" line)))
+              lines)
+       (cons 'unchanged '())]
+      [else (cons 'unknown '())])))
+
+(define (upgrade-apt-package-names lines)
+  "Return the package names apt lists under its upgrade heading.
+
+apt indents the list one space and prints its summary unindented, so a line
+that is not indented ends the list: the summary is not a package name."
+  (let loop ((rest lines) (reading? #f) (names '()))
+    (if (null? rest)
+      names
+      (let* ((raw (car rest))
+             (line (string-trim-both raw)))
+        (cond
+          [(string-prefix? "The following packages will be upgraded:" line)
+           (loop (cdr rest) #t names)]
+          [(not reading?) (loop (cdr rest) #f names)]
+          [(string-null? line) names]
+          [(and (> (string-length raw) 0)
+             (char-whitespace? (string-ref raw 0)))
+           (loop (cdr rest) #t
+                 (append names (string-split line #\space)))]
+          [else names])))))
+
+(define (upgrade-apt-count line)
+  "Return how many packages @var{line} says @code{apt-get} upgraded, or @code{#f}."
+  (let ((m (and line (string-match
+                      "^([0-9]+) upgraded, ([0-9]+) newly installed, ([0-9]+) to remove"
+                      line))))
+    (and m (string->number (match:substring m 1)))))
+
+(define (upgrade-parse-apt output)
+  "Return @code{(OUTCOME . CHANGES)} for @code{apt-get}'s output.
+
+The upgrade ends in one sentence naming how many packages moved and a list of
+names above it; the index refresh (`apt-get update') has lines of its own and
+moves no package."
+  (let* ((raw (string-split output #\newline))
+         (lines (remove string-null? (map string-trim-both raw)))
+         (summary (find (lambda (line)
+                          (string-match
+                           "^([0-9]+) upgraded, ([0-9]+) newly installed, ([0-9]+) to remove"
+                           line))
+                        lines))
+         (upgraded (upgrade-apt-count summary)))
+    (cond
+      [upgraded
+        (if (zero? upgraded)
+          (cons 'unchanged '())
+          (let ((names (upgrade-apt-package-names raw)))
+            (cons 'updated
+                  (if (pair? names)
+                    names
+                    (list (format #f "~a packages upgraded" upgraded))))))]
+      [(null? lines) (cons 'unchanged '())]
+      [(every (lambda (line)
+                (or (string-prefix? "Hit:" line)
+                  (string-prefix? "Get:" line)
+                  (string-prefix? "Reading package lists" line)
+                  (string-prefix? "Building dependency tree" line)
+                  (string-prefix? "Fetched" line)))
+              lines)
+       (cons 'unchanged '())]
+      [else (cons 'unknown '())])))
+
+(define (upgrade-parse-guix output)
+  "Return @code{(OUTCOME . CHANGES)} for @code{guix pull}'s output.
+
+The wall names the channel commits it built; that is what it moved to.  A wall
+with no channel line and no version list is unknown."
+  (let* ((lines (upgrade-lines output))
+         (channels
+          (filter-map
+           (lambda (line)
+             (let ((m (string-match
+                       "^([A-Za-z0-9_-]+)[ \t]+[^ \t]+[ \t]+([0-9a-f]{7,40})$"
+                       line)))
+               (and m (format #f "~a ~a"
+                              (match:substring m 1)
+                              (match:substring m 2)))))
+           lines)))
+    (cond
+      [(pair? channels) (cons 'updated channels)]
+      [(null? lines) (cons 'unchanged '())]
+      [(find (lambda (line) (string-contains line "already up to date")) lines)
+       (cons 'unchanged '())]
+      [else (cons 'unknown '())])))
+
+(define (upgrade-parse-generic output)
+  "Return @code{(OUTCOME . CHANGES)} for a manager with no parser of its own.
+
+A manager whose output is empty changed nothing; anything else is unknown until
+somebody writes its parser - a shape nobody recognises is not \"nothing changed\"."
+  (let ((lines (upgrade-lines output)))
+    (cond
+      [(null? lines) (cons 'unchanged '())]
+      [(find (lambda (line) (string-contains line "already up to date")) lines)
+       (cons 'unchanged '())]
+      [else (cons 'unknown '())])))
+
+(define (upgrade-parse-command manager output)
+  "Return @code{(OUTCOME . CHANGES)} for @var{manager}'s @var{output}."
+  (cond
+    [(eq? manager 'xbps) (upgrade-parse-xbps output)]
+    [(eq? manager 'apt) (upgrade-parse-apt output)]
+    [(eq? manager 'guix) (upgrade-parse-guix output)]
+    [else (upgrade-parse-generic output)]))
+
 (define* (upgrade-run commands #:key (log #f) (port (current-output-port)))
-  "Run @var{commands} in order, and return the ones that failed.
+  "Run @var{commands} in order, and return one result row per command, in order.
 
 Each command is named before it runs, in the log as well as on @var{port}: a
 machine that upgraded itself at four in the morning is read about afterwards, and
-a log that starts with the answers is a log nobody can follow.  A command that
-fails does not stop the ones after it - one manager's failure is not the next
-one's - and the caller decides what the count means."
-  (let loop ((rest commands) (failed '()))
-    (if (null? rest)
-      (reverse failed)
-      (let ((argv (car rest)))
-        (format port "==> ~a~%" (command-line-text argv))
-        (when log
-          (format log "==> ~a~%" (command-line-text argv))
-          (force-output log))
-        (let ((status (parameterize ((current-output-port (or log port))
-                                     (current-error-port (or log port)))
-                        (command-run argv))))
-          (loop (cdr rest)
-                (if (zero? status) failed (cons argv failed))))))))
+a log that starts with the answers is a log nobody can follow.  Its output is
+written to the log and to @var{port} after it returns, and kept in the result for
+the report's parser.  A command that fails does not stop the ones after it - one
+manager's failure is not the next one's - and the caller decides what the
+statuses mean."
+  (map (lambda (argv)
+         (format port "==> ~a~%" (command-line-text argv))
+         (when log
+           (format log "==> ~a~%" (command-line-text argv))
+           (force-output log))
+         (let* ((answer ((upgrade-run-command) argv))
+                (status (car answer))
+                (output (cdr answer)))
+           (when log
+             (display output log)
+             (force-output log))
+           (display output port)
+           (list (cons 'manager (upgrade-command-manager argv))
+                 (cons 'command (command-line-text argv))
+                 (cons 'status status)
+                 (cons 'output output))))
+       commands))
 
 (define* (upgrade-system #:key (port (current-output-port)))
   "Run the root half, and return @code{#t} when every command worked.
@@ -484,8 +661,17 @@ afterwards is better than one that does not upgrade."
       (lambda () #t)
       (lambda ()
         (if (null? commands)
-          (begin (format port "no manager on this machine to upgrade it~%") #t)
-          (null? (upgrade-run commands #:log log #:port port))))
+          (begin
+            (format port "no manager on this machine to upgrade it~%")
+            (upgrade-write-report! (upgrade-system-report-path) 'system '()
+                                   #:port port)
+            #t)
+          (let ((results (upgrade-run commands #:log log #:port port)))
+            (upgrade-write-report! (upgrade-system-report-path) 'system results
+                                   #:port port)
+            (every (lambda (result)
+                     (zero? (assq-ref result 'status)))
+                   results))))
       (lambda () (when log (close-port log))))))
 
 (define* (upgrade-user #:key (daily? #f) (port (current-output-port)))
@@ -519,12 +705,17 @@ is told to read are both relative to it."
             (if (null? commands)
               (begin (format port "nothing to upgrade on this machine~%") #t)
               (let* ((previous (getcwd))
-                     (ok? (dynamic-wind
-                            (lambda ()
-                              (chdir (upgrade-expand (heks-linux-clone-dir))))
-                            (lambda ()
-                              (null? (upgrade-run commands #:log log #:port port)))
-                            (lambda () (chdir previous)))))
+                     (results (dynamic-wind
+                                (lambda ()
+                                  (chdir (upgrade-expand (heks-linux-clone-dir))))
+                                (lambda ()
+                                  (upgrade-run commands #:log log #:port port))
+                                (lambda () (chdir previous))))
+                     (ok? (every (lambda (result)
+                                   (zero? (assq-ref result 'status)))
+                                 results)))
+                (upgrade-write-report! (upgrade-report-path) 'user results
+                                       #:port port)
                 (when ok? (upgrade-stamp!))
                 ok?)))
           (lambda () (when log (close-port log))))))))
@@ -552,6 +743,117 @@ is told to read are both relative to it."
              #t)
            (lambda arguments #f))))
 
+;;; ===========================================
+;;; The report
+;;; ===========================================
+
+(define (upgrade-report-path)
+  "Return the path of the account's last-run report, beside its stamp."
+  (format #f "~a.report" (upgrade-stamp-path)))
+
+(define upgrade-system-report-path
+  (make-parameter "/var/log/heks-upgrade.report"))
+
+(define (upgrade-report-row result)
+  "Return one command's result as the row the report keeps."
+  (let* ((manager (assq-ref result 'manager))
+         (status (assq-ref result 'status))
+         (parsed (upgrade-parse-command manager (assq-ref result 'output)))
+         (outcome (if (zero? status) (car parsed) 'failed))
+         (changes (cdr parsed)))
+    (list (cons 'manager manager)
+          (cons 'command (assq-ref result 'command))
+          (cons 'status status)
+          (cons 'outcome outcome)
+          (cons 'changes changes))))
+
+(define* (upgrade-write-report! path half results
+                                #:key (port (current-output-port)))
+  "Write the last-run report for @var{half} to @var{path}.
+
+@var{results} is what @code{upgrade-run} returned.  Answers @code{#t} when the
+file was written and @code{#f} after saying so on @var{port} when the state
+directory is not there or not writable: a report of nothing is worse than no
+report."
+  (catch #t
+         (lambda ()
+           (ensure-directory-tree! (dirname path))
+           (call-with-output-file
+            path
+            (lambda (out)
+              (write (list (cons 'half half)
+                           (cons 'generated (current-time))
+                           (cons 'commands (map upgrade-report-row results)))
+                     out)
+              (newline out)))
+           #t)
+         (lambda (key . args)
+           (format port
+                   "heks-upgrade: no report was written: ~a is not a state directory~%"
+                   (dirname path))
+           #f)))
+
+(define (upgrade-report)
+  "Return the account's last-run report as a document, or @code{#f}.
+
+The document is the alist @code{upgrade-write-report!} wrote: the half, when it
+ran, and one row per command.  A missing or unreadable file is @code{#f} rather
+than an error."
+  (let ((path (upgrade-report-path)))
+    (and (file-exists? path)
+      (catch #t
+             (lambda ()
+               (call-with-input-file
+                path
+                (lambda (in)
+                  (let ((document (read in)))
+                    (and (pair? document)
+                      (assoc-ref document 'commands)
+                      document)))))
+             (lambda arguments #f)))))
+
+(define (upgrade-report-text-lines document)
+  "Return @var{document} as the lines a person reads."
+  (let* ((half (assoc-ref document 'half))
+         (generated (assoc-ref document 'generated))
+         (commands (assoc-ref document 'commands))
+         (stamp (if generated
+                  (strftime "%Y-%m-%d %H:%M:%S" (localtime generated))
+                  "time unknown"))
+         (header (format #f "heks-upgrade: last run of the ~a half (~a)"
+                         half stamp))
+         (rows (map (lambda (row)
+                      (let ((manager (assq-ref row 'manager))
+                            (command (assq-ref row 'command))
+                            (status (assq-ref row 'status))
+                            (outcome (assq-ref row 'outcome))
+                            (changes (assq-ref row 'changes)))
+                        (string-append
+                         (format #f "  ~a ~a: ~a (exit ~a)"
+                                 manager outcome command status)
+                         (if (pair? changes)
+                           (format #f "~%    ~a" (string-join changes ", "))
+                           ""))))
+                    commands)))
+    (string-append (string-join (cons header rows) "\n") "\n")))
+
+(define* (upgrade-report-text #:optional (path (upgrade-report-path)))
+  "Return the last-run report at @var{path} as text for a person to read."
+  (let ((directory (dirname path)))
+    (cond
+      [(not (file-exists? directory))
+       (format #f "heks-upgrade: no state directory at ~a: no report to read~%"
+               directory)]
+      [(not (file-exists? path))
+       "heks-upgrade: no report yet: the account's half has not run\n"]
+      [else
+        (let ((document (catch #t
+                               (lambda () (call-with-input-file path read))
+                               (lambda arguments #f))))
+          (if (and (pair? document) (assoc-ref document 'commands))
+            (upgrade-report-text-lines document)
+            (format #f "heks-upgrade: the report at ~a does not read~%" path)))])))
+
 (define (upgrade-plan-text port)
   "Print what both halves would run, and change nothing."
   (format port "system (root, once a day)~%")
@@ -564,7 +866,7 @@ is told to read are both relative to it."
 (define (upgrade-usage port)
   (format port "heks-upgrade - upgrade this machine without anybody there
 
-Usage: heks-upgrade [--system|--user] [--daily] [--check] [--help]
+Usage: heks-upgrade [--system|--user] [--daily] [--check] [--report] [--help]
 
   --system   The root half: the distribution's upgrade and the collection's
              archives (default).  What the schedule runs.
@@ -572,6 +874,8 @@ Usage: heks-upgrade [--system|--user] [--daily] [--check] [--help]
              build.  The session runs this at login.
   --daily    With --user: do nothing if this half already ran today.
   --check    Print what either half would run, and change nothing.
+  --report   Print the last run's report: each command, its status and what the
+             manager's own output said changed.  With --system, the root half's.
   -h, --help This text
 
 Which managers run is `upgrade-managers'; a machine that would rather upgrade by
@@ -627,20 +931,34 @@ that acts without one."
 
 (define* (upgrade-main args #:key (port (current-output-port)))
   "Entry point for @command{heks-upgrade}; @var{args} is @code{(command-line)}."
-  (let loop ((rest (cdr args)) (user? #f) (daily? #f) (check? #f))
+  (let loop ((rest (cdr args)) (user? #f) (system? #f) (daily? #f)
+             (check? #f) (report? #f))
     (cond
       [(null? rest)
        (exit (cond
+               [report?
+                 (display (upgrade-report-text
+                           (if system?
+                             (upgrade-system-report-path)
+                             (upgrade-report-path)))
+                          port)
+                 0]
                [check? (upgrade-plan-text port) 0]
                [user? (if (upgrade-user #:daily? daily? #:port port) 0 1)]
                [else (if (upgrade-system #:port port) 0 1)]))]
       [(member (car rest) '("-h" "--help"))
        (upgrade-usage port)
        (exit 0)]
-      [(string=? (car rest) "--user") (loop (cdr rest) #t daily? check?)]
-      [(string=? (car rest) "--system") (loop (cdr rest) #f daily? check?)]
-      [(string=? (car rest) "--daily") (loop (cdr rest) user? #t check?)]
-      [(string=? (car rest) "--check") (loop (cdr rest) user? daily? #t)]
+      [(string=? (car rest) "--user")
+       (loop (cdr rest) #t system? daily? check? report?)]
+      [(string=? (car rest) "--system")
+       (loop (cdr rest) user? #t daily? check? report?)]
+      [(string=? (car rest) "--daily")
+       (loop (cdr rest) user? system? #t check? report?)]
+      [(string=? (car rest) "--check")
+       (loop (cdr rest) user? system? daily? #t report?)]
+      [(string=? (car rest) "--report")
+       (loop (cdr rest) user? system? daily? check? #t)]
       [else
         (format (current-error-port) "heks-upgrade: unknown option ~a~%"
                 (car rest))

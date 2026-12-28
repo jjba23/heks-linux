@@ -210,6 +210,133 @@ machine is due again."
                               "/repo/dist/deb/balkr_1.2.1-1_amd64.deb"))
      #:name "And installs the .deb files with apt, not with xbps")))
 
+(define (report-cases)
+  "Return the cases for the last-run report and the parsers that fill it.
+
+The report is what a person reads a week after the run: each command, its status,
+the outcome its manager's own output shape gives, and the changes that output
+names.  A shape nobody recognises is unknown, never \"nothing changed\"."
+  (let ((parse (@@ (heks-linux upgrade) upgrade-parse-command)))
+    (append
+     (let ((parsed (parse 'xbps "balkr-0.2.0_1 -> balkr-0.3.0_1\n")))
+       (list
+        (assert-equal #:expect 'updated #:got (car parsed)
+          #:name "An xbps line that names two versions is a change")
+        (assert-equal #:expect '("balkr 0.2.0 -> 0.3.0")
+          #:got (cdr parsed)
+          #:name "With the version it moved from and to")))
+     (let ((parsed (parse 'apt
+                          (string-append
+                           "The following packages will be upgraded:\n"
+                           "  balkr kitty\n"
+                           "2 upgraded, 0 newly installed, 0 to remove"
+                           " and 1 not upgraded.\n"))))
+       (list
+        (assert-equal #:expect 'updated #:got (car parsed)
+          #:name "apt's paragraph says how many moved")
+        (assert-equal #:expect '("balkr" "kitty")
+          #:got (cdr parsed)
+          #:name "And names the packages it moved")))
+     (let ((parsed (parse 'apt
+                          "0 upgraded, 0 newly installed, 0 to remove and 3 not upgraded.\n")))
+       (list
+        (assert-equal #:expect 'unchanged #:got (car parsed)
+          #:name "A run that changed nothing says so")
+        (assert-equal #:expect '() #:got (cdr parsed)
+          #:name "With nothing to list")))
+     (list
+      (assert-equal #:expect 'unknown
+        #:got (car (parse 'apt "something nobody expected\n"))
+        #:name "A shape nobody recognises is unknown, not nothing changed")
+      (assert-equal #:expect 'updated
+        #:got (car (parse 'guix
+                          (string-append
+                           "Building from this channel:\n"
+                           "  guix https://git.example/guix.git a1b2c3d\n")))
+        #:name "guix pull's wall names the channel commit it built")
+      (assert-equal #:expect 'unchanged
+        #:got (car (parse 'flatpak ""))
+        #:name "Silence from a manager is a run that changed nothing")))))
+
+(define (report-file-cases)
+  "Return the cases for writing, reading and printing the last-run report."
+  (let ((state (format #f "/tmp/heks-upgrade-report-spec-~a" (getpid))))
+    (let ((cases
+           (with-environment
+             (list (cons "XDG_STATE_HOME" state))
+             (lambda ()
+               (let* ((missing (upgrade-report-text))
+                      (port (open-output-string))
+                      (answer
+                       (lambda (argv)
+                         (cond
+                           [(string=? (car argv) "apt-get")
+                            (cons 0 (string-append
+                                     "0 upgraded, 0 newly installed, 0 to remove"
+                                     " and 0 not upgraded.\n"))]
+                           [(string=? (car argv) "guix")
+                            (cons 1 "the channel did not fetch\n")]
+                           [else (cons 0 "")])))
+                      (results
+                       (parameterize
+                         (((@@ (heks-linux upgrade) upgrade-run-command) answer))
+                         ((@@ (heks-linux upgrade) upgrade-run)
+                          '(("apt-get" "upgrade" "-y")
+                            ("guix" "pull" "--channels=channels.scm"))
+                          #:port port)))
+                      (written?
+                       ((@@ (heks-linux upgrade) upgrade-write-report!)
+                        (upgrade-report-path) 'user results))
+                      (document (upgrade-report))
+                      (text (upgrade-report-text))
+                      (blocked (open-output-string))
+                      (blocked?
+                       ((@@ (heks-linux upgrade) upgrade-write-report!)
+                        "/dev/null/heks-upgrade.report" 'user '()
+                        #:port blocked)))
+                 (list
+                  (assert-true (contains? missing "no state directory")
+                    #:name "A machine with no state directory says so")
+                  (assert-equal #:expect '(0 1)
+                    #:got (map (lambda (result) (assq-ref result 'status))
+                               results)
+                    #:name "The run keeps each command's status")
+                  (assert-true (contains? (get-output-string port)
+                                          "==> apt-get upgrade -y")
+                    #:name "And names each command before it runs")
+                  (assert-true written?
+                    #:name "The report is written where the stamp is")
+                  (assert-equal #:expect 'user
+                    #:got (assq-ref document 'half)
+                    #:name "It says which half ran")
+                  (assert-equal #:expect 'unchanged
+                    #:got (assq-ref (car (assq-ref document 'commands))
+                                    'outcome)
+                    #:name "A manager that changed nothing says so")
+                  (assert-equal #:expect 'failed
+                    #:got (assq-ref (cadr (assq-ref document 'commands))
+                                    'outcome)
+                    #:name "A manager that failed is named as failed")
+                  (assert-equal #:expect "guix pull --channels=channels.scm"
+                    #:got (assq-ref (cadr (assq-ref document 'commands))
+                                    'command)
+                    #:name "With the command it ran")
+                  (assert-equal #:expect 1
+                    #:got (assq-ref (cadr (assq-ref document 'commands))
+                                    'status)
+                    #:name "And the status it exited with")
+                  (assert-true (contains? text "unchanged")
+                    #:name "The printed report says what changed nothing")
+                  (assert-true (contains? text "failed")
+                    #:name "And names the manager that failed")
+                  (assert-true (not blocked?)
+                    #:name "A machine with no state directory is told")
+                  (assert-true (contains? (get-output-string blocked)
+                                          "no report was written")
+                    #:name "Saying the report was not written")))))))
+      (when (file-exists? state) (system* "rm" "-rf" state))
+      cases)))
+
 (define upgrade-suite
   (suite "The Machine Upgrades Itself"
     #:concurrent? #f
@@ -223,7 +350,10 @@ machine is due again."
     (test "The Schedule Names One Program On Both Init Systems" (schedule-cases))
     (test "The Stamp Is What Makes It Once A Day" (due-cases))
     (test "The Day It Ran Is Read Back From The File" (stamp-cases))
-    (test "A Live Medium Does Not Upgrade Itself" (live-cases))))
+    (test "A Live Medium Does Not Upgrade Itself" (live-cases))
+    (test "The Report Tells What Ran, What Failed And What Did Not Change"
+      (report-cases))
+    (test "The Report Is Written Where The Stamp Is" (report-file-cases))))
 
 (define (spec)
   ;; Sequential: a case sets @env{XDG_STATE_HOME} for the process, which is not
