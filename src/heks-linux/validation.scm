@@ -64,14 +64,17 @@ itself, and naming the program is what keeps the diagnostic readable."
          (lambda () (call-with-input-file path get-string-all))
          (lambda (key . args) "")))
 
-(define (run-validator program args contents)
-  "Run @var{program} against @var{contents} written to a scratch file.
+(define (run-validator program args contents name)
+  "Run @var{program} against @var{contents} written to a scratch file named @var{name}.
 
 The validators take a path, not a standard input stream - `niri validate --config'
 and `xmllint --noout' both want a file - so the candidate is written beside the
-run and removed afterwards.  What the program says is what gets reported: a
-validator's own message names the line, which is the only part worth printing
-beside a file that was not written.
+run and removed afterwards.  The scratch file keeps the name it is checked as:
+@command{desktop-file-validate} refuses a path that does not end in
+@file{.desktop}, so a temp name of its own would make every desktop entry this
+tree writes fail the one check that reads them.  What the program says is what
+gets reported: a validator's own message names the line, which is the only part
+worth printing beside a file that was not written.
 
 Both of the child's streams go to a second scratch file rather than to string
 ports.  @code{system*} hands a port it cannot pass to the child to
@@ -79,8 +82,8 @@ ports.  @code{system*} hands a port it cannot pass to the child to
 and leaves that descriptor open in this process, one per port, per run.  A render
 validates a hundred files in one process, so that was a hundred descriptors
 leaked, and the pipeline's suite ran out of them."
-  (let* ((path (format #f "/tmp/heks-validate-~a-~a"
-                       (getpid) (random 1000000)))
+  (let* ((path (format #f "/tmp/heks-validate-~a-~a-~a"
+                       (getpid) (random 1000000) (basename name)))
          (report-path (string-append path ".report")))
     (call-with-output-file path
                            (lambda (port) (display contents port)))
@@ -218,7 +221,7 @@ of the stack still renders the rest."
         [(program)
          (let ((program (which (cadr validator))))
            (and program
-             (run-validator program (cddr validator) contents)))]
+             (run-validator program (cddr validator) contents name)))]
         [else #f]))))
 
 ;;; validation.scm ends here
