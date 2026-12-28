@@ -6,6 +6,32 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.39.1 — the updater and the upgrade program run again
+
+Released 2026-12-28.
+
+** `heks-update` finds each manager's row, and makes its log directory
+
+The status table was looked up as if it were keyed by manager name, so every
+row read `#f`, the table printed `?` for every manager and the program exited 1
+after doing the work; the log port was also closed outside the `let` that bound
+it, so each manager failed with a wrong-type-argument before it ran.  The state
+directory is created before the log is opened and the lookup finds its row, and
+`updates-spec` runs a fake manager through `update-all`.
+
+** `heks-update` asks `heks-pins` for an option it has
+
+The Guix row's check ran `heks-pins check --only guix`, which `heks-pins`
+spells `--check --only guix-channel`; it answered `unknown option check` and
+the row reported nothing to do.
+
+** `heks-upgrade` calls the entry point the module exports
+
+The rendered launcher called `main`, which `(heks-linux upgrade)` does not
+export (the entry point is `upgrade-main`), so the program installed by
+`maak install-upgrade` and run by the schedule answered `Unbound variable:
+main`.  The launcher now names `upgrade-main`, and `upgrade-spec` asserts it.
+
 * 11.39.0 — the doctor, the report and the settings both media share
 
 Released 2026-12-28.
