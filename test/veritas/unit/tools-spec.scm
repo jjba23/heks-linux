@@ -150,13 +150,16 @@ directory and a file, so one that says so is three lines.
         (assert-equal #:expect 0
           #:got (car run)
           #:name "The fallback ran")
-        (assert-equal #:expect (list "guix" "shell" "-m"
-                                     (format #f "~a/manifest.scm" clone)
+        (assert-equal #:expect (list "guix" "time-machine"
+                                     (format #f "--channels=~a/channels.scm"
+                                             clone)
+                                     "--" "shell" "-m"
+                                     (format #f "~a/manifest-render.scm" clone)
                                      "--" "guile" "--no-auto-compile"
                                      "-L" (format #f "~a/src" clone) "-c")
-          #:got (take call 10)
-          #:name "In the manifest of the tree it could not load, with that tree on the path")
-        (assert-true (not (eq? #f (string-contains (list-ref call 10)
+          #:got (take call 13)
+          #:name "In the tree's own pinned render shell, with that tree on the path")
+        (assert-true (not (eq? #f (string-contains (list-ref call 13)
                                                    "(heks-linux probe)")))
           #:name "Running the module the launcher was rendered for")
         (assert-equal #:expect '("an" "argument")
@@ -182,7 +185,12 @@ directory and a file, so one that says so is three lines.
           #:name "The fallback ran")
         (assert-equal #:expect "guix"
           #:got (caar (machine-calls machine))
-          #:name "Through the pinned manifest shell")))))
+          #:name "Through the pinned render shell")
+        (assert-true (if (member (format #f "--channels=~a/channels.scm" clone)
+                                 (car (machine-calls machine)))
+                       #t
+                       #f)
+          #:name "Using the tree's own channels, not the machine's guix")))))
 
 (define (machine-launcher-cases)
   (suite "The Program A Machine Installs Finds Its Tree"

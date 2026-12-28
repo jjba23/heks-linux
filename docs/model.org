@@ -30,8 +30,9 @@ of a desktop.
 
 ** The three commands
 
-Run `heks-model doctor` first: it measures the machine and says what it can
-hold, in one line when it can hold nothing.
+`heks-model help` (or `--help`) prints every command.  Run `heks-model doctor`
+first: it measures the machine and says what it can hold, in one line when it
+can hold nothing.
 
 #+begin_src sh
 heks-model doctor

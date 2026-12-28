@@ -1777,8 +1777,9 @@ elif [ -x \"$rendered\" ]; then
     interpreter=$rendered
 elif command -v guile >/dev/null 2>&1; then
     interpreter=guile
-elif command -v guix >/dev/null 2>&1 && [ -f \"$here/../../manifest.scm\" ]; then
-    exec guix shell -m \"$here/../../manifest.scm\" -- \\
+elif command -v guix >/dev/null 2>&1 && [ -f \"$here/../../channels.scm\" ]; then
+    exec guix time-machine --channels=\"$here/../../channels.scm\" -- \\
+        shell -m \"$here/../../manifest-render.scm\" -- \\
         guile --no-auto-compile -L \"$src\" -c \"$expr\" \"$here\" \"$@\"
 else
     echo \"~a: no Guile to run this build with\" >&2

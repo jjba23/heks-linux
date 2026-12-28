@@ -1241,7 +1241,7 @@ as every program of this tree does.
   (let ((command (and (pair? (cdr args)) (cadr args)))
         (rest (if (pair? (cdr args)) (cddr args) '())))
     (cond
-      [(and command (member command '("-h" "--help")))
+      [(and command (member command '("-h" "--help" "help")))
        (model-usage (current-output-port))
        (exit 0)]
       [(string=? (or command "") "doctor")

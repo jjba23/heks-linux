@@ -343,7 +343,13 @@ that file is the umask it was started under."
           #:name "And the report speaks about the tier that was asked for")
         (assert-equal #:expect 2
           #:got (car bogus)
-          #:name "A tier the table does not have is a usage error")))
+          #:name "A tier the table does not have is a usage error")
+        (let ((help (machine-run machine (runner-on machine) '("help"))))
+          (assert-equal #:expect 0
+            #:got (car help)
+            #:name "help is spelled the way a person types it")
+          (assert-true (contains? (cdr help) "heks-model ask")
+            #:name "And prints the usage"))))
 
     (test "The Report Names The Runner, The Machine, The Weights And The Socket"
       (let* ((machine (test-machine "model-doctor"))
@@ -1309,7 +1315,11 @@ that file is the umask it was started under."
           #:name "The rendered file downloads nothing")
         (assert-equal #:expect #f
           #:got (contains? script "install-vendor-release")
-          #:name "And never installs the runner"))
+          #:name "And never installs the runner")
+        (assert-true (contains? script "manifest-render.scm")
+          #:name "And falls back to the tree's pinned render shell")
+        (assert-true (contains? script "time-machine --channels")
+          #:name "Through the tree's channels, not whatever guix the machine has"))
       (assert-true (and (member '(model model) (@@ (maak) home-surfaces)) #t)
         #:name "And a reconfigure renders it with the rest of the dotfiles"))))
 

@@ -1407,36 +1407,36 @@ exit 1")
                                        (format #f "/usr/local/lib/heks-linux/~a"
                                                (debian-setup-filename))))
                               "tar -C \"$home\" -xf - --skip-old-files")
-        #:name "And the setup gives it to the account, with tar, not cp -n"))))
+        #:name "And the setup gives it to the account, with tar, not cp -n"))
 
-(test "The Medium Carries No Model"
-  ;; The same guarantee as the Void medium: a builder that has the model
-  ;; must not render it into a medium that is a download away from having
-  ;; one.  The case plays that builder with a fixture.
-  (let* ((fixture (format #f "/tmp/heks-image-debian-model-fixture-~a" (getpid)))
-         (dir (format #f "/tmp/heks-image-debian-model-spec-~a" (getpid)))
-         (paths (write-model-fixture! fixture)))
-    (system* "rm" "-rf" dir)
-    (parameterize ((model-weights-dir (first paths))
-                   (model-runner-dir (second paths))
-                   (model-runner-stamp (third paths)))
-      (let ((installed? (model-installed?)))
-        (install-debian-image-config #:dir dir)
-        (let* ((home (string-append
-                      "config/includes.chroot/usr/local/lib/heks-linux/"
-                      (image-home-dir)))
-               (card (format #f "~a/~a/.config/heill/settings.scm" dir home)))
-          (assert-true installed?
-            #:name "The builder this case plays has the model installed")
-          (assert-true (file-exists? card)
-            #:name "The welcome card is still on the medium")
-          (assert-true (not (contains? (call-with-input-file card
-                                                             get-string-all)
-                                       "Ask the local model"))
-            #:name "And carries no row offering a model the medium has not got")
-          (assert-equal #:expect '()
-            #:got (filter model-artefact? (tree-files dir))
-            #:name "The medium carries no weights, runner, corpus or desktop entry"))))))
+    (test "The Medium Carries No Model"
+      ;; The same guarantee as the Void medium: a builder that has the model
+      ;; must not render it into a medium that is a download away from having
+      ;; one.  The case plays that builder with a fixture.
+      (let* ((fixture (format #f "/tmp/heks-image-debian-model-fixture-~a" (getpid)))
+             (dir (format #f "/tmp/heks-image-debian-model-spec-~a" (getpid)))
+             (paths (write-model-fixture! fixture)))
+        (system* "rm" "-rf" dir)
+        (parameterize ((model-weights-dir (first paths))
+                       (model-runner-dir (second paths))
+                       (model-runner-stamp (third paths)))
+          (let ((installed? (model-installed?)))
+            (install-debian-image-config #:dir dir)
+            (let* ((home (string-append
+                          "config/includes.chroot/usr/local/lib/heks-linux/"
+                          (image-home-dir)))
+                   (card (format #f "~a/~a/.config/heill/settings.scm" dir home)))
+              (assert-true installed?
+                #:name "The builder this case plays has the model installed")
+              (assert-true (file-exists? card)
+                #:name "The welcome card is still on the medium")
+              (assert-true (not (contains? (call-with-input-file card
+                                                                 get-string-all)
+                                           "Ask the local model"))
+                #:name "And carries no row offering a model the medium has not got")
+              (assert-equal #:expect '()
+                #:got (filter model-artefact? (tree-files dir))
+                #:name "The medium carries no weights, runner, corpus or desktop entry"))))))))
 
 (define (deb-cases)
   (suite "A Medium Built After The Packages Carries Them"

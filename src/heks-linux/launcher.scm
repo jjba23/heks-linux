@@ -77,12 +77,20 @@ launcher and a launcher that launches.
   "Return the shell that runs @var{module}'s @code{main} from the checkout.
 
 The launcher probes the plain @command{guile} once and falls back to the pinned
-manifest shell: a machine that has the collection installed should start in a
+render shell: a machine that has the collection installed should start in a
 fifth of a second, and a machine that does not should still start.  The probe is a
 module load and nothing else - running the command twice to find out whether it
 works is how an update becomes two updates.  Neither path writes anything:
-@command{guix shell} on a realized manifest is a lookup, and
+@command{guix time-machine} on a realized manifest is a lookup, and
 @option{--no-auto-compile} keeps Guile from writing a cache.
+
+The fallback reads the tree's own @file{channels.scm} and
+@file{manifest-render.scm} rather than asking @command{guix} to evaluate
+@file{manifest.scm} against its current channels: an installer's @command{guix}
+carries only the default channels, so the development manifest failed with
+@samp{guile-dokgen: unknown package} on the machine this launcher exists to
+help, and a plain @command{guile} from a profile does not have the tree's
+libraries on its load path either.
 
 This is the launcher of the @code{heks-*} commands, whose whole purpose is to work
 from a checkout.  A program the project installs into a machine - rather than one
@@ -122,7 +130,8 @@ case \"$status\" in
     78|127) ;;
     *) exit \"$status\" ;;
 esac
-exec guix shell -m \"$clone/manifest.scm\" -- guile --no-auto-compile \\
+exec guix time-machine --channels=\"$clone/channels.scm\" -- \\
+    shell -m \"$clone/manifest-render.scm\" -- guile --no-auto-compile \\
     -L \"$src\" -c \"$expr\" \"$@\"
 ")))
 
@@ -189,7 +198,8 @@ cannot load this tree\" to the shell rather than to the terminal.
     esac
 done
 if [ -d \"$clone/src/heks-linux\" ]; then
-    exec guix shell -m \"$clone/manifest.scm\" -- guile --no-auto-compile \\
+    exec guix time-machine --channels=\"$clone/channels.scm\" -- \\
+        shell -m \"$clone/manifest-render.scm\" -- guile --no-auto-compile \\
         -L \"$clone/src\" -c \"$expr\" \"$@\"
 fi
 echo \"~a: no source tree at $clone/src and no payload at ~a\" >&2
