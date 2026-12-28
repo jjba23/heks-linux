@@ -42,9 +42,11 @@
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-9)
   #:use-module (heks-linux emacs)
+  #:use-module (heks-linux prelude)
   #:use-module (heks-linux packages nix)
   #:use-module (heks-linux validation)
   #:export (update-managers
+            manager
             manager-name
             manager-label
             manager-programs
@@ -150,7 +152,7 @@ git -C ~a log --oneline HEAD..FETCH_HEAD"
                  ;; Guix has no dry run that leaves the profile alone, so the
                  ;; check is the channels file's own answer: `heks-pins' compares
                  ;; the pin against the branch tip, and this points at it.
-                 #:check '(("heks-pins" "check" "--only" "guix"))
+                 #:check '(("heks-pins" "--check" "--only" "guix-channel"))
                  #:commands '(("guix" "pull" "--channels=channels.scm")
                               ("guix" "upgrade")
                               ("guix" "gc")))
@@ -206,30 +208,34 @@ git -C ~a log --oneline HEAD..FETCH_HEAD"
 The child's stdout and stderr are the log port, which `system*' honours, and the
 line callback sees what was written so the table can show the newest line without
 reading the file back."
+  (ensure-directory-tree! (dirname (log-path manager)))
   (let ((log (open-output-file (log-path manager))))
     (set-port-encoding! log "UTF-8")
-    (let loop ((remaining commands)
-               (ok? #t))
-      (cond
-        [(or (null? remaining) (not ok?)) ok?]
-        [else
-          (let* ((raw (car remaining))
-                 (argv (if (and (manager-root? manager)
-                             (not (zero? (getuid))))
-                         (append (list "sudo" "-n") raw)
-                         raw))
-                 (program (car argv))
-                 (args (cdr argv))
-                 (status (parameterize ((current-output-port log)
-                                        (current-error-port log))
-                           (apply system* program args))))
-            (on-line manager
-                     (format #f "~a ~a"
-                             program
-                             (if (null? args) "" (string-join args " "))))
-            (loop (cdr remaining)
-                  (and status (zero? status))))])))
-  (close-port log))
+    (dynamic-wind
+      (lambda () #t)
+      (lambda ()
+        (let loop ((remaining commands)
+                   (ok? #t))
+          (cond
+            [(or (null? remaining) (not ok?)) ok?]
+            [else
+              (let* ((raw (car remaining))
+                     (argv (if (and (manager-root? manager)
+                                 (not (zero? (getuid))))
+                             (append (list "sudo" "-n") raw)
+                             raw))
+                     (program (car argv))
+                     (args (cdr argv))
+                     (status (parameterize ((current-output-port log)
+                                            (current-error-port log))
+                               (apply system* program args))))
+                (on-line manager
+                         (format #f "~a ~a"
+                                 program
+                                 (if (null? args) "" (string-join args " "))))
+                (loop (cdr remaining)
+                      (and status (zero? status))))])))
+      (lambda () (close-port log)))))
 
 (define (run-manager manager on-state on-line)
   "Run @var{manager}'s update commands; report state changes through @var{on-state}."
@@ -272,11 +278,15 @@ reading the file back."
       cut
       (format #f "~a..." (substring cut 0 (- width 3))))))
 
+(define (update-status-entry statuses name)
+  "Return the status row for @var{name} in @var{statuses}, or @code{#f}."
+  (find (lambda (entry) (eq? (assq-ref entry 'name) name)) statuses))
+
 (define (render-table statuses order color? port)
   "Print the status table once."
   (let ((width (if (isatty? port) 60 200)))
     (for-each (lambda (name)
-                (let* ((entry (assq-ref statuses name))
+                (let* ((entry (update-status-entry statuses name))
                        (state (assq-ref entry 'state))
                        (line (assq-ref entry 'line)))
                   (format port "  ~a ~a ~a~%"
@@ -292,7 +302,7 @@ reading the file back."
            (map (lambda (name)
                   (format #f "~a ~a"
                           name
-                          (case (assq-ref (assq-ref statuses name) 'state)
+                          (case (assq-ref (update-status-entry statuses name) 'state)
                             [(ok) "done"]
                             [(failed) "FAILED"]
                             [(skipped) "skipped"]
@@ -300,20 +310,22 @@ reading the file back."
                 order)
            ", ")))
 
-(define* (update-all #:key (only #f) (port (current-output-port)))
+(define* (update-all #:key (only #f) (managers update-managers)
+                     (port (current-output-port)))
   "Update every selected manager concurrently; return whether all succeeded.
 
-The table redraws in place on a terminal and prints one line per state change
-otherwise, so the same program works in a pipeline without a screen to move a
-cursor on."
-  (let* ((managers (if only
+@var{managers} is the table to choose from, the six the tree declares unless a
+case hands it its own.  The table redraws in place on a terminal and prints one
+line per state change otherwise, so the same program works in a pipeline without
+a screen to move a cursor on."
+  (let* ((selected (if only
                      (filter (lambda (manager)
                                (memq (manager-name manager) only))
-                             update-managers)
-                     update-managers))
+                             managers)
+                     managers))
          (color? (and (isatty? port) (not (getenv "NO_COLOR"))))
          ;; Root is asked for once, here, rather than by four children at once.
-         (root-ok? (and (any manager-root? managers)
+         (root-ok? (and (any manager-root? selected)
                      (or (zero? (getuid))
                        (begin
                          (format port
@@ -324,7 +336,7 @@ cursor on."
          ;; mid-run fails the manager instead of hanging the table.
          (mutex (make-mutex))
          (statuses '())
-         (order (map manager-name managers)))
+         (order (map manager-name selected)))
     ;; The `sudo -v' above is only a permission check; the fork is this
     ;; program's own, so a failure to fork is simply "no root".
     (set! statuses
@@ -341,11 +353,11 @@ cursor on."
                                (if (manager-root? manager)
                                  "root was not granted"
                                  "not installed")))))
-               managers))
+               selected))
     (let ((threads
            (filter-map (lambda (manager)
-                         (and (eq? (assq-ref (assq-ref statuses
-                                                       (manager-name manager))
+                         (and (eq? (assq-ref (update-status-entry
+                                              statuses (manager-name manager))
                                              'state)
                                    'waiting)
                            (call-with-new-thread
@@ -354,35 +366,40 @@ cursor on."
                                manager
                                (lambda (manager state line)
                                  (with-mutex mutex
-                                             (let ((entry (assq-ref statuses
-                                                                    (manager-name
-                                                                     manager))))
+                                             (let ((entry (update-status-entry
+                                                           statuses
+                                                           (manager-name manager))))
                                                (set-cdr! (assq 'state entry) state)
                                                (set-cdr! (assq 'line entry) line))))
                                #f)))))
-                       managers)))
+                       selected)))
       (let ((lines 0))
         (let loop ()
           (with-mutex mutex
                       (when (and (isatty? port) (> lines 0))
                         (format port "\x1b;[~aA" lines))
                       (render-table statuses order color? port)
-                      (set! lines (length managers)))
+                      (set! lines (length selected)))
           (if (any (lambda (manager)
-                     (memq (assq-ref (assq-ref statuses (manager-name manager))
+                     (memq (assq-ref (update-status-entry
+                                      statuses (manager-name manager))
                                      'state)
                            '(waiting running)))
-                   managers)
+                   selected)
             (begin
               (usleep 400000)
               (loop))
             #t)))
       (for-each join-thread threads))
     (report-final statuses order port)
-    (every (lambda (manager)
-             (memq (assq-ref (assq-ref statuses (manager-name manager)) 'state)
-                   '(ok skipped)))
-           managers)))
+    (if (every (lambda (manager)
+                 (memq (assq-ref (update-status-entry
+                                  statuses (manager-name manager))
+                                 'state)
+                       '(ok skipped)))
+               selected)
+      #t
+      #f)))
 
 (define (run-check-command argv)
   "Return one check command's output, or a note that it could not run.

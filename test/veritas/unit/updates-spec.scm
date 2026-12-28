@@ -20,6 +20,7 @@
 
 (define-module (veritas unit updates-spec)
   #:use-module (veritas veritas)
+  #:use-module (veritas support)
   #:use-module (heks-linux update)
   #:use-module (heks-linux pins)
   #:use-module (srfi srfi-1)
@@ -105,7 +106,44 @@
                               (contains? (string-join argv " ")
                                          "no build tree"))
                             (manager-check entry)))
-          #:name "A machine whose editor came from the medium is told so, not a git error")))))
+          #:name "A machine whose editor came from the medium is told so, not a git error")))
+
+    (test "The Guix Check Names The Option Heks-Pins Has"
+      ;; The update table asks heks-pins what the channels are behind by, and
+      ;; the check used a subcommand heks-pins has no spelling for: it answered
+      ;; "unknown option check" and the Guix row said nothing to do.
+      (let ((entry (find (lambda (manager) (eq? 'guix (manager-name manager)))
+                         update-managers)))
+        (assert-true (if (member '("heks-pins" "--check" "--only"
+                                   "guix-channel")
+                                 (manager-check entry))
+                       #t
+                       #f)
+          #:name "The check is heks-pins' own --check with the channel kind")))
+
+    (test "A Manager That Succeeds Is Reported Done"
+      ;; The status table is a list of rows; a lookup by manager name that did
+      ;; not find the row left every state #f, and every update printed "?" and
+      ;; failed after the work had already been done.
+      (let* ((state (format #f "/tmp/heks-updates-spec-~a" (getpid)))
+             (port (open-output-string))
+             (fake (manager 'fake
+                            #:label "Fake"
+                            #:programs '("true")
+                            #:check '(("true"))
+                            #:commands '(("true"))))
+             (managed
+              (with-environment
+                (list (cons "XDG_STATE_HOME" state))
+                (lambda ()
+                  (update-all #:only '(fake) #:managers (list fake)
+                              #:port port)))))
+        (when (file-exists? state) (system* "rm" "-rf" state))
+        (list
+         (assert-true managed
+           #:name "A manager that succeeded makes the update succeed")
+         (assert-true (contains? (get-output-string port) "fake done")
+           #:name "And the report says it finished"))))))
 
 (define (channel-reader-suite)
   (suite "Channel pins"
