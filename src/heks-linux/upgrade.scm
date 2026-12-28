@@ -280,8 +280,13 @@ root half - a build needs no root, and `xbps-src' refuses it."
 ;; ===========================================
 
 (define (upgrade-program)
-  "Return @file{heks-upgrade}: the launcher of the upgrade program."
-  (machine-launcher (upgrade-filename) "heks-linux upgrade"))
+  "Return @file{heks-upgrade}: the launcher of the upgrade program.
+
+The entry point is @code{upgrade-main}, not the launcher's default @code{main}:
+a launcher that calls a procedure the module does not export answers
+@samp{Unbound variable: main} and the schedule never runs."
+  (machine-launcher (upgrade-filename) "heks-linux upgrade"
+                    #:form "(upgrade-main (command-line))"))
 
 (define (upgrade-runit-service)
   "Return the runit service that upgrades the machine once a day.

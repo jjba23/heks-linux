@@ -117,6 +117,8 @@
        #:name "runit's loop runs the root half")
      (assert-true (contains? text "sleep 86400")
        #:name "And sleeps a day between runs"))
+   (assert-true (contains? (upgrade-program) "upgrade-main")
+     #:name "The launcher calls the entry point the module exports")
    (let ((text (parameterize ((init-system 'systemd))
                  (upgrade-systemd-timer))))
      (assert-true (contains? text "OnUnitActiveSec=1d")
