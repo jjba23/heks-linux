@@ -65,6 +65,8 @@
   #:use-module (heks-linux command)
   #:use-module (heks-linux launcher)
   #:use-module (heks-linux model corpus)
+  #:use-module (heks-linux model eval)
+  #:use-module (heks-linux model eval-cases)
   #:use-module (heks-linux model retrieval)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux vendor)
@@ -965,6 +967,7 @@ this or enables a service of its own."
   "Print @command{heks-model}'s usage to @var{port}."
   (format port "heks-model ask [--show-context] [--json] [--prompt] \"QUESTION\"\n")
   (format port "heks-model doctor [--json] [--tier TIER]\n")
+  (format port "heks-model eval [--report] [--model NAME]\n")
   (format port "heks-model index [--force]\n")
   (format port "heks-model mcp\n")
   (format port "heks-model serve [--port [PORT]]\n")
@@ -1001,7 +1004,10 @@ person types it."
 ;; --- Starting the endpoint for one question ---
 
 (define model-start-timeout-seconds
-  (make-parameter 30))
+  ;; A 7B or 14B GGUF on CPU takes a minute or more to load before the socket
+  ;; appears; ask starts the endpoint for one question, so it waits for the
+  ;; load rather than giving up on a machine that is doing the work.
+  (make-parameter 180))
 
 (define (model-server-log)
   "Return the file the endpoint's own output goes to when ask starts it."
@@ -1023,7 +1029,8 @@ shell line that hands the words over as arguments - nothing here is pasted into
 a shell string.  The log goes to @code{model-server-log} so a failure to come
 up has somewhere to be read."
   (let* ((log (model-server-log))
-         (argv (model-serve-argv))
+         (tier (model-installed-tier))
+         (argv (model-serve-argv #:model (and tier (model-weights-file tier))))
          (script
           "umask 077; log=\"$1\"; shift; exec setsid \"$@\" >\"$log\" 2>&1 & echo $!"))
     ;; The socket lives in a directory this module makes 0700 and the runner
@@ -1036,13 +1043,24 @@ up has somewhere to be read."
       (and (zero? (car result))
         (string->number (string-trim-both (cdr result)))))))
 
+(define (model-endpoint-ready?)
+  "Return @code{#t} when the endpoint answers on its socket.
+
+The socket file appears when the runner binds it, before a model has finished
+loading and the server is listening: asking @code{/v1/models} is what says the
+endpoint is ready to answer a question."
+  (zero? (car (command-capture
+               (list "curl" "-fsS" "--max-time" "2"
+                     "--unix-socket" (model-socket-path)
+                     "http://localhost/v1/models")))))
+
 (define (model-wait-for-socket timeout-seconds)
-  "Wait for the endpoint's socket to appear; return @code{#t} when it does."
-  (let loop ((remaining (* timeout-seconds 20)))
+  "Wait for the endpoint to answer on its socket; return @code{#t} when it does."
+  (let loop ((remaining (* timeout-seconds 5)))
     (cond
-      [(model-endpoint-running?) #t]
+      [(model-endpoint-ready?) #t]
       [(<= remaining 0) #f]
-      [else (usleep 50000) (loop (- remaining 1))])))
+      [else (usleep 200000) (loop (- remaining 1))])))
 
 (define (model-stop-server pid)
   "Stop the endpoint @var{pid} started and wait for it to go."
@@ -1167,6 +1185,48 @@ stopped when the answer is done, so nobody has to remember a service.
                   (unless (string-suffix? "\n" answer) (newline))))
               0)))])))
 
+(define (model-option-value arguments flag)
+  "Return the word after @var{flag} in @var{arguments}, or @code{#f}."
+  (let loop ((rest arguments))
+    (cond
+      [(null? rest) #f]
+      [(string=? (car rest) flag) (and (pair? (cdr rest)) (cadr rest))]
+      [else (loop (cdr rest))])))
+
+(define (model-eval arguments)
+  "Run the eval against the local endpoint and return the exit status.
+
+The cases are @file{eval-cases.scm}'s; @option{--report} prints each case above
+the totals and @option{--model} names the model in the report.  A machine with
+no corpus or no model is told which command to run and exits non-zero rather
+than reporting a score of zero."
+  (let* ((per-case? (and (member "--report" arguments) #t))
+         (model (or (model-option-value arguments "--model") "heks-local")))
+    (cond
+      [(not (file-exists? (corpus-file)))
+       (format (current-error-port)
+               "heks-model: no corpus yet - run: heks-model index~%")
+       1]
+      [(and (not (model-endpoint-running?)) (not (model-installed-tier)))
+       (format (current-error-port)
+               "heks-model: no model installed - run: maak install-model~%")
+       1]
+      [else
+        (let ((result
+               (model-with-endpoint
+                (lambda ()
+                  (eval-run eval-cases #:socket (model-socket-path)
+                            #:model model)))))
+          (if (assoc-ref result 'error)
+            (begin
+              (format (current-error-port) "heks-model: ~a~%"
+                      (assoc-ref result 'error))
+              1)
+            (begin
+              (for-each (lambda (line) (display line) (newline))
+                        (eval-report-lines result #:per-case? per-case?))
+              0)))])))
+
 (define (model-main args)
   "Entry point for @command{heks-model}; @var{args} is @code{(command-line)}.
 
@@ -1202,6 +1262,8 @@ as every program of this tree does.
       [(string=? (or command "") "index")
        (corpus-index #:force? (and (member "--force" rest) #t))
        (exit 0)]
+      [(string=? (or command "") "eval")
+       (exit (model-eval rest))]
       [(string=? (or command "") "ask")
        (exit (model-ask rest))]
       [(string=? (or command "") "mcp")

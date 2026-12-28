@@ -467,8 +467,12 @@ follows it, and everything up to the next header is that section's text."
              (sections '()))
     (define (flush)
       (if source
-        (cons (cons source
-                    (string-trim-both (string-join (reverse collected) "\n")))
+        ;; `string-copy' detaches the header (and the body) from the one big
+        ;; corpus text they were sliced out of: a shared substring makes every
+        ;; later `string-downcase' walk the whole file's buffer.
+        (cons (cons (string-copy source)
+                    (string-copy
+                     (string-trim-both (string-join (reverse collected) "\n"))))
               sections)
         sections))
     (cond
@@ -578,8 +582,9 @@ that one commit, shallow, and checks it out detached."
       (corpus-git "clone" "-q" "--depth" "1" url directory))
     (let ((head (command-output (list "git" "-C" directory "rev-parse" "HEAD"))))
       (unless (equal? head commit)
-        (unless (zero? (command-run (list "git" "-C" directory "cat-file" "-e"
-                                          (format #f "~a^{commit}" commit))))
+        (unless (zero? (car (command-capture
+                             (list "git" "-C" directory "cat-file" "-e"
+                                   (format #f "~a^{commit}" commit)))))
           (corpus-git "-C" directory "fetch" "-q" "--depth" "1" "origin" commit))
         (corpus-git "-C" directory "checkout" "-q" commit)))
     directory))

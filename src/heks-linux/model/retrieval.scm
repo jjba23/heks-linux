@@ -55,6 +55,8 @@
             retrieval-context
             retrieval-request
             retrieval-parse-response
+            retrieval-parse-completion
+            retrieval-complete
             retrieval-ask
             retrieval-mcp-tool
             retrieval-mcp-request
@@ -105,48 +107,120 @@ A word is a run of letters, digits and dashes: identifiers such as
 ;; --- Ranking ---
 
 (define (retrieval-count-in token text)
-  "Return how many times @var{token} occurs in @var{text}."
+  "Return how many times @var{token} occurs in @var{text}, up to three.
+
+Three is the cap because a paragraph that says the word twenty times is not
+twenty times the answer, and counting every occurrence of a common word in a
+megabyte of elisp was what made ranking a corpus take minutes."
   (let ((width (string-length token)))
     (let loop ((start 0) (count 0))
-      (let ((at (string-contains text token start)))
-        (if at
-          (loop (+ at width) (+ count 1))
-          count)))))
+      (if (>= count 3)
+        count
+        (let ((at (string-contains text token start)))
+          (if at
+            (loop (+ at width) (+ count 1))
+            count))))))
 
 (define (retrieval-section-text section)
   "Return @var{section} as the text one block of the context holds.
 
 The same shape the corpus file writes - a header naming the source, then the
-text - so the byte budget is measured on exactly what reaches the prompt."
+text - so the byte budget is measured on exactly what reaches the context."
   (format #f "==== ~a ====\n~a\n" (car section) (cdr section)))
 
-(define (retrieval-score tokens section)
-  "Return how strongly @var{section} answers @var{tokens}.
+(define (retrieval-mentions? token source body)
+  "Return @code{#t} when @var{token} is in @var{source} or @var{body}."
+  (or (string-contains source token)
+    (and (string-contains body token) #t)))
 
-A word in the source - the heading or the procedure's name - counts for more
-than one in the body, and a body's repetitions pass three on the fourth: a
-paragraph that says the word twenty times is not twenty times the answer."
-  (let ((source (string-downcase (car section)))
-        (body (string-downcase (cdr section))))
-    (fold
-     (lambda (token total)
+(define (retrieval-weight-score weights source body)
+  "Return the weighted score of @var{body} and @var{source} for @var{weights}.
+
+@var{weights} is a list of @code{(TOKEN . WEIGHT)} pairs; a token in the source
+counts twice what it counts in the body, and the body's occurrences are capped
+at three by @code{retrieval-count-in}."
+  (fold
+   (lambda (entry total)
+     (let ((token (car entry))
+           (weight (cdr entry)))
        (+ total
-          (if (string-contains source token) 3 0)
-          (min 3 (retrieval-count-in token body))))
-     0
-     tokens)))
+          (if (string-contains source token) (* 2.0 weight) 0.0)
+          (* (retrieval-count-in token body) weight))))
+   0.0
+   weights))
+
+(define (retrieval-bigrams tokens)
+  "Return the adjacent pairs of @var{tokens}, as one space-joined string each."
+  (let loop ((rest tokens) (pairs '()))
+    (if (or (null? rest) (null? (cdr rest)))
+      (reverse pairs)
+      (loop (cdr rest)
+            (cons (string-append (car rest) " " (cadr rest)) pairs)))))
+
+(define (retrieval-score tokens section)
+  "Return how strongly @var{section} answers @var{tokens}, without rarity." ""
+  (retrieval-weight-score
+   (map (lambda (token) (cons token 1.0)) tokens)
+   (string-downcase (car section))
+   (string-downcase (cdr section))))
 
 (define (retrieval-rank question sections)
   "Return the sections of @var{sections} ranked by @var{question}'s words.
 
-Only sections sharing a word with the question are returned; ties are broken by
-the source's name so two runs of the same question read the same context."
-  (let* ((tokens (retrieval-tokens question))
-         (scored (filter-map
-                  (lambda (section)
-                    (let ((score (retrieval-score tokens section)))
-                      (and (> score 0) (list score section))))
-                  sections)))
+Each question word is weighted by how rare it is across the corpus - a word
+every section carries ranks nothing on its own - and a word in the section's
+source (its heading or procedure name) counts twice a word in the body.  A
+phrase the question asks for as two adjacent words gives its own bonus, which is
+what makes the docstring that says \"startup line\" beat one that says both
+words apart.  Only sections sharing a word with the question are returned; ties
+break by the source's name so two runs read the same context."
+  (let* ((tokens (delete-duplicates (retrieval-tokens question)))
+         (prepared (map (lambda (section)
+                          (list section
+                                (string-downcase (car section))
+                                (string-downcase (cdr section))))
+                        sections))
+         (total (max 1 (length prepared)))
+         (weights
+          (map (lambda (token)
+                 (let ((df (max 1 (length (filter
+                                           (lambda (entry)
+                                             (retrieval-mentions? token
+                                                                  (list-ref entry 1)
+                                                                  (list-ref entry 2)))
+                                           prepared)))))
+                   (cons token (log (+ 1.0 (/ total df))))))
+               tokens))
+         (bigram-weights
+          (map (lambda (bigram)
+                 (let ((df (max 1 (length (filter
+                                           (lambda (entry)
+                                             (retrieval-mentions? bigram
+                                                                  (list-ref entry 1)
+                                                                  (list-ref entry 2)))
+                                           prepared)))))
+                   (cons bigram (log (+ 1.0 (/ total df))))))
+               (retrieval-bigrams tokens)))
+         (scored
+          (filter-map
+           (lambda (entry)
+             (let* ((section (car entry))
+                    (source (cadr entry))
+                    (body (caddr entry))
+                    (score
+                     (+ (retrieval-weight-score weights source body)
+                        (fold
+                         (lambda (pair sum)
+                           (let ((phrase (car pair))
+                                 (weight (cdr pair)))
+                             (+ sum
+                                (if (retrieval-mentions? phrase source body)
+                                  (* 3.0 weight)
+                                  0.0))))
+                         0.0
+                         bigram-weights))))
+               (and (> score 0.0) (list score section))))
+           prepared)))
     (map cadr
          (sort scored
                (lambda (left right)
@@ -195,6 +269,9 @@ restating its paragraphs."
    "`session-installed-command`. A guess about this tree is worse than the "
    "truth: if the context does not say, answer \"I don't know, and here is the "
    "file that would say\" and name that file.\n\n"
+   "A question that is not about this tree gets a normal answer from your own "
+   "knowledge; the refusal rule is for questions about this tree that the "
+   "context does not answer, not for arithmetic or general programming.\n\n"
    "You are a guest in a Lisp machine. Do not propose `eval` on input, a shell "
    "command built out of data, or a new dependency where the standard library "
    "answers. AGENTS.md states these rules; follow it, do not restate it.\n"))
@@ -228,12 +305,20 @@ the model is the one alias the endpoint publishes - @code{heks-local}."
     [(pair? value) (car value)]
     [else #f]))
 
-(define (retrieval-parse-response text)
-  "Return the answer's text in @var{text}, a chat-completions response, or @code{#f}.
+(define (retrieval-number value)
+  "Return @var{value} when it is a number, else @code{#f}."
+  (and (number? value) value))
+
+(define (retrieval-parse-completion text)
+  "Return the answer and timings of the chat-completions response @var{text}.
+
+The alist is @code{((answer . TEXT) (predicted-n . N) (predicted-ms . MS))}, or
+@code{#f} when @var{text} is not a chat answer.  The timings are llama.cpp's own
+@code{timings} object; a server that sends none answers with zeroes, so a report
+says it could not measure rather than inventing a speed.
 
 guile-json reads a JSON array as a vector and an object as an alist, which is
-why the first choice is taken through @code{retrieval-first-of} rather than
-@code{car}."
+why the first choice is taken through @code{retrieval-first-of}."
   (catch #t
          (lambda ()
            (let* ((document (json-string->scm text))
@@ -241,15 +326,61 @@ why the first choice is taken through @code{retrieval-first-of} rather than
                              (assoc-ref document "choices")))
                   (first (retrieval-first-of choices))
                   (message (and first (assoc-ref first "message")))
-                  (content (and message (assoc-ref message "content"))))
-             (and (string? content) content)))
+                  (content (and message (assoc-ref message "content")))
+                  (timings (and (pair? document)
+                             (assoc-ref document "timings")))
+                  (predicted-n (and timings
+                                 (assoc-ref timings "predicted_n")))
+                  (predicted-ms (and timings
+                                  (assoc-ref timings "predicted_ms"))))
+             (and (string? content)
+               (list (cons 'answer content)
+                     (cons 'predicted-n (or (retrieval-number predicted-n) 0))
+                     (cons 'predicted-ms (or (retrieval-number predicted-ms)
+                                           0))))))
          (lambda _ #f)))
+
+(define (retrieval-parse-response text)
+  "Return the answer's text in @var{text}, a chat-completions response, or @code{#f}."
+  (let ((completion (retrieval-parse-completion text)))
+    (and completion (assoc-ref completion 'answer))))
 
 (define (retrieval-endpoint port)
   "Return the chat URL for the endpoint on @var{port}, or the socket's URL."
   (if port
     (format #f "http://127.0.0.1:~a/v1/chat/completions" port)
     "http://localhost/v1/chat/completions"))
+
+(define* (retrieval-complete question sections
+                             #:key (socket #f) (port #f) (model "heks-local"))
+  "Ask the endpoint @var{question} with @var{sections} as its context.
+
+Returns the alist @code{((answer . TEXT) (sections . SOURCES) (bytes . N)
+(predicted-n . N) (predicted-ms . MS))} when the endpoint answered, and
+@code{((error . TEXT))} when it did not."
+  (let* ((selected (retrieval-select question sections))
+         (context (retrieval-context selected))
+         (body (retrieval-request question selected #:model model))
+         (argv (append (list "curl" "-fsS" "--max-time" "600")
+                       (if (and socket (not port))
+                         (list "--unix-socket" socket)
+                         '())
+                       (list "-H" "Content-Type: application/json"
+                             "--data-binary" "@-" (retrieval-endpoint port))))
+         (result (command-capture argv #:input body))
+         (completion (and (zero? (car result))
+                       (retrieval-parse-completion (cdr result)))))
+    (cond
+      [(not (zero? (car result)))
+       (list (cons 'error
+                   "the local endpoint did not answer - start it with: heks-model serve"))]
+      [(not completion)
+       (list (cons 'error
+                   "the local endpoint answered something that is not a chat response"))]
+      [else
+        (append completion
+                (list (cons 'sections (map car selected))
+                      (cons 'bytes (string-length context))))])))
 
 (define* (retrieval-ask question #:key (socket #f) (port #f))
   "Ask the local endpoint @var{question} over the corpus and return an alist.
@@ -265,29 +396,7 @@ pasted.
 @end example"
   (let ((sections (corpus-sections)))
     (if sections
-      (let* ((selected (retrieval-select question sections))
-             (context (retrieval-context selected))
-             (body (retrieval-request question selected))
-             (argv (append (list "curl" "-fsS")
-                           (if (and socket (not port))
-                             (list "--unix-socket" socket)
-                             '())
-                           (list "-H" "Content-Type: application/json"
-                                 "--data-binary" "@-" (retrieval-endpoint port))))
-             (result (command-capture argv #:input body))
-             (answer (and (zero? (car result))
-                       (retrieval-parse-response (cdr result)))))
-        (cond
-          [(not (zero? (car result)))
-           (list (cons 'error
-                       "the local endpoint did not answer - start it with: heks-model serve"))]
-          [(not answer)
-           (list (cons 'error
-                       "the local endpoint answered something that is not a chat response"))]
-          [else
-            (list (cons 'answer answer)
-                  (cons 'sections (map car selected))
-                  (cons 'bytes (string-length context)))]))
+      (retrieval-complete question sections #:socket socket #:port port)
       (list (cons 'error "no corpus yet - run: heks-model index")))))
 
 ;; --- The MCP server: the same retrieval, as an ECA tool -----------------

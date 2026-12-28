@@ -171,7 +171,9 @@ built from, so a chat in the editor answers from the tree the way
 @command{heks-model ask} does."
   (list (cons "heks-model"
               (list (cons "command" "heks-model")
-                    (cons "args" (list "mcp"))))))
+                    ;; guile-json reads a list as an object and a vector as an
+                    ;; array, so the argument list is a vector.
+                    (cons "args" (vector "mcp"))))))
 
 (define (eca-default-providers)
   "Return the providers a machine that names none renders.

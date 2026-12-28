@@ -66,6 +66,25 @@ stale and which repository moved.
 heks-model index
 #+end_src
 
+** The eval, and what it counts
+
+"The local model is good" is an opinion until something counts it.  The cases
+live in =src/heks-linux/model/eval-cases.scm=: factual questions about this
+tree (whose premise is read from the file the case names, so a changed file is
+a stale case rather than a wrong answer), convention questions about the rules
+in AGENTS.md, and general questions so a tailoring that hurts everything else
+shows up as that.
+
+#+begin_src sh
+heks-model eval --report
+#+end_src
+
+Prints each case passed or failed, the total, the tokens per second llama.cpp
+reported and the runner's peak resident memory.  Without =--report= only the
+totals are printed; =--model NAME= is the label in the report.  A machine with
+no corpus or no model is told which command to run and exits non-zero rather
+than reporting a zero score.
+
 ** Where it is reached from
 
 | Where                  | What it runs                                                        |
@@ -74,6 +93,7 @@ heks-model index
 | The launcher           | *Ask the local model*, installed with the weights                  |
 | heks-emacs             | the `heks-local` provider in ECA, when the model is installed       |
 | The terminal           | `heks-model ask "..."` (or `eca-cli --model heks-local/heks-local`)  |
+| Measurement            | `heks-model eval --report`: cases passed, tokens/s and peak RAM     |
 | `heks-describe`        | installed, the tier, the adapter and the endpoint                   |
 | The welcome screen     | one row, only on a machine that installed the model                 |
 

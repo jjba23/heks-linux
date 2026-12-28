@@ -27,6 +27,8 @@
   #:use-module (heks-linux model)
   #:use-module (heks-linux model corpus)
   #:use-module (heks-linux model retrieval)
+  #:use-module (heks-linux model eval)
+  #:use-module (heks-linux model eval-cases)
   #:use-module (heks-linux user-settings)
   #:use-module (heks-linux validation)
   #:use-module (heks-linux keybindings)
@@ -750,7 +752,9 @@ that file is the umask it was started under."
         (assert-true (contains? prompt "standard library")
           #:name "Nor a dependency where the standard library answers")
         (assert-true (contains? prompt "AGENTS.md")
-          #:name "And points at the rules rather than restating them")))
+          #:name "And points at the rules rather than restating them")
+        (assert-true (contains? prompt "not about this tree")
+          #:name "And says a general question gets a normal answer, not a refusal")))
 
     (test "The Context Is Capped By Bytes And Loses Sections Whole"
       (let* ((body-a (string-append "alpha " (make-string 80 #\a)))
@@ -1065,6 +1069,204 @@ that file is the umask it was started under."
                             calls)
             #:name "Zenity asked the question and showed the answer"))))))
 
+(define eval-suite
+  (suite "The Eval"
+    (test "The Cases Cover The Tree, The Rules And General Questions"
+      (let ((cases eval-cases))
+        (assert-true (>= (length cases) 6)
+          #:name "The eval has cases to count")
+        (assert-equal #:expect '(factual convention general)
+          #:got (delete-duplicates (map eval-case-kind cases))
+          #:name "All three kinds are there, because they fail differently")
+        (assert-equal #:expect (length cases)
+          #:got (length (delete-duplicates (map eval-case-id cases)))
+          #:name "Every case has a name of its own")
+        (assert-true (every (lambda (case)
+                              (and (pair? (eval-case-expect case))
+                                (every (lambda (clause)
+                                         (or (string? clause)
+                                           (and (pair? clause)
+                                             (every string? clause))))
+                                       (eval-case-expect case))))
+                            cases)
+          #:name "Every case says what its answer should carry")))
+
+    (test "A Case Whose Premise Is In A File Reads That File"
+      (let* ((machine (test-machine "model-eval-premise"))
+             (tree (format #f "~a/tree" (machine-root machine)))
+             (surface (format #f "~a/src/heks-linux/surface.scm" tree))
+             (case (find (lambda (candidate)
+                           (eq? (eval-case-id candidate) 'niri-surface))
+                         eval-cases)))
+        (write-text surface "(define something-else #t)\n")
+        (parameterize ((corpus-tree-root tree))
+          (assert-equal #:expect #f
+            #:got ((eval-case-check case))
+            #:name "The premise fails when the file no longer says what the case asks about"))
+        (write-text surface "(install-niri-config)\n")
+        (parameterize ((corpus-tree-root tree))
+          (assert-equal #:expect #t
+            #:got ((eval-case-check case))
+            #:name "And holds again when the file does"))))
+
+    (test "The Matcher Counts A Word Or A Phrase, Not A Substring"
+      (assert-true (eval-answer-mentions? "It is src/heks-linux/niri.scm." "niri.scm")
+        #:name "A word or a file name matches the words the answer says")
+      (assert-equal #:expect #f
+        #:got (eval-answer-mentions? "I know the answer" "no")
+        #:name "A short word does not match inside a longer one")
+      (assert-true (eval-answer-mentions? "Every line is guarded by `command -v`." "command -v")
+        #:name "A phrase matches its words in order, whatever markup came between them"))
+
+    (test "A Cases Passes On The Words It Asks For And Fails Without Them"
+      (let ((case (eval-case 'shell-rule
+                             #:kind 'convention
+                             #:question "Is a shell string built from data all right?"
+                             #:expect '(("no" "not" "never") ("shell" "argv"))))
+            (stale (eval-case 'stale
+                              #:kind 'factual
+                              #:question "q"
+                              #:expect '(("x"))
+                              #:check (lambda () #f))))
+        (assert-equal #:expect #t
+          #:got (assoc-ref (eval-score-case case
+                                            "No: pass it as an argument, not a shell string.")
+                           'passed)
+          #:name "One of the alternatives in each clause is enough")
+        (assert-equal #:expect #f
+          #:got (assoc-ref (eval-score-case case "Yes, that is fine.") 'passed)
+          #:name "An answer without the words the case asks for does not pass")
+        (let ((row (eval-score-case stale "x")))
+          (assert-equal #:expect #f #:got (assoc-ref row 'passed)
+            #:name "A stale case does not pass on a good answer")
+          (assert-true (contains? (assoc-ref row 'reason) "stale")
+            #:name "And it says the case, not the model, is what moved"))))
+
+    (test "The Eval Run Scores Each Case And Reports The Timings"
+      (let* ((cases (list
+                     (eval-case 'tree-fact #:kind 'factual
+                                #:question "which module renders niri?" #:expect '(("niri")))
+                     (eval-case 'rule #:kind 'convention
+                                #:question "is it all right?" #:expect '(("no")))))
+             (asked '())
+             (send (lambda (question)
+                     (set! asked (cons question asked))
+                     (if (string=? question "which module renders niri?")
+                       (list (cons 'answer "It is src/heks-linux/niri.scm.")
+                             (cons 'predicted-n 10) (cons 'predicted-ms 500))
+                       (list (cons 'answer "Yes, go ahead.")
+                             (cons 'predicted-n 5) (cons 'predicted-ms 250))))))
+        (let* ((result (eval-run cases #:send send #:model "baseline"))
+               (rows (assoc-ref result 'rows))
+               (report (string-join (eval-report-lines result #:per-case? #t)
+                                    "\n"))
+               (summary (string-join (eval-report-lines result) "\n")))
+          (assert-equal #:expect "baseline" #:got (assoc-ref result 'model)
+            #:name "The report names the model that was measured")
+          (assert-equal #:expect '(2 1 1)
+            #:got (list (assoc-ref result 'cases)
+                        (assoc-ref result 'passed)
+                        (assoc-ref result 'failed))
+            #:name "The total is the per-case pass and fail counts")
+          (assert-true (and (< (abs (- (assoc-ref result 'tokens-per-second)
+                                       20.0))
+                               0.01)
+                         #t)
+            #:name "The tokens per second are the tokens over the milliseconds")
+          (assert-equal #:expect (list #t #f)
+            #:got (map (lambda (row) (assoc-ref row 'passed)) rows)
+            #:name "Each case keeps its own verdict")
+          (assert-true (contains? report "PASS factual tree-fact")
+            #:name "--report prints the cases that passed")
+          (assert-true (contains? report "FAIL convention rule")
+            #:name "And the cases that failed")
+          (assert-true (contains? summary "cases     2")
+            #:name "The summary carries the total")
+          (assert-true (contains? summary "tokens/s  20.0")
+            #:name "And the speed")
+          (assert-true (contains? summary "peak RAM")
+            #:name "And the peak RAM")
+          (assert-equal #:expect #f
+            #:got (contains? summary "PASS factual")
+            #:name "Without --report the cases are not listed"))))
+
+    (test "A Stale Case Is Not Asked And Is Counted As Not Passing"
+      (let ((asked #f))
+        (let* ((case (eval-case 'stale #:kind 'factual #:question "q"
+                                #:expect '(("x")) #:check (lambda () #f)))
+               (result (eval-run (list case)
+                                 #:send (lambda (question)
+                                          (set! asked #t)
+                                          (list (cons 'answer "x"))))))
+          (assert-equal #:expect #f #:got asked
+            #:name "The endpoint is not asked a question whose case is stale")
+          (assert-equal #:expect 1 #:got (assoc-ref result 'failed)
+            #:name "The stale case counts as a failure"))))
+
+    (test "heks-model eval With No Corpus Says So And Exits Non-Zero"
+      (let* ((machine (test-machine "model-eval-nothing"))
+             (home (machine-home machine))
+             (state (format #f "XDG_STATE_HOME=~a/.local/state" home)))
+        (let ((run (machine-run machine (runner-on machine) '("eval")
+                                #:env (list state))))
+          (assert-equal #:expect 1 #:got (car run)
+            #:name "An eval with no corpus is an error, not a zero score")
+          (assert-true (contains? (cdr run) "heks-model index")
+            #:name "And says the command that builds one"))))
+
+    (test "heks-model eval With No Model Says So And Exits Non-Zero"
+      (let* ((machine (test-machine "model-eval-no-model"))
+             (home (machine-home machine))
+             (state (format #f "XDG_STATE_HOME=~a/.local/state" home)))
+        (write-text (format #f "~a/.local/state/heks-linux/model/corpus.txt" home)
+                    (corpus-serialize (list (cons session-source session-doc))))
+        (let ((run (machine-run machine (runner-on machine) '("eval")
+                                #:env (list state))))
+          (assert-equal #:expect 1 #:got (car run)
+            #:name "An eval with no model installed exits non-zero")
+          (assert-true (contains? (cdr run) "install-model")
+            #:name "And says the command that installs one"))))
+
+    (test "heks-model eval --report Prints Each Case And The Endpoint's Timings"
+      (let* ((machine (test-machine "model-eval-cli"))
+             (home (machine-home machine))
+             (socket (format #f "~a/heks-linux/model.sock"
+                             (machine-path machine "run")))
+             (state (format #f "XDG_STATE_HOME=~a/.local/state" home))
+             (stub (string-append
+                    "printf '%s' '{\"choices\":[{\"message\":{\"content\":"
+                    "\"The answer is niri.\"}}],"
+                    "\"timings\":{\"predicted_n\":10,\"predicted_ms\":500,"
+                    "\"predicted_per_second\":20.0}}'")))
+        (write-text (format #f "~a/.local/state/heks-linux/model/corpus.txt" home)
+                    (corpus-serialize (list (cons session-source session-doc))))
+        (write-text socket "")
+        (let ((run (machine-run machine (runner-on machine)
+                                '("eval" "--report" "--model" "baseline")
+                                #:env (list state)
+                                #:stubs (list (list "curl" stub)))))
+          (assert-equal #:expect 0 #:got (car run)
+            #:name "An eval that ran is reported, whatever the score")
+          (assert-true (contains? (cdr run) "PASS factual niri-surface")
+            #:name "The cases that passed are printed with --report")
+          (assert-true (contains? (cdr run) "FAIL")
+            #:name "And so are the cases that failed")
+          (assert-true (contains? (cdr run) "baseline")
+            #:name "The model named on the command line is in the report")
+          (assert-true (contains? (cdr run) "tokens/s  20.0")
+            #:name "The endpoint's own timing is reported")
+          (assert-true (contains? (cdr run) "peak RAM")
+            #:name "And the peak RAM line is there"))
+        (let ((summary (machine-run machine (runner-on machine)
+                                    '("eval" "--model" "baseline")
+                                    #:env (list state)
+                                    #:stubs (list (list "curl" stub)))))
+          (assert-true (contains? (cdr summary) "cases     ")
+            #:name "Without --report the totals still print")
+          (assert-equal #:expect #f
+            #:got (contains? (cdr summary) "PASS factual")
+            #:name "And the per-case lines do not"))))))
+
 (define render-suite
   (suite "What A Reconfigure Writes"
     (test "A Corpus The Pins Have Moved Past Says So In The Doctor"
@@ -1113,4 +1315,5 @@ that file is the umask it was started under."
 
 (define (spec)
   (veritas-run #:concurrent? #f pin-suite endpoint-suite doctor-suite
-    weights-suite corpus-suite retrieval-suite reach-suite render-suite))
+    weights-suite corpus-suite retrieval-suite eval-suite reach-suite
+    render-suite))

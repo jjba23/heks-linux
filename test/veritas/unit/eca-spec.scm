@@ -176,7 +176,7 @@
             (assert-equal #:expect "heks-model"
               #:got (assoc-ref server "command")
               #:name "Started by the program that owns the corpus")
-            (assert-equal #:expect '("mcp")
+            (assert-equal #:expect #("mcp")
               #:got (assoc-ref server "args")
               #:name "As its MCP verb")))))
 
@@ -187,10 +187,17 @@
       (assert-equal #:expect #f
         #:got (eca-default-model)
         #:name "A machine that names no model leaves the choice to ECA")
-      (parameterize ((eca-default-model "deepseek/deepseek-v4-pro"))
-        (assert-equal #:expect '("providers")
-          #:got (map car (eca-config))
-          #:name "Naming one adds no key to the file")))
+      (let ((machine (test-machine "eca-default-model")))
+        (parameterize ((eca-default-model "deepseek/deepseek-v4-pro")
+                       (model-runner-dir (format #f "~a/runner"
+                                                 (machine-root machine)))
+                       (model-runner-stamp (format #f "~a/stamp"
+                                                   (machine-root machine)))
+                       (model-weights-dir (format #f "~a/weights"
+                                                  (machine-root machine))))
+          (assert-equal #:expect '("providers")
+            #:got (map car (eca-config))
+            #:name "Naming one adds no key to the file"))))
 
     (test "The Asset Follows The Machine"
       (assert-equal #:expect "eca-cli-linux-amd64.tar.gz"
