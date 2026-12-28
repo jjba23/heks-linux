@@ -34,7 +34,10 @@
   #:use-module (heks-linux image debian)
   #:use-module (heks-linux greeter)
   #:use-module (heks-linux upgrade)
+  #:use-module (heks-linux user-settings)
   #:use-module (ice-9 format)
+  #:use-module (ice-9 regex)
+  #:use-module (ice-9 string-fun)
   #:use-module (ice-9 textual-ports)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-13)
@@ -44,12 +47,16 @@
   "Return @code{#t} when @var{text} has @var{fragment} in it."
   (and text (not (eq? #f (string-contains text fragment)))))
 
+(define (void-render-dir)
+  "Return the scratch directory the Void description is rendered into."
+  (format #f "/tmp/heks-parity-void-~a" (getpid)))
+
 (define (void-live-dirs)
   "Return the Void medium's payload halves, in the order mklive copies them.
 
 The medium last: a file in @file{live/} is the one that lands, so it is the one
 asked for first."
-  (let ((dir (format #f "/tmp/heks-parity-void-~a" (getpid))))
+  (let ((dir (void-render-dir)))
     (install-image-config #:dir dir)
     (list (format #f "~a/~a" dir (image-live-payload-dir))
           (format #f "~a/root" dir))))
@@ -58,9 +65,13 @@ asked for first."
 ;; where `debian-live-issue-path' and its neighbours count from.
 (define debian-root-prefix "config/includes.chroot")
 
+(define (debian-render-dir)
+  "Return the scratch directory the Debian description is rendered into."
+  (format #f "/tmp/heks-parity-debian-~a" (getpid)))
+
 (define (debian-live-dirs)
   "Return the Debian medium's root, which is the whole of what it carries."
-  (let ((dir (format #f "/tmp/heks-parity-debian-~a" (getpid))))
+  (let ((dir (debian-render-dir)))
     (install-debian-image-config #:dir dir)
     (list (format #f "~a/~a" dir debian-root-prefix))))
 
@@ -190,6 +201,126 @@ asked for first."
                                            (debian-greetd-getty)))))
      #:name "The Debian medium masks its own, which is how systemd says it")))
 
+(define (read-file path)
+  "Return the whole of @var{path}, or the empty string when it is not there."
+  (if (file-exists? path)
+    (call-with-input-file path get-string-all)
+    ""))
+
+(define (matched text pattern)
+  "Return the first capture group of @var{pattern} in @var{text}, or @code{#f}."
+  (let ((m (string-match pattern text)))
+    (and m (match:substring m 1))))
+
+(define (dconf-setting text key)
+  "Return the value the dconf writer launcher gives @var{key} in @var{text}.
+
+The launcher's expression is one single-quoted shell word, so the value's own
+quotes travel as @samp{'\\''}; undo that before reading the pair."
+  (matched (string-replace-substring text "'\\''" "'")
+           (format #f "\"/heks-linux/~a\" \\. \"'([^']*)'\"" key)))
+
+(define (setting-pairs void debian)
+  "Return every setting the two media share, as @code{(NAME VOID DEBIAN)} rows.
+
+The values are read out of the two renders - the description scripts and the
+homes they carry - and not out of the modules that wrote them: what a medium
+carries is a file, and a file is what a person boots."
+  (let* ((home (format #f "usr/local/lib/heks-linux/~a" (image-home-dir)))
+         (home-file (lambda (dirs name)
+                      (or (medium-file dirs (format #f "~a/~a" home name)) "")))
+         (dconf-of (lambda (dirs)
+                     (home-file dirs
+                                ".local/bin/write-heks-linux-dconf-settings")))
+         (void-config (read-file (format #f "~a/config.sh" (void-render-dir))))
+         (debian-config (or (medium-file debian "etc/live/config.conf") "")))
+    (list
+     (list 'hostname
+           (matched void-config "echo ([^ ]+) > /etc/hostname")
+           (matched debian-config "LIVE_HOSTNAME=\"([^\"]*)\""))
+     (list 'language
+           (dconf-setting (dconf-of void) "lang")
+           (dconf-setting (dconf-of debian) "lang"))
+     (list 'timezone
+           (dconf-setting (dconf-of void) "timezone")
+           (dconf-setting (dconf-of debian) "timezone"))
+     (list 'palette
+           (dconf-setting (dconf-of void) "palette")
+           (dconf-setting (dconf-of debian) "palette"))
+     (list 'keyboard-layout
+           (matched (home-file void ".config/niri/config.kdl")
+                    "layout \"([^\"]*)\"")
+           (matched (home-file debian ".config/niri/config.kdl")
+                    "layout \"([^\"]*)\""))
+     (list 'session
+           (matched (or (medium-file void "etc/greetd/config.toml") "")
+                    "command = ([^\n]*)")
+           (matched (or (medium-file debian "etc/greetd/config.toml") "")
+                    "command = ([^\n]*)"))
+     (list 'palette-background
+           (matched (home-file void ".config/kitty/kitty.conf")
+                    "\nbackground (#[0-9a-fA-F]+)")
+           (matched (home-file debian ".config/kitty/kitty.conf")
+                    "\nbackground (#[0-9a-fA-F]+)"))
+     (list 'palette-foreground
+           (matched (home-file void ".config/kitty/kitty.conf")
+                    "\nforeground (#[0-9a-fA-F]+)")
+           (matched (home-file debian ".config/kitty/kitty.conf")
+                    "\nforeground (#[0-9a-fA-F]+)"))
+     (list 'icon-theme
+           (matched (home-file void ".config/gtk-3.0/settings.ini")
+                    "gtk-icon-theme-name=([^\n]*)")
+           (matched (home-file debian ".config/gtk-3.0/settings.ini")
+                    "gtk-icon-theme-name=([^\n]*)"))
+     (list 'font
+           (matched (home-file void ".config/gtk-3.0/settings.ini")
+                    "gtk-font-name=([^\n]*)")
+           (matched (home-file debian ".config/gtk-3.0/settings.ini")
+                    "gtk-font-name=([^\n]*)")))))
+
+(define (settings-cases void debian)
+  "Return the cases for the settings both media carry, compared as values.
+
+Two descriptions rendered from one tree can drift on a value the text around it
+does not mention: a hostname written in one script and in the other's live
+config, a keyboard layout in a home both carry, a palette colour in a terminal
+file.  Each shared setting is named here, read from both renders, and compared.
+"
+  (let* ((pairs (setting-pairs void debian))
+         (absent (filter (lambda (row)
+                           (or (not (second row)) (not (third row))))
+                         pairs))
+         (different (filter (lambda (row)
+                              (not (equal? (second row) (third row))))
+                            pairs)))
+    (list
+     (assert-equal #:expect '()
+       #:got (map car absent)
+       #:name "Every shared setting is present in both renders")
+     (assert-equal #:expect '()
+       #:got (map (lambda (row)
+                    (list (car row) (second row) (third row)))
+                  different)
+       #:name "And both renders agree on its value")
+     (assert-equal #:expect (heks-linux-hostname)
+       #:got (second (assq 'hostname pairs))
+       #:name "The hostname both mediums live under is the tree's")
+     (assert-equal #:expect (heks-linux-language)
+       #:got (second (assq 'language pairs))
+       #:name "The language both carry is the tree's")
+     (assert-equal #:expect (heks-linux-timezone)
+       #:got (second (assq 'timezone pairs))
+       #:name "And the timezone")
+     (assert-equal #:expect (symbol->string (heks-linux-palette))
+       #:got (second (assq 'palette pairs))
+       #:name "Both paint the palette this tree names")
+     (assert-equal #:expect (heks-linux-keyboard-layout)
+       #:got (second (assq 'keyboard-layout pairs))
+       #:name "The keyboard layout in both homes is the tree's")
+     (assert-true (contains? (or (second (assq 'session pairs)) "")
+                             (greeter-session))
+       #:name "And the prompt on both starts the session the tree names"))))
+
 (define (spec)
   (let* ((void (void-live-dirs))
          (debian (debian-live-dirs)))
@@ -198,5 +329,6 @@ asked for first."
         (test "The Commands, The Prompt And The Ruleset" (carried-cases void debian))
         (test "What The Media Say They Are" (identity-cases void debian))
         (test "The Prompt Both Media Carry" (prompt-cases void debian))
+        (test "The Settings Both Media Carry" (settings-cases void debian))
         (test "The Schedule Both Media Ship" (schedule-cases void debian))
         (test "The Console One Owner Has" (console-cases void debian))))))
