@@ -19,6 +19,7 @@
   #:use-module (veritas support)
   #:use-module (heks-linux power-menu)
   #:use-module (heks-linux rofi)
+  #:use-module (heks-linux mako)
   #:use-module (heks-linux user-settings)
   #:use-module (heks-linux palette)
   #:use-module (srfi srfi-1)
@@ -29,8 +30,37 @@
   "Return @code{#t} when @var{needle} appears inside @var{haystack}."
   (not (eq? #f (string-contains haystack needle))))
 
+(define (shared-border-case)
+  "Return the cases for the rim the launcher and the banners share.
+
+Two programs paint one edge language: a hairline border around a translucent
+panel.  The number is one value so a palette switch, a stylesheet edit or a new
+radius cannot move one surface's rim and leave the other's behind."
+  (let ((rofi-border
+         (lambda ()
+           (assoc-ref (assoc-ref (rofi-theme) "window") 'border)))
+        (mako-border
+         (lambda ()
+           (assoc-ref (filter pair?
+                              (mako-config #:palette 'modus-vivendi
+                                           #:sans-font "Work Sans"))
+                      'border-size))))
+    (list
+     (assert-equal #:expect "1px" #:got (rofi-border)
+       #:name "The launcher draws a one pixel rim")
+     (assert-equal #:expect 1 #:got (mako-border)
+       #:name "The banners draw the same one pixel")
+     (assert-equal #:expect "2px"
+       #:got (parameterize ((mako-border-size 2)) (rofi-border))
+       #:name "Changing the one value moves the launcher's rim too")
+     (assert-equal #:expect 2
+       #:got (parameterize ((mako-border-size 2)) (mako-border))
+       #:name "And the banner's"))))
+
 (define rofi-suite
   (suite "Rofi Configuration and Theming"
+    (test "The Launcher And The Banners Share One Border Width"
+      (shared-border-case))
     (test "A Launcher Click Replaces An Open Launcher"
       ;; `pkill rofi || rofi ...' ran the launcher only when none was open:
       ;; pressing the key twice closed the launcher and opened nothing.

@@ -6,6 +6,7 @@
 (define-module (heks-linux rofi)
   #:declarative? #t
   #:use-module (heks-linux palette)
+  #:use-module (heks-linux mako)
   #:use-module (heks-linux launcher)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux user-settings)
@@ -34,13 +35,13 @@
 (define rofi-icon-theme
   (make-parameter (get-icon-theme (heks-linux-palette))))
 
-;; The launcher's rim: one pixel of the palette's secondary text colour.  It is
-;; the same trick the mako banners use - @code{mako-border-size} is the same one
-;; pixel and @code{mako-border-alpha}'s @code{26} is this alpha as a two-digit
-;; hex suffix - so a notification and the launcher share one edge language.
-;; Mako takes @code{#RRGGBBAA} and rofi takes @code{rgba()}, which is why the
-;; value is spelled twice; keep the two in step.
-(define rofi-border-size "1px")
+;; The launcher's rim: the same pixel the mako banners draw - one value lives
+;; beside the banners that own it, and rofi spells it with its own unit so a
+;; notification and the launcher share one edge language.
+(define (rofi-border-size)
+  "Return the launcher's border width as Rofi spells a length."
+  (format #f "~apx" (mako-border-size)))
+
 (define rofi-border-alpha 0.15)
 
 ;; The launcher's window radius, as a number of pixels.  One value because two
@@ -215,7 +216,7 @@ theme.  The result is rendered with @code{mk-css-conf-lines}."
      ;; instead of framed with a border.  The rim is what separates the panel
      ;; from a wallpaper of the same tone; at full opacity it would read as a
      ;; frame, which is exactly what this palette system avoids.
-     (border unquote rofi-border-size)
+     (border unquote (rofi-border-size))
      (border-color unquote
                    (hex-to-rgba (get-color (heks-linux-palette)
                                            'text-l)

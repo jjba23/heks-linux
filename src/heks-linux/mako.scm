@@ -59,8 +59,8 @@
   #:use-module (scriba scriba)
   #:use-module (scriba auto)
   #:export (mako-config install-mako-config mako-config-filename
-                        mako-radius mako-margin opacity->hex-alpha
-                        mako-config-dir))
+                        mako-radius mako-margin mako-border-size
+                        opacity->hex-alpha mako-config-dir))
 
 (define s
   (scriba-auto-logger))
@@ -94,7 +94,8 @@
 ;; which is the whole stack of banners rather than the one on screen - so the
 ;; rim carries the separation alone, and it carries a little more of it than the
 ;; 15% it started at.
-(define mako-border-size 1)
+(define mako-border-size
+  (make-parameter 1))
 (define mako-border-alpha "59")
 
 ;; Accent and text colours keep their own soft alpha; only the banner background
@@ -157,7 +158,7 @@ is rendered as @code{<family> <size in points>}.  The returned list mixes
               ;; compositor rounds the shadow with the same number.
               (background-color unquote bg-color)
               (border-color unquote (mako-border-color palette))
-              (border-size unquote mako-border-size)
+              (border-size unquote (mako-border-size))
               (border-radius unquote (mako-radius))
               (progress-color unquote primary-color)
 
