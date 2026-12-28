@@ -559,6 +559,14 @@ reader types anyway."
             ;; (see (heks-linux agents)), not one client: with a single agent
             ;; installed it starts it, and with several it opens the menu.
             #:run "heks-agent")
+   (binding 'model-ask
+            #:group 'apps
+            #:label "Ask the local model"
+            ;; The same command the desktop entry runs: a prompt from zenity and
+            ;; the answer beside it, with the endpoint started for the question.
+            #:emacs "Mod+Shift+I"
+            #:cua "Mod+Shift+i"
+            #:run "heks-model ask --prompt")
    (binding 'music
             #:group 'apps
             #:label "Open RMPC in the terminal"

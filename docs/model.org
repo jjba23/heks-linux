@@ -1,0 +1,124 @@
+#+title: The local model
+#+options: toc:nil
+
+[[file:../README.org][← Back to the README]]
+
+* Running the local model
+
+** What it is
+
+An assistant that runs on this machine, knows this tree, and needs no account,
+no key and no network.  It is a provider beside DeepSeek and GitHub Copilot -
+the one that happens to live here - and nothing a machine has to install: a
+machine that never runs the install command keeps exactly the assistant it has
+today.
+
+It is not a replacement for a large hosted model.  What it is good at is
+answering about *this* tree in its own words - a surface, the collection,
+`maak`, the reason a startup line is wrapped in `command -v` - because the
+sentences that explain it are the corpus it reads.
+
+** The three commands
+
+Run `heks-model doctor` first: it measures the machine and says what it can
+hold, in one line when it can hold nothing.
+
+#+begin_src sh
+heks-model doctor
+#+end_src
+
+Then install the runner, the program and the weights of the tier the doctor
+recommends:
+
+#+begin_src sh
+maak install-model
+#+end_src
+
+That is the only download: llama.cpp's pinned `llama-server` and one pinned
+Qwen2.5-Coder-Instruct GGUF (Apache-2.0), checked against their SHA-256.  A
+second run fetches nothing.  Another tier is one task away:
+
+#+begin_src sh
+maak install-model-weights -- --tier large
+#+end_src
+
+Ask it something:
+
+#+begin_src sh
+heks-model ask "why is every startup line wrapped in command -v?"
+#+end_src
+
+`heks-model ask` brings the endpoint up for the question and stops it when the
+answer is done, so nobody has to remember a service.  `--show-context` prints
+the corpus sections the answer came from, and `--json` prints a document a
+script can read.
+
+** The corpus, and keeping it fresh
+
+`heks-model index` reads the pages that already explain this desktop, the
+docstrings of its modules, and the listed jjba23 repositories at pinned
+commits, into one file under `~/.local/state/heks-linux/model/`.  A manifest
+stamps every repository with the commit it was read at; a second run with
+nothing new writes nothing, and `heks-model doctor` says when the corpus is
+stale and which repository moved.
+
+#+begin_src sh
+heks-model index
+#+end_src
+
+** Where it is reached from
+
+| Where                  | What it runs                                                        |
+|------------------------+---------------------------------------------------------------------|
+| The key                | `Mod+Shift+I` opens a prompt and shows the answer (both sessions)   |
+| The launcher           | *Ask the local model*, installed with the weights                  |
+| heks-emacs             | the `heks-local` provider in ECA, when the model is installed       |
+| The terminal           | `heks-model ask "..."` (or `eca-cli --model heks-local/heks-local`)  |
+| `heks-describe`        | installed, the tier, the adapter and the endpoint                   |
+| The welcome screen     | one row, only on a machine that installed the model                 |
+
+ECA reads the local model through its `heks-local` provider; [[file:eca.org][Chatting with the
+agents]] says how the endpoint is started for a chat.
+
+** The honest limits
+
+- A 7B model is an assistant, not an oracle.  It cites the file or the
+  docstring it read; when the context does not answer, it says so and names the
+  file that would.
+- The corpus is a snapshot.  It goes stale as the tree moves until
+  `heks-model index` runs again, and the doctor says so.
+- The tiers cost disk and memory: 3B about 2 GB and 8 GB of RAM, 7B about
+  4.5 GB and 16 GB of RAM, 14B about 9 GB and a GPU with 12 GB.  The pinned
+  runner is the CPU build, so a GPU does not speed it up.
+- Removing it is one directory:
+
+#+begin_src sh
+rm -rf ~/.local/share/heks-linux/model
+#+end_src
+
+  That takes the runner and the weights; `heks-model` stays in `~/.local/bin`
+  and the next `maak install-model` downloads them again.  The desktop entry
+  stays in `~/.local/share/applications/` too - delete `heks-model.desktop` if
+  the menu item should go.
+
+** Why a socket and not a port
+
+`heks-model serve` listens on a unix socket,
+`$XDG_RUNTIME_DIR/heks-linux/model.sock`: private to the account, created
+`0600` under the account's own umask, and gone at logout.  Anyone who can open
+it has the whole API, as llama.cpp's own README says, so the `0700` directory
+it lives in is the access control.
+
+`heks-model ask` and the collection's own programs speak the socket.  ECA's
+provider entry can only be given an HTTP URL - its configuration has no
+spelling for a unix socket - so the documented exception is
+`heks-model serve --port`: it binds `127.0.0.1` only, no other account can
+reach it, and the `heks-local` provider names `http://127.0.0.1:8080/v1`.
+Start it before a chat:
+
+#+begin_src sh
+heks-model serve --port
+#+end_src
+
+`heks-model doctor` says whether the endpoint is running, and an endpoint that
+is down is a sentence ECA prints, not a hang.

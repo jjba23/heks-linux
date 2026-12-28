@@ -38,6 +38,7 @@
   #:use-module (heks-linux user-settings)
   #:use-module (heks-linux palette)
   #:use-module (heks-linux kitty)
+  #:use-module (heks-linux model)
   #:use-module (heks-linux surface)
   #:export (describe-desktop
             describe-json
@@ -141,6 +142,16 @@ purpose."
               (serif unquote (heks-linux-serif-font))
               (emacs-theme unquote (heks-linux-emacs-theme))))
     (display . ((outputs unquote (niri-outputs))))
+    ;; The local model: whether it is installed, the tier it loads, the adapter
+    ;; a GPU machine may have tuned and the socket it answers on.  `#f` for the
+    ;; tier is a machine that never ran the weights task.
+    (model . ((installed unquote (and (model-installed?) #t))
+              (tier unquote (let ((tier (model-installed-tier)))
+                              (and tier
+                                (symbol->string (model-tier-name tier)))))
+              (adapter unquote (model-adapter))
+              (endpoint unquote (model-socket-path))
+              (running unquote (model-endpoint-running?))))
     (surfaces unquote (map (lambda (surface)
                              (symbol->string (surface-name surface)))
                            surfaces))
@@ -180,7 +191,8 @@ purpose."
              (section 'desktop "The desktop")
              (section 'palette "The palette")
              (section 'faces "The faces")
-             (section 'display "The display"))
+             (section 'display "The display")
+             (section 'model "The local model"))
      "\n")))
 
 (define (usage port)

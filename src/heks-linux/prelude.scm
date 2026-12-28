@@ -18,72 +18,73 @@
   #:use-module (heks-linux command)
   #:use-module (heks-linux profile)
   #:use-module (heks-linux validation)
-  #:export (G_ setup-i18n text-domain locale-directory
-               system-locale-directory
-               catalogue-compiler
-               install-locale-catalogue
-               shell-single-quote
-               shell-double-quote
-               syscall
-               flatten-list
-               spaced-conf-pair
-               mk-lines
-               mk-kv-conf-lines
-               serialize-rec-conf-item
-               mk-rec-kv-conf-lines
-               serialize-toml
-               serialize-ron
-               rule
-               make-rule
-               rule?
-               rule-selector
-               rule-declarations
-               set-rule-selector!
-               declaration
-               make-declaration
-               declaration?
-               declaration-property
-               declaration-value
-               prop
-               make-declaration-prop
-               declaration-prop
-               declaration-prop-props
-               rul
-               dec
-               kdl-number
-               kdl-number?
-               kdl-string-escape
-               serialize-declaration
-               serialize-kdl
-               spaced-equal-conf-pair
-               equal-conf-pair
-               equal-conf-quote-value-pair
-               load-local-overrides
-               local-overrides?
-               local-overrides-strict?
-               heks-machine
-               dry-run?
-               render-dir
-               symlink?
-               to-json
-               validate-configs?
-               css-conf-pair
-               ensure-directory-tree!
-               remove-directory-tree!
-               create-temp-file
-               config-file-current?
-               run-scripts
-               render-surface!
-               render-surfaces!
-               render-writes
-               validate-writes!
-               install-writes!
-               render-configs!
-               install-config-file!
-               nix-profile-install
-               fill-template
-               template-leftovers
-               mk-css-conf-lines))
+  #:export (xdg-directory
+            G_ setup-i18n text-domain locale-directory
+            system-locale-directory
+            catalogue-compiler
+            install-locale-catalogue
+            shell-single-quote
+            shell-double-quote
+            syscall
+            flatten-list
+            spaced-conf-pair
+            mk-lines
+            mk-kv-conf-lines
+            serialize-rec-conf-item
+            mk-rec-kv-conf-lines
+            serialize-toml
+            serialize-ron
+            rule
+            make-rule
+            rule?
+            rule-selector
+            rule-declarations
+            set-rule-selector!
+            declaration
+            make-declaration
+            declaration?
+            declaration-property
+            declaration-value
+            prop
+            make-declaration-prop
+            declaration-prop
+            declaration-prop-props
+            rul
+            dec
+            kdl-number
+            kdl-number?
+            kdl-string-escape
+            serialize-declaration
+            serialize-kdl
+            spaced-equal-conf-pair
+            equal-conf-pair
+            equal-conf-quote-value-pair
+            load-local-overrides
+            local-overrides?
+            local-overrides-strict?
+            heks-machine
+            dry-run?
+            render-dir
+            symlink?
+            to-json
+            validate-configs?
+            css-conf-pair
+            ensure-directory-tree!
+            remove-directory-tree!
+            create-temp-file
+            config-file-current?
+            run-scripts
+            render-surface!
+            render-surfaces!
+            render-writes
+            validate-writes!
+            install-writes!
+            render-configs!
+            install-config-file!
+            nix-profile-install
+            fill-template
+            template-leftovers
+            mk-css-conf-lines))
 
 ;; The log goes to the error port, not to standard output: a render's whole job
 ;; is to print one file on standard output, and an install page pipes that
@@ -98,6 +99,19 @@
 ;; catalogue files under `po/' are named after.
 (define text-domain
   "heks-linux")
+
+(define (xdg-directory variable default)
+  "Return the directory @env{@var{variable}} names, or @var{default}.
+
+An empty variable is what a task leaves behind when it means to say nothing, so
+it is read as unset.  @var{default} is a full path, because the three variables
+this tree asks about fall back to three different places under the home.
+
+@example
+(xdg-directory \"XDG_CONFIG_HOME\" \"/home/me/.config\")
+@end example"
+  (let ((value (getenv variable)))
+    (if (and value (not (string=? value ""))) value default)))
 
 (define (locale-directory)
   "Return the directory gettext reads the project's catalogues from.

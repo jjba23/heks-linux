@@ -209,6 +209,49 @@ is a record there plus the settings module it needs; the key, the menu and
 ~maak install-agents~ installs every declared agent through its own installer,
 and ~maak home-reconfigure~ writes the menu with the rest of the dotfiles.
 
+** The local model as a provider
+
+A machine that installed the local model ([[file:model.org][The local model]])
+gets a second provider in the file, ~heks-local~, with no key at all - there is
+nothing to decrypt, no account and no network:
+
+#+begin_src json
+{
+  "providers": {
+    "heks-local": {
+      "api": "openai-chat",
+      "url": "http://127.0.0.1:8080/v1",
+      "models": {
+        "heks-local": {}
+      }
+    }
+  }
+}
+#+end_src
+
+A machine that never ran ~maak install-model~ has none of it: the rendered file
+is byte for byte the one it had, one DeepSeek row and nothing else.  The
+provider is added only where the runner and a tier's weights are on the
+machine.
+
+The endpoint is started for the chat, not at login:
+
+#+begin_src sh
+heks-model serve --port
+#+end_src
+
+The socket #75 settled on, ~$XDG_RUNTIME_DIR/heks-linux/model.sock~, stays what
+the model listens on for ~heks-model ask~ and the collection's programs.  ECA's
+provider entry can only be given an HTTP URL - its configuration schema has no
+spelling for a unix socket - so the documented exception for the chat is
+~heks-model serve --port~, which binds ~127.0.0.1~ only and names the one URL
+above.
+
+An endpoint that is down is a sentence ECA prints, not a hang, and
+~heks-model doctor~ says whether it is running.  The same corpus retrieval also
+travels to ECA as an MCP server, ~heks-model mcp~ in ~mcpServers~, so a chat in
+the editor answers about this tree the way ~heks-model ask~ does.
+
 ** The same accounts in another window
 
 Two desktop clients arrive with the Flatpak catalog (~maak install-flatpak~),

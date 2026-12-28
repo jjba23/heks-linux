@@ -32,6 +32,7 @@
   #:declarative? #t
   #:use-module (ice-9 pretty-print)
   #:use-module (heks-linux hittir)
+  #:use-module (heks-linux model)
   #:use-module (heks-linux palette)
   #:use-module (heks-linux palette-picker)
   #:use-module (heks-linux prelude)
@@ -188,56 +189,70 @@ which is the one question a welcome screen usually forgets."
     (G_ "The desktop")
     (G_ "Each row runs the thing it names, and the chord beside it does the same.")
     #:rows
-    (list
-     ;; The first row is the one that survives everything else on the card
-     ;; failing: a session with no browser, no store and no render still has a
-     ;; terminal, and that is where the task, the log and the fix are typed.
-     (welcome-row (G_ "A terminal")
-                  (G_ "A shell on this machine: the tasks, logs and fixes.")
-                  #:hint "Super+Return"
-                  #:icon "utilities-terminal-symbolic"
-                  #:keywords (list (G_ "terminal") (G_ "shell") (G_ "console")
-                                   (G_ "kitty") (G_ "logs") (G_ "command line"))
-                  #:command "kitty")
-     (welcome-row (G_ "The launcher")
-                  (G_ "Applications, windows, files and the clipboard.")
-                  #:hint "Super+Space"
-                  #:icon "system-search-symbolic"
-                  #:keywords (list (G_ "apps") (G_ "applications") (G_ "search")
-                                   (G_ "windows") (G_ "files")
-                                   (G_ "clipboard"))
-                  #:command "hittir --launcher")
-     (welcome-row (G_ "Pick a palette")
-                  (G_ "Repaints the desktop, the bar and Emacs in a second.")
-                  #:hint "Super+Shift+C"
-                  #:icon "preferences-desktop-theme-symbolic"
-                  ;; The row's label says palette and its filter has to answer
-                  ;; the word people actually type.
-                  #:keywords (list (G_ "colour") (G_ "color") (G_ "theme")
-                                   (G_ "themes") (G_ "look") (G_ "style"))
-                  #:command (palette-picker-command))
-     (welcome-row (G_ "Pick a wallpaper")
-                  (G_ "The whole collection, with a preview of the choice.")
-                  #:hint "Super+Shift+W"
-                  #:icon "preferences-desktop-wallpaper-symbolic"
-                  #:keywords (list (G_ "wallpaper") (G_ "background")
-                                   (G_ "picture") (G_ "image") (G_ "skyla"))
-                  #:command "skyla pick")
-     (welcome-row (G_ "The displays")
-                  (G_ "Arrange the monitors, and keep the layout that works.")
-                  #:hint "Super+Shift+P"
-                  #:icon "video-display-symbolic"
-                  #:keywords (list (G_ "monitors") (G_ "screens")
-                                   (G_ "display") (G_ "resolution")
-                                   (G_ "vindauga"))
-                  #:command "vindauga")
-     (welcome-row (G_ "The session menu")
-                  (G_ "About this system, the ways in and the ways out.")
-                  #:icon "system-shutdown-symbolic"
-                  #:keywords (list (G_ "logout") (G_ "log out") (G_ "lock")
-                                   (G_ "power") (G_ "reboot") (G_ "shutdown")
-                                   (G_ "suspend"))
-                  #:command (hittir-session-menu-command))))
+    (append
+     (list
+      ;; The first row is the one that survives everything else on the card
+      ;; failing: a session with no browser, no store and no render still has a
+      ;; terminal, and that is where the task, the log and the fix are typed.
+      (welcome-row (G_ "A terminal")
+                   (G_ "A shell on this machine: the tasks, logs and fixes.")
+                   #:hint "Super+Return"
+                   #:icon "utilities-terminal-symbolic"
+                   #:keywords (list (G_ "terminal") (G_ "shell") (G_ "console")
+                                    (G_ "kitty") (G_ "logs") (G_ "command line"))
+                   #:command "kitty")
+      (welcome-row (G_ "The launcher")
+                   (G_ "Applications, windows, files and the clipboard.")
+                   #:hint "Super+Space"
+                   #:icon "system-search-symbolic"
+                   #:keywords (list (G_ "apps") (G_ "applications") (G_ "search")
+                                    (G_ "windows") (G_ "files")
+                                    (G_ "clipboard"))
+                   #:command "hittir --launcher")
+      (welcome-row (G_ "Pick a palette")
+                   (G_ "Repaints the desktop, the bar and Emacs in a second.")
+                   #:hint "Super+Shift+C"
+                   #:icon "preferences-desktop-theme-symbolic"
+                   ;; The row's label says palette and its filter has to answer
+                   ;; the word people actually type.
+                   #:keywords (list (G_ "colour") (G_ "color") (G_ "theme")
+                                    (G_ "themes") (G_ "look") (G_ "style"))
+                   #:command (palette-picker-command))
+      (welcome-row (G_ "Pick a wallpaper")
+                   (G_ "The whole collection, with a preview of the choice.")
+                   #:hint "Super+Shift+W"
+                   #:icon "preferences-desktop-wallpaper-symbolic"
+                   #:keywords (list (G_ "wallpaper") (G_ "background")
+                                    (G_ "picture") (G_ "image") (G_ "skyla"))
+                   #:command "skyla pick")
+      (welcome-row (G_ "The displays")
+                   (G_ "Arrange the monitors, and keep the layout that works.")
+                   #:hint "Super+Shift+P"
+                   #:icon "video-display-symbolic"
+                   #:keywords (list (G_ "monitors") (G_ "screens")
+                                    (G_ "display") (G_ "resolution")
+                                    (G_ "vindauga"))
+                   #:command "vindauga")
+      (welcome-row (G_ "The session menu")
+                   (G_ "About this system, the ways in and the ways out.")
+                   #:icon "system-shutdown-symbolic"
+                   #:keywords (list (G_ "logout") (G_ "log out") (G_ "lock")
+                                    (G_ "power") (G_ "reboot") (G_ "shutdown")
+                                    (G_ "suspend"))
+                   #:command (hittir-session-menu-command)))
+     ;; The local model's row exists only where the model is installed: a card
+     ;; that advertises a model this machine has not got is the failure the
+     ;; welcome screen exists to avoid.
+     (if (model-installed?)
+       (list
+        (welcome-row (G_ "Ask the local model")
+                     (G_ "A local assistant, with no account and no network.")
+                     #:hint "Super+Shift+I"
+                     #:icon "utilities-terminal-symbolic"
+                     #:keywords (list (G_ "model") (G_ "local") (G_ "llm")
+                                      (G_ "ask") (G_ "ai"))
+                     #:command "heks-model ask --prompt"))
+       '())))
    (welcome-section
     (G_ "If something is off")
     (G_ "Where to look before changing anything.")

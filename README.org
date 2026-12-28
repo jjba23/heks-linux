@@ -556,6 +556,7 @@ reading order for the three kinds of reader.
 | [[file:docs/users.org][Other users]] | Declaring the machine's accounts and rendering each home |
 | [[file:docs/kitty.org][Kitty]] | The Emacs terminal, its keys and its modal command layer |
 | [[file:docs/eca.org][Chatting with the agents]] | The chat Emacs runs, the two terminal clients and the two desktop windows onto the same accounts |
+| [[file:docs/model.org][The local model]] | An opt-in assistant that runs here: Qwen2.5-Coder-Instruct on llama.cpp, a corpus of this tree, and a key, a command and a launcher entry |
 | [[file:docs/mime-types.org][The file types]] | ~mimeapps.list~: which program opens a page, a file, a picture and a video |
 | [[file:docs/desktop.org][The desktop, piece by piece]] | Switching palettes at runtime and the wallpaper engine |
 | [[file:docs/welcome.org][The welcome screen]] | The card a session opens with: its rows, its material and how to end it |

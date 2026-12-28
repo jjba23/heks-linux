@@ -43,6 +43,7 @@
 (define-module (heks-linux eca)
   #:declarative? #t
   #:use-module (heks-linux agents)
+  #:use-module (heks-linux model)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux vendor)
   #:use-module (json)
@@ -54,6 +55,9 @@
             eca-deepseek-key-command
             eca-deepseek-models
             eca-deepseek-provider
+            eca-local-url
+            eca-local-provider
+            eca-default-providers
             eca-providers
             eca-default-model
             eca-cli-version
@@ -139,6 +143,46 @@
 (define eca-deepseek-models
   (make-parameter '("deepseek-flash" "deepseek-v4-pro")))
 
+;; The local model's entry: the OpenAI-compatible endpoint llama-server answers
+;; on when it is started with `heks-model serve --port`.
+;;
+;; ECA's provider entry takes an HTTP URL, and it has no spelling for a unix
+;; socket - the configuration schema ECA documents is a `url` and a path it
+;; appends to it.  So the socket #75 chose stays what the model listens on for
+;; `heks-model ask` and the collection's own programs, and the chat reaches it
+;; through the one documented exception: `heks-model serve --port` binds
+;; 127.0.0.1 only, no other account can reach it, and `docs/eca.org` and
+;; `docs/model.org` say why the port exists.
+(define eca-local-url
+  (make-parameter (format #f "http://127.0.0.1:~a/v1" (model-default-port))))
+
+(define (eca-local-provider)
+  "Return the local model as one provider row, or no row when it is not installed.
+
+The row has no key command: there is no key, no account and no network, which is
+the point of running the model here."
+  (list "heks-local" "openai-chat" (eca-local-url) #f '("heks-local")))
+
+(define (eca-local-mcp-server)
+  "Return the MCP server entry that gives ECA the corpus retrieval.
+
+It is the same @command{heks-model mcp} server the corpus and the ranking are
+built from, so a chat in the editor answers from the tree the way
+@command{heks-model ask} does."
+  (list (cons "heks-model"
+              (list (cons "command" "heks-model")
+                    (cons "args" (list "mcp"))))))
+
+(define (eca-default-providers)
+  "Return the providers a machine that names none renders.
+
+Always the DeepSeek account, and the local model beside it only when the runner
+and a tier's weights are on this machine: a machine that never installed it
+keeps the file it had, byte for byte."
+  (if (model-installed?)
+    (list (eca-deepseek-provider) (eca-local-provider))
+    (list (eca-deepseek-provider))))
+
 (define (eca-deepseek-provider)
   "Return the DeepSeek account as one provider row.
 
@@ -193,13 +237,19 @@ generated file by hand.  An empty model option, @code{'()}, is what guile-json
 renders as @code{\"{}\"}, which is what ECA expects for a model that takes its
 defaults.
 
+A machine with the local model installed gets the @code{heks-local} provider and
+the @code{heks-model} MCP server beside the account it already had; a machine
+without it gets the file it had before, key for key.
+
 @example
 (scm->json-string (eca-config) #:pretty #t)
 @end example"
-  (list (cons "providers"
-              (map eca-provider
-                   (or (eca-providers)
-                     (list (eca-deepseek-provider)))))))
+  (append
+   (list (cons "providers"
+               (map eca-provider (or (eca-providers) (eca-default-providers)))))
+   (if (model-installed?)
+     (list (cons "mcpServers" (eca-local-mcp-server)))
+     '())))
 
 (define (eca-serialize-config)
   "Return the ECA configuration as the JSON text of @file{config.json}."

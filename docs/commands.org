@@ -130,6 +130,8 @@ do if it is interrupted.
 | ~maak deb-build~       | Build the collection's Debian packages into ~dist/deb~ (Debian). |
 | ~maak install-nix-packages~ | Install the development tooling the distribution does not carry. |
 | ~maak install-unsloth~ | Install Unsloth Desktop, the local-model window, from its own pinned and digest-checked release.  No catalog carries it, and the download is 170 MB, so it is a task and not part of a reconfigure.  The window lands in the launcher, with the icon the release carries. |
+| ~maak install-model~ | Install the local model: llama.cpp's pinned `llama-server`, the `heks-model` program and the weights of the tier `heks-model doctor` recommends, each checked against its SHA-256.  A second run fetches nothing. |
+| ~maak install-model-weights~ | Install the weights of one tier: `maak install-model-weights -- --tier large` (small, default or large).  Digest-checked and stamped beside the file; a digest that does not match fails and leaves no file. |
 | ~maak update-flatpak~  | Update Flatpak applications and garbage-collect.            |
 | ~maak update-guix~     | Pull the pinned channels and upgrade Guix packages.         |
 | ~maak update-nix~      | Upgrade Nix packages and garbage-collect.                   |

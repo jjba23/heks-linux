@@ -17,7 +17,9 @@
 
 (define-module (veritas unit eca-spec)
   #:use-module (veritas veritas)
+  #:use-module (veritas support)
   #:use-module (heks-linux eca)
+  #:use-module (heks-linux model)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux vendor)
   #:use-module (ice-9 textual-ports)
@@ -27,6 +29,24 @@
 (define (config-occurs? fragment)
   "Whether the rendered @file{config.json} contains @var{fragment}."
   (not (eq? #f (string-contains (eca-serialize-config) fragment))))
+
+(define (fixture-tier)
+  "Return a fixture tier for the local model the provider cases install."
+  (model-tier 'small "Qwen2.5-Coder-3B-Instruct"
+              #:weights "fixture.gguf"
+              #:quant "Q4_K_M" #:disk-gb 2 #:ram-gb 8
+              #:url "file:///nowhere/fixture.gguf"
+              #:digest (make-string 64 #\a)
+              #:bytes 1024))
+
+(define (write-text path text)
+  "Write @var{text} to @var{path}, making the directories above it."
+  (ensure-directory-tree! (dirname path))
+  (call-with-output-file path (lambda (port) (display text port))))
+
+(define (providers-of-config)
+  "Return the provider rows the configuration renders, as @code{(ID . ROW)} pairs."
+  (cdr (assoc "providers" (eca-config))))
 
 (define eca-suite
   (suite "ECA Suite"
@@ -90,14 +110,75 @@
     (test "The Default Render Is Still The File A Machine Already Had"
       ;; The provider list is a parameter now, so the machine that sets nothing
       ;; must get the file it got before: one DeepSeek row, and the same four
-      ;; keys in the same order, which is that JSON byte for byte.
-      (let ((providers (cdr (assoc "providers" (eca-config)))))
-        (assert-equal #:expect '("deepseek")
-          #:got (map car providers)
-          #:name "The table is the one DeepSeek row")
-        (assert-equal #:expect '("api" "url" "key" "models")
-          #:got (map car (cdr (assoc "deepseek" providers)))
-          #:name "With the same keys, in the order the file has them")))
+      ;; keys in the same order, which is that JSON byte for byte.  A machine
+      ;; without the local model has exactly that file, so the model's own
+      ;; directories are pointed at a scratch tree here.
+      (let ((machine (test-machine "eca-no-model")))
+        (parameterize ((model-runner-dir (format #f "~a/runner" (machine-root machine)))
+                       (model-runner-stamp (format #f "~a/stamp" (machine-root machine)))
+                       (model-weights-dir (format #f "~a/weights" (machine-root machine))))
+          (let ((providers (providers-of-config)))
+            (assert-equal #:expect '("deepseek")
+              #:got (map car providers)
+              #:name "The table is the one DeepSeek row")
+            (assert-equal #:expect '("api" "url" "key" "models")
+              #:got (map car (cdr (assoc "deepseek" providers)))
+              #:name "With the same keys, in the order the file has them")))))
+
+    (test "The Local Model Is A Provider Only Where It Is Installed"
+      (let* ((machine (test-machine "eca-local"))
+             (runner-dir (format #f "~a/runner" (machine-root machine)))
+             (stamp (format #f "~a/runner.version" (machine-root machine)))
+             (weights-dir (format #f "~a/weights" (machine-root machine)))
+             (runtime (format #f "~a/run" (machine-root machine)))
+             (tier (fixture-tier)))
+        (parameterize ((model-tiers (list tier))
+                       (model-runner-dir runner-dir)
+                       (model-runner-stamp stamp)
+                       (model-weights-dir weights-dir)
+                       (model-runtime-root runtime))
+          (assert-equal #:expect '("deepseek")
+            #:got (map car (providers-of-config))
+            #:name "A machine without the model keeps the config it had")
+          (assert-equal #:expect #f
+            #:got (assoc "mcpServers" (eca-config))
+            #:name "And no MCP server is rendered for it")
+          (write-text (format #f "~a/llama-b~a/llama-server"
+                              runner-dir (model-runner-version))
+                      "#!/bin/sh\nexit 0\n")
+          (write-text stamp (model-runner-version))
+          (write-text (model-weights-file tier) "weights")
+          (write-text (model-weights-stamp tier) (model-tier-digest tier))
+          (let* ((providers (providers-of-config))
+                 (locals (filter (lambda (row) (string=? (car row) "heks-local"))
+                                 providers))
+                 (row (and (pair? locals) (cdr (car locals)))))
+            (assert-equal #:expect 1
+              #:got (length locals)
+              #:name "The installed model is one provider, named heks-local")
+            (assert-equal #:expect "openai-chat"
+              #:got (assoc-ref row "api")
+              #:name "It speaks the OpenAI chat API")
+            (assert-equal #:expect (format #f "http://127.0.0.1:~a/v1"
+                                           (model-default-port))
+              #:got (assoc-ref row "url")
+              #:name "It names the loopback port the chat exception documents")
+            (assert-equal #:expect #f
+              #:got (assoc "key" row)
+              #:name "It needs no key")
+            (assert-true (and (assoc "heks-local" (cdr (assoc "models" row))) #t)
+              #:name "And offers the model alias the endpoint publishes"))
+          (let* ((servers (cdr (assoc "mcpServers" (eca-config))))
+                 (server (and (pair? servers) (cdr (car servers)))))
+            (assert-equal #:expect "heks-model"
+              #:got (car (car servers))
+              #:name "The corpus retrieval is an MCP server named heks-model")
+            (assert-equal #:expect "heks-model"
+              #:got (assoc-ref server "command")
+              #:name "Started by the program that owns the corpus")
+            (assert-equal #:expect '("mcp")
+              #:got (assoc-ref server "args")
+              #:name "As its MCP verb")))))
 
     (test "The Default Model Is Named And Never Written"
       ;; config.json has no key for a default model, so naming one must not grow

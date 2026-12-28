@@ -6,6 +6,51 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.36.0 — the local model: an assistant that runs here
+
+Released 2026-12-28.
+
+** A pinned llama.cpp, the weights it holds and a corpus of this tree
+
+`(heks-linux model)` installs llama.cpp's `llama-server` at pinned build 13745
+(SHA-256 per architecture, unpacked whole because the binary finds its libraries
+through `$ORIGIN`, with `~/.local/bin/llama-server` as a wrapper that execs it),
+and one pinned Qwen2.5-Coder-Instruct Q4_K_M per tier - small, default and
+large - fetched into `~/.local/share/heks-linux/model/`, digest-checked and
+stamped beside the file.  A mismatched digest fails and leaves no file; a
+machine with no room is told so with the number before anything is fetched.
+
+** `heks-model`: doctor, index, ask, serve, mcp
+
+`heks-model doctor` reports RAM, GPU, disk, the runner, the weights, the corpus
+(and whether the pins have moved past it) and the socket, and names the tier
+this machine can hold.  `heks-model index` builds the corpus from this tree's
+pages, notes and docstrings and the listed jjba23 repositories at pinned
+commits, with a manifest that says what was read.  `heks-model ask "..."` ranks
+the corpus lexically, frames the answer with the tree's vocabulary and citation
+rules, starts the endpoint when it is down and stops it afterwards;
+`--show-context` prints the sections and `--json` prints a document.
+`heks-model serve` listens on `$XDG_RUNTIME_DIR/heks-linux/model.sock` (0700
+directory, 0600 socket) and `--port` binds 127.0.0.1 only.  `heks-model mcp`
+serves the same retrieval to ECA as the `search_corpus` tool.
+
+** A key, a desktop entry, a provider and the welcome row
+
+`Mod+Shift+I` in both sessions and the *Ask the local model* entry open a zenity
+prompt and show the answer; the entry and its icon are installed with the
+weights.  `(heks-linux eca)` renders a `heks-local` provider with no key and the
+`heks-model` MCP server only on a machine with the model installed - the config
+on every other machine is byte for byte what it was.  `heks-describe` reports
+the model, `heks-model doctor` says whether the endpoint is running, and the
+welcome screen gets one row only where the model exists.
+
+** Validation keeps the candidate's file name**
+
+`desktop-file-validate` refuses a path that does not end in `.desktop`; the
+renderer had been writing every candidate to a temp name of its own, so the one
+check that reads a desktop entry failed on a machine that had it.  The scratch
+file now keeps the name it is checked as.
+
 * 11.35.1 — the cursor is 32 pixels unless a machine says otherwise
 
 Released 2026-12-27.

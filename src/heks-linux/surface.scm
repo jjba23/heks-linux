@@ -257,6 +257,14 @@ binding is a fact about the compositor's table rather than about the file."
                  #:installer 'install-eca-config
                  #:readers '(("eca" . "eca"))
                  #:reach '("heks-agent"))
+        ;; The local model's program.  Its reader is none of the collection's
+        ;; programs - the chat reaches the endpoint over the socket - so the
+        ;; command a person types is the column that says how it is reached.
+        (surface 'model
+                 #:module 'model
+                 #:installer 'install-model-config
+                 #:readers '()
+                 #:reach '("heks-model"))
         ;; The assistant's launcher: the program the key starts, and the row the
         ;; menu draws.  Its file is a program of this tree's, so it names no
         ;; reader package - the key that reaches it is the useful column.

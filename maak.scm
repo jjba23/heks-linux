@@ -44,7 +44,9 @@
                    install-icon-files install-image-tools install-kitty
                    install-kotlin-lsp install-kveld install-labwc install-lambdock
                    install-layer-shell
-                   install-locale install-loka install-mime install-niri
+                   install-locale install-loka install-mime install-model
+                   install-model-weights
+                   install-niri
                    install-nix-packages
                    install-polkit
                    install-rmpc install-shell-emacs install-skyla install-ssh
@@ -243,6 +245,10 @@ whose installer is not called `install-FUNC-config' passes
     (sandbox sandbox)
     (capture capture)
     (eca eca)
+    ;; The local model's program: a launcher, rendered with the rest of the
+    ;; dotfiles.  The runner it starts is a download of its own and
+    ;; `maak install-model' is the only task that fetches it.
+    (model model)
     (git git)
     (session session)
     ;; The session's way out: `heks-power' is a program rather than a file, and
@@ -704,6 +710,44 @@ already at the pin fetches nothing."
    (list "guile" "-L" "./src" "-c"
          "'((@(heks-linux unsloth) install-unsloth-desktop))'")
    #:verbose? #t))
+
+(define (install-model)
+  "Install the local model: llama.cpp's `llama-server`, the program, and weights.
+
+The runner is the release tree in =(heks-linux model)=, checked against its
+SHA-256 and unpacked under =~/.local/share/heks-linux/model/runner=, with a
+wrapper in =~/.local/bin=.  The weights of the tier `heks-model doctor`
+recommends for this machine are fetched beside it, and
+=maak install-model-weights -- --tier NAME= installs another tier instead.  It
+is a task of its own for the same reason =install-unsloth= is: a home
+reconfigure renders =heks-model= and downloads nothing, and a machine already at
+the pins fetches nothing."
+  (time-machine-manifest-shell
+   (list "guile" "-L" "./src" "-c"
+         "'((@(heks-linux model) install-model))'")
+   #:verbose? #t))
+
+(define (install-model-weights . args)
+  "Install the local model's weights for one tier, pinned and digest-checked.
+
+The tier is =--tier NAME= after =--= (=small=, =default= or =large=), or the
+tier this machine's RAM and GPU can hold when none is named: =maak
+install-model-weights -- --tier default=.  The file lands under
+=~/.local/share/heks-linux/model/= with a stamp beside it, and a second run
+fetches nothing.  A digest that does not match fails the task and leaves no
+file; a machine with no room is told so, with the number, before anything is
+fetched.  The runner is =maak install-model=."
+  (let ((tier (let loop ((rest args))
+                (cond
+                  [(null? rest) (if (pair? args) (car args) "")]
+                  [(string=? (car rest) "--tier")
+                   (if (pair? (cdr rest)) (cadr rest) "")]
+                  [else (loop (cdr rest))]))))
+    (time-machine-manifest-shell
+     (list "guile" "-L" "./src" "-c"
+           (format #f "'((@(heks-linux model) install-model-weights) ~s)'"
+                   tier))
+     #:verbose? #t)))
 
 (define (install-sandbox)
   "Render the sandbox runner from the profiles this machine declares.

@@ -120,6 +120,7 @@
      ("docs/mime-types.org" . "mime-types.html")
      ("docs/palettes.org" . "palettes.html")
      ("docs/eca.org" . "eca.html")
+     ("docs/model.org" . "model.html")
      ("docs/guides.org" . "guides.html"))
     ("The machine"
      ("docs/void-image.org" . "void-image.html")

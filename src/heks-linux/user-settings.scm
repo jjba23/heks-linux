@@ -31,7 +31,9 @@
                                heks-linux-maximized-apps
                                heks-linux-fullscreen-apps
                                heks-linux-floating-apps
-                               heks-linux-private-apps))
+                               heks-linux-private-apps
+                               heks-linux-model-sections
+                               heks-linux-model-context-bytes))
 
 ;; ===========================================
 
@@ -388,6 +390,16 @@
   (make-parameter '("1password"
                     "com.onepassword.OnePassword"
                     "org.keepassxc.KeePassXC")))
+
+;; The local model's retrieval: how many corpus sections an answer reads, and
+;; how many bytes of them fit in the prompt.  Both are numbers a machine changes
+;; in local-settings.scm - a small model wants fewer sections, a larger context
+;; wants more bytes - rather than constants only the tree can change.
+(define heks-linux-model-sections
+  (make-parameter 6))
+
+(define heks-linux-model-context-bytes
+  (make-parameter 8192))
 
 (load-local-overrides '(heks-linux user-settings)
                       'local-settings)
