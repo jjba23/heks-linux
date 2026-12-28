@@ -6,6 +6,20 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.39.3 — the settings loader is quiet unless asked
+
+Released 2026-12-28.
+
+** `load-local-overrides` logs at debug
+
+The lines the settings loader wrote at `info` - which `XDG_CONFIG_HOME` it read,
+each file it loaded or skipped, and the module it resolved - are `debug` now.
+A normal `heks-model`, `maak` task or `guile -c` render no longer prints them;
+`SCRIBA_LOG_LEVEL=debug` still does, and a file that fails to load is still
+reported on stderr at the default level.  `prelude-spec` asserts a default
+render is quiet and the debug line reaches the error port when asked, and
+`docs/installation.org` says to use `SCRIBA_LOG_LEVEL=debug` to see the loader.
+
 * 11.39.2 — the launchers start on a machine whose guile has no libraries
 
 Released 2026-12-28.
