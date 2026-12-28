@@ -73,6 +73,7 @@ script, and leaves the same artefact:
   sudo apt-get install live-build
   # on Void, the engine the build runs live-build in
   sudo xbps-install podman
+  maak image-doctor -- debian   # ask the build machine's questions first
   maak image-debian         # the collection's packages, then the medium carrying them
 #+end_src
 

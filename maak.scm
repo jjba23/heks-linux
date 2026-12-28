@@ -23,7 +23,7 @@
                    images
                    image-build-tooling-installed? image-build-tooling-required!
                    image-check image-clean image-clean-script
-                   image-debian image-debian-check
+                   image-debian image-debian-check image-doctor
                    image-debian-render image-leftover-mounts? image-render
                    install-apt install-apps install-auga-lens install-balkr
                    install-bash-bridge
@@ -72,6 +72,7 @@
   #:use-module (maak maak)
   ;; A release finds a version by a pattern rather than by a
   ;; line number.
+  #:use-module (ice-9 popen)
   #:use-module (ice-9 regex)
   #:use-module ((ice-9 rdelim) #:select (read-line))
   #:use-module (ice-9 ftw)
@@ -1683,6 +1684,236 @@ package; only `lb build' can."
                    debian-image-description-dir))
     (error "the rendered build has no package list")))
 
+;;; ====== The build machine's doctor ======
+;;;
+;;; A build asks its machine's questions one at a time, in the middle of it:
+;;; `image-build-space-adequate?' when the disk fills, `image-build-tooling-installed?'
+;;; twenty minutes in, the mount namespace when the first bind mount fails.  Each
+;;; question is cheap and none of them needs root, so they are all asked first,
+;;; as data, and a machine missing one is refused in the first second with the
+;;; answer rather than the symptom.
+;;;
+;;; Each question answers one of three things: ok, missing, or unknown.  Unknown
+;;; is the important one - a probe that answers "yes" because it could not ask is
+;;; the failure this seam is about, so a `df' that printed nothing is unknown and
+;;; not adequate.
+
+(define (image-doctor-available-gigabytes directory)
+  "Return the gigabytes free beside @var{directory}, or @code{#f} when df cannot say.
+
+A `df' that fails or prints no number is not a yes: the caller reports the
+question as unknown rather than adequate."
+  (catch #t
+         (lambda ()
+           (let* ((port (open-pipe* OPEN_READ "df" "-BG" "--output=avail" directory))
+                  (lines (let loop ((line (read-line port)) (lines '()))
+                           (if (eof-object? line)
+                             (reverse lines)
+                             (loop (read-line port) (cons line lines)))))
+                  (status (close-pipe port))
+                  (digits (list->string
+                           (filter char-numeric?
+                                   (string->list (string-join lines " "))))))
+             (and (zero? status)
+               (not (string-null? digits))
+               (string->number digits))))
+         (lambda arguments #f)))
+
+(define* (image-doctor-space-status
+          #:key (directory ".") (gigabytes image-minimum-free-gigabytes)
+          (free (image-doctor-available-gigabytes directory)))
+  "Return @code{(STATUS . DETAIL)} for the free-space question."
+  (cond
+    [(not free)
+     (cons 'unknown (format #f "df could not read the space beside ~a" directory))]
+    [(< free gigabytes)
+     (cons 'missing
+           (format #f "~a GB free: a build needs about ~a GB" free gigabytes))]
+    [else (cons 'ok (format #f "~a GB free" free))]))
+
+(define* (image-doctor-command-status program #:optional (path (getenv "PATH")))
+  "Return @code{(STATUS . DETAIL)} for whether @var{program} is on @var{path}."
+  (cond
+    [(not (and path (not (string-null? path))))
+     (cons 'unknown "PATH is unset, so nothing can be looked up")]
+    [(command-on-path? program path)
+     (cons 'ok (format #f "~a is on PATH" program))]
+    [else (cons 'missing (format #f "~a is not on PATH" program))]))
+
+(define (image-doctor-mounts-status)
+  "Return @code{(STATUS . DETAIL)} for mounts a dead build left behind."
+  (cond
+    [(image-leftover-mounts? image-description-dir)
+     (cons 'missing
+           (format #f "filesystems are still mounted under ~a" image-description-dir))]
+    [(image-leftover-mounts? debian-image-description-dir)
+     (cons 'missing
+           (format #f "filesystems are still mounted under ~a"
+                   debian-image-description-dir))]
+    [else (cons 'ok "no build left filesystems mounted")]))
+
+(define (image-doctor-void-mklive-status)
+  "Return @code{(STATUS . DETAIL)} for void-mklive's scripts."
+  (if (image-build-tooling-installed?)
+    (cons 'ok "void-mklive is in dist/image/void-mklive")
+    (cons 'missing "the void-mklive scripts are not in dist/image/void-mklive")))
+
+;; The void-packages checkout `maak xbps-build' reads, beside the build.
+(define image-doctor-void-checkout-dir "dist/void-packages")
+
+(define (image-doctor-xbps-src-status)
+  "Return @code{(STATUS . DETAIL)} for the void-packages checkout's xbps-src."
+  (if (file-exists?
+       (format #f "~a/xbps-src" image-doctor-void-checkout-dir))
+    (cons 'ok (format #f "xbps-src is in ~a" image-doctor-void-checkout-dir))
+    (cons 'missing
+          (format #f "xbps-src is not in ~a" image-doctor-void-checkout-dir))))
+
+(define (image-doctor-caches-status)
+  "Return @code{(STATUS . DETAIL)} for the caches the build writes under `dist'."
+  (let* ((dir (if (file-exists? "dist") "dist" "."))
+         (writable? (catch #t
+                           (lambda () (access? dir W_OK))
+                           (lambda arguments #f))))
+    (cond
+      [(not writable?)
+       (cons 'missing
+             (format #f "~a is not writable: the build keeps its caches there" dir))]
+      [(and (collection-packages-built?) (collection-packages-current?))
+       (cons 'ok "the build caches are writable and the collection is current")]
+      [else
+        (cons 'ok
+              (format #f "~a is writable: maak xbps-build builds the collection first"
+                      dir))])))
+
+(define (image-doctor-root-status)
+  "Return @code{(STATUS . DETAIL)} for the account the build needs root with."
+  (if (elevation-asks?)
+    (let* ((command (string-trim-both (elevation-command)))
+           (lookup (image-doctor-command-status command)))
+      (if (eq? 'ok (car lookup))
+        (cons 'ok (format #f "~a will ask for the password once" command))
+        (cons 'missing (format #f "no ~a on PATH to ask for root" command))))
+    (cons 'ok "root needs no password here")))
+
+(define (image-doctor-live-build-status)
+  "Return @code{(STATUS . DETAIL)} for the Debian medium's builder."
+  (cond
+    [(debian-tool-here? "lb") (cons 'ok "live-build is installed")]
+    [(debian-tool-here? "podman") (cons 'ok "the Debian medium builds in podman")]
+    [(debian-tool-here? "docker") (cons 'ok "the Debian medium builds in docker")]
+    [else (cons 'missing "live-build, podman or docker is not here")]))
+
+(define (image-doctor-checks)
+  "Return the build machine's questions, in the order they are asked, as data.
+
+Each row is @code{(NAME MEDIA ADVICE PROBE)}: @var{NAME} is what the report calls
+it, @var{MEDIA} is @code{common}, @code{void} or @code{debian}, @var{ADVICE} says
+where the missing piece comes from, and @var{PROBE} is a thunk answering
+@code{(STATUS . DETAIL)} with status @code{ok}, @code{missing} or @code{unknown}."
+  (list
+   (list 'space 'common
+         (string-append "free space beside the checkout: a build holds the"
+                        " chroot, the unpacked image and the ISO at once")
+         (lambda () (image-doctor-space-status)))
+   (list 'unshare 'common
+         (string-append "util-linux's unshare: a build runs in a mount namespace"
+                        " of its own so a dead build cannot leave /dev mounted")
+         (lambda () (image-doctor-command-status "unshare")))
+   (list 'store 'common
+         "Guix: the pinned render shell and the installer the image carries come from it"
+         (lambda () (image-doctor-command-status "guix")))
+   (list 'mounts 'common
+         "run maak image-clean to detach what a dead build left mounted"
+         image-doctor-mounts-status)
+   (list 'void-mklive 'void
+         "git clone https://github.com/void-linux/void-mklive dist/image/void-mklive"
+         image-doctor-void-mklive-status)
+   (list 'xbps-src 'void
+         "git clone --depth 1 https://github.com/void-linux/void-packages dist/void-packages"
+         image-doctor-xbps-src-status)
+   (list 'caches 'common
+         "the checkout's dist directory, where the build keeps its caches"
+         image-doctor-caches-status)
+   (list 'root 'common
+         "install sudo or doas, or set MAAK_ELEVATE to the one to use"
+         image-doctor-root-status)
+   (list 'live-build 'debian
+         "sudo apt-get install live-build on Debian, or podman or docker anywhere else"
+         image-doctor-live-build-status)))
+
+(define* (image-doctor-report #:key (media 'all) (checks (image-doctor-checks)))
+  "Return @code{(READY? ROW ...)} for the questions @var{media} needs asked.
+
+@var{media} is @code{all}, @code{void} or @code{debian}: a @code{common} question
+is always asked, a medium's own only when that medium is the one being built.  A
+row is @code{(NAME STATUS DETAIL ADVICE)} and @var{READY?} is @code{#t} only
+when every row answered @code{ok} - an @code{unknown} is not a yes."
+  (let* ((wanted (filter (lambda (check)
+                           (or (eq? 'common (cadr check))
+                             (eq? 'all media)
+                             (eq? media (cadr check))))
+                         checks))
+         (rows (map (lambda (check)
+                      (let* ((answer ((cadddr check)))
+                             (status (car answer))
+                             (detail (cdr answer)))
+                        (list (car check) status detail (caddr check))))
+                    wanted)))
+    (cons (every (lambda (row) (eq? 'ok (cadr row))) rows) rows)))
+
+(define (image-doctor-lines report)
+  "Return the report @var{report}'s rows as lines of text, in order."
+  (map (lambda (row)
+         (let ((name (car row)) (status (cadr row))
+               (detail (caddr row)) (advice (cadddr row)))
+           (if (eq? 'ok status)
+             (format #f "~a ~a: ~a" status name detail)
+             (format #f "~a ~a: ~a~%    ~a" status name detail advice))))
+       (cdr report)))
+
+(define* (image-doctor-required! #:key (media 'all) (checks (image-doctor-checks)))
+  "Refuse to start a build while a question @var{media} needs is unanswered.
+
+The message names every unanswered question with its answer and where the piece
+comes from, so the failure is the question rather than the build's first stage."
+  (let* ((report (image-doctor-report #:media media #:checks checks))
+         (unanswered (filter (lambda (row) (not (eq? 'ok (cadr row))))
+                             (cdr report))))
+    (unless (null? unanswered)
+      (error (string-join
+              (map (lambda (row)
+                     (format #f "~a: ~a (~a)"
+                             (car row) (caddr row) (cadddr row)))
+                   unanswered)
+              "; ")))))
+
+(define (image-doctor . args)
+  "Ask the build machine's questions before a build, and change nothing.
+
+The questions and what each missing answer costs are in `image-doctor-checks`;
+a machine missing one is told which and where it comes from, and a question that
+could not be asked is reported unknown rather than yes.  Run it with no argument
+for both media, or `maak image-doctor -- void' / `debian' for one."
+  (let* ((media (cond
+                  [(null? args) 'all]
+                  [(member (car args) '("all" "void" "debian"))
+                   (string->symbol (car args))]
+                  [else (error (format #f
+                                       "maak image-doctor: unknown medium ~a"
+                                       (car args)))]))
+         (report (image-doctor-report #:media media)))
+    (for-each (lambda (line) (display line) (newline))
+              (image-doctor-lines report))
+    (if (car report)
+      (begin (display "the build machine is ready\n") #t)
+      (error (format #f "the build machine is not ready: ~a"
+                     (string-join
+                      (map (lambda (row) (symbol->string (car row)))
+                           (filter (lambda (row) (not (eq? 'ok (cadr row))))
+                                   (cdr report)))
+                      " "))))))
+
 (define (image-debian)
   "Build the Debian live medium, `dist/image-debian/heks-linux-<version>-debian-<arch>.iso'.
 
@@ -1724,6 +1955,7 @@ than after them, and is not asked again however long live-build takes."
   ;; The cheap checks first, so a build this machine cannot start is refused in
   ;; the first seconds rather than after an hour of building packages - and the
   ;; password comes after them, so it is asked for a build that will happen.
+  (image-doctor-required! #:media 'debian)
   (image-debian-claim-render-trees!)
   (image-debian-check)
   ;; The thunk is everything slow: the collection's packages, and then
@@ -1766,20 +1998,7 @@ they are built from the same checkout, so they do, and each names its own
   ;; either one refuses to start without is refused here, in the first seconds,
   ;; rather than an hour into the other one - and the password is asked for after
   ;; them, for a build that will happen.
-  (image-build-tooling-required!)
-  (when (image-leftover-mounts? image-description-dir)
-    (error (~
-            "~a still has filesystems mounted under it, left by a build that did not finish.
-Deleting them would delete what they point at, so run this first: maak image-clean"
-            image-description-dir)))
-  ;; live-build, or the engine that runs it: the check is here rather than in
-  ;; the build, because the build it would stop starts an hour late.
-  (unless (or (debian-tool-here? "lb") (debian-tool-here? "podman")
-            (debian-tool-here? "docker"))
-    (error (string-append
-            "the Debian medium needs live-build, or podman or docker to run it "
-            "in: `sudo apt-get install live-build' on Debian, a container "
-            "engine anywhere else")))
+  (image-doctor-required! #:media 'all)
   (unless (image-build-space-adequate? "."
                                        #:gigabytes (* 2 image-minimum-free-gigabytes))
     (error (~ "two image builds at once need about ~a GB free beside the checkout"
@@ -2061,15 +2280,7 @@ machine that cannot run `maak install-collection' - the runner is one of the fou
   ;; by a dead build, or a disk without room is refused in the first seconds
   ;; rather than after the packages or the rendering - and the password is asked
   ;; for after them, for a build that will happen.
-  (image-build-tooling-required!)
-  (when (image-leftover-mounts? image-description-dir)
-    (error (~
-            "~a still has filesystems mounted under it, left by a build that did not finish.
-Deleting them would delete what they point at, so run this first: maak image-clean"
-            image-description-dir)))
-  (unless (image-build-space-adequate? ".")
-    (error (~ "an image build needs about ~a GB free beside the checkout"
-              image-minimum-free-gigabytes)))
+  (image-doctor-required! #:media 'void)
   (with-elevation-asked
     (lambda ()
       ;; The thunk is everything slow: the collection's packages when they are not

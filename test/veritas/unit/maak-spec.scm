@@ -498,6 +498,88 @@ what the machine will call rather than what the source says."
     (test "The Dconf Writers Are A Keyword, Not A Positional List"
       (render-expression-cases))))
 
+(define (doctor-check name status detail)
+  "Return a doctor check whose probe answers @var{status} with @var{detail}."
+  (list name 'common "install it where it comes from"
+        (lambda () (cons status detail))))
+
+(define (image-doctor-cases)
+  "Return the cases for the doctor that asks the build machine's questions.
+
+The questions are data and each answer is one of three - ok, missing, unknown -
+so a machine that cannot be asked is never reported as ready.  The cases play
+the report with checks of their own rather than asking this machine, which may
+have any of the tools.
+"
+  (list
+   (assert-equal #:expect
+     '(space unshare store mounts void-mklive xbps-src caches root live-build)
+     #:got (map car ((@@ (maak) image-doctor-checks)))
+     #:name "The questions are asked in the documented order")
+   (let* ((checks (list (doctor-check 'space 'ok "40 GB free")
+                        (doctor-check 'unshare 'missing "unshare is not on PATH")))
+          (report ((@@ (maak) image-doctor-report) #:checks checks)))
+     (list
+      (assert-equal #:expect #f
+        #:got (car report)
+        #:name "A machine missing one answer is not ready")
+      (assert-equal #:expect '(ok missing)
+        #:got (map (lambda (row) (cadr row)) (cdr report))
+        #:name "Each question keeps its own answer")
+      (assert-true (contains?
+                    (string-join ((@@ (maak) image-doctor-lines) report) "\n")
+                    "missing")
+        #:name "And the report says which answer is missing")))
+   (let* ((checks (list (doctor-check 'space 'unknown "df could not answer")))
+          (report ((@@ (maak) image-doctor-report) #:checks checks)))
+     (list
+      (assert-equal #:expect #f
+        #:got (car report)
+        #:name "A question that could not be asked is not a yes")
+      (assert-true (contains?
+                    (string-join ((@@ (maak) image-doctor-lines) report) "\n")
+                    "unknown")
+        #:name "The report says unknown rather than ok")))
+   (let* ((checks (list (doctor-check 'space 'ok "40 GB free")
+                        (list 'live-build 'debian "install live-build"
+                              (lambda () (cons 'missing "no live-build")))
+                        (list 'void-mklive 'void "clone void-mklive"
+                              (lambda () (cons 'ok "the scripts are there")))))
+          (void-report ((@@ (maak) image-doctor-report)
+                        #:media 'void #:checks checks)))
+     (list
+      (assert-equal #:expect '(space void-mklive)
+        #:got (map car (cdr void-report))
+        #:name "The Void medium's questions leave the Debian ones out")
+      (assert-equal #:expect #t
+        #:got (car void-report)
+        #:name "So a Void-only machine is ready without live-build")))
+   (list
+    (assert-equal #:expect 'unknown
+      #:got (car ((@@ (maak) image-doctor-space-status) #:free #f))
+      #:name "A df that answers nothing is unknown, not adequate")
+    (assert-equal #:expect 'missing
+      #:got (car ((@@ (maak) image-doctor-space-status) #:free 5))
+      #:name "Less room than a build needs is missing")
+    (assert-equal #:expect 'ok
+      #:got (car ((@@ (maak) image-doctor-space-status) #:free 40))
+      #:name "Enough room is ok"))
+   (let ((raised
+          (catch #t
+                 (lambda ()
+                   ((@@ (maak) image-doctor-required!)
+                    #:checks (list (doctor-check 'space 'missing "4 GB free")))
+                   #f)
+                 (lambda (key . args)
+                   (format #f "~s" (cons key args))))))
+     (assert-true (and raised (contains? raised "space")
+                    (contains? raised "4 GB free"))
+       #:name "A build refuses to start naming the question it is missing"))))
+
+(define (the-image-doctor)
+  (suite "The Build Machine's Doctor" #:concurrent? #f
+    (test "The Questions Are Asked, Answered And Refused" (image-doctor-cases))))
+
 (define (spec)
   ;; Sequential, and not for speed: the cases share the elevation command
   ;; parameter and the job library, and a parameterized environment is not
@@ -508,4 +590,4 @@ what the machine will call rather than what the source says."
   (veritas-run #:concurrent? #f
     (nothing-to-ask) (answers) (asked-once) (render-shell) (the-clean-up)
     (description-trees) (the-applications) (the-faces)
-    (the-render-expression)))
+    (the-render-expression) (the-image-doctor)))

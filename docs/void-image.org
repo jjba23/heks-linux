@@ -194,6 +194,7 @@ a login prompt that cannot start.
   git clone --depth 1 https://github.com/void-linux/void-packages dist/void-packages
 
   maak image-check   # render, then load the build program and parse what is still shell
+  maak image-doctor  # ask the build machine's questions before the build
   maak image         # the collection's packages, then both artefacts
 #+end_src
 
@@ -266,8 +267,11 @@ distribution does not carry]]), and =dist/xbps= is where =maak xbps-build= leave
 what it built.  A build with an empty =dist/xbps= is the image this project
 shipped before those packages existed.
 
-=maak image= preflights for void-mklive, for about 25 GB free and for work a
-killed build may have left mounted, then builds.  It is not quick: a few hundred
+=maak image-doctor= asks the build machine's questions - the same ones
+=maak image= refuses to start without, plus Guix, =unshare=, xbps-src, the
+caches and root - and ~maak image~ runs it before anything else: void-mklive,
+about 25 GB free, and no work a killed build may have left mounted.  Then it
+builds.  It is not quick: a few hundred
 packages are fetched and both artefacts are compressed, so it wants the machine
 for a while and the disk for a small distribution.  The store is part of it and
 the store's pin is not: the build runs Guix's installer, and the channels this

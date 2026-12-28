@@ -73,6 +73,7 @@ are grouped below.
 
 | *Command*             | *What it does*                                                        |
 |-----------------------+-----------------------------------------------------------------------|
+| ~maak image-doctor~   | Ask the build machine's questions before a build - space, `unshare`, Guix, leftover mounts, void-mklive, xbps-src, the caches, root, and live-build or a container for Debian - and refuse a machine with an unanswered one.  Changes nothing; ~maak image-doctor -- void~ or ~debian~ asks for one medium. |
 | ~maak image-render~   | Write the void-mklive build into ~dist/image~. No root, no network.   |
 | ~maak image-check~    | Render, then load the build program out of the rendered payload and parse the shell that is still shell, without building it.  |
 | ~maak install-image-tools~ | Render, then copy ~heks-setup~, ~heks-render~, ~heks-install~, ~heks-snapshot~ and ~heks-session~ onto this machine. Root; no ISO. |
