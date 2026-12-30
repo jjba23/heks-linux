@@ -310,6 +310,28 @@ interpreter's warning about the locale.
           #:got (machine-calls machine)
           #:name "And the box is not entered")))
 
+    (test "Exporting Names Each Application Once"
+      ;; The break: the export verb handed the list of names to a builder that
+      ;; takes one, so the program died in system* with "Wrong type (expecting
+      ;; string)" instead of exporting anything.
+      (let* ((machine (test-machine "deb-export"))
+             (script (render-heks-deb machine))
+             (run (machine-run machine script
+                               '("export" "taken_notes" "com.bitwig.BitwigStudio")
+                               #:stubs (list (list "distrobox"
+                                                   (box-present-stub))))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The applications are exported")
+        (assert-equal #:expect
+          (list (list "distrobox" "list")
+                (list "distrobox" "enter" "--name" "deb" "--"
+                      "distrobox-export" "--app" "taken_notes")
+                (list "distrobox" "enter" "--name" "deb" "--"
+                      "distrobox-export" "--app" "com.bitwig.BitwigStudio"))
+          #:got (machine-calls machine)
+          #:name "One exporter call per name, each naming one application")))
+
     (test "A Verb Nobody Taught It Is A Usage Error"
       (let* ((machine (test-machine "deb-unknown"))
              (script (render-heks-deb machine))

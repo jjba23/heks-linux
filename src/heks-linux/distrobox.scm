@@ -486,10 +486,10 @@ say it is already running; heks-deb run sudo rm -rf ~a"
 
 (define* (distrobox-verb-packages arguments argv-builder #:key box manifest
                                   error-port what)
-  "Remove or export @var{arguments} in the box, and answer the status.
+  "Remove @var{arguments} from the box, and answer the status.
 
-@var(argv-builder} is the verb's own - @code{distrobox-remove-argv} or
-@code{distrobox-export-argv} - and @var{what} names what a person forgot to type.
+@var(argv-builder) is the verb's own - @code{distrobox-remove-argv} - and
+@var{what} names what a person forgot to type.
   "
   (when (null? arguments)
     (exit (distrobox-refuse error-port "~a: name at least one" what)))
@@ -497,6 +497,25 @@ say it is already running; heks-deb run sudo rm -rf ~a"
                                   #:error-port error-port)))
     (if (zero? status)
       (command-run (argv-builder arguments #:box box))
+      status)))
+
+(define* (distrobox-verb-export arguments #:key box manifest error-port)
+  "Export @var{arguments} to the host's launcher, and answer the status.
+
+@command{distrobox-export} takes one application, so the names are exported in
+turn and the first that fails is the answer.
+  "
+  (when (null? arguments)
+    (exit (distrobox-refuse error-port "export: name at least one")))
+  (let ((status (distrobox-ensure #:box box #:manifest manifest
+                                  #:error-port error-port)))
+    (if (zero? status)
+      (fold (lambda (application last)
+              (if (zero? last)
+                (command-run (distrobox-export-argv application #:box box))
+                last))
+            0
+            arguments)
       status)))
 
 (define* (distrobox-verb-run arguments #:key box manifest error-port)
@@ -593,9 +612,8 @@ be the one @code{maak install-distrobox} wrote.
         (distrobox-verb-shell #:box box #:manifest manifest
                               #:error-port error-port)]
        [(string=? verb "export")
-        (distrobox-verb-packages rest distrobox-export-argv #:box box
-                                 #:manifest manifest #:error-port error-port
-                                 #:what "export")]
+        (distrobox-verb-export rest #:box box #:manifest manifest
+                               #:error-port error-port)]
        [(string=? verb "list") (command-run '("distrobox" "list"))]
        [(string=? verb "rm")
         (if (zero? (command-run (distrobox-rm-argv #:box box)))
