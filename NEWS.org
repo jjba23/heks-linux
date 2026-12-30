@@ -6,6 +6,26 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.40.1 — `heks-deb export` exports, and by the right name
+
+Released 2026-12-30.
+
+** `heks-deb export` runs the exporter once per name
+
+`heks-deb export NAME` handed the whole argument list to the builder that takes
+one application, so it died in `system*` with `Wrong type (expecting string)`
+and exported nothing at all.  `distrobox-verb-export` now runs
+`distrobox-export --app` once per name, in turn, and the first that fails is the
+answer.  `distrobox-spec` asserts one call per name, each naming one
+application.
+
+** The name is the desktop file's `Exec` or `Name` line
+
+`distrobox-export --app` matches the `Exec=` and `Name=` lines of the desktop
+files, not the files' own names: Bitwig's `com.bitwig.BitwigStudio.desktop` runs
+`bitwig-studio`, so `heks-deb export bitwig-studio` finds it and the basename
+finds nothing.  `docs/distrobox.org` said the basename.
+
 * 11.40.0 — `heks-model ask` says loading and thinking
 
 Released 2026-12-28.
