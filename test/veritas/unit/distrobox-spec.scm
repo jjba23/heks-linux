@@ -189,6 +189,20 @@ records its argv."
 esac
 exit 0")
 
+(define (root-owned-stub)
+  "Return a distrobox stub whose plain cp is refused and whose sudo cp works.
+
+@file{/opt} inside the box belongs to its root, so the copy as the user is the
+attempt that loses there and the one after it is the copy that happens.
+  "
+  "case \"$*\" in
+    *\"sudo cp\"*) exit 0 ;;
+    *\" cp -- \"*) printf 'cp: cannot create regular file: Permission denied\\n' >&2
+      exit 1 ;;
+    list) printf '%s\\n' 'ID  NAME  STATUS' 'deb deb Up' ;;
+esac
+exit 0")
+
 (define (calls-to machine program)
   "Return every call @var{machine} recorded to @var{program}."
   (filter (lambda (call) (equal? (car call) program))
@@ -309,6 +323,36 @@ interpreter's warning about the locale.
         (assert-equal #:expect '()
           #:got (machine-calls machine)
           #:name "And the box is not entered")))
+
+    (test "A Copy The Box's Root Owns Says Nothing About The Attempt That Lost"
+      ;; The break: the first attempt's cp printed "Permission denied" even
+      ;; though the copy that happened was the sudo one after it, so a copy that
+      ;; worked read as a failure and the file was where it was put all along.
+      (let* ((machine (test-machine "deb-put-root"))
+             (file (canonicalize-path
+                    (let ((path (format #f "~a/thing.jar" (machine-home machine))))
+                      (call-with-output-file path
+                                             (lambda (port) (display "jar" port)))
+                      path)))
+             (script (render-heks-deb machine))
+             (run (machine-run machine script (list "put" file "/opt/thing.jar")
+                               #:stubs (list (list "distrobox"
+                                                   (root-owned-stub))))))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "The file is copied")
+        (assert-equal #:expect #f
+          #:got (any (lambda (line) (occurs? line "Permission denied"))
+                     (printed (cdr run)))
+          #:name "And the attempt that lost is not printed")
+        (assert-equal #:expect
+          (list (list "distrobox" "list")
+                (list "distrobox" "enter" "--name" "deb" "--" "cp" "--"
+                      file "/opt/thing.jar")
+                (list "distrobox" "enter" "--name" "deb" "--" "sudo" "cp" "--"
+                      file "/opt/thing.jar"))
+          #:got (calls-to machine "distrobox")
+          #:name "The second attempt is the one that happened")))
 
     (test "Exporting Names Each Application Once"
       ;; The break: the export verb handed the list of names to a builder that

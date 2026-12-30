@@ -478,10 +478,17 @@ say it is already running; heks-deb run sudo rm -rf ~a"
                    (last 1))
           (if (null? commands)
             last
-            (let ((answered (command-run (car commands))))
+            (let* ((rest (cdr commands))
+                   ;; The attempt another one covers says nothing: a copy that
+                   ;; worked must not read as one that failed.
+                   (answered (if (null? rest)
+                               (command-run (car commands))
+                               (with-error-to-file "/dev/null"
+                                                   (lambda ()
+                                                     (command-run (car commands)))))))
               (if (zero? answered)
                 answered
-                (loop (cdr commands) answered)))))
+                (loop rest answered)))))
         status))))
 
 (define* (distrobox-verb-packages arguments argv-builder #:key box manifest
