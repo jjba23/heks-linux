@@ -156,9 +156,15 @@ heks-deb export thing
 
 =distrobox-export= writes a desktop entry into =~/.local/share/applications=
 whose =Exec= line enters the box first, so the program appears in the launcher
-and the dock like any other and starts in the box.  A .desktop file names its
-application by its own basename: =heks-deb run ls /usr/share/applications= lists
-what the package installed, and =heks-deb export= takes that name.
+and the dock like any other and starts in the box.  The name is the one the
+.desktop file runs or calls itself - its =Exec= or =Name= line, not the file's
+own name: Bitwig's =com.bitwig.BitwigStudio.desktop= says =Exec=bitwig-studio=,
+so =heks-deb export bitwig-studio= is the call that finds it.
+
+#+begin_src shell
+heks-deb run ls /usr/share/applications            # what the package installed
+heks-deb run cat /usr/share/applications/x.desktop # its Exec and Name lines
+#+end_src
 
 ** Check that audio and the GPU arrive
 
