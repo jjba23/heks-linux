@@ -6,6 +6,20 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.40.2 — `heks-deb put` is quiet when it worked
+
+Released 2026-12-30.
+
+** The attempt that loses says nothing
+
+`heks-deb put` copies as you first and as the box's root when that is refused,
+so putting a file into `/opt/bitwig-studio/bin/` printed `cp: cannot create
+regular file: Permission denied` before the copy that worked - the file was
+where it was put, and the line said it was not.  That attempt now runs with its
+standard error on `/dev/null`; when none of them works, the last one still says
+why.  `distrobox-spec` asserts the refusal is not printed and that the second
+attempt is the one that ran.
+
 * 11.40.1 — `heks-deb export` exports, and by the right name
 
 Released 2026-12-30.
