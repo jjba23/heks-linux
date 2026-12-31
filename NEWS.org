@@ -6,6 +6,20 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.41.1 — the unencrypted layout reformats a disk that held a system
+
+Released 2026-12-31.
+
+** `mkfs.btrfs` overwrites the signature inside the partition
+
+Installing the unencrypted BTRFS layout over a disk that already carried a
+system - an encrypted one from this medium, say - stopped in the disk phase at
+`mkfs.btrfs failed (exit 1)`: `wipefs -a /dev/vda` wipes the partition table and
+not what is inside the partitions, so `mkfs.btrfs` refused the old LUKS header,
+and the container layout never met it because `cryptsetup luksFormat` overwrote
+the partition first.  Both layouts now pass `-f` to `mkfs.btrfs`, and
+`installer-spec` asserts the word in both plans.
+
 * 11.41.0 — the login can start without a password
 
 Released 2026-12-31.
