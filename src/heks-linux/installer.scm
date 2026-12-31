@@ -648,6 +648,9 @@ way, because it is the same layout."
      (list (list "partprobe" disk)
            (list "udevadm" "settle"))
      formats
+     ;; `-f': the signature of a system that was here before lives inside the
+     ;; partition, which `wipefs -a' on the disk does not touch, and mkfs.btrfs
+     ;; refuses a device that still carries one (exit 1).
      (if encrypted?
        (list
         ;; The key comes from a file, never from the command line: `ps' is
@@ -662,8 +665,8 @@ way, because it is the same layout."
               "--pbkdf-parallel" "4" "--key-file" keyfile root-part)
         (list "cryptsetup" "open" "--key-file" keyfile root-part "cryptroot")
         (list "shred" "-u" keyfile)
-        (list "mkfs.btrfs" "-L" "heks" root-source))
-       (list (list "mkfs.btrfs" "-L" "heks" root-source)))
+        (list "mkfs.btrfs" "-f" "-L" "heks" root-source))
+       (list (list "mkfs.btrfs" "-f" "-L" "heks" root-source)))
      (list (list "mount" root-source target))
      ;; The subvolumes come from one list, so what is created here is what
      ;; fstab mounts and what the summary promises.

@@ -693,7 +693,7 @@ also the start of @code{umount /mnt/dev}, and the two are not the same mount."
           #:name "Nothing formats or opens a container")
         (assert-true (not (contains? plain "keyfile"))
           #:name "And there is no passphrase file to shred")
-        (assert-true (contains? plain "mkfs.btrfs -L heks /dev/vda3")
+        (assert-true (contains? plain "mkfs.btrfs -f -L heks /dev/vda3")
           #:name "The filesystem is made on the partition itself")
         (assert-true (contains? plain "mount /dev/vda3 /mnt")
           #:name "And mounted from it")
@@ -701,6 +701,20 @@ also the start of @code{umount /mnt/dev}, and the two are not the same mount."
           #:name "The subvolumes are the same three")
         (assert-true (contains? encrypted "cryptsetup luksFormat")
           #:name "The encrypted layout still makes its container")))
+
+    (test "A Disk That Held A Filesystem Is Formatted Over, Not Refused"
+      ;; `mkfs.btrfs' exits 1 on a device that still carries a signature, and
+      ;; `wipefs -a' on the disk wipes the partition table, not what is inside
+      ;; the partitions.  Only the container path overwrote the partition first.
+      (assert-equal #:expect '("mkfs.btrfs" "-f" "-L" "heks" "/dev/vda3")
+        #:got (find (lambda (argv) (string=? (car argv) "mkfs.btrfs"))
+                    (installer-mount-commands 'uefi #:encrypted? #f))
+        #:name "The unencrypted layout forces it over an old signature")
+      (assert-equal #:expect '("mkfs.btrfs" "-f" "-L" "heks"
+                               "/dev/mapper/cryptroot")
+        #:got (find (lambda (argv) (string=? (car argv) "mkfs.btrfs"))
+                    (installer-mount-commands 'uefi))
+        #:name "Both layouts make the filesystem the same way"))
 
     (test "The Partitions You Made Are Mounted, Not Written"
       (let ((existing (plan-text (installer-existing-mount-commands 'uefi))))
