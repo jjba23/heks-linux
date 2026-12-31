@@ -128,13 +128,14 @@ script whose shebang names it cannot start, so bash is spelled out from
           [else (loop (cdr dirs))])))
 
 (define* (scratch-of mode #:key (admin "yes") (layout "luks-btrfs") (swap "4")
-                     (offline? #f) (case-name ""))
+                     (offline? #f) (autologin? #f) (case-name ""))
   "Return the directory a fake install of @var{mode} writes everything in."
-  (format #f "/tmp/heks-installer-~a-~a~a~a~a~a~a" (getpid) mode
+  (format #f "/tmp/heks-installer-~a-~a~a~a~a~a~a~a" (getpid) mode
           (if (string=? layout "luks-btrfs") "" (string-append "-" layout))
           (if (string=? admin "yes") "" (string-append "-" admin))
           (if (string=? swap "4") "" (string-append "-swap" swap))
           (if offline? "-offline" "")
+          (if autologin? "-autologin" "")
           (if (string=? case-name "") "" (string-append "-" case-name))))
 
 (define (installer-change-answers-file)
@@ -165,6 +166,7 @@ should have to do - not answer fifteen questions again."
          "yes" ; administration
          "rootpass123" ; root's password
          "rootpass123"
+         "" ; the login without a password: the careful answer
          "" ; the extras: the defaults
          "keyboard" ; the plan: one answer, not the wizard again
          "fr" ; the keyboard asked a second time
@@ -182,6 +184,7 @@ should have to do - not answer fifteen questions again."
         (list "mbr-admin-no" 'mbr #:admin "no")
         (list "uefi-swap0" 'uefi #:swap "0")
         (list "uefi-offline" 'uefi #:offline? #t)
+        (list "uefi-autologin" 'uefi #:case-name "autologin" #:autologin? #t)
         (list "broken-payload" 'uefi #:case-name "broken-payload"
               #:payload-broken? #t)
         (list "busy-disk" 'uefi #:case-name "busy-disk" #:mounted "/mnt/backup")
@@ -207,7 +210,7 @@ should have to do - not answer fifteen questions again."
 
 (define* (installer-answers mode
                             #:key (admin "yes") (layout "luks-btrfs") (swap "4")
-                            (dir #f) (guest? #f))
+                            (dir #f) (guest? #f) (autologin? #f))
   "Return the answers the program would have been given on its screens."
   (let ((existing? (string=? layout "existing")))
     (list (cons 'mode mode)
@@ -227,6 +230,7 @@ should have to do - not answer fifteen questions again."
           (cons 'userpass "hunter2hunter2")
           (cons 'rootpass "hunter2hunter2")
           (cons 'admin (string=? admin "yes"))
+          (cons 'autologin autologin?)
           (cons 'extras '("checkouts"))
           (cons 'guest guest?)
           (cons 'pbkdf-memory 1048576)
@@ -271,6 +275,7 @@ should have to do - not answer fifteen questions again."
          "yes" ; administration
          "rootpass123" ; root's password
          "rootpass123"
+         "" ; the login without a password: the careful answer
          "" ; the extras: the defaults
          "install" ; the plan
          "n") ; the last screen: stay on
@@ -299,6 +304,7 @@ should have to do - not answer fifteen questions again."
          "yes" ; administration
          "rootpass123" ; root's password
          "rootpass123"
+         "" ; the login without a password: the careful answer
          "" ; the extras: the defaults
          "install" ; the plan
          "n") ; the last screen: stay on
@@ -306,7 +312,7 @@ should have to do - not answer fifteen questions again."
 
 (define* (prepare-install mode
                           #:key (admin "yes") (layout "luks-btrfs") (swap "4")
-                          (offline? #f) (case-name "")
+                          (offline? #f) (autologin? #f) (case-name "")
                           (payload-broken? #f) (no-kernel? #f)
                           (no-password? #f) (no-wheel? #f)
                           (mounted #f) (disk-size #f) (guest? #f) (wizard? #f)
@@ -320,7 +326,8 @@ phase has something to install into.  @var{wizard?} runs @code{main} instead of
 lists a picked answer comes from are scratch directories.  @var{xbps-fail} is
 how many of the next transactions inside the target the mirror refuses."
   (let* ((dir (scratch-of mode #:admin admin #:layout layout #:swap swap
-                          #:offline? offline? #:case-name case-name))
+                          #:offline? offline? #:autologin? autologin?
+                          #:case-name case-name))
          (driver (format #f "~a/driver.scm" dir))
          (facts (format #f "~a/facts.scm" dir))
          (payload (format #f "~a/payload/heks-linux-test-rootfs.x86_64.tar.xz" dir))
@@ -391,7 +398,9 @@ how many of the next transactions inside the target the mirror refuses."
                                                                   #:layout layout
                                                                   #:swap swap
                                                                   #:dir dir
-                                                                  #:guest? guest?)
+                                                                  #:guest? guest?
+                                                                  #:autologin?
+                                                                  autologin?)
                                                target log
                                                (format #f "~a/heks-install.lock" dir)
                                                dmi)))))
@@ -1191,6 +1200,9 @@ and fail in a pipeline on a virtual machine."
            "on"
            "Encryption:"
            "Root password:"
+           "The login"
+           "Login without a password:"
+           "Should $user_name log in without a password?"
            ;; The titles and rows the screens gained, which a translator
            ;; cannot reach until the template names them.
            "msgid \"Welcome\""
@@ -1606,6 +1618,22 @@ and fail in a pipeline on a virtual machine."
       (assert-true (< (line-position 'uefi "the answers travel to the desktop")
                       (line-position 'uefi "heks-setup"))
         #:name "And they are there before the render is started"))
+
+    (test "The Login Without A Password Is An Answer The Machine Keeps"
+      ;; The file is the answer either way, and `heks-setup' writes greetd's
+      ;; table from the name in it - so a machine that answered no is not asked
+      ;; the question again, and one that answered yes is not left asking for a
+      ;; password because the render that would have read a setting never ran.
+      (assert-equal #:expect ""
+        #:got (installed-file 'uefi "etc/heks-linux/autologin")
+        #:name "An install nobody asked for a passwordless login records no account")
+      (assert-equal #:expect "joe\n"
+        #:got (call-with-input-file
+               (format #f "~a/target/etc/heks-linux/autologin"
+                       (scratch-of 'uefi #:autologin? #t
+                                   #:case-name "autologin"))
+               get-string-all)
+        #:name "And the answer yes names the account it logs in as"))
 
     (test "The Home Is Handed To The Account, Config Directory And All"
       (assert-true (contains? (output-of 'uefi) "chown -R 1000:1000")

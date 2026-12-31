@@ -496,6 +496,29 @@
           #:name "The identifier is the tree's")
         (assert-true (contains? release "ID_LIKE=debian")
           #:name "And what it is built on is Debian, not Void")))
+    (test "The Live Medium Logs Its Account In, And A Disk Does Not"
+      ;; Debian's installer copies this rootfs to the disk, so the prompt an
+      ;; installed machine keeps must not name an account to log in by itself.
+      ;; The live medium's copy is written at boot by the component that runs
+      ;; only there: no password is typed on a medium whose password the banner
+      ;; prints anyway.
+      (let ((installed (described (format #f "config/includes.chroot~a"
+                                          greetd-config-path)))
+            (live (described (debian-live-greetd-config-path)))
+            (component (described (debian-live-component-path))))
+        (assert-true (not (contains? installed "[initial_session]"))
+          #:name "The prompt an installed machine boots to is a prompt")
+        (assert-true (contains? live "[initial_session]")
+          #:name "The live medium's own file starts a session before the prompt")
+        (assert-true (contains? live (format #f "user = \"~a\""
+                                             (debian-live-user)))
+          #:name "As the account the medium creates")
+        (assert-true (contains? live (debian-greeter-user))
+          #:name "With the prompt Debian's greetd package runs")
+        (assert-true (contains? component
+                                (format #f "~a/~a" (debian-share-dir)
+                                        (debian-live-greetd-config-filename)))
+          #:name "And the component writes it where greetd reads it, at boot")))
     (test "The Login Prompt Starts The Session The List Offers"
       ;; The tree's session wrapper is what puts the account's own programs on the
       ;; PATH and gives the session a bus when no user manager has one; both rows

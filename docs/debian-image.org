@@ -40,7 +40,7 @@ the Void one.
 | *Question*          | *Answer*                                                                    |
 |---------------------+-----------------------------------------------------------------------------|
 | What boots?         | A Debian live system with the desktop's packages on it.                     |
-| What is the live session? | The login prompt, the live user ~user~ (~live~), and the Niri session (the default) or LabWC with the desktop's own files. |
+| What is the live session? | The live user ~user~ (~live~), logged in at boot, and the Niri session (the default) or LabWC with the desktop's own files; the login prompt is what greetd starts when that session ends. |
 | What installs it?   | Debian's own installer, the medium's first and default boot entry.          |
 | What finishes it?   | ~sudo heks-setup <account>~ on the installed machine: the stores, then the render. |
 | Where is the desktop? | Its files are on the medium; its programs are the packages and the stores the installed machine fetches. |
@@ -376,13 +376,24 @@ installer has neither ~newuidmap~ nor ~newgidmap~ - so the three lines above are
 the whole prerequisite list.
 
 The live entries below the installer boot the live system.  It lands on the
-login prompt: the live user is ~user~, password ~live~, with passwordless ~sudo~;
-~heks-help~ opens the quickstart, ~Ctrl+Alt+F2~ is a console of its own logged in
-as that account already, and the session the prompt starts is *Heks Niri* - the
-tree's default, built into the medium - with the desktop's own files, which the
-medium carries for the account and the live component copies in.  *Heks LabWC* is
-the same prompt's second row.  To install from a live boot, reboot and take the
-installer entry; there is no installer wizard behind the prompt on this medium.
+desktop: the live user is ~user~, password ~live~, with passwordless ~sudo~, and
+the live component starts that account's session before the prompt - greetd's
+=[initial_session]=, from the medium's own copy of ~/etc/greetd/config.toml~, so
+the disk keeps the prompt instead.  ~heks-help~ opens the quickstart,
+~Ctrl+Alt+F2~ is a console of its own logged in as that account already, and the
+session is *Heks Niri* - the tree's default, built into the medium - with the
+desktop's own files, which the medium carries for the account and the live
+component copies in.  *Heks LabWC* is the second row of the prompt, which is what
+greetd starts when that session ends.  To install from a live boot, reboot and
+take the installer entry; there is no installer wizard behind the prompt on this
+medium.
+
+Because Debian's own installer asks nothing about the login, that question is
+asked by =sudo heks-setup <account>= on the installed machine, by whoever runs it
+on a terminal: yes writes the same two files a Void install does - greetd's
+=[initial_session]= in ~/etc/greetd/config.toml~ and
+~(greeter-autologin-user "NAME")~ in the account's ~greeter-settings.scm~ - and
+no is the default, the answer a first boot with nobody at the keyboard gives.
 
 ~heks-setup~ names each phase as it goes - the desktop's files, the network,
 what the stores need, the stores themselves, the desktop, the check at the end -

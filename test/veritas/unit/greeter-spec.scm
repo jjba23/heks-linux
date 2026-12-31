@@ -148,6 +148,26 @@
           #:name "The live user is started before the greeter")
         (assert-true (contains? config "user = \"heks\"")
           #:name "And it is the account the image creates")))
+    (test "A Machine That Logs In By Itself Gets The Same Table Anywhere"
+      ;; The installer, the setup and a live medium all write this table into a
+      ;; config.toml, so it is rendered once, here, and they carry its text.
+      (assert-equal #:expect #f
+        #:got (greetd-autologin-table #:user #f)
+        #:name "Nobody named is no session before the prompt")
+      (let ((table (greetd-autologin-table #:user "joe")))
+        (assert-true (contains? table "[initial_session]")
+          #:name "The table greetd reads for a session it starts unauthenticated")
+        (assert-true (contains? table
+                                (format #f "command = \"~a\"" (greeter-session)))
+          #:name "Runs the session the prompt's default is")
+        (assert-true (contains? table "user = \"joe\"")
+          #:name "As the account it names, so no password is asked")
+        (assert-true (not (contains? table "tuigreet"))
+          #:name "The prompt is not in it: nothing asks, so nothing draws")
+        (assert-true (contains? (parameterize ((greeter-autologin-user "joe"))
+                                  (greetd-config))
+                                table)
+          #:name "And greetd-config writes this table rather than a second copy")))
     (test "The File Says That It Is Generated"
       (assert-true (contains? (greetd-config) "DO NOT EDIT")
         #:name "A hand edit is a change the next render overwrites"))

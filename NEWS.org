@@ -6,6 +6,43 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.41.0 — the login can start without a password
+
+Released 2026-12-31.
+
+** An opt-in question in the installers
+
+`heks-install` asks whether the account logs in without a password, after root's
+password and before the extras: no by default, and yes is greetd's
+`[initial_session]` - the session starts at boot and the login prompt is what
+greetd starts when that session ends.  The disk's passphrase is asked once either
+way, and another console is still a login prompt.
+
+The answer is a file, `/etc/heks-linux/autologin`: the account's name for yes, an
+empty file for no, so a machine that answered is not asked again.  `heks-setup`
+turns it into the two files the machine reads - the `[initial_session]` table in
+`/etc/greetd/config.toml`, rendered by `greetd-autologin-table` so the installer,
+the setup and a live medium cannot disagree about it, and
+`(greeter-autologin-user "NAME")` in the account's `greeter-settings.scm`, so a
+render of the same file afterwards agrees with the machine.  Both writes are
+idempotent: a run over a machine that already answered changes nothing.
+
+Debian's own installer asks nothing about the login, so on that medium the
+question is asked by `sudo heks-setup <account>` on the terminal it is run from -
+and a first boot, which has nobody at the keyboard, answers nothing rather than
+waiting for a keypress.  `installer-spec` runs an install both ways and asserts
+the file, `image-spec` runs the login phase on a scratch tree three times, and
+`greeter-spec` asserts the table and that `greetd-config` writes it.
+
+** The live media log their own account in
+
+Both media start their live account's session before the prompt: the Void medium
+in its own live `/etc/greetd/config.toml`, and the Debian medium in a file its
+live-config component copies into place at boot, so a disk installed from it
+keeps the prompt that asks.  No password is typed on a medium whose password its
+console banner prints anyway, and the prompt is what greetd starts when the
+session ends.
+
 * 11.40.2 — `heks-deb put` is quiet when it worked
 
 Released 2026-12-30.

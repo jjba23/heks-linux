@@ -844,6 +844,23 @@ msgid ""
 "It is typed here rather than left as the image carries it: void-mklive sets root to the published password voidlinux, which is not a password at all on a machine anybody can reach a console of."
 msgstr ""
 
+msgid "The login"
+msgstr ""
+
+msgid ""
+"Should $user_name log in without a password?\n"
+"\n"
+"Yes starts the desktop session by itself at boot: the machine comes up on its\n"
+"session with nothing to type.  The disk's passphrase is asked once as it always\n"
+"is, and another console is still a login prompt.\n"
+"\n"
+"No keeps the prompt: the machine asks for $user_name's password, which is the\n"
+"one typed a moment ago."
+msgstr ""
+
+msgid "Login without a password:"
+msgstr ""
+
 msgid "A few last things"
 msgstr ""
 

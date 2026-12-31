@@ -79,6 +79,9 @@
             debian-live-component
             debian-live-issue
             debian-live-issue-path
+            debian-live-greetd-config-filename
+            debian-live-greetd-config-path
+            debian-live-greetd-config
             debian-greetd-getty
             debian-masked-units
             debian-firstboot-program-filename
@@ -355,6 +358,28 @@ prompt is the login."
   (make-parameter (format #f "config/includes.chroot~a/issue-live"
                           (debian-share-dir))))
 
+(define debian-live-greetd-config-filename
+  (make-parameter "greetd-live.toml"))
+
+(define (debian-live-greetd-config-path)
+  "Return the path, in the description, of the live medium's own prompt.
+
+Beside the banner, and in the same copy of the medium the disk is not built
+from: a machine installed from this medium keeps @file{/etc/greetd/config.toml}
+as it is, and that one asks."
+  (format #f "config/includes.chroot~a/~a" (debian-share-dir)
+          (debian-live-greetd-config-filename)))
+
+(define (debian-live-greetd-config)
+  "Return the live medium's @file{/etc/greetd/config.toml}, as text.
+
+@code{debian-greetd-config} with one table more: the live account starts its
+session before the prompt, so booting the medium is booting the desktop it
+carries.  The account's password is printed on the console banner anyway, so
+asking for it is a keystroke that keeps nobody out."
+  (parameterize ((greeter-autologin-user (debian-live-user)))
+    (greetd-config #:user (debian-greeter-user))))
+
 (define (debian-live-component-path)
   "Return the path the live-config component is rendered to."
   (format #f "config/includes.chroot/usr/lib/live/config/~a"
@@ -387,12 +412,14 @@ and before the ones that start a display manager.  A machine installed from the
 medium does not boot with @code{boot=live}, so it never runs it: there,
 @code{heks-setup} hands the same files to the account.
 
-Two things, and both are the live session's.  The desktop's files - the
+Three things, and all of them are the live session's.  The desktop's files - the
 compositor's configuration, the bar's, the launcher's, the session's - travel on
 the medium for the machine that keeps it, and the live account is a machine that
 can start a session before any store answers: without them, the prompt would log
-in to a compositor with no keybindings and no way to open a terminal.  And the
-banner, in the copy the medium runs from."
+in to a compositor with no keybindings and no way to open a terminal.  The
+banner, in the copy the medium runs from.  And the login: the live account's
+session starts at boot with nobody to ask, from the file of its own that
+@code{debian-live-greetd-config} renders, so the disk keeps the prompt."
   (format #f "#!/bin/sh
 # ====== Heks-Linux: the live medium's own session ======
 #
@@ -421,6 +448,16 @@ Config ()
         cp ~a/issue-live /etc/issue
     fi
 
+    # The prompt this medium boots to: the live account's session starts before
+    # it, and the prompt is what greetd starts when that session ends.  The
+    # installed system's copy of this file is the prompt with no session before
+    # it, which is why the live one is written here and not on the disk.
+    if [ -f ~a/~a ]
+    then
+        cp ~a/~a /etc/greetd/config.toml
+        echo \": the live account's session starts at boot\"
+    fi
+
     # The desktop's files, without clobbering a file the account already has:
     # --skip-old-files is what makes \"the account's file wins\" exit zero, which
     # cp -n does not on coreutils' newer spelling.
@@ -439,6 +476,8 @@ Init
 Config
 "
           (debian-share-dir) (debian-share-dir)
+          (debian-share-dir) (debian-live-greetd-config-filename)
+          (debian-share-dir) (debian-live-greetd-config-filename)
           (format #f "~a/~a" (image-payload-path) (image-home-dir))
           (format #f "~a/~a" (image-payload-path) (image-home-dir))))
 
@@ -1342,8 +1381,10 @@ live root - and the script that builds it.
          (cons "config/includes.chroot/etc/os-release" (debian-os-release))
          ;; The live session's own files: the banner its consoles print, naming
          ;; the account the medium logs in as, the component that writes it and
-         ;; gives that account the desktop's files, and the account's name.
+         ;; gives that account the desktop's files, the prompt that starts that
+         ;; account's session by itself, and the account's name.
          (cons (debian-live-issue-path) (debian-live-issue))
+         (cons (debian-live-greetd-config-path) (debian-live-greetd-config))
          (cons (debian-live-component-path) (debian-live-component))
          (cons (debian-live-config-filename) (debian-live-config))
          ;; The installed machine's first boot: the unit that starts the setup

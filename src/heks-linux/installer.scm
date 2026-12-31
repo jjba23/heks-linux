@@ -2395,6 +2395,30 @@ reach a console of.")))
               (installer-message "Root account" "The two passwords differ.")
               (loop))))))))
 
+(define (installer-ask-autologin)
+  "Ask whether the machine starts its session without asking for a password.
+
+The passphrase the initramfs asks for is the disk's; this is the login behind it,
+and yes is a machine that comes up on its desktop with nothing to type.  The
+answer travels as a file - @file{/etc/heks-linux/autologin} - because the table
+greetd reads is `heks-setup''s to write: on this medium the installer finishes
+the desktop itself, and on the Debian medium the same question is asked there."
+  (let ((answer (installer-yes?
+                 "The login"
+                 (installer-G-format
+                  "Should $user_name log in without a password?
+
+Yes starts the desktop session by itself at boot: the machine comes up on its
+session with nothing to type.  The disk's passphrase is asked once as it always
+is, and another console is still a login prompt.
+
+No keeps the prompt: the machine asks for $user_name's password, which is the
+one typed a moment ago."
+                  (list (cons "$user_name" (state-ref 'user)))))))
+    (state-set! 'autologin answer)
+    (installer-log-line
+     (format #f "the login without a password: ~a" (if answer "yes" "no")))))
+
 (define (installer-ask-extras)
   "Ask what else the new system should be ready with."
   (let ((chosen (installer-checklist
@@ -2576,6 +2600,10 @@ The passwords are shown as set and never as anything they are."
                       (format #f "~a ~a" (installer-G "Root password:")
                               (installer-G "set"))
                       installer-ask-rootpass)
+                (list "autologin"
+                      (format #f "~a ~a" (installer-G "Login without a password:")
+                              (if (state-ref 'autologin) "yes" "no"))
+                      installer-ask-autologin)
                 (list "extras"
                       (format #f "~a ~a" (installer-G "Also:")
                               (if (pair? (state-ref 'extras))
@@ -3538,6 +3566,16 @@ table"))
       (installer-run!
        (list "chown" "-R" (format #f "~a:~a" user-id group-id)
              (installer-target-file (format #f "~a/.config" home))))
+      ;; The login the person answered for, as a file: `heks-setup` writes the
+      ;; table greetd reads when it names an account here, and nothing when the
+      ;; file is empty.  A file rather than a sentence because the machine this
+      ;; install could not finish reads it at its first boot, and the Debian
+      ;; medium asks the same question there instead of here.
+      (installer-mkdir-p (installer-target-file "etc/heks-linux"))
+      (installer-write-file (installer-target-file "etc/heks-linux/autologin")
+                            (if (state-ref 'autologin)
+                              (format #f "~a\n" user)
+                              ""))
       (installer-log-line
        "the answers travel to the desktop: timezone, language, keymap, hostname"))))
 
@@ -4006,6 +4044,7 @@ answers with."
   (state-set! 'language (installer-fact 'language))
   (state-set! 'keymap (installer-fact 'keymap))
   (state-set! 'admin #t)
+  (state-set! 'autologin #f)
   (state-set! 'extras '())
   (state-set! 'guest #f)
   (state-set! 'pbkdf-memory (installer-pbkdf-cost))
@@ -4049,6 +4088,7 @@ answers with."
                  (installer-ask-identity)
                  (installer-ask-admin)
                  (installer-ask-rootpass)
+                 (installer-ask-autologin)
                  (installer-ask-extras)
                  (installer-ask-guest)
                  (if (installer-ask-summary)

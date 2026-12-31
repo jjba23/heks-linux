@@ -83,6 +83,7 @@
             greeter-command
             greeter-config
             greeter-config-path
+            greetd-autologin-table
             greetd-config
             greetd-config-path))
 
@@ -304,6 +305,31 @@ accounts types the name it wants, and the field is editable."
                  (action . "yellow")
                  (button . "green"))))))
 
+(define* (greetd-autologin-table #:key (user (greeter-autologin-user))
+                                 (session (greeter-session)))
+  "Return the @code{[initial_session]} table that logs @var{user} in, or @code{#f}.
+
+A session greetd starts before the prompt authenticates nobody, so this is the
+one line that makes a machine boot into its desktop without asking for a
+password.  @var{user} is the account it logs in as - the default is
+@code{greeter-autologin-user}, and @code{#f} there is a machine that asks.
+
+The table is text rather than data because two programs write it: this module
+into a config the build renders, and @file{heks-setup} into the one of a machine
+that answered afterwards.  One spelling, so a machine's file cannot depend on
+which of the two asked.
+
+@example
+(greetd-autologin-table #:user \"joe\")
+@end example"
+  (and user
+    (string-trim-right
+     (serialize-toml
+      (list (cons 'initial_session
+                  (list (cons 'command session)
+                        (cons 'user user)))))
+     #\newline)))
+
 (define* (greetd-config #:key (user (greeter-user)) (session (greeter-session)))
   "Return @file{/etc/greetd/config.toml}, as text.
 
@@ -317,27 +343,27 @@ Void's greetd package creates @code{_greeter} and Debian's creates
 @code{_greetd}, and a file that names the other one is a prompt that does not
 start; the session behind the prompt is the one that is installed, which is not
 the same on a medium that can carry niri and one that cannot."
-  (serialize-toml
-   (append (list (format #f
-                         "# ~a: the login prompt
+  (let ((autologin (greetd-autologin-table #:session session)))
+    (serialize-toml
+     (append (list (format #f
+                           "# ~a: the login prompt
 #
 # auto-generated file, DO NOT EDIT!
 #
 # Rendered by heks-linux.  The prompt is tuigreet, and the session behind it is
 # ~a."
-                         heks-name session)
-                 (cons 'terminal (list (cons 'vt (greeter-vt))))
-                 (cons 'default_session
-                       (list (cons 'command (greeter-command session))
-                             (cons 'user user))))
-           (if (greeter-autologin-user)
-             (list
-              "# The session that starts before the prompt: a live image logs its
-# own user in, and the greeter is what a person sees when that session ends."
-              (cons 'initial_session
-                    (list (cons 'command session)
-                          (cons 'user (greeter-autologin-user)))))
-             '()))))
+                           heks-name session)
+                   (cons 'terminal (list (cons 'vt (greeter-vt))))
+                   (cons 'default_session
+                         (list (cons 'command (greeter-command session))
+                               (cons 'user user))))
+             (if autologin
+               (list
+                "# The session that starts before the prompt: a machine that logs
+# in without a password names its account here, and the prompt is what a person
+# sees when that session ends."
+                autologin)
+               '())))))
 
 ;; The machine's own answer about the login: the console the prompt takes, the
 ;; session greetd starts and the session that starts before it.  Read at load,

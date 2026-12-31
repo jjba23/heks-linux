@@ -1980,15 +1980,16 @@ Ctrl+Alt+F~a is a login prompt of its own, for the desktop the medium carries.
 The installed system's file is the one in the payload's @file{root/}, which is
 where a disk reads it from; this is the medium's own, in its @file{live/} half,
 and what differs is the console it draws on (@code{image-live-greeter-vt}, beside
-the console of the installer and the console of the window).  Everything else is
-@code{greetd-config}'s: the greeter, the account it runs as and the session it
-starts.
+the console of the installer and the console of the window) and the account that
+starts without asking.
 
-There is no @code{[initial_session]}: a live medium whose graphics nothing drives
-would answer a session that failed by starting it again, and the prompt - which
-draws on any console - is what a machine that cannot show the desktop can still
-log into."
-  (parameterize ((greeter-vt (image-live-greeter-vt)))
+That account is @code{image-live-user}, whose password the console banner
+publishes: a live medium has no secret to keep, and the session is what somebody
+booting the medium came for.  @code{[initial_session]} is greetd's own table, and
+the prompt is what greetd starts once that session ends, so a medium whose
+graphics nothing drives still ends on the console that asks."
+  (parameterize ((greeter-vt (image-live-greeter-vt))
+                 (greeter-autologin-user (image-live-user)))
     (greetd-config)))
 
 (define image-live-home-filename
@@ -2782,7 +2783,13 @@ already rendered keeps the render.
 It is safe to run again: every step asks for what it needs and does nothing when
 it is already there.  On a booted system runit has the two daemons running
 already; in a chroot - the installer's case - the only thing that can start them
-is this script."
+is this script.
+
+One phase is the login's rather than the desktop's: the answer the installer
+gave about a session that starts at boot, or - on a medium whose installer asks
+nothing, which is the Debian one - the question itself, asked only where there is
+a terminal to ask on.  It is the first phase, before the network, because it is
+the one thing an offline machine can still be given."
   (let ((user (image-user)))
     (format #f "#!/bin/bash
 # ====== Heks-Linux first setup ======
@@ -2820,6 +2827,12 @@ id -u \"$user\" >/dev/null 2>&1 || die \"no such account: $user\"
 home=\"$(getent passwd \"$user\" | cut -d: -f6)\"
 [ -n \"$home\" ] || die \"$user has no home directory\"
 
+# The two paths the answer about the login lives at: the installer writes the
+# first, and the login phase turns it into the second.  Named once, so a phase
+# that reads one and writes the other cannot spell either of them twice.
+login_answer_file=/etc/heks-linux/autologin
+greetd_config_path=/etc/greetd/config.toml
+
 # The store's own bin directory, named rather than looked for: an account that has
 # never pulled has no .config/guix/current/bin yet, and a PATH that depends on
 # /etc/profile.d having been read is a step that fails for a reason nobody sees.
@@ -2837,6 +2850,63 @@ task_as_root() {
         maak \"$@\"
     )
 }
+
+phase 'the login'
+# Whether the machine starts its session at boot without asking for a password.
+# The answer is a file: the Void installer writes the account's name into it, or
+# leaves it empty for the answer no, and Debian's own installer asks nothing at
+# all - so on that medium the question is asked here, by whoever runs this on a
+# terminal.  A machine nobody answered for, which is every first boot, is not
+# asked: a question waiting for a keyboard there is a machine that never
+# finishes booting.
+if [ ! -e \"$login_answer_file\" ] && [ -t 0 ]; then
+    printf 'Should %s log in without a password? [y/N] ' \"$user\"
+    read -r reply || reply=
+    install -d -m 755 \"$(dirname \"$login_answer_file\")\"
+    if [ \"$reply\" = y ] || [ \"$reply\" = Y ]; then
+        printf '%s\\n' \"$user\" > \"$login_answer_file\"
+    else
+        : > \"$login_answer_file\"
+    fi
+fi
+login_user=
+if [ -s \"$login_answer_file\" ]; then
+    login_user=\"$(head -n 1 \"$login_answer_file\")\"
+fi
+if [ -z \"$login_user\" ]; then
+    log 'the login asks for a password: nothing answered for a session at boot'
+else
+    # greetd's own table.  A table already in the file is the answer already
+    # written: appending a second one is a file greetd refuses to start with.
+    if [ ! -f \"$greetd_config_path\" ]; then
+        log \"no greetd prompt at $greetd_config_path: the login stays the console's\"
+    elif grep -q '^\\[initial_session\\]' \"$greetd_config_path\"; then
+        log \"the prompt already starts $login_user's session without a password\"
+    else
+        autologin_table=\"$(cat <<'HEKS_AUTOLOGIN'
+~a
+HEKS_AUTOLOGIN
+)\"
+        printf '\\n%s\\n' \"${autologin_table//@USER@/$login_user}\" >> \"$greetd_config_path\"
+        log \"the login starts $login_user's session at boot: no password is asked\"
+    fi
+    # The account's own answer, so a render of the same file afterwards agrees
+    # with the machine rather than replacing the table with the prompt.
+    account_settings=\"$home/.config/heks-linux/greeter-settings.scm\"
+    if grep -q '^(greeter-autologin-user ' \"$account_settings\" 2>/dev/null; then
+        log \"$account_settings already names the account that logs in\"
+    else
+        runuser -u \"$user\" -- mkdir -p \"$(dirname \"$account_settings\")\"
+        {
+            printf ';; heks-linux: the login this machine answered for - %s\\n' \\
+                \"$login_user\"
+            printf ';; starts a session at boot, with no password.\\n'
+            printf '(greeter-autologin-user \"%s\")\\n' \"$login_user\"
+        } >> \"$account_settings\"
+        chown \"$user\": \"$account_settings\"
+        log \"the answer is in $account_settings, which the next render reads\"
+    fi
+fi
 
 phase \"the desktop's files\"
 # The medium carries a home rendered at build time - the compositor's, the
@@ -3205,6 +3275,7 @@ log 'reboot to start the session the login prompt offers'
 "
             (image-network-ready-shell)
             user
+            (greetd-autologin-table #:user "@USER@")
             (image-home-dir)
             (image-home-dir)
             (image-guix-install-lines)

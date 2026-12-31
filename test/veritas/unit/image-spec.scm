@@ -59,6 +59,14 @@
   "Return the first of @var{needles} that occurs in @var{text}, or @code{#f}."
   (find (lambda (needle) (contains? text needle)) needles))
 
+(define (occurrences text needle)
+  "Return how many times @var{needle} occurs in @var{text}."
+  (let loop ((at 0) (count 0))
+    (let ((found (string-contains text needle at)))
+      (if found
+        (loop (+ found (string-length needle)) (+ count 1))
+        count))))
+
 (define (name-character? char)
   "Return @code{#t} when @var{char} can be part of a shell variable's name."
   (or (char-alphabetic? char) (char-numeric? char) (char=? char #\_)))
@@ -1307,6 +1315,153 @@ mkdir -p \"$home/Hacking/heks-linux\"
 log 'the phase finished'
 " times markers bin log (format #f "~a/home" dir) (setup-jobs-phase))))))
 
+(define (setup-login-phase)
+  "Return the setup script's login phase, as it renders.
+
+One block of shell, and the harness below runs it on a scratch tree: what these
+cases assert is what the phase does to a machine, not what a string says."
+  (let* ((script (parameterize ((init-system 'runit)) (image-setup-script)))
+         (from (string-contains script "phase 'the login'"))
+         (to (and from (string-contains (substring script from)
+                                        "phase \"the desktop's files\""))))
+    (if to (substring script from (+ from to)) "")))
+
+(define* (run-login-phase dir #:key (answer #f) (config? #t))
+  "Run the login phase on @var{dir}'s scratch tree, and return its exit status.
+
+@var{answer} is the record the installer leaves in
+@file{/etc/heks-linux/autologin}: @code{#f} for a machine nobody answered for,
+the account's name for the answer yes, and an empty file for the answer no.  The
+phase's input is @file{/dev/null}, which is what a first boot has: a question
+that waited for somebody there would be a machine that never finishes booting."
+  (let* ((bin (format #f "~a/bin" dir))
+         (home (format #f "~a/home" dir))
+         (log (format #f "~a/log" dir))
+         (answer-file (format #f "~a/etc/heks-linux/autologin" dir))
+         (config (format #f "~a/etc/greetd/config.toml" dir)))
+    (system* "mkdir" "-p" bin home (dirname config) (dirname answer-file))
+    (for-each (lambda (stub)
+                (let ((path (format #f "~a/~a" bin (car stub))))
+                  (call-with-output-file path
+                                         (lambda (port)
+                                           (display (cdr stub) port)))
+                  (chmod path #o755)))
+              ;; /bin/sh, not /bin/bash: the pinned shell is a Guix container
+              ;; where bash is on the PATH and not at that path.
+              '(("runuser" . "#!/bin/sh\nshift 3\nexec \"$@\"\n")
+                ("chown" . "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$HEKS_CHOWN_LOG\"\n")))
+    (when config?
+      (unless (file-exists? config)
+        (call-with-output-file config
+                               (lambda (port)
+                                 (display (string-join
+                                           '("[terminal]" "vt = 1" ""
+                                             "[default_session]"
+                                             "command = \"tuigreet\""
+                                             "user = \"_greeter\"")
+                                           "\n")
+                                          port)
+                                 (newline port)))))
+    (when answer
+      (call-with-output-file answer-file
+                             (lambda (port) (display answer port))))
+    (status:exit-val
+     (system* "bash" "-c"
+              (format #f "set -euo pipefail
+# A first boot has no keyboard: the phase is asked without one.
+exec </dev/null
+PATH=~a:\"$PATH\"
+LOG=~a
+export HEKS_CHOWN_LOG=~a
+log() { printf '[heks-setup] %s\\n' \"$*\" | tee -a \"$LOG\"; }
+phase() { log ''; log \"========== $* ==========\"; }
+die() { log \"FAILED: $*\"; log \"the whole record is $LOG\"; exit 1; }
+user=testuser
+home=~a
+login_answer_file=~a
+greetd_config_path=~a
+~a
+log 'the phase finished'
+" bin log (format #f "~a/chown-log" dir) home answer-file config
+                      (setup-login-phase))))))
+
+(define (read-if-there path)
+  "Return what @var{path} holds, or the empty string when it is not there."
+  (if (file-exists? path)
+    (call-with-input-file path get-string-all)
+    ""))
+
+(define (autologin-cases)
+  "Return the cases for the login that asks for no password.
+
+The answer is one file, and every path to it ends here: the Void installer writes
+the account's name into it, Debian's own installer asks nothing so the question is
+asked by whoever runs the setup on a terminal, and this is what turns the answer
+into the two files the machine reads - greetd's table, and the account's own
+setting so a render afterwards agrees."
+  (let* ((dir (format #f "/tmp/heks-setup-autologin-~a" (getpid)))
+         (script (parameterize ((init-system 'runit)) (image-setup-script)))
+         (unanswered (format #f "~a/unanswered" dir))
+         (unanswered-status (run-login-phase unanswered))
+         (answered (format #f "~a/answered" dir))
+         (answered-status (run-login-phase answered #:answer "testuser\n"))
+         (config (read-if-there (format #f "~a/etc/greetd/config.toml" answered)))
+         (settings (read-if-there
+                    (format #f "~a/home/.config/heks-linux/greeter-settings.scm"
+                            answered)))
+         (chowns (read-if-there (format #f "~a/chown-log" answered)))
+         ;; The installer runs this once and a person may run it again: the
+         ;; table appended twice is a file greetd refuses to start with.
+         (again-status (run-login-phase answered #:answer "testuser\n"))
+         (config-again (read-if-there
+                        (format #f "~a/etc/greetd/config.toml" answered)))
+         (settings-again (read-if-there
+                          (format #f "~a/home/.config/heks-linux/greeter-settings.scm"
+                                  answered))))
+    (list
+     (assert-true (contains? (setup-login-phase)
+                             "Should %s log in without a password?")
+       #:name "The setup asks the question on a terminal")
+     (assert-true (< (or (string-contains script "phase 'the login'") 1000000)
+                     (or (string-contains script "phase 'the network'") 0))
+       #:name "Before the network, so a machine with none is still answered")
+     (assert-equal #:expect 0 #:got unanswered-status
+       #:name "A machine nobody answered for finishes the phase")
+     (assert-true (contains? (read-if-there (format #f "~a/log" unanswered))
+                             "the login asks for a password")
+       #:name "And says so, without waiting for a keyboard that is not there")
+     (assert-true (not (contains? (read-if-there
+                                   (format #f "~a/etc/greetd/config.toml"
+                                           unanswered))
+                                  "initial_session"))
+       #:name "The prompt stays the login of a machine that answered nothing")
+     (assert-equal #:expect 0 #:got answered-status
+       #:name "The answer yes finishes the phase")
+     (assert-true (contains? config "[initial_session]")
+       #:name "greetd is given the table that starts a session before the prompt")
+     (assert-true (contains? config "user = \"testuser\"")
+       #:name "As the account the answer names")
+     (assert-true (contains? config
+                             (format #f "command = \"~a\"" (greeter-session)))
+       #:name "Running the session the prompt's own default is")
+     (assert-true (contains? config "[default_session]")
+       #:name "And the prompt is still what the machine falls back to")
+     (assert-true (contains? settings "(greeter-autologin-user \"testuser\")")
+       #:name "The account's own settings name it, so a render agrees")
+     (assert-true (contains? chowns "greeter-settings.scm")
+       #:name "The settings file is handed to the account, not left to root")
+     (assert-true (contains? (read-if-there (format #f "~a/log" answered))
+                             "the phase finished")
+       #:name "And the phase runs to its end")
+     (assert-equal #:expect 0 #:got again-status
+       #:name "A second run finishes too")
+     (assert-equal #:expect 1
+       #:got (occurrences config-again "[initial_session]")
+       #:name "And greetd's table is written once, not once per run")
+     (assert-equal #:expect 1
+       #:got (occurrences settings-again "(greeter-autologin-user")
+       #:name "The account's setting is written once too"))))
+
 (define (jobs-cases)
   "Return the cases that run the two jobs, rather than read them."
   (let* ((dir (format #f "/tmp/heks-setup-jobs-~a" (getpid)))
@@ -1677,10 +1832,18 @@ system it writes to a disk."
                                                               get-string-all)
                                         (format #f "vt = ~a" (image-live-greeter-vt))))
                 #:name "The prompt is on the console the medium gives it")
-              (assert-true (not (contains? (call-with-input-file config
-                                                                 get-string-all)
-                                           "initial_session"))
-                #:name "And asks rather than starting a session nobody chose"))
+              ;; The live medium logs its own account in: there is no password a
+              ;; live medium could keep, and the session is what somebody booting
+              ;; the medium is there for.  The prompt is still the file's other
+              ;; table, so a session that ends falls back to asking.
+              (assert-true (contains? (call-with-input-file config
+                                                            get-string-all)
+                                      (format #f "user = \"~a\"" (image-live-user)))
+                #:name "The live account is started before the prompt, with no password")
+              (assert-true (contains? (call-with-input-file config
+                                                            get-string-all)
+                                      "[default_session]")
+                #:name "And the prompt is still what the machine falls back to"))
             (let ((home-service (format #f "~a/etc/runit/core-services/~a"
                                         live (image-live-home-filename))))
               (assert-true (file-exists? home-service)
@@ -2587,6 +2750,7 @@ fixture and asks the payload."
     (test "The Medium's Home Is Given Without Clobbering" (home-copy-cases))
     (test "The Package Sets And The Pull Run Together" (packages-cases))
     (test "The Two Jobs Overlap, And Only The Pull Is Fatal" (jobs-cases))
+    (test "The Login Asks For No Password When It Was Answered" (autologin-cases))
     (test "Both Stores Are Installed And Started" (store-cases))
     (test "The Guix Installer Is Fetched Until A Host Answers" (installer-fetch-cases))
     (test "The Build Checks Itself" (finish-cases))

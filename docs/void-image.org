@@ -758,9 +758,11 @@ installer owns tty1 and the window owns tty2, and Ctrl+Alt+F7 is where a person
 looks for one.  What the prompt starts is a session the medium carries the files
 and the packages for - the desktop's home is in the payload, and a core service
 copies it into the live account in stage 1 - so the medium can be looked at as
-well as installed.  There is no autologin: a machine whose graphics nothing
-drives would answer a session that failed by starting it again, and a prompt
-draws on any console.
+well as installed.  The live account is started before the prompt, in greetd's
+own =[initial_session]=: the session is on screen when the medium finishes
+booting, and the prompt - which draws on any console - is what greetd starts once
+that session ends.  An installed machine is not logged in that way unless the
+person installing it said yes to the login question of the wizard.
 
 #+attr_html: :width 900 :alt The build, the payload it carries, and the two consoles runsv starts
 [[file:../resources/diagrams/live-medium.svg]]
