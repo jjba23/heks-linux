@@ -6,6 +6,45 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.42.0 — the website is a terminal
+
+Released 2027-01-01.
+
+** The frame is hygguile, the ink is Olive CSS
+
+https://jointhefreeworld.org/heks-linux/ was a directory of Org pages rendered by
+OrgWebAlchemy and wrapped in hand-written HTML with a stylesheet of its own.  The
+pages are still rendered from the tree's own Org by OrgWebAlchemy - that has not
+changed - but the page around the prose is now built the way the desktop's
+screens are: `website-header`, `website-nav`, `website-footer` and the document
+head are hygguile components painted with Olive CSS utilities, and the site is
+dark on purpose.  `data-theme="dark"` on the `<html>` element is what Olive's
+dark utilities key on, so a browser that runs no script still gets the site the
+manual was written for; the ink is Olive's own, onyx for the paper and mantis
+for the phosphor, in one monospace face.
+
+The stylesheet is built rather than written.  `(olive-css builds)` generates the
+framework's whole sheet, `(olive-css tree-shaking)` keeps the rules whose classes
+the built pages name, and `resources/site/style.css` - the hacker ink, and the
+prose OrgWebAlchemy renders as bare tags with no class for a utility to paint -
+is written after it.  The prune reads the built pages rather than the Scheme
+that wrote them, and a class the pages name that Olive defines and the prune
+lost fails the build and is named.  Nine megabytes of utilities become twelve
+kilobytes served, and `website-spec` builds the whole site into a scratch
+directory and walks every link, anchor and class in it.
+
+`(heks-linux website)` imports `(hygguile hygguile)`, so both the development
+manifest and the render manifest carry `guile-hygguile`.  A machine rendering
+its own home still builds neither.
+
+** `maak docs` no longer stops at the corpus module
+
+`(heks-linux model corpus)` exported `corpus-current-pins`, a name it does not
+define - a leftover of the rename to `corpus-pinned` - and dokgen refuses an
+export that names nothing rather than quietly dropping a module from the
+reference.  `maak docs`, and with it the fifth question of `maak ci`, stopped
+there before it wrote a page.  The export is gone.
+
 * 11.41.2 — the login question is drawn
 
 Released 2027-01-01.
