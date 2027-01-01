@@ -1651,6 +1651,15 @@ the session, the disk tools and the commands that finish the job - and
      ;; packages are on the machine.
      (assert-true (contains? setup "/etc/heks-linux/vm-guest-tools")
        #:name "The setup honours the guest tools the installer was asked for")
+     ;; A machine whose desktop was finished at its first boot asked at the
+     ;; prompt that was there, because the answer becomes greetd's table only
+     ;; here - and the setup is run by a first-boot service, so the person who
+     ;; logged in at that prompt is reading the log to find out what happens
+     ;; next.  Saying "the login prompt offers" to a machine that just answered
+     ;; yes is a sentence that sends them to look for a prompt the next boot
+     ;; will not draw.
+     (assert-true (contains? setup "reboot to start $login_user's session without a password")
+       #:name "The last line names the session the next boot starts, not the prompt")
      (assert-true (contains? setup "task_as_root install-vm-guest")
        #:name "By running the task that installs them, as root")
      (assert-true (contains? config "is it ready?")

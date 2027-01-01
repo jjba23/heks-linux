@@ -3271,7 +3271,15 @@ rm -f \"~a\"
 install -d -m 755 \"$(dirname \"~a\")\"
 touch \"~a\"
 log \"ready: the stores are built and $user's desktop is rendered\"
-log 'reboot to start the session the login prompt offers'
+# Which session the next boot starts is the answer the login question gave.  A
+# machine whose desktop was finished here booted to the prompt before this run
+# wrote the table - greetd read its configuration at boot - so the prompt is
+# only what a machine that answered no offers.
+if [ -n \"$login_user\" ]; then
+    log \"reboot to start $login_user's session without a password\"
+else
+    log 'reboot to start the session the login prompt offers'
+fi
 "
             (image-network-ready-shell)
             user

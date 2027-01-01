@@ -632,6 +632,12 @@ boot, so it waits ten minutes for a connection and then runs =heks-setup=, and
 for the next one, and the log is =/var/log/heks-firstboot.log=.  A machine that
 finished its install has no such file: there is nothing left to finish.
 
+That boot asks at the login prompt even when the wizard was answered yes: greetd
+reads =/etc/greetd/config.toml= once, at boot, and the =[initial_session]= table
+is written by the setup that runs behind the prompt.  So the answer takes effect
+from the *next* boot - =heks-setup='s last line names the account it will start -
+and the prompt you just logged in at is the one that answer takes away.
+
 ** Snapshots, and going back
 :PROPERTIES:
 :CUSTOM_ID: snapshots
