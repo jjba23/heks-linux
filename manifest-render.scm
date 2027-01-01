@@ -49,6 +49,10 @@
                      ;; The pages the site serves wear a hygguile frame, so the
                      ;; module that writes them imports `(hygguile hygguile)'.
                      jtf:guile-hygguile
+                     ;; The same module builds the site's stylesheet out of
+                     ;; Olive CSS, and imports the two modules that generate and
+                     ;; prune it.
+                     jtf:guile-olive-css
                      ;; `msgfmt' compiles po/ into the catalogue the rendered
                      ;; prose is translated with.
                      gnu-gettext))
