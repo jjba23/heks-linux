@@ -69,10 +69,19 @@ the pills, the material under them and the accent of a lens rim, a picker chip
 and a level bar - and @var{sans-font} the face their text is set in; both
 default to what the desktop wears.
 
+Every key of the program's settings language is named, including the ones whose
+value is the program's own default: a key AugaLens does not know is ignored, so
+a misspelled one here would be a setting that silently went back to a default
+nobody chose.  The numbers are therefore the reference set's and only the
+colours, the material, the radius and the face are the desktop's.
+
 The two placements are the reference set's: the key HUD in the bottom right
 corner, where a presenter's slides have nothing to say, and the volume card
 bottom centre, where a television has put its own since the first one."
   `(auga-lens!
+    ;; A stylesheet of this desktop's own, appended to the generated one; the
+    ;; palette's colours are all in this file, so there is none.
+    #:style-css #f
     #:foreground ,(readable-ink (get-color palette 'background)
                                 (list (get-color palette 'text)
                                       (get-color palette 'primary)))
@@ -82,17 +91,61 @@ bottom centre, where a television has put its own since the first one."
     #:accent ,(get-color palette 'primary)
     #:border-color ,(hex-to-rgba (get-color palette 'text-l)
                                  #:alpha 0.15)
+    #:border-width 1
     #:radius ,(auga-lens-radius)
     ;; The background already carries the palette's opacity, so the program
     ;; multiplies it by nothing: two half-transparent veils are one too many.
     #:opacity 1.0
     #:material 'glass
+    ;; A frosted card without a shadow is a rectangle of blur; the shadow keeps
+    ;; its own 14px inside the surface, which is what the margin leaves for it.
+    #:shadow? #t
     #:font ,sans-font
     #:font-size "11pt"
+    ;; The overlays sit on the top layer: a key HUD under a fullscreen window is
+    ;; a HUD nobody sees.  The output is the compositor's to choose - Niri hands
+    ;; the overlays the monitor the pointer is on, and one output named here
+    ;; would be the same one on both machines.
+    #:layer 'overlay
+    #:output #f
+    #:margin 12
+    #:top-margin 12
+    ;; The lens the pointer drags: a 220px circle that magnifies 2.5x, with a
+    ;; 3px rim in the accent and everything outside it dimmed by a third.
+    #:lens-size 220
+    #:lens-zoom 2.5
+    #:lens-shape 'circle
+    #:lens-border 3
+    #:lens-dim 0.35
+    #:lens-crosshair? #t
+    ;; The full-screen zoom, the picker's magnification and the colour a pick
+    ;; copies - hex, which is what a stylesheet takes.
+    #:zoom-factor 2
+    #:zoom-min 1.25
+    #:zoom-max 8
+    #:zoom-step 0.5
+    #:picker-zoom 12
+    #:picker-grid? #t
+    #:picker-format 'hex
     #:key-hud? ,(auga-lens-key-hud?)
     #:key-hud-position 'bottom-right
+    #:key-hud-size 28
+    #:key-hud-timeout 1600
     #:osd? ,(auga-lens-osd?)
-    #:osd-position 'bottom-center))
+    #:osd-position 'bottom-center
+    #:osd-size 240
+    #:osd-timeout 1400
+    ;; The two watchers the volume card lives on.  They are ones the program
+    ;; knows, so a machine that wants no watcher sets the same key in its own
+    ;; override rather than turning it off here for everybody.
+    #:watch-brightness? #t
+    #:watch-volume? #t
+    ;; The input devices the key HUD reads - every readable /dev/input/event* -
+    ;; and the two external programs a session may name: the program's own
+    ;; grim and its own clipboard.
+    #:input-devices #f
+    #:capture-command #f
+    #:copy-command #f))
 
 (define* (auga-lens-config #:key (palette (heks-linux-palette))
                            (sans-font (heks-linux-sans-font)))

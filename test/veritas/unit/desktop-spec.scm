@@ -76,6 +76,26 @@
 (define (mentions? text needle)
   (and (string-contains text needle) #t))
 
+(define (annexed args)
+  "Return @var{args} - the tail of a form - as @code{(KEY . VALUE)} pairs."
+  (let loop ((rest args)
+             (pairs '()))
+    (if (or (null? rest) (null? (cdr rest)))
+      (reverse pairs)
+      (loop (cddr rest) (cons (cons (car rest) (cadr rest)) pairs)))))
+
+;; The keys auga-lens 0.2.0's `auga-lens!' accepts: the whole language the
+;; settings file is written in, so a key the program gains is a line here.
+(define auga-lens-settings-keys
+  '(#:style-css #:foreground #:background #:accent #:border-color #:border-width
+                #:radius #:opacity #:material #:shadow? #:font #:font-size #:layer #:output
+                #:margin #:top-margin #:lens-size #:lens-zoom #:lens-shape #:lens-border
+                #:lens-dim #:lens-crosshair? #:zoom-factor #:zoom-min #:zoom-max
+                #:zoom-step #:picker-zoom #:picker-grid? #:picker-format #:key-hud?
+                #:key-hud-position #:key-hud-size #:key-hud-timeout #:osd? #:osd-position
+                #:osd-size #:osd-timeout #:watch-brightness? #:watch-volume?
+                #:input-devices #:capture-command #:copy-command))
+
 (define balkr-suite
   (suite "Bálkr"
     (test "Bálkr's settings file reads back as one program"
@@ -465,7 +485,63 @@
             #:name "and retire the volume card, without editing the file"))))
     (test "The rendered file names the task that writes it again"
       (assert-true (mentions? (auga-lens-config) "maak install-auga-lens")
-        #:name "A reader of the file knows what renders it"))))
+        #:name "A reader of the file knows what renders it"))
+    (test "Every Key Of The Settings Language Is Named"
+      ;; AugaLens ignores a key it does not know, which is what lets a newer
+      ;; configuration load in an older program - and what would hide a
+      ;; misspelled key in this file forever.  So the whole vocabulary is written
+      ;; out, and the list is the program's own: a key it gains is a line here,
+      ;; and a key this file stops naming is a setting that quietly went back to
+      ;; the program's default.
+      (let ((named (map car (annexed (cdr (rendered (auga-lens-config)))))))
+        (for-each (lambda (key)
+                    (assert-true (if (memq key named) #t #f)
+                      #:name (string-append
+                              (symbol->string (keyword->symbol key))
+                              " is named")))
+                  auga-lens-settings-keys)
+        (assert-equal #:expect (length auga-lens-settings-keys)
+          #:got (length named)
+          #:name "And nothing is named twice, nor a key the program does not know")))
+    (test "The lens, the zoom and the picker are the reference set's"
+      ;; The five modes are the program's, so the numbers are too: a desktop that
+      ;; magnified 3x by default would be a desktop whose lens is someone's
+      ;; preference rather than the one the program documents.
+      (let ((tree (rendered (auga-lens-config))))
+        (assert-equal #:expect 220
+          #:got (keyword-value tree #:lens-size)
+          #:name "The lens is 220px across")
+        (assert-equal #:expect 'circle
+          #:got (unquoted (keyword-value tree #:lens-shape))
+          #:name "and round, which is what a magnifying glass is")
+        (assert-equal #:expect 2
+          #:got (keyword-value tree #:zoom-factor)
+          #:name "The zoom starts at 2x")
+        (assert-equal #:expect 'hex
+          #:got (unquoted (keyword-value tree #:picker-format))
+          #:name "A picked colour is copied as the hex a stylesheet takes")))
+    (test "The cards keep room for a shadow and draw a border"
+      (let ((tree (rendered (auga-lens-config))))
+        (assert-equal #:expect #t
+          #:got (keyword-value tree #:shadow?)
+          #:name "A frosted card without a shadow is a rectangle of blur")
+        (assert-equal #:expect 1
+          #:got (keyword-value tree #:border-width)
+          #:name "and it is bounded by a hairline")))
+    (test "The two watchers are on and can each be named off"
+      (let ((tree (rendered (auga-lens-config))))
+        (assert-equal #:expect #t
+          #:got (keyword-value tree #:watch-volume?)
+          #:name "The volume card follows the default sink")
+        (assert-equal #:expect #t
+          #:got (keyword-value tree #:watch-brightness?)
+          #:name "and the card follows the backlight"))
+      (assert-equal #:expect #f
+        #:got (keyword-value (rendered (auga-lens-config)) #:capture-command)
+        #:name "The capture is the program's own grim, not a command this writes")
+      (assert-equal #:expect #f
+        #:got (keyword-value (rendered (auga-lens-config)) #:input-devices)
+        #:name "and the key HUD reads every readable input device"))))
 
 (define (spec)
   (veritas-run balkr-suite gagn-suite gna-suite hittir-suite
