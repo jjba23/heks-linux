@@ -6,6 +6,67 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.43.0 — an install ends where it finished, and a mouse walks the desktops
+
+Released 2027-01-01.
+
+** The last phase waits for a daemon instead of dying on `(sleep 0.1)`
+
+An install that ran to its last phase ended with
+
+#+begin_src text
+FAILED in phase 13/13 'done' : wrong-type-arg (#f Wrong type (expecting ~A): ~S (exact integer 0.1) (0.1))
+#+end_src
+
+`installer-unmount-target` stops what is still running in the target - the
+`guix-daemon` and `nix-daemon` that `heks-setup` started in its chroot - and
+waits between SIGTERM and SIGKILL with `(sleep 0.1)`.  Guile's `sleep` takes a
+whole number of seconds, so the wait itself threw, and with it went the goodbye
+screen and the machine's power-off question.  It is `usleep 100000` now, the
+same three seconds the docstring promises.  The suite never saw it because
+nothing runs in a fake install's target, so the wait was never reached:
+`installer-spec` now leaves a sleeping process inside the scratch target and
+runs the wait.
+
+** `heks-model index` reads the checkout, and a tree with no `src/` still indexes
+
+Two things stopped the index on a machine installed from the medium.  `scandir`
+answers `#f` for a directory it cannot open, and a walk of a root with no
+`src/` handed that `#f` to `append-map`, which is `Wrong type argument: #f`
+instead of a corpus.  The walk reads `#f` as a directory with nothing in it.
+
+The second is why it was walking the wrong place at all: the corpus asked the
+working directory what "this tree" was, so `heks-model index` typed in the
+account's home indexed the home.  The generated launcher resolves the checkout
+once and now says so in `HEKS_LINUX_CLONE`, which the corpus reads the way
+`(heks-linux profile)` and `(heks-linux users)` already do.
+
+** The wheel switches desktops and walks the columns in Niri
+
+The tiling session bound no mouse wheel at all.  With Mod it now switches
+desktops, with Mod and Ctrl it takes the column along, sideways it walks the
+columns and with Ctrl it moves them - the eight chords Niri's own default
+configuration binds, `cooldown-ms=150` included, because one flick of a wheel is
+eight events and eight events were eight desktops.  `keybindings-spec` keeps the
+table honest, `niri-spec` reads the rendered chords, and `docs/keybindings.org`
+is regenerated from the table.
+
+** The first boot that finishes an install names the session the next boot starts
+
+An install finished at its first boot still asks at the login prompt when the
+wizard was answered yes: greetd reads `/etc/greetd/config.toml` once, at boot,
+and the `[initial_session]` table is written by the `heks-setup` that runs
+behind that prompt.  `heks-setup`'s last line said "reboot to start the session
+the login prompt offers" either way; it now names the account whose session the
+next boot starts, and `docs/installation.org` says the answer takes effect from
+that boot.
+
+** The prompt wears the lambda again
+
+`CC_SIGIL` in heks-bash's machine identity was two question marks - the
+character an ASCII-only edit leaves behind - so every rendered `~/.bashrc`
+carried `??` where the lambda belongs.  Fixed in heks-bash 2.2.18, with a test.
+
 * 11.42.0 — the website is a terminal
 
 Released 2027-01-01.
