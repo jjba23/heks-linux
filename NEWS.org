@@ -6,6 +6,29 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.43.2 — a release survives a machine with no locale
+
+Released 2027-01-01.
+
+** A task reads, writes and passes on text as UTF-8 whatever the locale says
+
+A machine whose glibc cannot resolve the locale its profile names - a Guix
+profile that exports `GUIX_LOCPATH` to a directory holding no locales, which is
+a profile without `glibc-locales` - left every task on `ANSI_X3.4-1968`.  Guile
+answered a `?` for each byte of a character outside ASCII, so `maak release`
+found no notes for the version it was releasing: the em dash of the `NEWS.org`
+heading came back as a question mark, and the release was refused rather than
+tagged with a title the notes never gave it.
+
+The task file now falls back to `C.UTF-8` on `LC_CTYPE` alone.  C.UTF-8 is
+compiled into glibc rather than looked up on disk, so it answers on every
+machine this tree runs on; a machine that resolved its own locale keeps it, and
+the session's language and collation stay the session's.
+
+Both bootstrap pages and the contributor's install line carry
+`guix install glibc-locales`, because exporting `GUIX_LOCPATH` to a profile
+without the locales linked into it is the machine that fails this way.
+
 * 11.43.1 — Bálkr is 1.3.0
 
 Released 2027-01-01.
