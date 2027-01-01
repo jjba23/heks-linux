@@ -6,6 +6,34 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.41.2 — the login question is drawn
+
+Released 2027-01-01.
+
+** Every box is drawn on the terminal, and no is no
+
+`heks-install` looked frozen after root's password: the screen asking whether
+the account logs in without a password never appeared, and Enter answered it
+blind.  `dialog` draws its box on the standard output, and only `--stdout`
+moves the box to the standard error and leaves the answer on the standard
+output - which is the stream the wizard captures.  The boxes that ask for no
+answer of their own - the yes/no question, a message, the infobox - were drawn
+into that pipe and the screen kept whatever was on it, so the question, and the
+notice that a network is being brought up, were invisible.  Every box carries
+`--stdout` now.
+
+The yes/no answer was the number `dialog` exits with rather than what it means,
+and a number is not a boolean: the login question answered no was stored as
+yes, and the last screen promised to power the machine off when it was answered
+no.  `dialog-yes?` answers whether the button was taken.
+
+`installer-spec` runs `heks-install`'s `main` against a mock `dialog` on the
+fake machine's PATH for the first time: the mock records every argument vector
+and answers from the same answers file the plain screens read, a yes/no by its
+exit status.  The suite asserts that every box the wizard asks on is drawn on
+the terminal, that the login question is one of them, that its no is the answer
+the disk gets, and that a no leaves the machine running.
+
 * 11.41.1 — the unencrypted layout reformats a disk that held a system
 
 Released 2026-12-31.
