@@ -451,6 +451,7 @@ is a Niri action name, already in the spelling the KDL wants."
                 #:desc (assoc-ref row 'label)
                 #:allow-when-locked? (assoc-ref row 'locked?)
                 #:allow-inhibiting? (assoc-ref row 'inhibiting?)
+                #:cooldown (assoc-ref row 'cooldown)
                 #:cmd (if (eq? 'run (car action))
                         (spawn-sh (cdr action))
                         (cdr action)))))
@@ -532,14 +533,20 @@ Niri reads a hotkey."
                              (inhibiting-attr (if (assoc-ref b
                                                              'allow-inhibiting?)
                                                 "" " allow-inhibiting=false"))
+                             (cooldown (assoc-ref b 'cooldown))
+                             (cooldown-attr (if cooldown
+                                              (format #f " cooldown-ms=~a"
+                                                      cooldown)
+                                              ""))
                              (cmd (assoc-ref b
                                              'cmd)))
                         (format #f
-                                "~a~a~a~a { ~a; }"
+                                "~a~a~a~a~a { ~a; }"
                                 hotkey
                                 desc-attr
                                 locked-attr
                                 inhibiting-attr
+                                cooldown-attr
                                 cmd))) xs) "\n  "))
 
 (define* (bnd #:key mod
@@ -547,15 +554,21 @@ Niri reads a hotkey."
               cmd
               (desc #f)
               (allow-when-locked? #f)
-              (allow-inhibiting? #t))
+              (allow-inhibiting? #t)
+              (cooldown #f))
   "Helper builder initializing safe dictionary tables mapping hotkey definitions
-along with optional contextual strings."
+along with optional contextual strings.
+
+@var{cooldown} is Niri's @code{cooldown-ms}: how long it waits before the same
+binding fires again, which is what a wheel needs to switch one desktop per
+notch rather than one per event."
   `((mod unquote mod)
     (bind unquote bind)
     (cmd unquote cmd)
     (desc unquote desc)
     (allow-when-locked? unquote allow-when-locked?)
-    (allow-inhibiting? unquote allow-inhibiting?)))
+    (allow-inhibiting? unquote allow-inhibiting?)
+    (cooldown unquote cooldown)))
 
 (define (niri-window-notify-command)
   "Return the shell command that starts the focus watcher under its session lock.

@@ -101,6 +101,36 @@
 ;; @file{test/veritas/unit/window-notify-spec.scm} and this file only asks whether
 ;; the session starts it.
 
+;; The wheel chords the tiling session binds, as
+;; @code{(CHORD TITLE ACTION COOLDOWN?)} rows: what a mouse reaches the desktops
+;; and the columns with, and whether the binding waits between two notches.
+(define wheel-bindings
+  '(("Mod+WheelScrollDown" "Go to the next desktop with the wheel"
+     "focus-workspace-down" #t)
+    ("Mod+WheelScrollUp" "Go to the previous desktop with the wheel"
+     "focus-workspace-up" #t)
+    ("Mod+Ctrl+WheelScrollDown"
+     "Take the column to the next desktop with the wheel"
+     "move-column-to-workspace-down" #t)
+    ("Mod+Ctrl+WheelScrollUp"
+     "Take the column to the previous desktop with the wheel"
+     "move-column-to-workspace-up" #t)
+    ("Mod+WheelScrollRight" "Focus the column to the right with the wheel"
+     "focus-column-right" #f)
+    ("Mod+WheelScrollLeft" "Focus the column to the left with the wheel"
+     "focus-column-left" #f)
+    ("Mod+Ctrl+WheelScrollRight" "Move the column right with the wheel"
+     "move-column-right" #f)
+    ("Mod+Ctrl+WheelScrollLeft" "Move the column left with the wheel"
+     "move-column-left" #f)))
+
+(define (wheel-binding row)
+  "Return the KDL line @var{row} of `wheel-bindings' should be written as."
+  (format #f "~a hotkey-overlay-title=\"~a\"~a { ~a; }"
+          (car row) (cadr row)
+          (if (cadddr row) " cooldown-ms=150" "")
+          (caddr row)))
+
 (define niri-suite
   (suite "Niri Configuration Suite"
     (test "Configuration Serializes To KDL"
@@ -134,6 +164,17 @@
         "The palette chooser should be reachable from a binding")
       (assert-true (niri-conf-occurs? "heks-session-start dnd")
         #:name "Do-not-disturb should be reachable from a binding"))
+
+    (test "The Wheel Walks The Desktops And The Columns"
+      ;; A mouse reaches a scrollable tiling session through the wheel: Mod and
+      ;; the wheel is a desktop, Mod and the wheel sideways is a column, and Ctrl
+      ;; carries what is in front of you instead of leaving it.  `cooldown-ms' is
+      ;; what makes one flick one desktop, and it is Niri's own default
+      ;; configuration that binds the same four chords the same way.
+      (for-each (lambda (row)
+                  (assert-true (niri-conf-occurs? (wheel-binding row))
+                    #:name (format #f "~a runs ~a" (car row) (caddr row))))
+                wheel-bindings))
 
     (test "The Wallpaper Changes From A Binding"
       ;; Skýla owns the background, rotates it on its own clock and keeps the

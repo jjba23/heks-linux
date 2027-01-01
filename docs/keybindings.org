@@ -90,6 +90,10 @@ The desktops, the monitors they sit on, and the overview.
 | Mod+Page_Up | Go to the previous desktop |
 | Mod+Shift+Page_Down | Move the window to the next desktop |
 | Mod+Shift+Page_Up | Move the window to the previous desktop |
+| Mod+WheelScrollDown | Go to the next desktop with the wheel |
+| Mod+WheelScrollUp | Go to the previous desktop with the wheel |
+| Mod+Ctrl+WheelScrollDown | Take the column to the next desktop with the wheel |
+| Mod+Ctrl+WheelScrollUp | Take the column to the previous desktop with the wheel |
 | Mod+Shift+O | Toggle the workspace overview |
 | Ctrl+Alt+Left | Focus the monitor to the left |
 | Ctrl+Alt+Right | Focus the monitor to the right |
@@ -124,6 +128,10 @@ The tiling session's geometry: which column a window is in, and how wide.
 | Mod+Alt+P | Move the window up |
 | Mod+Alt+F | Move the column right |
 | Mod+Alt+B | Move the column left |
+| Mod+WheelScrollRight | Focus the column to the right with the wheel |
+| Mod+WheelScrollLeft | Focus the column to the left with the wheel |
+| Mod+Ctrl+WheelScrollRight | Move the column right with the wheel |
+| Mod+Ctrl+WheelScrollLeft | Move the column left with the wheel |
 | Mod+Alt+, | Move the column to the first place |
 | Mod+Alt+. | Move the column to the last place |
 | Mod+M | Maximize the column's width |

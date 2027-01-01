@@ -101,6 +101,7 @@
                     keybinding-sessions
                     keybinding-locked?
                     keybinding-inhibiting?
+                    keybinding-cooldown
                     keybinding-groups
                     keybinding-group-label
                     keybinding-group-description
@@ -129,7 +130,7 @@
 
 (define-record-type <keybinding>
   (%binding id group label emacs cua emacs-also cua-also run niri labwc sessions
-            locked? inhibiting?)
+            locked? inhibiting? cooldown)
   keybinding?
   (id keybinding-id)
   (group keybinding-group)
@@ -143,7 +144,8 @@
   (labwc keybinding-labwc)
   (sessions keybinding-sessions)
   (locked? keybinding-locked?)
-  (inhibiting? keybinding-inhibiting?))
+  (inhibiting? keybinding-inhibiting?)
+  (cooldown keybinding-cooldown))
 
 (define* (binding id
                   #:key
@@ -158,7 +160,8 @@
                   (labwc #f)
                   (sessions '(niri labwc))
                   (locked? #f)
-                  (inhibiting? #t))
+                  (inhibiting? #t)
+                  (cooldown #f))
   "Describe one verb of the desktop: what it does, and the chord each layout gives it.
 
 @var{id} is the stable name, @var{group} the section of the manual it is printed
@@ -185,7 +188,9 @@ cannot be mistaken for one another.
 column geometry is @code{(niri)}.  @var{locked?} lets a key work on the lock
 screen, which is what the volume and brightness keys are for, and
 @var{inhibiting?} is @code{#f} for the one chord that has to work when a window
-has taken the keyboard."
+has taken the keyboard.  @var{cooldown} is how many milliseconds Niri waits
+before it fires the binding again - what a wheel needs, because one flick is
+eight events and eight events are eight desktops without it."
   (%binding id
             group
             label
@@ -198,7 +203,8 @@ has taken the keyboard."
             labwc
             sessions
             locked?
-            inhibiting?))
+            inhibiting?
+            cooldown))
 
 ;;; ====== The groups, and the layouts ======
 
@@ -815,6 +821,39 @@ reader types anyway."
             #:labwc '(action (@ (name "SendToDesktop") (to "left") (follow "yes")
                                 (wrap "yes"))
                              ""))
+   ;; The wheel with Mod is how a mouse reaches the desktops: no modifier and the
+   ;; column, Mod and it is the desktop.  The cooldown is the difference between
+   ;; one gesture and one desktop per notch, and it is Niri's own answer to the
+   ;; same question - its default configuration binds these four chords the same
+   ;; way.  LabWC binds no wheel, so these rows are the tiling session's.
+   (binding 'workspace-next-mouse
+            #:group 'workspaces
+            #:label "Go to the next desktop with the wheel"
+            #:emacs "Mod+WheelScrollDown"
+            #:sessions '(niri)
+            #:niri "focus-workspace-down"
+            #:cooldown 150)
+   (binding 'workspace-previous-mouse
+            #:group 'workspaces
+            #:label "Go to the previous desktop with the wheel"
+            #:emacs "Mod+WheelScrollUp"
+            #:sessions '(niri)
+            #:niri "focus-workspace-up"
+            #:cooldown 150)
+   (binding 'move-to-workspace-next-mouse
+            #:group 'workspaces
+            #:label "Take the column to the next desktop with the wheel"
+            #:emacs "Mod+Ctrl+WheelScrollDown"
+            #:sessions '(niri)
+            #:niri "move-column-to-workspace-down"
+            #:cooldown 150)
+   (binding 'move-to-workspace-previous-mouse
+            #:group 'workspaces
+            #:label "Take the column to the previous desktop with the wheel"
+            #:emacs "Mod+Ctrl+WheelScrollUp"
+            #:sessions '(niri)
+            #:niri "move-column-to-workspace-up"
+            #:cooldown 150)
    (binding 'overview
             #:group 'workspaces
             #:label "Toggle the workspace overview"
@@ -1007,6 +1046,33 @@ reader types anyway."
             #:group 'layout
             #:label "Move the column left"
             #:emacs "Mod+Alt+b"
+            #:sessions '(niri)
+            #:niri "move-column-left")
+   ;; Sideways the wheel walks the row of columns, and with Ctrl it carries the
+   ;; one in front of you: the same two verbs as Mod+f/b and Mod+Alt+f/b, on the
+   ;; hand that is already on the mouse.
+   (binding 'focus-right-mouse
+            #:group 'layout
+            #:label "Focus the column to the right with the wheel"
+            #:emacs "Mod+WheelScrollRight"
+            #:sessions '(niri)
+            #:niri "focus-column-right")
+   (binding 'focus-left-mouse
+            #:group 'layout
+            #:label "Focus the column to the left with the wheel"
+            #:emacs "Mod+WheelScrollLeft"
+            #:sessions '(niri)
+            #:niri "focus-column-left")
+   (binding 'move-window-right-mouse
+            #:group 'layout
+            #:label "Move the column right with the wheel"
+            #:emacs "Mod+Ctrl+WheelScrollRight"
+            #:sessions '(niri)
+            #:niri "move-column-right")
+   (binding 'move-window-left-mouse
+            #:group 'layout
+            #:label "Move the column left with the wheel"
+            #:emacs "Mod+Ctrl+WheelScrollLeft"
             #:sessions '(niri)
             #:niri "move-column-left")
    ;; The same two keys with Alt: the focus stays where it is and the column goes.
@@ -1334,7 +1400,8 @@ Niri-only verb stay out of the floating session without a filter of its own."
                         (cons 'chord chord)
                         (cons 'action action)
                         (cons 'locked? (keybinding-locked? keybinding))
-                        (cons 'inhibiting? (keybinding-inhibiting? keybinding))))
+                        (cons 'inhibiting? (keybinding-inhibiting? keybinding))
+                        (cons 'cooldown (keybinding-cooldown keybinding))))
                 (keybinding-chords keybinding layout)))
          '()))
      keybindings)))
