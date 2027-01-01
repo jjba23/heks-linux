@@ -58,6 +58,7 @@
                    lint
                    nix-argv palette-reload-commands pins pins-check pins-update
                    profile pulled-guix reconfigure record-demo release
+                   versions versions-check versions-update
                    reload-palette-surfaces render-configs repl
                    run-heks-command run-heks-expression
                    run-heks-install-config-script run-heks-install-config-scripts
@@ -3057,6 +3058,44 @@ networks at once is what makes an update feel like one command rather than four.
 (define (pins)
   "Report every pin the tree holds: channels, flake inputs, Maven versions, manifests."
   (run-heks-command "pins" '()))
+
+(define (versions)
+  "Print the version catalog beside what the two recipes say.
+
+The catalog is @file{src/heks-linux/versions.scm}: one line per release the tree
+builds against.  The table shows it next to the Void template's @code{version=}
+and the Debian changelog's first line, which are the copies a build reads."
+  (run-heks-expression
+   "'((@ (heks-linux packages collection) report-collection-versions))'"))
+
+(define (versions-check)
+  "Report where the catalog and the recipes disagree, and exit non-zero when they do.
+
+Read-only and network-free: the check is the catalog against the two files that
+copy it, and a tree that has drifted is a build that would install two releases."
+  (run-heks-expression
+   "'((@ (heks-linux packages collection) check-collection-versions))'"))
+
+(define (versions-update . args)
+  "Move one package to a release: the catalog, the template and its changelog.
+
+@code{maak versions-update -- auga-lens 0.3.0}.  The name and the version are the
+two arguments after @code{--}, and a call without both is refused before anything
+is fetched.  The checksum is measured from the archive the template's
+@code{distfiles} names for that release, so the bump needs the network and writes
+nothing when the archive cannot be fetched.  The Debian changelog entry it writes
+says only that the release moved: the sentence about what changed in it is a
+person's."
+  (let ((words (filter (lambda (argument)
+                         (not (string-prefix? "--" argument)))
+                       args)))
+    (unless (= (length words) 2)
+      (error (string-append "versions-update: name a package and a version:"
+                            " maak versions-update -- NAME VERSION")))
+    (run-heks-expression
+     (format #f
+             "'((@ (heks-linux packages collection) bump-collection-version!) ~s ~s)'"
+             (first words) (second words)))))
 
 (define (pins-check)
   "Ask each pin's own source what it offers now, changing nothing."

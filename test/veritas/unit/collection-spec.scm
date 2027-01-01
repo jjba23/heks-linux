@@ -25,8 +25,11 @@
 (define-module (veritas unit collection-spec)
   #:use-module (veritas veritas)
   #:use-module (heks-linux packages collection)
+  #:use-module (heks-linux versions)
   #:use-module (ice-9 format)
   #:use-module (ice-9 ftw)
+  #:use-module (ice-9 popen)
+  #:use-module (ice-9 rdelim)
   #:use-module (ice-9 textual-ports)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-13)
@@ -481,6 +484,193 @@ with no dependencies at all looks like."
       (assert-true (not (version-at-least? "0.9" "1"))
         #:name "And a part that is missing is not a part that is equal"))))
 
+;;; ====== The version catalog and the recipes ======
+
+(define sample-template
+  (string-append "pkgname=demo\n"
+                 "version=0.1.0\n"
+                 "revision=1\n"
+                 "distfiles=\"${homepage}/archive/v${version}.tar.gz\"\n"
+                 "checksum=0000\n"))
+
+(define (sha256-of path)
+  "Return the SHA-256 @command{sha256sum} gives for @var{path}."
+  (let* ((port (open-pipe* OPEN_READ "sha256sum" path))
+         (line (read-line port)))
+    (close-pipe port)
+    (car (string-split line #\space))))
+
+(define (write-text path text)
+  "Write @var{text} to @var{path}, and return @var{path}."
+  (call-with-output-file path (lambda (port) (display text port)))
+  path)
+
+(define (scratch-tree)
+  "Make a tree with one package in it, and return its root.
+
+The archive the recipe names is a file this made, so the bump measures the
+digest of something real without reaching the network."
+  (let* ((root (format #f "/tmp/heks-bump-~a" (getpid)))
+         (void (format #f "~a/packaging/void/demo" root))
+         (debian (format #f "~a/packaging/debian/demo/debian" root))
+         (archives (format #f "~a/archives" root)))
+    (for-each (lambda (path) (system* "mkdir" "-p" path))
+              (list void debian archives))
+    ;; The archive of the release being bumped to, and the one the recipe
+    ;; already names: the first is what the bump measures.
+    (for-each (lambda (version)
+                (call-with-output-file (format #f "~a/demo-~a.tar.gz" archives version)
+                                       (lambda (port)
+                                         (display (format #f "demo ~a\n" version) port))))
+              '("0.1.0" "0.2.0"))
+    (write-text (format #f "~a/template" void)
+                (string-append "pkgname=demo\n"
+                               "version=0.1.0\n"
+                               "revision=1\n"
+                               "homepage=\"https://example.invalid/demo\"\n"
+                               (format #f "distfiles=\"file://~a/demo-${version}.tar.gz\"\n"
+                                       archives)
+                               "maintainer=\"A Maintainer <a@example.invalid>\"\n"
+                               (format #f "checksum=~a\n"
+                                       (sha256-of (format #f "~a/demo-0.1.0.tar.gz"
+                                                          archives)))))
+    (write-text (format #f "~a/control" debian)
+                (string-append "Source: demo\n"
+                               "Package: demo\n"
+                               "Architecture: any\n"))
+    (write-text (format #f "~a/changelog" debian)
+                (string-append "demo (0.1.0-1) unstable; urgency=medium\n\n"
+                               "  * The first release.\n\n"
+                               " -- A Maintainer <a@example.invalid>"
+                               "  Mon, 01 Jan 2027 00:00:00 +0000\n"))
+    (write-text (format #f "~a/catalog.scm" root)
+                (string-append ";; a catalog\n"
+                               "(('(\"demo\" . \"0.1.0\")\n"
+                               "  (\"other\" . \"2.0\")))\n"))
+    (cons root archives)))
+
+(define (drift-lines name template-version changelog-version)
+  "Return the drift lines the catalog reports for a package in a scratch tree.
+
+The package is the name and the two copies a build reads, and the catalog is the
+real one: a name it does not know is drift, which is the case a tree that adds a
+template without a catalog entry meets."
+  (let* ((root (format #f "/tmp/heks-drift-~a-~a" (getpid) (random 1000000)))
+         (void (format #f "~a/void/~a" root name))
+         (debian (format #f "~a/debian/~a/debian" root name)))
+    (for-each (lambda (path) (system* "mkdir" "-p" path)) (list void debian))
+    (write-text (format #f "~a/template" void)
+                (string-append "pkgname=" name "\n"
+                               "version=" template-version "\n"
+                               "distfiles=\"https://example.invalid/"
+                               name "-${version}.tar.gz\"\n"
+                               "checksum=00\n"))
+    (write-text (format #f "~a/control" debian)
+                (format #f "Source: ~a~%Package: ~a~%" name name))
+    (write-text (format #f "~a/changelog" debian)
+                (string-append (format #f "~a (~a-1) unstable; urgency=medium~%~%"
+                                       name changelog-version)
+                               "  * A release.\n\n"
+                               " -- A Maintainer <a@example.invalid>"
+                               "  Mon, 01 Jan 2027 00:00:00 +0000\n"))
+    (parameterize ((collection-void-directory (format #f "~a/void" root))
+                   (collection-debian-directory (format #f "~a/debian" root)))
+      (collection-versions-drift))))
+
+(define (with-scratch-tree thunk)
+  "Call @var{thunk} with @var{root} and @var{archives}, on a tree of its own."
+  (let* ((made (scratch-tree))
+         (root (car made))
+         (archives (cdr made))
+         (void (format #f "~a/packaging/void" root))
+         (debian (format #f "~a/packaging/debian" root)))
+    (parameterize ((collection-void-directory void)
+                   (collection-debian-directory debian)
+                   (versions-file (format #f "~a/catalog.scm" root)))
+      (thunk root archives))))
+
+(define (catalog-cases)
+  (suite "The Version Catalog And The Recipes"
+    (test "This Tree's Recipes Agree With The Catalog"
+      ;; The catalog is the one place a release is written down; the templates
+      ;; and the changelogs are the copies a build reads.  A copy that has moved
+      ;; is a machine that builds last month's release from today's tree.
+      (assert-equal #:expect '()
+        #:got (collection-versions-drift)
+        #:name "No recipe disagrees with the catalog"))
+    (test "A Template's Version And Checksum Are Two Lines The Bump Rewrites"
+      (let ((bumped (template-with-field sample-template "version" "0.2.0")))
+        (assert-true (contains? bumped "version=0.2.0")
+          #:name "The version line carries the new release")
+        (assert-true (not (contains? bumped "version=0.1.0"))
+          #:name "and not the old one")
+        (assert-true (contains? bumped "checksum=0000")
+          #:name "and nothing else in the template moved"))
+      (assert-true (contains? (template-with-field sample-template "checksum" "abc")
+                              "checksum=abc")
+        #:name "The checksum is the other line a bump rewrites")
+      (assert-equal #:expect #f
+        #:got (template-with-field sample-template "pkgversion" "9")
+        #:name "A field the template does not have is not invented")
+      (assert-equal #:expect #f
+        #:got (template-with-field sample-template "revisio" "9")
+        #:name "and a name that is only the start of one does not match"))
+    (test "A Bump Moves The Catalog, The Template, The Digest And The Changelog"
+      (with-scratch-tree
+        (lambda (root archives)
+          (bump-collection-version! "demo" "0.2.0")
+          (let ((template (contents (collection-template-path "demo")))
+                (changelog (contents (format #f "~a/demo/debian/changelog"
+                                             (collection-debian-directory))))
+                (catalog (contents (versions-file))))
+            (assert-true (contains? template "version=0.2.0")
+              #:name "The template names the new release")
+            (assert-equal #:expect (sha256-of (format #f "~a/demo-0.2.0.tar.gz" archives))
+              #:got (void-template-field "demo" "checksum")
+              #:name "The checksum is the archive's, measured rather than guessed")
+            (assert-true (contains? catalog "(\"demo\" . \"0.2.0\")")
+              #:name "The catalog's line for it moved")
+            (assert-true (not (contains? catalog "(\"demo\" . \"0.1.0\")"))
+              #:name "and the old version is not left behind in it")
+            (assert-true (contains? catalog "(\"other\" . \"2.0\")")
+              #:name "Every other line of the catalog is untouched")
+            (assert-true (contains? changelog
+                                    "demo (0.2.0-1) unstable; urgency=medium")
+              #:name "The changelog gets an entry for the new release")
+            (assert-true (contains? changelog "demo (0.1.0-1) unstable; urgency=medium")
+              #:name "and keeps the entry it had")
+            (assert-true (contains? changelog
+                                    " -- A Maintainer <a@example.invalid>  ")
+              #:name "with the maintainer the template names")
+            (assert-true (string-prefix? "demo (0.2.0-1)" changelog)
+              #:name "The new entry is the changelog's first, as a reader expects")))))
+    (test "A Copy That Moved Away From The Catalog Is Drift"
+      ;; Each of the two copies a build reads gets its own sentence, because the
+      ;; person reading it is about to find out which file to open.
+      (assert-true (any (lambda (line)
+                          (contains? line "template says 0.3.0"))
+                        (drift-lines "auga-lens" "0.3.0" "0.2.0"))
+        #:name "A template that moved ahead of the catalog is named")
+      (assert-true (any (lambda (line)
+                          (contains? line "changelog says 0.1.0-1"))
+                        (drift-lines "auga-lens" "0.2.0" "0.1.0"))
+        #:name "and so is a changelog the bump has not reached yet")
+      (assert-true (any (lambda (line)
+                          (contains? line "no entry in the catalog"))
+                        (drift-lines "no-such-package" "1.0.0" "1.0.0"))
+        #:name "and a package the catalog does not name at all is named too")
+      (assert-equal #:expect '()
+        #:got (drift-lines "auga-lens" "0.2.0" "0.2.0")
+        #:name "while a tree whose three copies agree reports nothing"))
+    (test "A Bump Of Something With No Recipe Is Refused"
+      ;; The digest of a download lives beside the URL in the module that
+      ;; installs it.  Rewriting only the catalog would leave a version and a
+      ;; digest naming two releases, so the bump stops instead.
+      (assert-raises (lambda () (bump-collection-version! "unsloth-desktop" "9.9.9"))
+        #:name "A release with no template under packaging/void is an error")
+      (assert-raises (lambda () (bump-collection-version! "no-such-package" "9.9.9"))
+        #:name "and so is a name the catalog has never heard of"))))
+
 (define (spec)
   (veritas-run (package-cases) (compile-cases) (agreement-cases) (install-cases)
-    (debian-cases) (floor-cases)))
+    (debian-cases) (floor-cases) (catalog-cases)))

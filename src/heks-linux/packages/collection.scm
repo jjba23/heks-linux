@@ -63,6 +63,7 @@
   #:use-module (heks-linux command)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux validation)
+  #:use-module (heks-linux versions)
   #:export (collection-void-directory
             collection-debian-directory
             collection-package?
@@ -87,6 +88,15 @@
             check-debian-build-dependencies
             collection-debian-names
             collection-disagreements
+            collection-versions-drift
+            template-with-field
+            catalog-with-version
+            debian-changelog-entry
+            collection-now-rfc2822
+            collection-archive-digest
+            bump-collection-version!
+            report-collection-versions
+            check-collection-versions
             collection-manager
             collection-xbps-package-name
             collection-index-argv
@@ -134,11 +144,14 @@
 ;; Where the packagings live
 ;; ===========================================
 
+;; Where the two packagings live, relative to the checkout.  Parameters rather
+;; than constants so a case can point both at a tree it made: a bump writes
+;; files, and the one thing a test of it must not write is this checkout.
 (define collection-void-directory
-  "packaging/void")
+  (make-parameter "packaging/void"))
 
 (define collection-debian-directory
-  "packaging/debian")
+  (make-parameter "packaging/debian"))
 
 ;; The programs a desktop needs, which is what `install-collection' installs.  It
 ;; is not every package this repository builds: Maak is the task runner, and a
@@ -264,19 +277,20 @@ did not invent has no business being read as a pattern."
 
 (define (collection-template-path name)
   "Return the path of @var{name}'s Void template in this checkout."
-  (format #f "~a/~a/template" collection-void-directory name))
+  (format #f "~a/~a/template" (collection-void-directory) name))
 
 (define (template-paths)
   "Return every template under `packaging/void', sorted by package name."
-  (if (file-exists? collection-void-directory)
-    (sort (filter-map (lambda (name)
-                        (let ((path (collection-template-path name)))
-                          (and (file-exists? path) path)))
-                      (scandir collection-void-directory
-                               (lambda (name)
-                                 (not (member name '("." ".."))))))
-          string<?)
-    '()))
+  (let ((directory (collection-void-directory)))
+    (if (file-exists? directory)
+      (sort (filter-map (lambda (name)
+                          (let ((path (collection-template-path name)))
+                            (and (file-exists? path) path)))
+                        (scandir directory
+                                 (lambda (name)
+                                   (not (member name '("." ".."))))))
+            string<?)
+      '())))
 
 (define (slurp path)
   "Return the whole of @var{path} as a string."
@@ -326,7 +340,7 @@ this tree builds without a second list to update."
 
 (define (collection-debian-path name)
   "Return the path of @var{name}'s Debian packaging in this checkout."
-  (format #f "~a/~a/debian" collection-debian-directory name))
+  (format #f "~a/~a/debian" (collection-debian-directory) name))
 
 (define (collection-debian-package? name)
   "Return @code{#t} when @var{name} has a Debian packaging here."
@@ -544,6 +558,232 @@ packagings of one program must not do."
                                    (debian-changelog-version name)))]
                     [else '()])))
               (collection-packages)))
+
+;; ===========================================
+;; The version catalog and the recipes
+;; ===========================================
+
+;; `(heks-linux versions)' is the one place a release is written down; the
+;; Void template's `version=', its `checksum=' and the Debian changelog's first
+;; line are the copies a build reads.  Everything below keeps the two in step:
+;; `collection-versions-drift' says when a copy has moved away from the catalog,
+;; and `bump-collection-version!' moves all of them at once.
+
+(define (collection-versions-drift)
+  "Return every way the recipes disagree with the version catalog.
+
+The catalog is the one place a release is written down - @code{(heks-linux
+versions)} - and what a build reads is the copies: a Void template's
+@code{version=} and a Debian changelog's first line.  So this is the sentence
+that says when one of them has moved: a package the catalog does not name, a
+template that says another release than the catalog, a changelog that says
+another than the catalog."
+  (append-map
+   (lambda (package)
+     (let* ((name (collection-package-name package))
+            (version (collection-package-version package))
+            (entry (version-entry name))
+            (changelog (debian-changelog-version name)))
+       (cond
+         [(not entry)
+          (list (format #f "~a: no entry in the catalog" name))]
+         [(not (string=? (cdr entry) version))
+          (list (format #f "~a: the catalog says ~a, the template says ~a"
+                        name (cdr entry) version))]
+         [(not changelog)
+          (list (format #f "~a: a changelog with no version" name))]
+         [(not (string=? (cdr entry) (debian-upstream-version changelog)))
+          (list (format #f "~a: the catalog says ~a, the changelog says ~a"
+                        name (cdr entry) changelog))]
+         [else '()])))
+   (collection-packages)))
+
+(define (template-with-field text field value)
+  "Return the Void template @var{text} with @var{field} assigned to @var{value}.
+
+A template is shell: one assignment per line, and a field's line is the one that
+begins with its own name and an @code{=}.  Matching the whole name is what keeps
+@code{version} from finding @code{pkgversion}.  @code{#f} when the template has
+no line for @var{field}: a bump that invented one would be writing a line the
+build does not read.
+  "
+  (let loop ((lines (string-split text #\newline))
+             (found? #f)
+             (kept '()))
+    (if (null? lines)
+      (and found?
+        (string-append (string-join (reverse kept) "\n")
+                       (if (string-suffix? "\n" text) "\n" "")))
+      (let* ((line (car lines))
+             (prefix (string-append field "=")))
+        (if (string-prefix? prefix line)
+          (loop (cdr lines)
+                #t
+                (cons (string-append prefix value) kept))
+          (loop (cdr lines) found? (cons line kept)))))))
+
+(define (catalog-with-version text name version)
+  "Return the catalog file @var{text} with @var{name}'s entry naming @var{version}.
+
+A release is written on one line, @code{(\"name\" . \"version\")}, and this finds
+that line by the name and replaces the version inside it.  It does not
+pretty-print the table: its groups, its comments and the order a person reads it
+in are not the updater's to rearrange.  Finding the line by name rather than by
+the whole line is what keeps a bump working on a tree whose catalog has already
+drifted from its templates.  @code{#f} when the catalog has no entry of that
+name."
+  (let* ((literal (format #f "~s" name))
+         (match (regexp-exec
+                 (make-regexp
+                  (string-append "\\(" (regexp-quote literal)
+                                 "[[:space:]]*\\.[[:space:]]*\"([^\"]*)\"\\)"))
+                 text)))
+    (and match
+      (string-append (substring text 0 (match:start match 1))
+                     version
+                     (substring text (match:end match 1))))))
+
+(define (debian-changelog-entry name version maintainer date)
+  "Return one Debian changelog entry for @var{name} at @var{version}.
+
+The shape is the one every changelog here has: the release with @code{-1} for
+this packaging's own revision, a line that says what the entry is, and the
+trailer naming @var{maintainer} at @var{date}.  The line says that the release
+moved and not what changed in it: a bump knows which release this is, and a
+person writes the sentence the release notes have."
+  (string-append (format #f "~a (~a-1) unstable; urgency=medium~%~%" name version)
+                 (format #f "  * New upstream release ~a.~%~%" version)
+                 (format #f " -- ~a  ~a~%~%" maintainer date)))
+
+(define (collection-now-rfc2822)
+  "Return this moment as a Debian changelog date, e.g. @code{Fri, 01 Jan 2027 20:56:00 +0100}."
+  (strftime "%a, %d %b %Y %H:%M:%S %z" (localtime (current-time))))
+
+(define (collection-archive-digest url)
+  "Return the SHA-256 of the archive @var{url} serves.
+
+@command{curl} and @command{sha256sum}, which is the same measurement a person
+makes by hand and the one the checksum in every template here came from.  It
+happens before the bump writes anything: a release whose archive cannot be
+fetched is a bump that stops with the tree as it was, rather than a template
+whose checksum names an archive nobody has seen."
+  (let ((file (format #f "~a/heks-version-archive-~a"
+                      (or (getenv "TMPDIR") "/tmp")
+                      (getpid))))
+    (unless (zero? (system* "curl" "-fsSL" "-o" file url))
+      (error (format #f "could not fetch ~a: nothing was written" url)))
+    (let* ((port (open-pipe* OPEN_READ "sha256sum" file))
+           (line (read-line port)))
+      (close-pipe port)
+      (catch #t
+             (lambda () (delete-file file))
+             (lambda _ #f))
+      (or (and line (car (string-split line #\space)))
+        (error (format #f "sha256sum answered nothing for ~a" url))))))
+
+(define* (bump-collection-version! name version #:key (date (collection-now-rfc2822)))
+  "Move @var{name} to @var{version} everywhere this tree writes that release.
+
+Three copies move together: the catalog's own line, the Void template's
+@code{version=} and the @code{checksum=} measured from the archive of the new
+release, and a new entry at the top of the Debian changelog.  The digest is
+measured before the first write, so a release that cannot be fetched leaves the
+tree alone.
+
+A release with no template under @file{packaging/void} is refused: the tree's
+other two pins - the editor's client and server, the local model's runner,
+sccache and the vendor's AppImage - carry a digest beside the URL in the module
+that installs them, and moving only the catalog would leave a version and a
+digest naming two different releases.
+
+Return the three paths written, in the order they were written."
+  (let* ((name (if (symbol? name) (symbol->string name) name)))
+    (unless (file-exists? (collection-template-path name))
+      (error (string-append "no template for " name " under "
+                            (collection-void-directory)
+                            ": its digest lives in the module that installs it")))
+    (let* ((template-path (collection-template-path name))
+           (bumped (template-with-field (slurp template-path) "version" version)))
+      (unless bumped
+        (error (format #f "~a's template has no version= line" name)))
+      (let* ((fields (template-fields bumped))
+             (field (lambda (key)
+                      (let ((assignment (assoc key fields)))
+                        (and assignment
+                          (expand-template-vars (cdr assignment) fields)))))
+             (archive (or (field "distfiles")
+                        (error (string-append name "'s template names no"
+                                              " distfiles: nothing to measure"))))
+             (digest (collection-archive-digest archive))
+             (template (template-with-field bumped "checksum" digest))
+             (catalog (catalog-with-version (slurp (versions-file)) name version))
+             (maintainer (or (field "maintainer") "unknown"))
+             (changelog-path (format #f "~a/changelog"
+                                     (collection-debian-path name)))
+             (changelog (and (collection-debian-package? name)
+                          (string-append (debian-changelog-entry name
+                                                                 version
+                                                                 maintainer
+                                                                 date)
+                                         (slurp changelog-path)))))
+        (unless template
+          (error (format #f "~a's template has no checksum= line" name)))
+        (unless catalog
+          (error (format #f "the catalog has no line for ~a" name)))
+        (write-text! template-path template)
+        (write-text! (versions-file) catalog)
+        (when changelog
+          (write-text! changelog-path changelog))
+        (append (list template-path (versions-file))
+                (and changelog (list changelog-path)))))))
+
+(define* (report-collection-versions #:key (port (current-output-port)))
+  "Print the catalog beside what the two recipes say, one row per package.
+
+The catalog's own column is what a bump is meant to move; the other two are the
+copies a build reads.  A row is @samp{ok} when all three agree and @samp{drift}
+when one of them has moved away."
+  (let ((drift (collection-versions-drift)))
+    (format port "~a ~a ~a ~a ~a~%"
+            (string-pad-right "NAME" 26)
+            (string-pad-right "CATALOG" 12)
+            (string-pad-right "TEMPLATE" 12)
+            (string-pad-right "CHANGELOG" 12)
+            "STATUS")
+    (for-each
+     (lambda (package)
+       (let* ((name (collection-package-name package))
+              (entry (version-entry name))
+              (catalog (and entry (cdr entry)))
+              (version (collection-package-version package))
+              (changelog (debian-changelog-version name))
+              (agrees? (and catalog
+                         (string=? catalog version)
+                         changelog
+                         (string=? catalog (debian-upstream-version changelog)))))
+         (format port "~a ~a ~a ~a ~a~%"
+                 (string-pad-right name 26)
+                 (string-pad-right (or catalog "-") 12)
+                 (string-pad-right version 12)
+                 (string-pad-right (or changelog "-") 12)
+                 (if agrees? "ok" "drift"))))
+     (collection-packages))
+    (format port "~%heks-versions: ~a package(s), ~a disagreement(s)~%"
+            (length (collection-packages))
+            (length drift))
+    (for-each (lambda (line)
+                (format port "heks-versions: ~a~%" line))
+              drift)
+    (null? drift)))
+
+(define* (check-collection-versions #:key (port (current-output-port)))
+  "Report the drift between the catalog and the recipes; exit 1 on any drift.
+
+The same comparison as @code{report-collection-versions} with the answer a
+pipeline can read: nothing is written, and a tree whose catalog and recipes
+disagree is a non-zero exit."
+  (let ((agrees? (report-collection-versions #:port port)))
+    (exit (if agrees? 0 1))))
 
 ;; ===========================================
 ;; Installing what was built
@@ -1018,7 +1258,7 @@ medium.  A package that fails is one package's failure, not the batch's: see
   (make-parameter #t))
 
 (define collection-sccache-version
-  (make-parameter "0.21.0"))
+  (make-parameter (version-of 'sccache)))
 
 (define (collection-sccache-archive)
   "Return the URL of the pinned sccache release, a static musl build."
