@@ -71,7 +71,6 @@
             corpus-parse
             corpus-sections
             corpus-read-manifest
-            corpus-current-pins
             corpus-stale-reports
             corpus-state
             corpus-checkout
