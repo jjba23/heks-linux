@@ -75,6 +75,13 @@ stamps every repository with the commit it was read at; a second run with
 nothing new writes nothing, and `heks-model doctor` says when the corpus is
 stale and which repository moved.
 
+"The pages that explain this desktop" is the checkout the launcher found, not
+the directory the command was typed in: `heks-model` resolves it once and hands
+it over in `HEKS_LINUX_CLONE`, so an index run from a home directory reads the
+tree and not the home.  The tree's own sections are walked where they are:
+a checkout without a `src/` contributes no docstrings rather than stopping the
+index.
+
 #+begin_src sh
 heks-model index
 #+end_src

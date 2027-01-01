@@ -250,6 +250,9 @@ set -eu
   '~/'*) clone=\"$HOME/${clone#'~/'}\" ;;
 esac
 src=\"$clone/src\"
+# The checkout this launcher found, for the program it starts: a command typed
+# in a home directory still reads the tree it belongs to.
+export HEKS_LINUX_CLONE=\"$clone\"
 ")))
 
 (define* (payload-launcher module #:key (load-path "/usr/local/lib/heks-linux/src")

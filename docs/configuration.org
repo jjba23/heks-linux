@@ -122,6 +122,16 @@ for that module: one mistyped line costs that surface, not the twelve after it.
 A script that must not accept a wrong render sets @env{HEKS_STRICT_SETTINGS=1},
 which makes the same file fatal.
 
+** The checkout a command was started from
+
+A generated ~heks-*~ launcher resolves the checkout once, before it starts an
+interpreter, and exports it as @env{HEKS_LINUX_CLONE}; set it to run the commands
+against another checkout.  A command that needs the tree reads it from there
+rather than from the directory it was typed in - ~heks-profile~ and ~heks-users~
+for the ~profiles/~ and ~users.scm~ they read, and ~heks-model index~ for the
+tree its corpus is made of - so a command typed in the account's home still
+answers about the tree it belongs to.
+
 ** Profiles: a machine as one file
 A profile is a *named bundle of parameters*: palette, faces, keyboard layout,
 module choices, the image recipe, the wallpaper interval.  A laptop and a desktop

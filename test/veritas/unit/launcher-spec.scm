@@ -26,6 +26,7 @@
   #:use-module (heks-linux user-settings)
   #:use-module (ice-9 format)
   #:use-module (srfi srfi-1)
+  #:use-module (srfi srfi-13)
   #:export (spec))
 
 (define (side-effect-path)
@@ -80,6 +81,23 @@
           #:name "And the expression it was handed is the one that was rendered")
         (assert-true (not (file-exists? (side-effect-path)))
           #:name "Nothing inside the expression ran in the launcher's own shell")))
+
+    (test "The Launcher Says Which Checkout It Found"
+      ;; The tree is resolved once, by the launcher's own shell, and a program
+      ;; that asks the working directory instead walks wherever the shell was:
+      ;; `heks-model index' typed in a home directory read the home.  The
+      ;; checkout the launcher found travels in HEKS_LINUX_CLONE.
+      (let* ((machine (test-machine "launcher-clone"))
+             (clone (scratch-clone machine))
+             (script (parameterize ((heks-linux-clone-dir clone))
+                       (machine-launcher "heks-probe" "heks-linux audit")))
+             (path (render-script! machine "heks-probe" script))
+             (run (machine-run machine path '()
+                               #:stubs '(("guile"
+                                          "printf '%s' \"$HEKS_LINUX_CLONE\"")))))
+        (assert-equal #:expect clone
+          #:got (string-trim-both (cdr run))
+          #:name "And the program it starts reads it in its environment")))
 
     (test "The Module And The Command Are One Interpreter Start"
       ;; The checkout launcher probed the tree with one `guile' and ran the command

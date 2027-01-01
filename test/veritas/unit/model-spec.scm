@@ -592,6 +592,45 @@ that file is the umask it was started under."
                             sources)
               #:name "Secrets, images, build output and oversized files are left out")))))
 
+    (test "A Root With No Source Directory Is Read For What It Has"
+      ;; `scandir' answers #f for a directory it cannot open - a tree with no
+      ;; `src/', or one this account may not read - and `append-map' over #f is
+      ;; how `heks-model index' stopped on an installed machine with "Wrong
+      ;; type argument: #f" instead of indexing the pages it could read.
+      (let* ((machine (test-machine "model-corpus-no-src"))
+             (root (format #f "~a/tree" (machine-root machine))))
+        (write-text (format #f "~a/README.org" root)
+                    "* The front door\nThe words.\n")
+        (let ((sources (map car (corpus-this-tree-sections root))))
+          (assert-true (has? sources "heks-linux:README.org#The front door")
+            #:name "The page the root does have is read")
+          (assert-equal #:expect '()
+            #:got (filter (lambda (source)
+                            (string-prefix? "heks-linux:src/" source))
+                          sources)
+            #:name "And a root with no src/ contributes no docstrings"))))
+
+    (test "The Tree Is The Checkout, Not The Working Directory"
+      ;; `heks-model index' asked the working directory what the tree was, so a
+      ;; command typed in the account's home indexed the home.  The launcher
+      ;; resolved the checkout and never told the program: HEKS_LINUX_CLONE is
+      ;; that answer.
+      (let* ((machine (test-machine "model-corpus-clone"))
+             (clone (format #f "~a/clone" (machine-root machine)))
+             (previous (getenv "HEKS_LINUX_CLONE")))
+        (write-text (format #f "~a/README.org" clone)
+                    "* The front door\nThe words.\n")
+        (let ((found (dynamic-wind
+                       (lambda () (setenv "HEKS_LINUX_CLONE" clone))
+                       (lambda () (corpus-checkout-directory))
+                       (lambda ()
+                         (if previous
+                           (setenv "HEKS_LINUX_CLONE" previous)
+                           (unsetenv "HEKS_LINUX_CLONE"))))))
+          (assert-equal #:expect clone
+            #:got found
+            #:name "The checkout the launcher names is the tree"))))
+
     (test "A Repository Is Walked With Its Junk And Its Secrets Left Out"
       (let* ((machine (test-machine "model-corpus-walk"))
              (root (format #f "~a/repo" (machine-root machine))))

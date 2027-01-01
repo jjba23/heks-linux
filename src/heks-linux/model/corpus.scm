@@ -56,6 +56,7 @@
             corpus-news-releases
             corpus-max-file-bytes
             corpus-tree-root
+            corpus-checkout-directory
             corpus-repositories
             corpus-repository-base
             corpus-repository-url
@@ -102,8 +103,19 @@
   "Return the path of the manifest that stamps the corpus."
   (format #f "~a/corpus.manifest" (corpus-dir)))
 
+(define (corpus-checkout-directory)
+  "Return the checkout this tree is in: @env{HEKS_LINUX_CLONE}, or the working
+directory when the launcher named none.
+
+The launcher resolves the checkout before it starts an interpreter, so a command
+typed in the account's home still reads the tree it belongs to rather than the
+directory it was typed in.  That is the whole of the answer: no search and no
+guess."
+  (let ((clone (getenv "HEKS_LINUX_CLONE")))
+    (if (and clone (not (string=? clone ""))) clone (getcwd))))
+
 (define corpus-tree-root
-  (make-parameter (getcwd)))
+  (make-parameter (corpus-checkout-directory)))
 
 (define corpus-news-releases
   (make-parameter 5))
@@ -346,6 +358,19 @@ failure, because a walk does not have to ask twice."
                     (list (cons source body))))]))
           '())))))
 
+(define (corpus-directory-names directory predicate)
+  "Return the names @var{predicate} accepts in @var{directory}, or @code{'()}.
+
+@command{scandir} answers @code{#f} for a directory it cannot open - one that is
+not there, which is a tree with no @file{src/}, or one this account may not read -
+and a walk reads that as a directory with nothing in it.  Handing the @code{#f}
+on to @code{append-map} was an index that stopped with \"Wrong type argument:
+#f\" on a machine whose tree was not where the command was typed."
+  (let ((names (catch #t
+                      (lambda () (scandir directory predicate))
+                      (lambda _ #f))))
+    (if names names '())))
+
 (define (corpus-walk root relative)
   "Return the relative paths under @var{root}/@var{relative} a corpus reads."
   (let ((directory (if (string-null? relative)
@@ -364,10 +389,8 @@ failure, because a walk does not have to ask twice."
            [(corpus-secret-name? name) '()]
            [(corpus-text-file? name) (list child)]
            [else '()])))
-     (catch #t
-            (lambda () (scandir directory (lambda (name)
-                                            (not (member name '("." ".."))))))
-            (lambda _ '())))))
+     (corpus-directory-names directory (lambda (name)
+                                         (not (member name '("." ".."))))))))
 
 (define (corpus-tree-sections root repository)
   "Return the sections of every readable file under @var{root}.
@@ -379,11 +402,10 @@ failure, because a walk does not have to ask twice."
 
 (define (corpus-path-names root directory predicate)
   "Return the names @var{predicate} accepts in @var{root}/@var{directory}."
-  (let ((path (format #f "~a/~a" root directory)))
-    (if (file-exists? path)
-      (filter predicate (scandir path (lambda (name)
-                                        (not (member name '("." ".."))))))
-      '())))
+  (filter predicate
+          (corpus-directory-names (format #f "~a/~a" root directory)
+                                  (lambda (name)
+                                    (not (member name '("." "..")))))))
 
 (define (corpus-news-excerpt text)
   "Return the newest @code{corpus-news-releases} release sections of @var{text}.
