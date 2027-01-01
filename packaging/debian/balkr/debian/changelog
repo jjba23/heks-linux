@@ -1,3 +1,23 @@
+balkr (1.3.0-1) unstable; urgency=medium
+
+  * The Bluetooth panel is the primary click, and its verbs work.  A bare
+    primary click opens the reading's quick panel and a bare secondary click
+    switches the radio, with the power switch still a menu option inside the
+    panel; `#:on-click' and `#:on-click-right' keep their own commands and
+    `#:panel? #f' restores the old clicks.  Each device verb is one scripted
+    bluetoothctl session with an agent registered before the command, so a
+    pairing or a connection authenticates the way the same commands typed by
+    hand do - a bare `bluetoothctl connect' has no agent, which is what ended a
+    keyboard's handshake in AuthenticationFailed - and the verbs no longer carry
+    `--timeout', which kept bluetoothctl alive for the whole timeout after the
+    command had finished.  BlueZ's own error line is shown in the panel and
+    logged, instead of only a generic sentence.
+  * A desktop with no battery no longer shows 100%: the battery reading ignores
+    power supplies whose sysfs scope is not System (a wireless mouse's, a
+    gamepad's) and upower requires a present DisplayDevice.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Fri, 01 Jan 2027 20:56:00 +0100
+
 balkr (1.2.1-1) unstable; urgency=medium
 
   * A `win.*' row of the global menu is delivered: GTK exports a window's
