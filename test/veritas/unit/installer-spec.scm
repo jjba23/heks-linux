@@ -32,6 +32,7 @@
   #:use-module (heks-linux dialog)
   #:use-module (ice-9 format)
   #:use-module (ice-9 ftw)
+  #:use-module (ice-9 popen)
   #:use-module (ice-9 regex)
   #:use-module (ice-9 textual-ports)
   #:use-module (srfi srfi-1)
@@ -1937,7 +1938,45 @@ and fail in a pipeline on a virtual machine."
           (assert-equal #:expect '(4321)
             #:got (installer-target-processes)
             #:name "The process inside the target is found, and the one outside it is not"))
+        (system* "rm" "-rf" base)))
+
+    (test "A Process That Will Not Go Is Waited For Without A Stack Trace"
+      ;; The wait between SIGTERM and SIGKILL was `(sleep 0.1)', and Guile's
+      ;; `sleep' takes an exact integer: the install died in the last phase with
+      ;; "wrong-type-arg ... (exact integer 0.1)" as soon as something was still
+      ;; running in the target - which is every install that started a store's
+      ;; daemon there.  The fake installs never saw it: nothing runs in their
+      ;; target, so the wait was never reached.
+      (let* ((base (format #f "/tmp/heks-proc-wait-~a" (getpid)))
+             (target (format #f "~a/target" base))
+             (proc (format #f "~a/proc" base))
+             (child (waiting-child)))
+        (system* "rm" "-rf" base)
+        (mkdir base)
+        (mkdir target)
+        (mkdir proc)
+        (mkdir (format #f "~a/~a" proc child))
+        (symlink target (format #f "~a/~a/root" proc child))
+        (parameterize ((installer-target target)
+                       (installer-proc-directory proc))
+          (assert-equal #:expect (list child)
+            #:got (installer-stop-target-processes)
+            #:name "The process in the target is asked to stop and waited for")
+          (assert-true (not (installer-process-alive? child))
+            #:name "And it is gone before the install unmounts anything"))
         (system* "rm" "-rf" base)))))
+
+(define (waiting-child)
+  "Return the pid of a process that waits, for the case that stops one.
+
+The process is `sleep' in the background of a shell that exits, so nothing has
+to collect it and the case owns no zombie: what the installer is asked about is a
+process the kernel still has."
+  (let* ((port (open-pipe* OPEN_READ "sh" "-c"
+                           "sleep 30 >/dev/null 2>&1 & echo $!"))
+         (text (get-string-all port)))
+    (close-pipe port)
+    (string->number (string-trim-both text))))
 
 (define (secret-suite)
   (suite "The passphrase waits in a file only its owner can read"

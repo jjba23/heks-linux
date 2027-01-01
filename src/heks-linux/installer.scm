@@ -86,6 +86,7 @@
             installer-target
             installer-proc-directory
             installer-target-processes
+            installer-stop-target-processes
             installer-log
             installer-lock
             installer-partitions
@@ -1302,7 +1303,11 @@ install has finished with."
                    alive)
          pids]
         [else
-          (sleep 0.1)
+          ;; `usleep' and not `sleep': Guile's `sleep' takes a whole number of
+          ;; seconds, and a tenth of one was "wrong-type-arg ... (exact integer
+          ;; 0.1)" in the last phase of every install that left a daemon in the
+          ;; target.  Three seconds, as the docstring says.
+          (usleep 100000)
           (loop (- tries 1)
                 (filter installer-process-alive? alive))]))))
 
