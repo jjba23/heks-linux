@@ -95,6 +95,12 @@
                           ;; OrgWebAlchemy, which is what turns an Org page into
                           ;; a page of the site.
                           jtf:guile-orgwebalchemy
+                          ;; The frame around those pages - the bar, the
+                          ;; sidebar, the footer and the head - is built from
+                          ;; hygguile components and painted with Olive CSS
+                          ;; utilities, so the site is built the way the
+                          ;; desktop's own screens are.
+                          jtf:guile-hygguile
                           ;; `maak deb-build' byte-compiles every package's
                           ;; modules in this shell, and mutastructura's import
                           ;; `(dbi dbi)': the batch builds the deb that provides

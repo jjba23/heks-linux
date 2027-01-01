@@ -11,6 +11,12 @@ pages under ~docs/~, the README, the notes and the packaging page, rendered to
 HTML so a reader can be sent a link.  Every word on it is a word this repository
 already has.
 
+The frame around those pages is [[https://github.com/jjba23/hygguile][hygguile]]
+components painted with [[https://github.com/jjba23/olive-css][Olive CSS]]
+utilities, the same two the desktop's own screens are built from, and the ink is
+a terminal's: Olive's onyx for the paper, Olive's mantis for the phosphor, one
+monospace face, no rounded corner a terminal would not have.
+
 * Building it
 
 #+begin_src shell
@@ -19,10 +25,28 @@ maak website -- --output /tmp/site
 #+end_src
 
 ~maak website~ writes ~dist/site/index.html~ from the README, one ~<page>.html~
-per Org file, and copies the badges, pictures and diagrams the pages draw.  A
-page is written only when its bytes changed.  ~maak deploy~ copies the site
-beside the API reference, so the push to ~trunk~ that passes the gates publishes
-both.
+per Org file, copies the badges, pictures and diagrams the pages draw, and builds
+the one stylesheet they link.  A page is written only when its bytes changed.
+~maak deploy~ copies the site beside the API reference, so the push to ~trunk~
+that passes the gates publishes both.
+
+** The stylesheet
+
+~dist/site/olive.min.css~ is written by two programs and one file of the tree's
+own:
+
+- Olive CSS is asked for its whole sheet - nine megabytes of every utility the
+  framework can generate - and the prune keeps the few hundred rules whose
+  classes the built pages actually name.  The prune reads the built HTML rather
+  than the Scheme that wrote it: a class can be bound to a variable or built with
+  ~format~, and the page in ~dist/site~ is the only statement of what a
+  reader's browser is handed.  A class the pages name that Olive defines and the
+  prune lost fails the build and is named, because a page that renders without
+  the rules its classes answered to has silently lost its layout.
+- ~resources/site/style.css~ is written after it: the hacker ink, and the prose.
+  OrgWebAlchemy renders a page as bare tags - ~h1~, ~p~, ~pre~, ~table~,
+  ~blockquote~ - with no class for a utility to hang a rule on, so the half of a
+  page Olive cannot paint is dressed there.
 
 * How a page becomes a page of the site
 
@@ -48,8 +72,10 @@ things are the module's own, all of them things a library cannot know:
   are =~code~= and =verbatim=.  ~website-code-spans~ writes the span as Org code
   and leaves alone one that holds a tilde: that tilde is a path, =~/.config/x=.
 - *The frame.*  A title, a sidebar built from the page table with the current
-  page marked, a header and a footer - and ~resources/site/style.css~, drawn in
-  two of the tree's own palettes: ~ef-melissa-light~ and ~ef-dream~.
+  page marked, a header and a footer, built from hygguile's components.  The
+  document is dark on purpose: ~data-theme="dark"~ on the ~<html>~ element is what
+  Olive's dark utilities and the hacker ink both key on, so a browser that runs
+  no script still gets the site the manual is written for.
 
 * Adding a page
 

@@ -226,8 +226,17 @@
           #:name "A picture the page names no width for is left at its own")))
 
     (test "A Narrow Screen Still Wins Over The Width The Page Names"
-      (assert-true (has? (slurp "resources/site/style.css") "img { max-width: 100%;")
-        #:name "The stylesheet caps every picture at the column it sits in"))))
+      (assert-true (has? (slurp "resources/site/style.css")
+                         "img { max-width: 100%; height: auto; }")
+        #:name "The stylesheet caps every picture at the column it sits in"))
+    (test "The Frame Is Built From Hygguile And Painted With Olive"
+      (let ((html (website-page-html "docs/installation.org")))
+        (assert-true (has? html "rel=\"stylesheet\" href=\"olive.min.css\"")
+          #:name "The page reads the stylesheet the build pruned for it")
+        (assert-true (has? html "data-theme=\"dark\"")
+          #:name "Olive's dark utilities and the hacker ink key on the theme")
+        (assert-true (has? html "bg-onyx-900")
+          #:name "The page's ink is Olive's own, not a second palette")))))
 
 (define (feed-cases)
   (suite "The Releases As A Feed"
@@ -291,16 +300,19 @@ without writing the same loop three times."
     (test "The Front Page, The Manual And The Stylesheet Are Written"
       (let* ((dir (scratch-directory "pages"))
              (index (format #f "~a/index.html" dir))
-             (page (format #f "~a/installation.html" dir)))
+             (page (format #f "~a/installation.html" dir))
+             (stylesheet (format #f "~a/olive.min.css" dir)))
         (website-build #:dir dir)
         (assert-equal #:expect '(#t #t #t #t)
           #:got (list (file-exists? index)
                       (file-exists? page)
                       (file-exists? (format #f "~a/logo.svg" dir))
-                      (file-exists? (format #f "~a/resources/site/style.css" dir)))
+                      (file-exists? stylesheet))
           #:name "The front page, a page, the logo and the stylesheet are all there")
         (assert-true (has? (slurp index) "<h1")
-          #:name "The front page is the README, rendered")))
+          #:name "The front page is the README, rendered")
+        (assert-true (has? (slurp stylesheet) "/* heks-linux")
+          #:name "The hacker ink is written after the pruned Olive sheet")))
     (test "Every Local Link Of Every Page Is A File The Site Serves"
       (let ((dir (scratch-directory "links"))
             (pattern (make-regexp "(href|src)=\"([^\"]+)\"")))

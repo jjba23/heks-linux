@@ -3248,18 +3248,19 @@ removed afterwards: what the tree keeps is the source."
   "Render the manual as a website into `dist/site'.
 
 The manual is the pages under `docs/`, the README, the release notes and the
-packaging page; this renders each of them to HTML with OrgWebAlchemy, beside one
-stylesheet and the images and the diagrams the pages draw.  A link between two
-Org pages becomes the link between the two pages it points at, an anchor
-survives the move, and a src block is a src block - `docs/website.org` is the
-page that explains the whole of it and
-https://jointhefreeworld.org/heks-linux/ is where it is published.
+packaging page; this renders each of them to HTML with OrgWebAlchemy, inside a
+hygguile frame painted with Olive CSS, beside one stylesheet and the images and
+the diagrams the pages draw.  A link between two Org pages becomes the link
+between the two pages it points at, an anchor survives the move, and a src block
+is a src block - `docs/website.org` is the page that explains the whole of it
+and https://jointhefreeworld.org/heks-linux/ is where it is published.
 
 @var{args} go to the renderer, so `maak website -- --output /tmp/site' writes
 the site somewhere else; with none, it goes to `dist/site'.
 
 It runs in the development manifest shell, like `maak docs', because it wants
-guile-orgwebalchemy - a library no machine rendering its own home needs."
+guile-orgwebalchemy, guile-hygguile and guile-olive-css - libraries no machine
+rendering its own home needs."
   (run-heks-command "website"
                     (if (null? args) '("--output" "dist/site") args)))
 

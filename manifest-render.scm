@@ -46,6 +46,9 @@
                      ;; and renders it to HTML.  It is imported by a module under
                      ;; `src/', so the compiler gate needs it in this shell too.
                      jtf:guile-orgwebalchemy
+                     ;; The pages the site serves wear a hygguile frame, so the
+                     ;; module that writes them imports `(hygguile hygguile)'.
+                     jtf:guile-hygguile
                      ;; `msgfmt' compiles po/ into the catalogue the rendered
                      ;; prose is translated with.
                      gnu-gettext))

@@ -42,8 +42,13 @@
 ;;;   Org means, and one holding a tilde is written verbatim because that tilde
 ;;;   is a path.
 ;;;
-;;; - *The frame.* A `<title>`, a sidebar built from the page table, a header
-;;;   that reaches the front door and a footer that names the licence.
+;;; - *The frame, and the ink.* A `<title>`, a sidebar built from the page table,
+;;;   a header that reaches the front door and a footer that names the licence -
+;;;   hygguile components painted with Olive CSS utilities, so the site is built
+;;;   the way the desktop's own screens are.  The stylesheet is that framework's
+;;;   sheet pruned to the classes the built pages name, with the hacker ink in
+;;;   @file{resources/site/style.css} written after it for the prose, which
+;;;   OrgWebAlchemy renders as bare tags with no class to paint.
 ;;;
 ;;; The site is written into @file{dist/site} by `maak website', and `maak
 ;;; deploy' puts it beside the API reference on the machine that serves the
@@ -60,6 +65,14 @@
   #:use-module (srfi srfi-1)
   #:use-module (orgwebalchemy html)
   #:use-module (orgwebalchemy peg)
+  #:use-module (hygguile hygguile)
+  #:use-module (hygguile sxml)
+  ;; The stylesheet: Olive's own generator and its pruner.  Selected name by
+  ;; name - `(olive-css main)' exports the whole framework's vocabulary, and a
+  ;; module that took all of it would shadow half the tree's.
+  #:use-module ((olive-css main) #:select (write-css-to-file))
+  #:use-module ((olive-css builds) #:select (build-css))
+  #:use-module ((olive-css tree-shaking) #:select (tree-shake))
   #:use-module (heks-linux prelude)
   #:export (website-groups
             website-links
@@ -138,9 +151,7 @@
      ("packaging/README.org" . "packaging.html"))))
 
 ;;; The things the pages point at that are not pages.  A directory is copied
-;;; whole; the stylesheet lives under @file{resources/site/} so that it travels
-;;; with the images it sits beside rather than being one more thing this module
-;;; spells in Scheme.
+;;; whole.
 ;;;
 ;;; The three files at the end are the ones the manual links to by name and that
 ;;; are not prose it renders: the licence a page points at for the full text, the
@@ -151,7 +162,6 @@
     "badges"
     "resources/img"
     "resources/diagrams"
-    "resources/site"
     "LICENSE"
     "AI_POLICY.md"
     "VISION.md"))
@@ -765,56 +775,144 @@ file name - and one it does not is written before the tag closes."
            (website-custom-ids text))
      pictures)))
 
+;;; The page around the page: a bar across the top, the manual's groups down the
+;;; side, the licence at the bottom.  It is built from hygguile components and
+;;; painted with Olive CSS utilities - the same framework the desktop's own
+;;; screens are built from - so the site is one more surface drawn in the tree's
+;;; ink rather than a second stylesheet with a second set of class names.
+;;;
+;;; What Olive cannot paint is the prose: OrgWebAlchemy renders a page as bare
+;;; tags, with no class for a rule to hang on, so `resources/site/style.css'
+;;; dresses that half in the terminal the site is read in.
+
+(define (website-render tree)
+  "Return TREE, an SXML node, as the HTML string a page carries."
+  (with-output-to-string (lambda () (sxml->xml tree))))
+
+;;; The doors out of every page, as `(LABEL . PAGE)' pairs.  The source is a URL
+;;; and the rest are pages of the site beside this one.
+(define website-sections
+  '(("Download" . "download.html")
+    ("Install" . "installation.html")
+    ("Manual" . "manual.html")
+    ("Releases" . "news.html")
+    ("Contributing" . "contributing.html")
+    ("Source" . "https://github.com/jjba23/heks-linux")))
+
+;;; The ink a link of the bar or of the sidebar is painted in.
+(define website-link-classes
+  '(no-underline px-2 py-1 rounded-lg font-mono text-md
+                 text-mantis-300 hover:bg-onyx-700 hover:text-mantis-100))
+
 (define (website-header)
   "Return the site's header: the mark, the name and the doors out."
-  (string-append
-   "<header class=\"site-header\">\n"
-   "  <a class=\"brand\" href=\"index.html\">"
-   "<img src=\"logo.svg\" alt=\"\" width=\"36\" height=\"36\">"
-   "<span>Heks <b>GNU/Linux</b></span></a>\n"
-   "  <nav class=\"site-links\" aria-label=\"The project\">\n"
-   "    <a href=\"download.html\">Download</a>\n"
-   "    <a href=\"installation.html\">Install</a>\n"
-   "    <a href=\"manual.html\">Manual</a>\n"
-   "    <a href=\"news.html\">Releases</a>\n"
-   "    <a href=\"contributing.html\">Contributing</a>\n"
-   "    <a href=\"https://github.com/jjba23/heks-linux\">Source</a>\n"
-   "  </nav>\n"
-   "</header>\n"))
+  (website-render
+   `(header (@ (class ,(mk-class '(hg-site-header
+                                   flex flex-wrap items-center justify-between
+                                   gap-3 w-full px-4 py-3
+                                   sticky top-0 z-20
+                                   border-b border-mantis-900
+                                   bg-onyx-900))))
+            (a (@ (href "index.html")
+                  (class ,(mk-class '(flex items-center gap-2 no-underline
+                                           font-mono font-bold text-lg
+                                           text-mantis-100))))
+               ,@(img #:src "logo.svg"
+                      #:alt ""
+                      #:width 36
+                      #:height 36
+                      #:shadow '()
+                      #:rounding '(rounded-lg))
+               (span "heks-linux"))
+            (nav (@ (class ,(mk-class '(flex flex-wrap items-center gap-2)))
+                    (aria-label "The project"))
+                 ,@(append-map
+                    (lambda (link)
+                      (nav-link (car link)
+                                #:href (cdr link)
+                                #:classes website-link-classes))
+                    website-sections)))))
 
 (define (website-nav current)
   "Return the sidebar: every page of the manual, grouped, CURRENT marked."
-  (string-append
-   "<nav class=\"site-nav\" aria-label=\"The manual\">\n"
-   (string-join
-    (map (lambda (group)
-           (format #f "  <h2>~a</h2>\n  <ol>\n~a  </ol>\n"
-                   (website-escape (car group))
-                   (string-join
-                    (map (lambda (link)
-                           (format #f "    <li><a href=\"~a\"~a>~a</a></li>\n"
-                                   (cdr link)
-                                   (if (string=? (cdr link) current)
-                                     " aria-current=\"page\""
-                                     "")
-                                   (website-escape (website-title (car link)))))
-                         (cdr group))
-                    "")))
-         website-groups)
-    "")
-   "</nav>\n"))
+  (website-render
+   `(nav (@ (class ,(mk-class '(hg-site-nav flex flex-col gap-2
+                                            w-full md:w-64 shrink-0
+                                            md:sticky md:top-20
+                                            text-sm)))
+            (aria-label "The manual"))
+         ,@(append-map
+            (lambda (group)
+              `((h2 (@ (class ,(mk-class '(font-mono font-bold uppercase
+                                                     tracking-wide text-sm
+                                                     m-0 mt-2 text-mantis-900))))
+                    ,(car group))
+                (ol (@ (class ,(mk-class '(list-none p-0 m-0
+                                                     flex flex-col gap-1))))
+                    ,@(map (lambda (link)
+                             `(li (@ (class "m-0"))
+                                  ,@(nav-link (website-title (car link))
+                                              #:href (cdr link)
+                                              #:active (string=? (cdr link) current)
+                                              #:classes '(no-underline block
+                                                                       px-2 py-1 rounded-lg
+                                                                       font-mono text-sm
+                                                                       text-mantis-300
+                                                                       hover:bg-onyx-700
+                                                                       hover:text-mantis-100)
+                                              #:active-classes '(bg-onyx-700
+                                                                 text-mantis-100
+                                                                 font-bold)
+                                              #:inactive-classes '())))
+                           (cdr group)))))
+            website-groups))))
+
+;;; The reference the footer points at: the other half of what `maak deploy'
+;;; publishes, and a URL long enough to be a name of its own.
+(define website-api-reference
+  "https://jointhefreeworld.org/api-docs/heks-linux/index.html")
 
 (define (website-footer)
   "Return the site's footer: the licence, the source and the reference."
-  (string-append
-   "<footer class=\"site-footer\">\n"
-   "  <p>Heks GNU/Linux — the witch's Void. Free software under the "
-   "<a href=\"https://opensource.org/license/mit\">MIT licence</a>.</p>\n"
-   "  <p><a href=\"https://github.com/jjba23/heks-linux\">Source</a> · "
-   "<a href=\"news.html\">Releases</a> · "
-   "<a href=\"https://jointhefreeworld.org/api-docs/heks-linux/index.html\">"
-   "API reference</a></p>\n"
-   "</footer>\n"))
+  (website-render
+   `(footer (@ (class ,(mk-class '(hg-site-footer
+                                   w-full px-4 py-6
+                                   border-t border-onyx-700
+                                   text-sm text-mantis-900))))
+            ,@(p (list "Heks GNU/Linux — the witch's Void. Free software under the "
+                       (a "MIT licence"
+                          #:href "https://opensource.org/license/mit"
+                          #:color '(text-mantis-300)
+                          #:hover '(hover:text-mantis-100)
+                          #:size '(text-sm))
+                       ".")
+                 #:family '(font-mono)
+                 #:color '(text-stone-500)
+                 #:size '(text-sm)
+                 #:weight '(font-normal)
+                 #:leading '(leading-6))
+            ,@(p (list (a "Source"
+                          #:href "https://github.com/jjba23/heks-linux"
+                          #:color '(text-mantis-300)
+                          #:hover '(hover:text-mantis-100)
+                          #:size '(text-sm))
+                       " · "
+                       (a "Releases"
+                          #:href "news.html"
+                          #:color '(text-mantis-300)
+                          #:hover '(hover:text-mantis-100)
+                          #:size '(text-sm))
+                       " · "
+                       (a "API reference"
+                          #:href website-api-reference
+                          #:color '(text-mantis-300)
+                          #:hover '(hover:text-mantis-100)
+                          #:size '(text-sm)))
+                 #:family '(font-mono)
+                 #:color '(text-stone-500)
+                 #:size '(text-sm)
+                 #:weight '(font-normal)
+                 #:leading '(leading-6)))))
 
 (define (website-description text title)
   "Return what the page says about itself: its @code{#+description:} or its title.
@@ -826,37 +924,64 @@ sentence and a page that has more to say writes the keyword."
     (or (assoc-ref metadata "description")
       (format #f "~a — the Heks GNU/Linux manual" title))))
 
+(define (website-head title description current)
+  "Return the head of a page called TITLE, for a reader and for a machine.
+
+The framework hands over its own: `hygguile-recommended-meta' writes the
+charset and the viewport, `hygguile-recommended-resources' the design tokens,
+the companion sheets and the handful of scripts that make a page nicer without
+a round trip.  The rest is what a page of this site says about itself - the
+title, the sentence a search result prints, the card a link is drawn as, and
+the two files it links: the pruned Olive sheet and the mark."
+  (website-render
+   `(head
+     (title ,(format #f "~a — Heks GNU/Linux" title))
+     ,@(hygguile-recommended-meta)
+     (meta (@ (name "description") (content ,description)) "")
+     (meta (@ (property "og:title")
+              (content ,(format #f "~a — Heks GNU/Linux" title)))
+           "")
+     (meta (@ (property "og:description") (content ,description)) "")
+     (meta (@ (property "og:url")
+              (content ,(format #f "~a~a" website-base-url current)))
+           "")
+     (meta (@ (property "og:image")
+              (content ,(format #f "~alogo.svg" website-base-url)))
+           "")
+     (meta (@ (property "og:type") (content "website")) "")
+     (link (@ (rel "alternate")
+              (type "application/atom+xml")
+              (title "Heks GNU/Linux release notes")
+              (href "news.xml"))
+           "")
+     ,@(hygguile-recommended-resources)
+     (link (@ (rel "stylesheet") (href "olive.min.css")) "")
+     (link (@ (rel "icon") (href "logo.svg")) ""))))
+
 (define (website-document title description current body)
   "Return the whole HTML document for a page called TITLE with BODY in it.
 
 DESCRIPTION is the sentence a search result prints, and CURRENT is the page's
-own file name: it is what the sidebar marks and what the card links to."
+own file name: it is what the sidebar marks and what the card links to.
+
+The document is dark on purpose.  `data-theme' is what Olive's dark utilities and
+the hacker ink in `resources/site/style.css' both key on, so a browser that runs
+no script still gets the site the manual is written for."
   (string-append
-   "<!doctype html>\n<html lang=\"en\">\n<head>\n"
-   "<meta charset=\"utf-8\">\n"
-   "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
-   (format #f "<title>~a — Heks GNU/Linux</title>\n" (website-escape title))
-   (format #f "<meta name=\"description\" content=\"~a\">\n"
-           (website-escape description))
-   (format #f "<meta property=\"og:title\" content=\"~a — Heks GNU/Linux\">\n"
-           (website-escape title))
-   (format #f "<meta property=\"og:description\" content=\"~a\">\n"
-           (website-escape description))
-   (format #f "<meta property=\"og:url\" content=\"~a~a\">\n"
-           website-base-url current)
-   (format #f "<meta property=\"og:image\" content=\"~alogo.svg\">\n"
-           website-base-url)
-   "<meta property=\"og:type\" content=\"website\">\n"
-   "<link rel=\"alternate\" type=\"application/atom+xml\" \
-title=\"Heks GNU/Linux release notes\" href=\"news.xml\">\n"
-   "<link rel=\"stylesheet\" href=\"resources/site/style.css\">\n"
-   "<link rel=\"icon\" href=\"logo.svg\">\n"
-   "</head>\n<body>\n"
+   "<!doctype html>\n"
+   "<html lang=\"en\" data-theme=\"dark\">\n"
+   (website-head title description current)
+   "\n<body class=\"bg-onyx-900 text-stone-300 font-mono min-h-screen\">\n"
    (website-header)
-   "<div class=\"site-body\">\n"
+   "<div class=\"hg-site-body mx-auto w-full max-w-6xl px-4 py-6"
+   " flex flex-col md:flex-row items-start gap-8\">\n"
    (website-nav current)
-   "<main class=\"site-main\">\n"
-   (format #f "<h1 class=\"page-title\">~a</h1>\n" (website-escape title))
+   "<main class=\"hg-site-main min-w-0 flex-1\">\n"
+   (website-render (h1 title
+                       #:family '(font-mono)
+                       #:color '(text-mantis-100)
+                       #:size '(text-3xl)))
+   "\n"
    body
    "\n</main>\n</div>\n"
    (website-footer)
@@ -887,6 +1012,118 @@ title=\"Heks GNU/Linux release notes\" href=\"news.xml\">\n"
   "Copy every image, badge and stylesheet the pages link into DIR."
   (for-each (lambda (path) (website-copy-asset path dir)) website-assets))
 
+;;; ====== The stylesheet ======
+;;;
+;;; Two files make the one a page reads.  Olive CSS, pruned to the classes the
+;;; built pages name, and the hacker ink in @file{resources/site/style.css} that
+;;; dresses the prose - OrgWebAlchemy writes bare tags with no class for a
+;;; utility to hang rules on.
+;;;
+;;; The prune reads the pages rather than the Scheme that wrote them: a class
+;;; can be bound to a variable or built with `format', and the built page is the
+;;; only statement of what a reader's browser is handed.  So the stylesheet is
+;;; written after every page is.
+;;;
+;;; The whole Olive sheet is nine megabytes of every utility the framework can
+;;; generate.  It is built by the library at build time rather than copied into
+;;; the tree, so a page never serves a sheet this tree forgot to update, and
+;;; what the site serves is the few hundred rules its pages use.
+;;;
+;;; Both halves are the library's own calls, not its command-line front end:
+;;; `olive-css' is not on the PATH of this tree's pinned shells, `(olive-css
+;;; builds)' and `(olive-css tree-shaking)' are what guile-olive-css installs.
+
+;;; A counter rather than the process id alone: the suite builds the site in
+;;; several cases inside one process, and two builds sharing one temporary sheet
+;;; would prune against each other's half-written file.
+(define stylesheet-counter 0)
+
+(define (website-temporary-sheet)
+  "Return a path no other build of this process is using, for Olive's sheet."
+  (set! stylesheet-counter (+ stylesheet-counter 1))
+  (format #f "~a/heks-olive-~a-~a.full.css"
+          (or (getenv "TMPDIR") "/tmp")
+          (getpid)
+          stylesheet-counter))
+
+(define (website-class-names text)
+  "Return every class HTML TEXT names, as the markup spells them.
+
+The scan is the markup's own: the words of a `class' attribute.  Nothing here
+reads the Scheme that wrote the page, so a class a page renders is a class this
+finds."
+  (append-map
+   (lambda (match)
+     (string-tokenize (match:substring match 1) char-set:graphic))
+   (list-matches "class=\"([^\"]*)\"" text)))
+
+(define (website-defined? sheet class)
+  "Return @code{#t} when SHEET has a rule that selects on CLASS.
+
+CSS spells a class with its punctuation escaped - `dark:bg-x' is written
+`dark\\:bg-x' - and a name is only that name when nothing longer follows it:
+`.p-2' is not `.p-24'."
+  (let ((needle (string-append
+                 "."
+                 (regexp-substitute/global #f "[:/]" class
+                                           'pre "\\\\" 0 'post))))
+    (let loop ((from 0))
+      (let ((at (string-contains sheet needle from)))
+        (cond
+          [(not at) #f]
+          [(let ((after (+ at (string-length needle))))
+             (or (>= after (string-length sheet))
+               (memv (string-ref sheet after)
+                     '(#\{ #\: #\, #\space #\newline #\tab #\> #\~ #\)))))
+           #t]
+          [else (loop (+ at 1))])))))
+
+(define (website-prune-stylesheet dir full)
+  "Write DIR/olive.min.css: the sheet FULL pruned to the classes DIR's pages name.
+
+A class the pages name that Olive defines and the pruned sheet lost is a visual
+regression, so the build fails and names it: a page rendered with the whole sheet
+and without the rules its classes answered to is a page that silently lost its
+layout."
+  (tree-shake #:stylesheet full #:directory dir #:target "olive.min.css")
+  (let* ((path (format #f "~a/olive.min.css" dir))
+         (served (call-with-input-file path get-string-all))
+         (named (delete-duplicates
+                 (append-map website-class-names
+                             (map (lambda (link)
+                                    (call-with-input-file
+                                     (format #f "~a/~a" dir (cdr link))
+                                     get-string-all))
+                                  (website-links))))))
+    (let ((lost (filter (lambda (class)
+                          (and (website-defined? full class)
+                            (not (website-defined? served class))))
+                        named)))
+      (unless (null? lost)
+        (error "website: Olive CSS defines these and the prune lost them"
+               lost)))
+    served))
+
+(define (website-stylesheet dir)
+  "Write and return DIR/olive.min.css, the one stylesheet every page links.
+
+@file{resources/site/style.css} is written after the pruned sheet: it is the ink
+of the terminal the manual is read in, for the half of a page Olive has no class
+to paint.  Neither file is copied on its own - a page that linked the hacker ink
+without the utilities would be a page with a frame and no layout."
+  (let ((full (website-temporary-sheet)))
+    (write-css-to-file #:file full #:css-lines (build-css "full"))
+    (let ((pruned (website-prune-stylesheet dir full)))
+      (delete-file full)
+      (install-config-file! #:dir dir
+                            #:name "olive.min.css"
+                            #:contents (string-append
+                                        pruned
+                                        "\n"
+                                        (website-slurp
+                                         "resources/site/style.css")))
+      (format #f "~a/olive.min.css" dir))))
+
 (define* (website-build #:key (dir "dist/site"))
   "Write the site into DIR: a page per source, the stylesheet and the images.
 
@@ -900,6 +1137,7 @@ nothing - which is what makes the task cheap enough to run on every deploy."
             (website-links))
   (install-config-file! #:dir dir #:name "news.xml" #:contents (website-feed))
   (website-copy-assets dir)
+  (website-stylesheet dir)
   dir)
 
 (define (website-usage port)
