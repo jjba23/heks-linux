@@ -29,6 +29,7 @@
   #:use-module (veritas support)
   #:use-module (heks-linux user-settings)
   #:use-module (ice-9 format)
+  #:use-module (ice-9 popen)
   #:use-module (ice-9 rdelim)
   #:use-module (ice-9 textual-ports)
   #:use-module (srfi srfi-1)
@@ -580,6 +581,62 @@ have any of the tools.
   (suite "The Build Machine's Doctor" #:concurrent? #f
     (test "The Questions Are Asked, Answered And Refused" (image-doctor-cases))))
 
+(define (slurp-port port)
+  "Return everything left to read on @var{port}."
+  (let loop ((lines '()) (line (read-line port)))
+    (if (eof-object? line)
+      (string-concatenate-reverse lines)
+      (loop (cons (string-append line "\n") lines) (read-line port)))))
+
+(define (in-an-ascii-locale expression)
+  "Return the standard output of @var{expression} in a Guile whose locale is C.
+
+@command{env} sets the two variables for the child alone, because the suite has
+every case in flight at once and a variable set in the parent before the fork
+was another case's.  A machine whose glibc cannot resolve the locale its profile
+names - a Guix profile that exports @env{GUIX_LOCPATH} to a directory holding no
+locales - hands its tasks exactly this child: a Guile on @code{ANSI_X3.4-1968},
+where a file it reads and an argv it passes on carry a @code{?} for every byte
+of a character outside ASCII.
+
+@var{expression} is ASCII: the child reads it as bytes, so a character written
+into it would arrive as the very @code{?} the case is about."
+  (let ((port (open-pipe* OPEN_READ
+                          "env" "LC_ALL=C" "LANG=C"
+                          "guile" "--no-auto-compile" "-L" "./src" "-L" "."
+                          "-c" expression)))
+    (let ((text (slurp-port port)))
+      (close-pipe port)
+      text)))
+
+(define (locale-cases)
+  "Return the cases for the locale a task process starts in."
+  (let ((file (format #f "~a/em-dash" (scratch-directory))))
+    (call-with-output-file file
+                           (lambda (port)
+                             (set-port-encoding! port "UTF-8")
+                             (display "lambda and an em dash: λ —\n" port)))
+    (list
+     (assert-true
+       (contains?
+        (in-an-ascii-locale
+         (format #f "(display ((@ (maak) slurp) ~s))" file))
+        "λ —")
+       #:name "A file read in an ASCII locale keeps the character it was written with")
+     (assert-true
+       (contains?
+        (in-an-ascii-locale
+         (format #f
+                 "(begin ((@ (maak) slurp) ~s)
+                            (system* \"printf\" \"%s\" (string #\\x3bb #\\x2014)))"
+                 file))
+        "λ—")
+       #:name "And an argv the task passes on keeps it too"))))
+
+(define (the-locale)
+  (suite "The Locale A Task Runs In" #:concurrent? #f
+    (test "Text Survives A Machine Whose Locale Cannot Be Set" (locale-cases))))
+
 (define (spec)
   ;; Sequential, and not for speed: the cases share the elevation command
   ;; parameter and the job library, and a parameterized environment is not
@@ -590,4 +647,4 @@ have any of the tools.
   (veritas-run #:concurrent? #f
     (nothing-to-ask) (answers) (asked-once) (render-shell) (the-clean-up)
     (description-trees) (the-applications) (the-faces)
-    (the-render-expression) (the-image-doctor)))
+    (the-render-expression) (the-image-doctor) (the-locale)))

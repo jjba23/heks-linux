@@ -130,6 +130,21 @@
     (setenv "SSL_CERT_FILE" bundle)
     (setenv "GIT_SSL_CAINFO" bundle)))
 
+;;; ====== Character encoding ======
+
+;;; A machine whose glibc cannot resolve the locale its profile names - a Guix
+;;; profile that exports GUIX_LOCPATH to a directory holding no locales - leaves
+;;; Guile on ANSI_X3.4-1968.  Every file such a task reads or writes, and every
+;;; argv it passes on, then carries a `?' for each byte of a character outside
+;;; ASCII, and `maak release' finds no notes because NEWS.org's em dash was read
+;;; as one.  C.UTF-8 is compiled into glibc rather than looked up on disk, so it
+;;; answers on every machine this tree runs on.  LC_CTYPE alone: the encoding is
+;;; what is missing, and the session's language and collation are the session's.
+;;; A machine that resolved its own locale keeps it, and a glibc too old to know
+;;; C.UTF-8 answers #f and keeps the locale it had.
+(unless (string=? (or (fluid-ref %default-port-encoding) "") "UTF-8")
+  (setlocale LC_CTYPE "C.UTF-8"))
+
 ;;; ====== Maak constants ======
 
 ;;; The URL for the CSS style-sheet used to style API documentation.

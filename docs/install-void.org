@@ -127,6 +127,20 @@ Put the profile on the PATH of every new shell:
   . "$HOME/.guix-profile/etc/profile" 2>/dev/null || true
 #+end_src
 
+The profile also needs the locales that line points at:
+
+#+begin_src shell
+  guix install glibc-locales
+#+end_src
+
+A profile without them has no =lib/locale=, so a =guile= from it cannot resolve
+~LANG~: it falls back to ASCII, and reads, writes and passes on every byte
+outside it as a =?=.  That is how ~maak release~ loses the em dash of a
+=NEWS.org= heading and finds no notes for the version it is releasing.  The
+tree's tasks fall back to =C.UTF-8= themselves, so a release works without this
+step; the locales are what make the interpreter's own messages and the session's
+language the ones you asked for.
+
 Check: ~sudo sv status guix-daemon~ says ~run~, and a new shell answers ~command
 -v guix~.  A machine that answers ~guix: command not found~ has the profile lines
 in the wrong file: a login shell reads =~/.bash_profile=, and Void's skeleton does
