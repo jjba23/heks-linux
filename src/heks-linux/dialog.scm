@@ -123,22 +123,26 @@ cyan on blue.
       (cons "env" (cons (format #f "DIALOGRC=~a" theme) argv))
       argv)))
 
-(define* (draw dialog options #:key (answer? #t))
+(define (draw dialog options)
   "Draw one box with @var{options} and answer @code{(@var{status} . @var{output})}.
 
 @var{options} is everything @command{dialog} reads after the widget's name - the
 title, the prompt, the sizes and the rows - and the shelf at the top is added here
-so no screen can forget it.  @var{answer?} is @code{#t} for the screens that print
-their answer, which is what @option{--stdout} is for: the box itself is drawn on
-the standard error and the answer travels on the standard output.
+so no screen can forget it.
+
+@option{--stdout} is what puts the box on the standard error and the answer on the
+standard output, which is where the capture reads it: without it @command{dialog}
+draws the box into the captured pipe and the screen keeps the box before it, so a
+question that prints no answer of its own - yes/no, a message, an infobox - is
+asked blind and only the exit status is left.
 
 A screen that could not start is a screen that was left, which is why a status
 other than zero is never an error here.
   "
   (let* ((argv (dialog-command
                 dialog
-                (append (if answer? (list "--stdout") '())
-                        (list "--backtitle" (dialog-backtitle dialog))
+                (append (list "--stdout"
+                              "--backtitle" (dialog-backtitle dialog))
                         options)))
          (result (command-capture argv #:stderr #f)))
     ;; The box ends its answer with a newline, which is a line break of the
@@ -225,16 +229,16 @@ plain console prints the line, for the same reason.
   (if (dialog-plain? dialog)
     (format (current-error-port) "~%~a~%" text)
     (draw dialog (sized (list "--title" title
-                              "--infobox" text))
-          #:answer? #f)))
+                              "--infobox" text)))))
 
 (define* (dialog-yes? dialog title text #:key (yes "Yes") (no "No"))
   "Ask @var{text} in a box titled @var{title} and answer whether it was taken.
 
-The exit status is the answer, so this screen asks for no output of its own.  A
-plain console reads a line and takes @code{y} or @code{Y} as yes; an empty line is
-no, as the prompt says, so a machine that asks a yes/no question without somebody
-at the keyboard answers the careful way.
+The exit status is the answer, and the number @command{dialog} exits with is not
+one: zero is yes and everything else - Cancel, Escape - is no.  A plain console
+reads a line and takes @code{y} or @code{Y} as yes; an empty line is no, as the
+prompt says, so a machine that asks a yes/no question without somebody at the
+keyboard answers the careful way.
 
 @example
 (dialog-yes? dialog \"Power off\" \"Power the machine off now?\")
@@ -245,13 +249,12 @@ at the keyboard answers the careful way.
       (and answer
         (not (string-null? answer))
         (and (memv (string-ref answer 0) '(#\y #\Y)) #t)))
-    (car (draw dialog (sized (list "--title" title
-                                   "--hline" (dialog-hline dialog)
-                                   "--yes-label" yes
-                                   "--no-label" no
-                                   "--defaultno"
-                                   "--yesno" text))
-               #:answer? #f))))
+    (took-it? (car (draw dialog (sized (list "--title" title
+                                             "--hline" (dialog-hline dialog)
+                                             "--yes-label" yes
+                                             "--no-label" no
+                                             "--defaultno"
+                                             "--yesno" text)))))))
 
 (define* (dialog-menu dialog title prompt rows #:key default)
   "Ask which of @var{rows} is the answer, in a box titled @var{title}.

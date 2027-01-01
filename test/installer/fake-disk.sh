@@ -68,8 +68,10 @@ guile_bin=$(command -v guile) \
 
 # A PATH of our own: the tools the dispatcher and its model need, and nothing
 # else.  `dialog', `curl' and `nmcli' are deliberately not among them, so the
-# wizard takes the plain path and the network question is the model's.
-for tool in awk basename cat chmod cp dirname grep head install ln ls mkdir \
+# wizard takes the plain path and the network question is the model's - unless a
+# case put a mock `dialog' here, which `env' reaches with the palette in its
+# environment.
+for tool in awk basename cat chmod cp dirname env grep head install ln ls mkdir \
             mktemp mv rm sed sh stat sync tar tee touch tr wc; do
     found=$(command -v "$tool") \
         || { printf 'fake-disk: %s is not on PATH\n' "$tool" >&2; exit 1; }

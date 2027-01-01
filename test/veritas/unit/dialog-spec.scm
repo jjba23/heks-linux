@@ -264,6 +264,34 @@ exit ~a"
                                                    "Bringing eth0 up.")))
           #:name "a plain console says the same line")))
 
+    (test "A Box With No Answer Of Its Own Is Still Drawn On The Terminal"
+      ;; dialog draws its box on stdout and only `--stdout' moves the box to
+      ;; stderr and leaves the answer on stdout.  The answer is captured from
+      ;; stdout, so a box without it is drawn into the pipe: the screen keeps
+      ;; the last box and the wizard looks frozen - which is what the login
+      ;; question did, and it was answered blind.
+      (let ((machine (test-machine "dialog-yesno-screen")))
+        (screen-stub machine)
+        (dialog-yes? (stub-dialog machine) "The login" "Should joe log in?")
+        (assert-true (not (eq? #f (member "--stdout" (recorded-words machine))))
+          #:name "the yes/no box is drawn where the person can read it"))
+      (let ((machine (test-machine "dialog-info-screen")))
+        (screen-stub machine)
+        (dialog-info (stub-dialog machine) "The internet" "Bringing eth0 up.")
+        (assert-true (not (eq? #f (member "--stdout" (recorded-words machine))))
+          #:name "and so is the box that says what is being waited for")))
+
+    (test "A Yes Box Answers Whether The Button Was Taken"
+      (let ((machine (test-machine "dialog-yes-taken")))
+        (screen-stub machine #:status 0)
+        (assert-true (dialog-yes? (stub-dialog machine) "The login" "Log in?")
+          #:name "the button that was taken is yes"))
+      (let ((machine (test-machine "dialog-yes-left")))
+        (screen-stub machine #:status 1)
+        (assert-true (not (dialog-yes? (stub-dialog machine) "The login"
+                                       "Log in?"))
+          #:name "the other button is no, not the status it exited with")))
+
     (test "A Plain Console Answers From The Line It Is Given"
       (assert-equal #:expect "existing"
         #:got (with-input-from-string "existing\n"

@@ -206,7 +206,9 @@ should have to do - not answer fifteen questions again."
               #:wizard? #t #:layout "existing" #:offline? #t)
         (list "uefi-wizard-change" 'uefi #:case-name "wizard-change"
               #:wizard? #t #:offline? #t
-              #:answers-file (installer-change-answers-file))))
+              #:answers-file (installer-change-answers-file))
+        (list "uefi-wizard-box" 'uefi #:case-name "wizard-box" #:wizard? #t
+              #:offline? #t #:box-dialog? #t)))
 
 (define* (installer-answers mode
                             #:key (admin "yes") (layout "luks-btrfs") (swap "4")
@@ -310,21 +312,78 @@ should have to do - not answer fifteen questions again."
          "n") ; the last screen: stay on
    "\n"))
 
+(define (mock-dialog dir)
+  "Return a @command{dialog} that answers from @var{dir}'s answers and writes down its argv.
+
+The installer draws a box when the program is on @env{PATH} and asks on the
+console when it is not, so the fake machine is what decides which wizard a case
+runs.  This program is the box one: every call writes its argument vector to
+@file{dialog-calls} - one call per line, its words separated by a record
+separator, because a prompt has newlines in it - and the answer is the next line
+of the answers file, a yes/no by its exit status the way @command{dialog} answers
+one, and the rest on the standard output.
+
+@example
+(mock-dialog \"/tmp/heks-installer\")
+@end example"
+  (format #f "#!~a
+dir=~a
+for word in \"$@\"; do
+    printf '%s' \"$word\" | tr '\\n' '\\001' >> \"$dir/dialog-calls\"
+    printf '\\036' >> \"$dir/dialog-calls\"
+done
+printf '\\n' >> \"$dir/dialog-calls\"
+widget=
+for word in \"$@\"; do
+    case \"$word\" in
+        --msgbox|--infobox|--yesno|--menu|--inputbox|--passwordbox|--checklist|--tailboxbg)
+            widget=$word ;;
+    esac
+done
+case \"$widget\" in
+    --tailboxbg) exit 0 ;;
+    --msgbox|--infobox|--yesno|--menu|--inputbox|--passwordbox|--checklist) ;;
+    *)
+        printf 'mock-dialog: no widget among the arguments\\n' >&2
+        exit 255 ;;
+esac
+n=$(cat \"$dir/dialog-count\" 2>/dev/null || echo 0)
+n=$((n + 1))
+printf '%s\\n' \"$n\" > \"$dir/dialog-count\"
+if [ \"$n\" -gt \"$(wc -l < \"$dir/answers\")\" ]; then
+    printf 'mock-dialog: no answer %s for a %s in %s/answers\\n' \"$n\" \"$widget\" \"$dir\" >&2
+    exit 255
+fi
+line=$(sed -n \"${n}p\" \"$dir/answers\")
+case \"$widget\" in
+    --yesno)
+        case \"$line\" in
+            y|Y|yes) exit 0 ;;
+            *) exit 1 ;;
+        esac ;;
+    --msgbox|--infobox) exit 0 ;;
+    *) printf '%s\\n' \"$line\"; exit 0 ;;
+esac
+"
+          (find-bash) dir))
+
 (define* (prepare-install mode
                           #:key (admin "yes") (layout "luks-btrfs") (swap "4")
                           (offline? #f) (autologin? #f) (case-name "")
                           (payload-broken? #f) (no-kernel? #f)
                           (no-password? #f) (no-wheel? #f)
                           (mounted #f) (disk-size #f) (guest? #f) (wizard? #f)
-                          (answers-file #f) (xbps-fail 0))
+                          (box-dialog? #f) (answers-file #f) (xbps-fail 0))
   "Write @var{mode}'s fake install into its own directory, and return the command
 that runs it, as a list of words.
 
 @var{guest?} gives the machine a firmware that names a hypervisor, so the guest
 phase has something to install into.  @var{wizard?} runs @code{main} instead of
 @code{installer-work}: the answers travel on the standard input, and the three
-lists a picked answer comes from are scratch directories.  @var{xbps-fail} is
-how many of the next transactions inside the target the mirror refuses."
+lists a picked answer comes from are scratch directories.  @var{box-dialog?} puts
+a mock @command{dialog} on the wizard's @env{PATH}, so the same answers are asked
+on boxes instead of on the console.  @var{xbps-fail} is how many of the next
+transactions inside the target the mirror refuses."
   (let* ((dir (scratch-of mode #:admin admin #:layout layout #:swap swap
                           #:offline? offline? #:autologin? autologin?
                           #:case-name case-name))
@@ -362,6 +421,10 @@ how many of the next transactions inside the target the mirror refuses."
                          (if (string=? layout "existing")
                            (installer-existing-answers-file)
                            (installer-answers-file dir)))))
+    (when (and box-dialog? wizard?)
+      (let ((path (format #f "~a/bin/dialog" dir)))
+        (write-line-file path (mock-dialog dir))
+        (chmod path #o755)))
     (call-with-output-file driver
                            (lambda (port)
                              (format port "(use-modules (heks-linux installer)
@@ -1905,6 +1968,90 @@ and fail in a pipeline on a virtual machine."
   (call-with-input-file (format #f "~a/target/~a" (wizard-dir) path)
                         get-string-all))
 
+(define (box-wizard-dir)
+  "Return the scratch directory the wizard answered on boxes wrote into."
+  (scratch-of 'uefi #:case-name "wizard-box" #:offline? #t))
+
+(define (box-wizard-calls)
+  "Return the argument vectors the mock @command{dialog} was asked for, in order.
+
+One call per line, its words separated by a record separator, and a newline
+inside a word written as @code{\\001} - a prompt is a sentence with newlines in
+it, and a word split at its newlines is not the word @command{dialog} was given.
+  "
+  (let* ((path (format #f "~a/dialog-calls" (box-wizard-dir)))
+         (text (if (file-exists? path)
+                 (call-with-input-file path get-string-all)
+                 "")))
+    (map (lambda (line)
+           (remove string-null? (string-split line #\x1e)))
+         (remove string-null? (string-split text #\newline)))))
+
+(define (dialog-widget call)
+  "Return the widget @var{call} asks @command{dialog} for, or @code{#f}."
+  (find (lambda (word)
+          (member word '("--msgbox" "--infobox" "--yesno" "--menu"
+                         "--inputbox" "--passwordbox" "--checklist"
+                         "--tailboxbg")))
+        call))
+
+(define (box-wizard-file path)
+  "Return what @var{path} holds inside the box wizard's installed system."
+  (call-with-input-file (format #f "~a/target/~a" (box-wizard-dir) path)
+                        get-string-all))
+
+(define (box-wizard-suite)
+  (suite "The wizard, answered in boxes"
+    (test "Every Box The Wizard Draws Is Drawn Where The Person Reads It"
+      ;; `dialog' draws its box on stdout and only `--stdout' moves the box to
+      ;; stderr, which is the terminal: the answer is captured from stdout, so a
+      ;; box without it is drawn into the pipe and the screen keeps the box
+      ;; before it.  The login question did exactly that - the wizard looked
+      ;; frozen after root's password, and Enter answered a question nobody saw.
+      ;; The window that follows the record is the one box that is not a
+      ;; question: it is forked with the terminal's own standard output, so it
+      ;; is drawn where it is looked at without being told to.
+      (let ((asks (remove (lambda (call)
+                            (equal? "--tailboxbg" (dialog-widget call)))
+                          (box-wizard-calls))))
+        (assert-true (> (length asks) 10)
+          #:name "the wizard asked its questions on boxes")
+        (assert-equal #:expect 0
+          #:got (length (remove (lambda (call)
+                                  (and (member "--stdout" call) #t))
+                                asks))
+          #:name "and every one of them carries --stdout, so it is on the screen"))
+      (let ((login (find (lambda (call) (and (member "--yesno" call) #t))
+                         (box-wizard-calls))))
+        (assert-true (not (eq? #f login))
+          #:name "the login without a password is asked as a box")
+        (assert-equal #:expect "The login"
+          #:got (and login (cadr (member "--title" login)))
+          #:name "under the title of its step")
+        (assert-true (and login (member "--defaultno" login) #t)
+          #:name "with no for the careful answer")))
+
+    (test "The Answers A Box Gives Are The Answers The Wizard Keeps"
+      ;; The answer to a yes/no box is the exit status, which is a number, and a
+      ;; number is not a boolean: a no that came back as 1 was stored as yes.
+      (let ((run (install-result 'uefi #:case-name "wizard-box" #:offline? #t)))
+        (assert-equal #:expect 0
+          #:got (car run)
+          #:name "the wizard runs from the first box to the last")
+        (assert-equal #:expect ""
+          #:got (box-wizard-file "etc/heks-linux/autologin")
+          #:name "the login answered no on a box is no")
+        (assert-equal #:expect #f
+          #:got (contains? (cdr run) "poweroff")
+          #:name "and the last box answered no does not power the machine off")))
+
+    (test "The Other Answers Are The Same Ones The Plain Screens Take"
+      (assert-equal #:expect "box\n"
+        #:got (box-wizard-file "etc/hostname")
+        #:name "The hostname")
+      (assert-true (contains? (box-wizard-file "etc/rc.conf") "KEYMAP=es")
+        #:name "The console's keymap"))))
+
 (define (wizard-suite)
   (suite "The wizard, answered on the plain screens"
     (test "The Questions Are Asked And The Disk Is Written"
@@ -2063,6 +2210,7 @@ and fail in a pipeline on a virtual machine."
       (run-suite)
       (guest-suite)
       (wizard-suite)
+      (box-wizard-suite)
       (safety-suite)
       (lock-suite)
       (teardown-suite)
