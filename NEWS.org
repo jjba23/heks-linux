@@ -6,6 +6,39 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.43.1 — Bálkr is 1.3.0
+
+Released 2027-01-01.
+
+** The bar's Bluetooth panel is the primary click, and its verbs work
+
+The Void template and the Debian changelog move to balkr 1.3.0; the checksum is
+the one `sha256sum` gives for the GitHub archive of the tag, measured here twice.
+
+A bare primary click on the Bluetooth reading now opens its quick panel and a
+bare secondary click switches the radio, with the power switch still a menu
+option inside the panel; a configuration that names `#:on-click` or
+`#:on-click-right` keeps its own command for that button, and `#:panel? #f`
+restores the old primary-power/secondary-manager clicks.
+
+Each device verb is one scripted `bluetoothctl` session with
+`agent NoInputNoOutput` registered before the command.  BlueZ authenticates a
+pairing or a connection against the agent that session owns, and a bare
+`bluetoothctl connect` has none - which is what ended a keyboard's handshake in
+`org.bluez.Error.AuthenticationFailed`.  The verbs no longer carry `--timeout`,
+which kept `bluetoothctl` alive for the whole timeout after the command had
+finished: a connect paid its fifteen seconds every time, and a
+pair-trust-connect chain outlived the panel's thirty-second deadline and was
+killed.
+
+A failure names its reason: `bluetoothctl`'s stderr is captured with its stdout
+and BlueZ's own line is shown in the panel and kept in the log, and a missing
+`bluetoothctl`, a bus that refused and an absent controller each say so.  And a
+desktop with no battery no longer shows 100%: the battery reading ignores power
+supplies whose sysfs `scope` is not `System` - a wireless mouse's
+`hidpp_battery_0`, a gamepad's pack - and `upower` requires `present: yes` from
+its DisplayDevice.
+
 * 11.43.0 — an install ends where it finished, and a mouse walks the desktops
 
 Released 2027-01-01.
