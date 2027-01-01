@@ -46,6 +46,7 @@
   #:use-module (heks-linux model)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux vendor)
+  #:use-module (heks-linux versions)
   #:use-module (json)
   #:use-module (scriba scriba)
   #:use-module (scriba auto)
@@ -261,11 +262,12 @@ without it gets the file it had before, key for key.
 
 ;; --- The terminal client ---
 
-;; The release the installer puts on disk.  It is pinned rather than taken from
-;; `latest' so that two machines that ran the task hold the same client, and the
-;; binary keeps its own ECA server current on its own.
+;; The release the installer puts on disk, named in the catalog rather than here.
+;; It is pinned rather than taken from `latest' so that two machines that ran the
+;; task hold the same client, and the binary keeps its own ECA server current on
+;; its own.
 (define eca-cli-version
-  (make-parameter "0.1.109"))
+  (make-parameter (version-of 'eca-cli)))
 
 (define (eca-cli-machine)
   "Return this machine's architecture as @command{uname -m} spells it."
@@ -349,10 +351,10 @@ written into the record when the module loaded."
 ;; names and links neither to the other.
 ;;
 ;; The server's artefact is a zip holding one native binary.  The version is the
-;; release tag (`0.177.1', no leading v) and the digest is the one the project
-;; publishes beside it, per architecture.
+;; release tag as the project writes it - no leading v - and the digest is the
+;; one the project publishes beside it, per architecture.
 (define eca-server-version
-  (make-parameter "0.177.1"))
+  (make-parameter (version-of 'eca-server)))
 
 (define eca-server-filename
   (make-parameter "eca"))

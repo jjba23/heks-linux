@@ -37,6 +37,7 @@
   #:declarative? #t
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux vendor)
+  #:use-module (heks-linux versions)
   #:use-module (ice-9 textual-ports)
   #:use-module (scriba scriba)
   #:use-module (scriba auto)
@@ -65,10 +66,11 @@
   "Return the home directory the artefact and its stamp are placed under."
   (or (getenv "HOME") "/tmp"))
 
-;; The release tag the vendor publishes the AppImage under.  One line to bump:
-;; the URL and the digest are the rest of the pin.
+;; The release tag the vendor publishes the AppImage under, read from the
+;; catalog: the version is one fact and `(heks-linux versions)' is where it is
+;; written.  The URL and the digest are the rest of the pin.
 (define unsloth-desktop-version
-  (make-parameter "0.1.925-beta"))
+  (make-parameter (version-of 'unsloth-desktop)))
 
 (define (unsloth-desktop-url)
   "Return the AppImage URL of the pinned release.

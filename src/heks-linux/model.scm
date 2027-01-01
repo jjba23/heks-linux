@@ -70,6 +70,7 @@
   #:use-module (heks-linux model retrieval)
   #:use-module (heks-linux prelude)
   #:use-module (heks-linux vendor)
+  #:use-module (heks-linux versions)
   #:use-module (ice-9 format)
   #:use-module (ice-9 ftw)
   #:use-module (ice-9 textual-ports)
@@ -399,11 +400,11 @@ stamp, and the stamp can name a digest a replaced file no longer has."
 
 ;; --- The runner: llama.cpp, pinned ---
 
-;; The llama.cpp release tag the pin names.  One line to bump: the URL and the
-;; digests are the rest of the pin.  The releases are tagged with the build
-;; number, which is what the URL spells `b13745'.
+;; The llama.cpp release tag the pin names, read from the catalog.  The URL and
+;; the digests are the rest of the pin.  The releases are tagged with the build
+;; number, which the URL spells with a `b' in front of it.
 (define model-runner-version
-  (make-parameter "13745"))
+  (make-parameter (version-of 'model-runner)))
 
 (define (model-runner-asset machine)
   "Return the llama.cpp asset file this architecture takes.
