@@ -6,6 +6,50 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.44.0 — one catalog of versions, and AugaLens's whole settings language
+
+Released 2027-01-01.
+
+** Every version the tree builds against is written down once
+
+`src/heks-linux/versions.scm` is the catalog: the collection's programs, the
+Guile libraries they need, and the releases this tree downloads itself - the
+editor's client and server, the local model's runner, sccache and Unsloth
+Desktop.  `(heks-linux versions)`'s `version-of` is what the modules that
+install them read, so the same release is named in one place rather than in four.
+
+Three tasks keep the copies in step:
+
+- `maak versions` prints the catalog beside the Void template's `version=` and
+  the Debian changelog's first line;
+- `maak versions-check` prints the same table and exits non-zero when one of the
+  three has moved away from the others;
+- `maak versions-update -- auga-lens 0.3.0` moves all three at once, measuring
+  the checksum from the archive the template's own `distfiles` names for that
+  release.  It writes nothing when the archive cannot be fetched, and the Debian
+  changelog entry it writes says only that the release moved - the sentence
+  about what changed in it is a person's.
+
+A release with no template under `packaging/void` is refused by the bump: its
+digest lives beside the URL in the module that installs it, and rewriting only
+the catalog would leave a version and a digest naming two different releases.
+
+** AugaLens's settings file names the whole language the program speaks
+
+`~/.config/auga-lens/settings.scm` renders every key auga-lens 0.2.0's
+`(auga-lens! ...)` accepts - the lens's size, zoom, shape, rim, dim and
+crosshair, the zoom's range and step, the picker's magnification, grid and
+format, the key HUD's type size and timeout, the volume card's width and
+timeout, both watchers, the input devices, the layer, the margins and the two
+external programs - with the reference set's values.  A key the program does not
+know is ignored, so a misspelled one would have been a setting that silently
+went back to a default nobody chose; the spec now asserts that the file names
+exactly the program's vocabulary.
+
+The colours, the material, the radius, the two placements and the two switches
+that were here are unchanged, and the palette still derives the ink, the
+material, the accent and the border.
+
 * 11.43.2 — a release survives a machine with no locale
 
 Released 2027-01-01.
