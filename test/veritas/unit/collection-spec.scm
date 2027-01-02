@@ -609,12 +609,37 @@ template without a catalog entry meets."
       (assert-true (contains? (template-with-field sample-template "checksum" "abc")
                               "checksum=abc")
         #:name "The checksum is the other line a bump rewrites")
+      ;; `string-split' keeps the empty segment a trailing newline leaves, so
+      ;; the join puts the newline back: a bump that appended one more of its
+      ;; own left a blank line behind on every release.
+      (assert-equal #:expect (string-append sample-template "")
+        #:got (template-with-field sample-template "version" "0.1.0")
+        #:name "A bump that writes the version the template already had is no change")
       (assert-equal #:expect #f
         #:got (template-with-field sample-template "pkgversion" "9")
         #:name "A field the template does not have is not invented")
       (assert-equal #:expect #f
         #:got (template-with-field sample-template "revisio" "9")
         #:name "and a name that is only the start of one does not match"))
+    (test "The Bump Rewrites The Table's Line, Not An Example In The Prose"
+      ;; The catalog's commentary shows an entry to explain what a bump looks
+      ;; like, and that example is the same text as the line under it.  A
+      ;; matcher that takes the first `("name" . "version")' it finds rewrote
+      ;; the comment and left the table at the release it was moving away from.
+      (let ((text (string-append
+                   ";;; (\"demo\" . \"0.1.0\") becomes (\"demo\" . \"0.2.0\")\n"
+                   "(define (version-catalog)\n"
+                   "  '((\"demo\" . \"0.1.0\")\n"
+                   "    (\"other\" . \"2.0\")))\n")))
+        (let ((bumped (catalog-with-version text "demo" "0.2.0")))
+          (assert-true (contains? bumped "'((\"demo\" . \"0.2.0\")")
+            #:name "The table's entry is the line that moved")
+          (assert-true (not (contains? bumped "'((\"demo\" . \"0.1.0\")"))
+            #:name "and the old release is not left in the table")
+          (assert-true (contains? bumped
+                                  ";;; (\"demo\" . \"0.1.0\") becomes (\"demo\" . \"0.2.0\")")
+            #:name "The example in the commentary is a sentence, not an entry"))))
+
     (test "A Bump Moves The Catalog, The Template, The Digest And The Changelog"
       (with-scratch-tree
         (lambda (root archives)
@@ -646,22 +671,28 @@ template without a catalog entry meets."
               #:name "The new entry is the changelog's first, as a reader expects")))))
     (test "A Copy That Moved Away From The Catalog Is Drift"
       ;; Each of the two copies a build reads gets its own sentence, because the
-      ;; person reading it is about to find out which file to open.
-      (assert-true (any (lambda (line)
-                          (contains? line "template says 0.3.0"))
-                        (drift-lines "auga-lens" "0.3.0" "0.2.0"))
-        #:name "A template that moved ahead of the catalog is named")
-      (assert-true (any (lambda (line)
-                          (contains? line "changelog says 0.1.0-1"))
-                        (drift-lines "auga-lens" "0.2.0" "0.1.0"))
-        #:name "and so is a changelog the bump has not reached yet")
-      (assert-true (any (lambda (line)
-                          (contains? line "no entry in the catalog"))
-                        (drift-lines "no-such-package" "1.0.0" "1.0.0"))
-        #:name "and a package the catalog does not name at all is named too")
-      (assert-equal #:expect '()
-        #:got (drift-lines "auga-lens" "0.2.0" "0.2.0")
-        #:name "while a tree whose three copies agree reports nothing"))
+      ;; person reading it is about to find out which file to open.  The
+      ;; version the copies agree on is the catalog's own, read here rather
+      ;; than written down: a case that pinned last release's number failed
+      ;; the day a package was bumped.
+      (let* ((name "auga-lens")
+             (current (cdr (version-entry name)))
+             (other "0.0.1"))
+        (assert-true (any (lambda (line)
+                            (contains? line (format #f "template says ~a" other)))
+                          (drift-lines name other current))
+          #:name "A template that moved ahead of the catalog is named")
+        (assert-true (any (lambda (line)
+                            (contains? line (format #f "changelog says ~a-1" other)))
+                          (drift-lines name current other))
+          #:name "and so is a changelog the bump has not reached yet")
+        (assert-true (any (lambda (line)
+                            (contains? line "no entry in the catalog"))
+                          (drift-lines "no-such-package" "1.0.0" "1.0.0"))
+          #:name "and a package the catalog does not name at all is named too")
+        (assert-equal #:expect '()
+          #:got (drift-lines name current current)
+          #:name "while a tree whose three copies agree reports nothing")))
     (test "A Bump Of Something With No Recipe Is Refused"
       ;; The digest of a download lives beside the URL in the module that
       ;; installs it.  Rewriting only the catalog would leave a version and a

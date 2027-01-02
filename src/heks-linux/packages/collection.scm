@@ -611,9 +611,10 @@ build does not read.
              (found? #f)
              (kept '()))
     (if (null? lines)
-      (and found?
-        (string-append (string-join (reverse kept) "\n")
-                       (if (string-suffix? "\n" text) "\n" "")))
+      ;; The join restores the file's own trailing newline: `string-split'
+      ;; keeps the empty segment a newline leaves behind, so appending another
+      ;; one here gave every template a blank line per release.
+      (and found? (string-join (reverse kept) "\n"))
       (let* ((line (car lines))
              (prefix (string-append field "=")))
         (if (string-prefix? prefix line)
@@ -633,10 +634,15 @@ the whole line is what keeps a bump working on a tree whose catalog has already
 drifted from its templates.  @code{#f} when the catalog has no entry of that
 name."
   (let* ((literal (format #f "~s" name))
+         ;; The entry is matched on a line that is not a comment: the catalog's
+         ;; own commentary shows `("auga-lens" . "0.2.0")' as an example of the
+         ;; shape, and a matcher that took the first one it found rewrote the
+         ;; sentence and left the table at the release it was moving away from.
          (match (regexp-exec
                  (make-regexp
-                  (string-append "\\(" (regexp-quote literal)
-                                 "[[:space:]]*\\.[[:space:]]*\"([^\"]*)\"\\)"))
+                  (string-append "^[^;\n]*\\(" (regexp-quote literal)
+                                 "[ \t]*\\.[ \t]*\"([^\"]*)\"\\)")
+                  regexp/newline)
                  text)))
     (and match
       (string-append (substring text 0 (match:start match 1))
