@@ -6,6 +6,38 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 12.1.0 — the Void mirror is a setting
+
+Released 2027-01-02.
+
+** One setting for the mirror the images and the build fetch from
+
+`maak xbps-build` fetches the chroot's packages from whatever
+`dist/void-packages/etc/conf` names, and the images fetch theirs from a URL
+written into `platform.scm` - two places, neither of them a setting.  A machine
+whose route to `repo-default.voidlinux.org` is slow had no way to say so: an
+`xbps-src` build sat for an hour on its first dependency closure with nothing on
+screen, and the images would have fetched from the same slow name.
+
+`heks-linux-void-mirror` is that setting.  `xbps-repository` and the checkout's
+`etc/conf` both read it, so one line in `local-settings.scm` moves both:
+
+```scheme
+(heks-linux-void-mirror "https://repo-de.voidlinux.org/current")
+```
+
+The conf's two lines - `XBPS_MIRROR=` and `XBPS_CCACHE=` - are rewritten in one
+place and one order, so a second build writes the bytes the first one did, and
+an `XBPS_CCACHE` value a machine set for itself is kept.  The default is
+unchanged.
+
+** What the fix was measured against
+
+`repo-default.voidlinux.org` answered at about 150 KB/s from the machine this
+was found on, with some requests timing out; `repo-de` answered at about
+2 MB/s, and the same build that had been sitting on its dependencies finished in
+two minutes.
+
 * 12.0.1 — the collection's packages moved to their releases
 
 Released 2027-01-02.
