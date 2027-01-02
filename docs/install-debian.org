@@ -650,7 +650,7 @@ Reboot, and tuigreet draws the prompt on the first console:
   sudo reboot
 #+end_src
 
-Log in, press @kbd{F3} for the sessions, and pick *Heks Niri*.  The first session
+Log in, press ~F3~ for the sessions, and pick *Heks Niri*.  The first session
 is worth three checks:
 
 #+begin_src shell
@@ -821,7 +821,7 @@ version draws.
 ** The session is black, or it ends and returns to the prompt
 
 | *Symptom*                       | *What it is*                                                |
-|---------------------------------+-------------------------------------------------------------+
+|---------------------------------+-------------------------------------------------------------|
 | Back at the prompt, no message  | the compositor could not open a renderer: ~sudo apt-get install --no-install-recommends libgl1-mesa-dri~, and log in again |
 | =Failed to create backend=      | no seat: ~systemctl status greetd~, and ~id -nG~ for =video= and =render= |
 | Niri is greyed out              | step 8 has not been done on this machine: tuigreet greys out an entry whose =TryExec= is missing |
@@ -878,7 +878,7 @@ their conventional places and installs programs the machine's own manager owns.
 What to undo depends on what you want back.
 
 | *Want*                          | *Command*                                                       |
-|---------------------------------+------------------------------------------------------------------+
+|---------------------------------+------------------------------------------------------------------|
 | Debian's packages gone          | ~sudo apt-get remove --purge auga-lens balkr gagn gna hittir kveld loka skyla vindauga lambdock~ |
 | The session's packages gone     | ~sudo apt-get remove --purge labwc waybar rofi mako-notifier~ and whatever else step 6 printed |
 | The prompt gone, the login back | ~sudo systemctl disable greetd~, then ~sudo systemctl set-default multi-user.target~ |

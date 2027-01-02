@@ -17,7 +17,7 @@ The program is not this tree's.  What this tree owns is the *settings file* it
 draws: ~src/heks-linux/welcome.scm~ renders
 ~/.config/heill/settings.scm~, and ~maak install-welcome~ writes it.  The
 session starts it at login - ~heill --config~, without ~--show~, so a machine
-that ticked the checkbox gets no card - and @kbd{Mod+h} shows it again.
+that ticked the checkbox gets no card - and ~Mod+h~ shows it again.
 
 The file travels with the medium: it is in the home the payload carries, which
 is what makes the card this tree's on the first login of a machine whose stores
@@ -102,7 +102,7 @@ heill --dismiss   # never show it at login again
 heill --show      # show it now, dismissed or not
 #+end_src
 
-@kbd{Mod+h} runs the last one, so the way back to a card that was closed hours
+~Mod+h~ runs the last one, so the way back to a card that was closed hours
 ago is a chord rather than a terminal.  It is in
 [[file:keybindings.org][the keybinding page]] with the rest of the session's
 chords, and it is the one binding that reaches this surface.
@@ -120,7 +120,7 @@ A machine that should never show it at all says so in its render instead - the
   the notification it sent before this screen existed, so a machine without the
   collection's programs is still greeted.
 - *The marker is there.*  ~heill --reset~, or delete
-  ~$XDG_STATE_HOME/heill/dismissed~.  @kbd{Mod+h} shows it without touching the
+  ~$XDG_STATE_HOME/heill/dismissed~.  ~Mod+h~ shows it without touching the
   marker, which is the answer when you only want to look at it once.
 - *The settings file is not there.*  ~maak install-welcome~ writes it; until
   then heill draws its own built-in screen, which is a greeting and three rows

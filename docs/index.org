@@ -8,7 +8,7 @@
 The [[file:../README.org][README]] is the front door: what Heks is, what it looks
 like, and the short path that installs it. These pages are everything after
 that. Each one owns a subject and is written to be read alone — no page assumes
-you have read its neighbour — so the table below is a map rather than a reading
+you have read its neighbour — so the list below is a map rather than a reading
 order, and the three routes under it are the orders that do exist.
 
 *Start here:* [[file:installation.org][Installation]] is the whole path — the
@@ -25,58 +25,87 @@ with ~maak deploy~.
 
 ** Start here
 
-| Page | Answers |
-|------+---------|
-| [[file:download.org][Download]] | The media a release carries, what each file is, the checksum and the signature, and how to build one from the tag |
-| [[file:installation.org][Installation]] | What it needs, the ways in, the quick start, full-disk encryption, the live medium, its questions, and the eight languages it speaks |
-| [[file:snapshots.org][BTRFS and snapshots]] | The three subvolumes, the five commands, going back to a snapshot on Void and on Debian, and what a rollback does not touch |
-| [[file:upgrades.org][The machine upgrades itself]] | The two halves of the daily upgrade - root's and the account's - which managers it runs, and the one line that turns it off |
-| [[file:install-void.org][Installing on Void]] | The Void install by hand, step by step: xbps, runit, greetd, the logs |
-| [[file:install-debian.org][Installing on Debian]] | The same install in Debian's own words: apt, systemd, and what Debian does not carry |
-| [[file:portable.org][A medium, a stick, and a vault]] | The four portable shapes and what each survives: a live stick that keeps its changes, an encrypted system on a USB disk, a vault of files, and the recipe for each |
-| [[file:commands.org][The command deck]] | Every Maak task, grouped by the moment you reach for it |
-| [[file:how-it-works.org][How Heks works]] | How a parameter becomes a file: the renderer, the write path, the overrides, the task graph |
-| [[file:configuration.org][Configuration and customization]] | The parameters, per-machine overrides, profiles, and worked examples for each surface |
-| [[file:troubleshooting.org][When it does not work]] | The failures that actually happen, and the page that explains each one |
+- [[file:installation.org][Installation]] :: what it needs, the ways in, the
+  quick start, full-disk encryption, and the live medium
+- [[file:download.org][Download]] :: the media a release carries, the checksum
+  and the signature that verify it, and how to build one from the tag
+- [[file:install-void.org][Installing on Void]] :: the Void install by hand,
+  step by step: xbps, runit, greetd, the logs
+- [[file:install-debian.org][Installing on Debian]] :: the same install in
+  Debian's own words: apt, systemd, and what Debian does not carry
+- [[file:portable.org][A medium, a stick, and a vault]] :: the four portable
+  shapes and what each survives, with the recipe for each
+- [[file:snapshots.org][BTRFS and snapshots]] :: the three subvolumes, the five
+  commands, going back to a snapshot, and what a rollback does not touch
+- [[file:upgrades.org][The machine upgrades itself]] :: the two halves of the
+  daily upgrade, which managers it runs, and the one line that turns it off
+- [[file:commands.org][The command deck]] :: every Maak task, grouped by the
+  moment you reach for it
+- [[file:how-it-works.org][How Heks works]] :: how a parameter becomes a file:
+  the renderer, the write path, the overrides, the task graph
+- [[file:configuration.org][Configuration and customization]] :: the
+  parameters, per-machine overrides, profiles, and a worked example for each
+- [[file:troubleshooting.org][When it does not work]] :: the failures that
+  actually happen, and the page that explains each one
 
 ** The desktop
 
-| Page | Answers |
-|------+---------|
-| [[file:desktop.org][The desktop, piece by piece]] | The bar, the cards, the glass, the palette switch at runtime, and the wallpaper engine |
-| [[file:welcome.org][The welcome screen]] | The card a session opens with: its rows, its chords, its material and how to end it |
-| [[file:bar.org][The bar]] | The menu bar's shape, the material under it, the shelf behind the chevron, and why there is no shadow |
-| [[file:capture.org][Screenshots, GIFs and video]] | The one capture program, its verbs, the tool behind each, and the two presets |
-| [[file:media.org][Music and media]] | MPD owning the sound, RMPC's Emacs keys, Cava inside it, and the two hooks |
-| [[file:keybindings.org][Keybindings]] | Every default chord, projected from the tables the compositors are rendered from |
-| [[file:kitty.org][Kitty]] | Why the terminal claims no bare Emacs chord, and the modal layer it uses instead |
-| [[file:mime-types.org][The file types]] | =mimeapps.list=: which program opens a page, a file, a picture and a video |
-| [[file:palettes.org][Palettes]] | Every palette the collection ships, by family |
-| [[file:eca.org][Chatting with the agents]] | The chat Emacs runs, the two terminal clients, and the same accounts in another window |
-| [[file:model.org][The local model]] | An assistant that runs here with no account: the weights, the corpus, the three commands, and why a socket |
-| [[file:guides.org][Guides]] | Emacs, Flatpak, Nix, containers, browsers, 1Password, and the small things |
+- [[file:desktop.org][The desktop, piece by piece]] :: the bar, the cards, the
+  glass, the palette switch at runtime, and the wallpaper engine
+- [[file:welcome.org][The welcome screen]] :: the card a session opens with:
+  its rows, its chords, its material, and how to end it
+- [[file:bar.org][The bar]] :: the menu bar's shape, the material under it, the
+  shelf behind the chevron, and why there is no shadow
+- [[file:capture.org][Screenshots, GIFs and video]] :: the one capture program,
+  its verbs, the tool behind each, and the two presets
+- [[file:media.org][Music and media]] :: MPD owning the sound, RMPC's Emacs
+  keys, Cava inside it, and the two hooks
+- [[file:keybindings.org][Keybindings]] :: every default chord, projected from
+  the tables the compositors are rendered from
+- [[file:kitty.org][Kitty]] :: why the terminal claims no bare Emacs chord, and
+  the modal layer it uses instead
+- [[file:mime-types.org][The file types]] :: =mimeapps.list=: which program opens
+  a page, a file, a picture and a video
+- [[file:palettes.org][Palettes]] :: every palette the collection ships, by
+  family
+- [[file:eca.org][Chatting with the agents]] :: the chat Emacs runs, the two
+  terminal clients, and the same accounts in another window
+- [[file:model.org][The local model]] :: an assistant that runs here with no
+  account: the weights, the corpus, the three commands, and why a socket
+- [[file:guides.org][Guides]] :: Emacs, Flatpak, Nix, containers, browsers,
+  1Password, and the small things
 
 ** The machine
 
-| Page | Answers |
-|------+---------|
-| [[file:void-image.org][The Void image]] | What the medium is, how it is built from the same modules, where a build's hour goes and what makes the next one cheaper |
-| [[file:debian-image.org][The Debian medium]] | Debian's live-build and Debian's installer, with this desktop's packages and ~heks-setup~ on the medium: **experimental**, what that means, how it builds here or in a container, and what it is not |
-| [[file:surfaces.org][The surface manifest]] | Every surface, the files it writes, what reads them, and the key that reaches it — generated, never edited |
-| [[file:users.org][The accounts a machine declares]] | Rendering a home per user, and who may run it |
-| [[file:distrobox.org][Distrobox and .deb packages]] | A Debian box with this session's audio and GPU, for the programs with no package here |
-| [[file:sandbox.org][One program, in a sandbox]] | A profile is a program and the paths it may write: the runner, the backend, and what it does not isolate |
-| [[file:about-ssh.org][SSH hosts and keys]] | The hosts table, the agent, and what the installer refuses to invent |
+- [[file:void-image.org][The Void image]] :: what the medium is, how it is built
+  from the same modules, and where a build's hour goes
+- [[file:debian-image.org][The Debian medium]] :: **experimental**: Debian's
+  live-build and Debian's installer, and what the medium is not
+- [[file:surfaces.org][The surface manifest]] :: every surface, the files it
+  writes, what reads them, and the key that reaches it — generated, never
+  edited
+- [[file:users.org][The accounts a machine declares]] :: rendering a home per
+  user, and who may run it
+- [[file:distrobox.org][Distrobox and .deb packages]] :: a Debian box with this
+  session's audio and GPU, for the programs with no package here
+- [[file:sandbox.org][One program, in a sandbox]] :: a profile is a program and
+  the paths it may write: the runner, the backend, and what it does not isolate
+- [[file:about-ssh.org][SSH hosts and keys]] :: the hosts table, the agent, and
+  what the installer refuses to invent
 
 ** What it is for
 
-| Page | Answers |
-|------+---------|
-| [[file:philosophy.org][Philosophy]] | Why Guix, the four ideas worth internalizing, and the three faces |
-| [[file:contributing.org][Contributing]] | Ways in, the development shell, ~maak validate~, and what CI runs |
-| [[file:website.org][The website]] | The manual rendered as a site: ~maak website~, the page table, and how a page joins it |
-| [[file:../packaging/README.org][The collection's packages]] | What this repository builds for the machine's own manager, the two recipes, and which libraries come from where |
-| [[file:../HACKING.org][HACKING.org]] | The repository map, the conventions, and how to add a module or a palette, step by step |
+- [[file:philosophy.org][Philosophy]] :: why Guix, the four ideas worth
+  internalizing, and the three faces
+- [[file:contributing.org][Contributing]] :: ways in, the development shell,
+  ~maak validate~, and what CI runs
+- [[file:website.org][The website]] :: the manual rendered as a site:
+  ~maak website~, the page table, and how a page joins it
+- [[file:../packaging/README.org][The collection's packages]] :: what this
+  repository builds for the machine's own manager, and which libraries come
+  from where
+- [[file:../HACKING.org][HACKING.org]] :: the repository map, the conventions,
+  and how to add a module or a palette, step by step
 
 ** Three reading orders
 

@@ -754,7 +754,7 @@ before it asks anything else: =dialogrc-contrast= is the second theme, and the
 plain path is the one it already takes on a machine with no =dialog= at all.
 The graphical prompt,
 =greetd=, is started too, on a console of its own: the seventh, because the
-installer owns tty1 and the window owns tty2, and Ctrl+Alt+F7 is where a person
+installer owns tty1 and the window owns tty2, and ~Ctrl+Alt+F7~ is where a person
 looks for one.  What the prompt starts is a session the medium carries the files
 and the packages for - the desktop's home is in the payload, and a core service
 copies it into the live account in stage 1 - so the medium can be looked at as
@@ -910,7 +910,7 @@ and the medium's window, and the installer is on the console when the medium
 finishes booting - Void's tty1 getty is parked and a service of the medium's
 starts =heks-install= there.  A live entry below it starts the same wizard on
 tty1, the window on tty2 and the prompt on tty7.  From another console
-(@kbd{Ctrl+Alt+F2}), or after quitting it, the same command starts it again:
+(~Ctrl+Alt+F2~), or after quitting it, the same command starts it again:
 
 #+begin_src shell
   sudo heks-install

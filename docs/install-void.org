@@ -533,7 +533,7 @@ greeter's box:
 Check: ~sudo sv status dbus elogind polkitd rtkit NetworkManager bluetoothd
 power-profiles-daemon libvirtd virtlogd chronyd socklog-unix nanoklogd greetd~
 says ~run~ for all thirteen.  The gettys on the other
-consoles stay, and that is deliberate: @kbd{Ctrl+Alt+F4} is a shell when the
+consoles stay, and that is deliberate: ~Ctrl+Alt+F4~ is a shell when the
 session will not start.
 
 An upgrade can undo one of these - a package that re-links a service, a getty
@@ -705,8 +705,8 @@ next time the render runs.
   sudo reboot
 #+end_src
 
-Log in with the account and its password, press @kbd{F3} for the session list, and
-pick *Heks Niri*.  The bar is on top, the dock at the bottom, and @kbd{Super}
+Log in with the account and its password, press ~F3~ for the session list, and
+pick *Heks Niri*.  The bar is on top, the dock at the bottom, and ~Super~
 opens the launcher.
 
 Three checks worth making in the first session:
@@ -717,7 +717,7 @@ Three checks worth making in the first session:
   printf 'DISPLAY=%s\n' "${DISPLAY:-unset}"   # empty: no Xwayland in the way
 #+end_src
 
-[[file:keybindings.org][The keybinding page]] is the list, and @kbd{Super+Shift+/}
+[[file:keybindings.org][The keybinding page]] is the list, and ~Super+Shift+/~
 shows the same list from the session.
 
 * When it does not work
@@ -739,7 +739,7 @@ a getty that was re-linked over greetd, which is what an upgrade that runs
 #+end_src
 
 If the prompt appears and the password is refused, the account is the problem and
-not the session: ~passwd~ from another console (@kbd{Ctrl+Alt+F4}) is the fix.
+not the session: ~passwd~ from another console (~Ctrl+Alt+F4~) is the fix.
 Void's =chpasswd= stack authenticates the old password first, and an account
 whose password is being set for the first time has not got one, so run =passwd=
 as root:
@@ -775,7 +775,7 @@ whole machine's.
 What is updated how, which is what "going back" depends on:
 
 | *Piece*                     | *Moved by*                          | *Undone by*                     |
-+-----------------------------+-------------------------------------+---------------------------------+
+|-----------------------------+-------------------------------------+---------------------------------|
 | Void's packages              | ~sudo xbps-install -Suy~ (or ~maak update-xbps~) | ~sudo xbps-install -Syu~ after a repository is pinned back |
 | the collection's programs    | a new ~maak xbps-build~ + ~maak install-collection~ | ~sudo xbps-remove -R balkr~ and the rest |
 | the desktop's files          | ~maak home-reconfigure~              | ~git -C ~/heks-linux pull~ then re-render, or a checkout at the old tag |

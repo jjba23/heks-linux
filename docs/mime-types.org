@@ -46,9 +46,9 @@ permanent change belongs in the module or in the override below.
 
 | *Type*                                     | *Program*            | *Why* |
 |--------------------------------------------+----------------------+-------|
-| =x-scheme-handler/http=, =https=, =text/html=, =application/xhtml+xml= | =chromium.desktop= | the browser @kbd{Super+I} opens; both targets carry the package |
+| =x-scheme-handler/http=, =https=, =text/html=, =application/xhtml+xml= | =chromium.desktop= | the browser ~Super+I~ opens; both targets carry the package |
 | =application/pdf=, =x-bzpdf=, =x-gzpdf=, =x-xzpdf=, =image/vnd.djvu=, =image/vnd.djvu+multipage=, =application/vnd.comicbook+zip=, =application/vnd.comicbook-rar=, =application/illustrator= | =org.gnome.Papers.desktop= | the PDF reader both targets package |
-| =inode/directory=                          | =org.gnome.Nautilus.desktop= | the file manager @kbd{Super+B} opens |
+| =inode/directory=                          | =org.gnome.Nautilus.desktop= | the file manager ~Super+B~ opens |
 | =application/zip=, =x-7z-compressed=, =x-tar=, =gzip=, =x-bzip2=, =x-xz=, =x-rar-compressed=, =vnd.rar= | =org.gnome.FileRoller.desktop= | the archive manager, which opens the compression formats the file manager only hands to command line tools |
 | =image/png=, =jpeg=, =gif=, =webp=, =svg+xml=, =tiff=, =avif=, =bmp= | =org.gnome.eog.desktop= | the image viewer |
 | =image/x-xcf=                              | =gimp.desktop=       | GIMP's own project format |

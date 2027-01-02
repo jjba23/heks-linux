@@ -10,82 +10,154 @@ are grouped below.
 
 ** Everyday commands
 
-| *Command*                 | *What it does*                                                        |
-|---------------------------+-----------------------------------------------------------------------|
-| ~maak home-reconfigure~    | Compile what is out of date, render every config in one pass, then reload the surfaces. |
-| ~maak install-home-config~ | Render every dotfile a reconfigure writes, without compiling.          |
-| ~maak install-theme~       | Re-render the palette-dependent files, icons first, after a palette change - one Guile process, and only the files whose bytes changed. |
-| ~maak install-locale~      | Compile ~po/*.po~ into the user's locale directory for the rendered prose. |
-| ~maak install-niri~        | Render =~/.config/niri/config.kdl=.                                     |
-| ~maak audit~             | Render every surface into a scratch directory and diff it against the tree. Read-only, non-zero on drift. |
-| ~maak check-updates~      | Ask every package manager what would change, concurrently, without changing anything. |
-| ~maak pins~               | Every pin the tree holds: Guix channels, flake inputs, Maven versions, manifest pins. |
-| ~maak pins-update~        | Move every pin to what its own source offers now. |
-| ~maak versions~           | The version catalog (~src/heks-linux/versions.scm~) beside the two recipes that copy it: the Void template's ~version=~ and the Debian changelog's first line. |
-| ~maak versions-check~     | The same table, exiting non-zero when the catalog and the recipes disagree.  Read-only, no network. |
-| ~maak versions-update~    | Move one package to a release: the catalog, the template's ~version=~ and ~checksum=~ (measured from the published archive) and a new Debian changelog entry.  ~maak versions-update -- auga-lens 0.3.0~ |
-| ~maak surfaces~           | Print the generated surface manifest. |
-| ~maak doctor~             | Per-surface report: which reader programs are missing, which surfaces no key reaches. |
-| ~maak describe~           | The desktop as one machine-readable document (JSON). |
-| ~maak users~              | The accounts ~users.scm~ declares, and the profile each wears. |
-| ~maak users-check~        | Render every declared home and report the difference, read-only. |
-| ~maak install-heks-tools~ | Install ~heks-audit~, ~heks-pins~, ~heks-update~, ~heks-describe~, ~heks-profile~, ~heks-users~ and ~heks-record-demo~. |
-| ~maak install-labwc~      | Write the floating session's configuration. |
-| ~maak install-auga-lens~   | Render =~/.config/auga-lens/settings.scm= (the lens, the zoom, the picker, the key HUD and the volume card). |
-| ~maak install-balkr~       | Render =~/.config/balkr/settings.scm= (the bar).                        |
-| ~maak install-gagn~        | Render =~/.config/gagn/settings.scm= (the desktop cards).               |
-| ~maak install-gna~         | Render =~/.config/gna/settings.scm= (the notifications).                |
-| ~maak install-hittir~      | Render =~/.config/hittir/settings.scm= (the launcher).                  |
-| ~maak install-kveld~       | Render =~/.config/kveld/settings.scm= (the night light).                |
-| ~maak install-loka~        | Render =~/.config/loka/settings.scm= (the lock screen).                 |
-| ~maak install-skyla~       | Render =~/.config/skyla/settings.scm= (the wallpaper).                  |
-| ~maak install-vindauga~    | Render =~/.config/vindauga/settings.scm= (the display studio).          |
-| ~maak install-welcome~     | Render =~/.config/heill/settings.scm= (the welcome screen), then read it back with ~heill --check-config~. |
-| ~maak install-kitty~       | Render =~/.config/kitty/kitty.conf=.                                   |
-| ~maak install-eca~         | Install ECA's server - the program Emacs starts - and its terminal client, with the config they share.  It is one agent of =src/heks-linux/agents.scm=; ~maak install-agents~ installs every assistant the machine declares. |
-| ~maak install-agents~      | Install every assistant =src/heks-linux/agents.scm= declares, through its own installer.  A machine that declares none installs none. |
-| ~maak install-sandbox~     | Render =~/.local/bin/heks-sandbox= from the profiles the machine declares: a program and the paths it may write.  [[file:sandbox.org][One program, in a sandbox]] says what the boundary is and what it is not. |
-| ~maak install-emacs~       | Build GNU Emacs from master and install it into =/usr/local=.            |
-| ~maak rebuild-emacs~       | Fetch master again, recompile it and install it over the build there is. |
-| ~maak reinstall-emacs~     | ~make install~ the Emacs master that was already built, without compiling. |
-| ~maak uninstall-emacs~     | ~make uninstall~ the built Emacs, leaving the distribution's untouched.  |
-| ~maak emacs-status~        | Which Emacs is on =PATH=, which version it says, and the build directory. |
-| ~maak install-lambdock~    | Install Lambdock from the packages built here and render its settings and stylesheet. |
-| ~maak install-btop~        | Render the btop configuration.                                         |
-| ~maak install-fastfetch~   | Render the fastfetch configuration.                                    |
-| ~maak install-git~         | Render the Git config and includeIf identities.                        |
-| ~maak install-mime~        | Render =~/.config/mimeapps.list=: what a double click, a link and "Open With" hand a page, a file, a picture and a video to. |
-| ~maak install-ssh~         | Render =~/.ssh/config=, point every session at the key agent, and start it. |
-| ~maak install-gtk~         | Render GTK 3/4 settings and the dconf writer.                          |
-| ~maak install-fontconfig~  | Render the font rendering rules (grayscale smoothing, light hinting).  |
-| ~maak install-font-files~  | Install JuliaMono, Work Sans and Source Serif 4, four weights each, into =~/.local/share/fonts=: the faces no distribution carries, checked against pinned checksums, and skipped for any face fontconfig already answers. |
-| ~maak install-dconf~       | Render the Heks dconf settings writer.                                 |
-| ~maak install-rmpc~        | Render the RMPC music player config.                                   |
-| ~maak install-wallpapers~  | Install the wallpaper engine, its picker, and the rotation timer.       |
-| ~maak install-capture~     | Install the screenshot, GIF and video capture program.                 |
-| ~maak record-demo~         | Record the demo GIF from the running session into ~dist/heks-demo.gif~, with ~heks-record-demo~; ~--dry-run~ prints the tour's beats and touches nothing. |
-| ~maak thermal~             | Measure temperatures under a fixed full load, before and after a repaste. |
-| ~maak install-emacs-bridge~| Install the Emacs bridge at =~/.emacs.d/heks-linux-bridge.el=.          |
-| ~maak install-bash-bridge~ | Install the Bash bridge.                                               |
-| ~maak install-containers-config~ | Render the Podman registries and policy files.                  |
-| ~maak install-distrobox~   | Render the .deb box manifest and the ~heks-deb~ program.                |
-| ~maak install-icon-files~  | Install Tela icons (every colour and brightness). Skips when the pinned tag is already installed; delete =~/.config/tela-icons= to force it. The cursor is the DMZ set, which ~maak install-xbps~ and ~maak install-apt~ install. |
-| ~maak install-wallpaper-files~ | Clone the wallpaper collection.                                   |
+- ~maak home-reconfigure~ :: Compile what is out of date, render every config
+  in one pass, then reload the surfaces.
+- ~maak install-home-config~ :: Render every dotfile a reconfigure writes,
+  without compiling.
+- ~maak install-theme~ :: Re-render the palette-dependent files, icons first,
+  after a palette change - one Guile process, and only the files whose bytes
+  changed.
+- ~maak install-locale~ :: Compile ~po/*.po~ into the user's locale directory
+  for the rendered prose.
+- ~maak install-niri~ :: Render =~/.config/niri/config.kdl=.
+- ~maak audit~ :: Render every surface into a scratch directory and diff it
+  against the tree. Read-only, non-zero on drift.
+- ~maak check-updates~ :: Ask every package manager what would change,
+  concurrently, without changing anything.
+- ~maak pins~ :: Every pin the tree holds: Guix channels, flake inputs, Maven
+  versions, manifest pins.
+- ~maak pins-update~ :: Move every pin to what its own source offers now.
+- ~maak versions~ :: The version catalog (~src/heks-linux/versions.scm~)
+  beside the two recipes that copy it: the Void template's ~version=~ and the
+  Debian changelog's first line.
+- ~maak versions-check~ :: The same table, exiting non-zero when the catalog
+  and the recipes disagree.  Read-only, no network.
+- ~maak versions-update~ :: Move one package to a release: the catalog, the
+  template's ~version=~ and ~checksum=~ (measured from the published archive)
+  and a new Debian changelog entry.  ~maak versions-update -- auga-lens 0.3.0~
+- ~maak surfaces~ :: Print the generated surface manifest.
+- ~maak doctor~ :: Per-surface report: which reader programs are missing,
+  which surfaces no key reaches.
+- ~maak describe~ :: The desktop as one machine-readable document (JSON).
+- ~maak users~ :: The accounts ~users.scm~ declares, and the profile each
+  wears.
+- ~maak users-check~ :: Render every declared home and report the difference,
+  read-only.
+- ~maak install-heks-tools~ :: Install ~heks-audit~, ~heks-pins~,
+  ~heks-update~, ~heks-describe~, ~heks-profile~, ~heks-users~ and
+  ~heks-record-demo~.
+- ~maak install-labwc~ :: Write the floating session's configuration.
+- ~maak install-auga-lens~ :: Render =~/.config/auga-lens/settings.scm= (the
+  lens, the zoom, the picker, the key HUD and the volume card).
+- ~maak install-balkr~ :: Render =~/.config/balkr/settings.scm= (the bar).
+- ~maak install-gagn~ :: Render =~/.config/gagn/settings.scm= (the desktop
+  cards).
+- ~maak install-gna~ :: Render =~/.config/gna/settings.scm= (the
+  notifications).
+- ~maak install-hittir~ :: Render =~/.config/hittir/settings.scm= (the
+  launcher).
+- ~maak install-kveld~ :: Render =~/.config/kveld/settings.scm= (the night
+  light).
+- ~maak install-loka~ :: Render =~/.config/loka/settings.scm= (the lock
+  screen).
+- ~maak install-skyla~ :: Render =~/.config/skyla/settings.scm= (the
+  wallpaper).
+- ~maak install-vindauga~ :: Render =~/.config/vindauga/settings.scm= (the
+  display studio).
+- ~maak install-welcome~ :: Render =~/.config/heill/settings.scm= (the welcome
+  screen), then read it back with ~heill --check-config~.
+- ~maak install-kitty~ :: Render =~/.config/kitty/kitty.conf=.
+- ~maak install-eca~ :: Install ECA's server - the program Emacs starts - and
+  its terminal client, with the config they share.  It is one agent of
+  =src/heks-linux/agents.scm=; ~maak install-agents~ installs every assistant
+  the machine declares.
+- ~maak install-agents~ :: Install every assistant =src/heks-linux/agents.scm=
+  declares, through its own installer.  A machine that declares none installs
+  none.
+- ~maak install-sandbox~ :: Render =~/.local/bin/heks-sandbox= from the
+  profiles the machine declares: a program and the paths it may write.
+  [[file:sandbox.org][One program, in a sandbox]] says what the boundary is
+  and what it is not.
+- ~maak install-emacs~ :: Build GNU Emacs from master and install it into
+  =/usr/local=.
+- ~maak rebuild-emacs~ :: Fetch master again, recompile it and install it over
+  the build there is.
+- ~maak reinstall-emacs~ :: ~make install~ the Emacs master that was already
+  built, without compiling.
+- ~maak uninstall-emacs~ :: ~make uninstall~ the built Emacs, leaving the
+  distribution's untouched.
+- ~maak emacs-status~ :: Which Emacs is on =PATH=, which version it says, and
+  the build directory.
+- ~maak install-lambdock~ :: Install Lambdock from the packages built here and
+  render its settings and stylesheet.
+- ~maak install-btop~ :: Render the btop configuration.
+- ~maak install-fastfetch~ :: Render the fastfetch configuration.
+- ~maak install-git~ :: Render the Git config and includeIf identities.
+- ~maak install-mime~ :: Render =~/.config/mimeapps.list=: what a double
+  click, a link and "Open With" hand a page, a file, a picture and a video to.
+- ~maak install-ssh~ :: Render =~/.ssh/config=, point every session at the key
+  agent, and start it.
+- ~maak install-gtk~ :: Render GTK 3/4 settings and the dconf writer.
+- ~maak install-fontconfig~ :: Render the font rendering rules (grayscale
+  smoothing, light hinting).
+- ~maak install-font-files~ :: Install JuliaMono, Work Sans and Source Serif
+  4, four weights each, into =~/.local/share/fonts=: the faces no distribution
+  carries, checked against pinned checksums, and skipped for any face
+  fontconfig already answers.
+- ~maak install-dconf~ :: Render the Heks dconf settings writer.
+- ~maak install-rmpc~ :: Render the RMPC music player config.
+- ~maak install-wallpapers~ :: Install the wallpaper engine, its picker, and
+  the rotation timer.
+- ~maak install-capture~ :: Install the screenshot, GIF and video capture
+  program.
+- ~maak record-demo~ :: Record the demo GIF from the running session into
+  ~dist/heks-demo.gif~, with ~heks-record-demo~; ~--dry-run~ prints the tour's
+  beats and touches nothing.
+- ~maak thermal~ :: Measure temperatures under a fixed full load, before and
+  after a repaste.
+- ~maak install-emacs-bridge~ :: Install the Emacs bridge at
+  =~/.emacs.d/heks-linux-bridge.el=.
+- ~maak install-bash-bridge~ :: Install the Bash bridge.
+- ~maak install-containers-config~ :: Render the Podman registries and policy
+  files.
+- ~maak install-distrobox~ :: Render the .deb box manifest and the ~heks-deb~
+  program.
+- ~maak install-icon-files~ :: Install Tela icons (every colour and
+  brightness). Skips when the pinned tag is already installed; delete
+  =~/.config/tela-icons= to force it. The cursor is the DMZ set, which ~maak
+  install-xbps~ and ~maak install-apt~ install.
+- ~maak install-wallpaper-files~ :: Clone the wallpaper collection.
 
 ** The image commands
 
-| *Command*             | *What it does*                                                        |
-|-----------------------+-----------------------------------------------------------------------|
-| ~maak image-doctor~   | Ask the build machine's questions before a build - space, `unshare`, Guix, leftover mounts, void-mklive, xbps-src, the caches, root, and live-build or a container for Debian - and refuse a machine with an unanswered one.  Changes nothing; ~maak image-doctor -- void~ or ~debian~ asks for one medium. |
-| ~maak image-render~   | Write the void-mklive build into ~dist/image~. No root, no network.   |
-| ~maak image-check~    | Render, then load the build program out of the rendered payload and parse the shell that is still shell, without building it.  |
-| ~maak install-image-tools~ | Render, then copy ~heks-setup~, ~heks-render~, ~heks-install~, ~heks-snapshot~ and ~heks-session~ onto this machine. Root; no ISO. |
-| ~maak image~          | Build the installed rootfs and the live ISO into ~dist/image~. [[file:void-image.org][The Void image]] has the stages, the caches and the compressions. |
-| ~maak image-debian-render~ | Write the live-build description into ~dist/image-debian~. No root, no network. |
-| ~maak image-debian-check~ | Render, then load the build program out of the description and parse ~auto/config~, without building them. |
-| ~maak image-debian~   | Build the Debian live medium into ~dist/image-debian~, with its checksum. Debian's live-build, here or in a Debian container; root. [[file:debian-image.org][The Debian medium]] has the stages. |
-| ~maak images~         | Build both media at once, in one root shell: two builds share the cores, so the hour is one hour. |
-| ~maak image-clean~    | Unmount and delete what an interrupted build left, and keep the artefacts and the caches. |
+- ~maak image-doctor~ :: Ask the build machine's questions before a build -
+  space, `unshare`, Guix, leftover mounts, void-mklive, xbps-src, the caches,
+  root, and live-build or a container for Debian - and refuse a machine with
+  an unanswered one.  Changes nothing; ~maak image-doctor -- void~ or ~debian~
+  asks for one medium.
+- ~maak image-render~ :: Write the void-mklive build into ~dist/image~. No
+  root, no network.
+- ~maak image-check~ :: Render, then load the build program out of the
+  rendered payload and parse the shell that is still shell, without building
+  it.
+- ~maak install-image-tools~ :: Render, then copy ~heks-setup~, ~heks-render~,
+  ~heks-install~, ~heks-snapshot~ and ~heks-session~ onto this machine. Root;
+  no ISO.
+- ~maak image~ :: Build the installed rootfs and the live ISO into
+  ~dist/image~. [[file:void-image.org][The Void image]] has the stages, the
+  caches and the compressions.
+- ~maak image-debian-render~ :: Write the live-build description into
+  ~dist/image-debian~. No root, no network.
+- ~maak image-debian-check~ :: Render, then load the build program out of the
+  description and parse ~auto/config~, without building them.
+- ~maak image-debian~ :: Build the Debian live medium into
+  ~dist/image-debian~, with its checksum. Debian's live-build, here or in a
+  Debian container; root. [[file:debian-image.org][The Debian medium]] has the
+  stages.
+- ~maak images~ :: Build both media at once, in one root shell: two builds
+  share the cores, so the hour is one hour.
+- ~maak image-clean~ :: Unmount and delete what an interrupted build left, and
+  keep the artefacts and the caches.
 
 The three that build ask for root once each - the password is typed in the first
 second of the task, before the packages are built and before the first hour
@@ -113,56 +185,124 @@ do if it is interrupted.
 
 ** Package and system commands
 
-| *Command*             | *What it does*                                             |
-|-----------------------+------------------------------------------------------------|
-| ~maak install-xbps~    | Install the Void system package set.                       |
-| ~maak update-xbps~     | Sync and upgrade XBPS packages.                            |
-| ~maak install-apt~     | Install the Debian system package set (Debian 13 and newer). |
-| ~maak install-polkit~  | Install the rule that lets the administration group power off, sleep and manage the network without a password (~wheel~ on Void, ~sudo~ on Debian).  Both mediums already carry it; this is for a machine that did not come from one. |
-| ~maak install-upgrade~ | Install ~heks-upgrade~ and the schedule that upgrades this machine once a day.  On by default on a machine this tree installed; ~(upgrade-enabled? #f)~ in the settings installs the program and no schedule.  [[file:upgrades.org][The machine upgrades itself]] says what each half runs. |
-| ~maak system-reconfigure~ | Provision this machine system-wide the way the tree declares, and only what it lacks: the services a Void machine links into runit's runlevel and the units a Debian machine enables, the groups the administering account belongs in, sudo's drop-in, the polkit rule that makes that membership an administration right, the host firewall (written and loaded with ~nft -f~ when the machine's copy is not the tree's), the ids a rootless container maps for an account with no line in ~/etc/subuid~ and ~/etc/subgid~ (added with ~usermod --add-subuids~), and the tty1 getty parked so greetd owns the console.  Every probe is a file, a directory listing or one ~id~, so a machine that already matches runs no command and asks for no password.  ~--dry-run~ prints the plan instead (written ~maak system-reconfigure -- --dry-run~). |
-| ~maak install-apps~    | Install the applications the desktop's keys, cards and file types open: browser, file manager, GIMP, OBS, the GNOME parts (calendar, clocks, calculator, text editor, font viewer, image viewer, PDF reader, archive manager, disk tools, maps, weather, contacts, music, photos, logs, notes) and the Flatpak ones (Signal, Bruno, 1Password).  Native package first, the Flatpak standing in where a distribution carries none (~org.gnome.Logs~ on Void, ~org.gnome.Notes~ on both).  ~-- packages~ or ~-- flatpak~ installs one half: the first is root's, the second the account's. |
-| ~maak install-shell-emacs~ | Install and configure the shell (heks-bash) and the editor (heks-emacs), with the distribution's Emacs when the machine has none. |
-| ~maak update-apt~      | Refresh apt's indexes and upgrade, without removing a package. |
-| ~maak install-flatpak~ | Install the Flatpak application set.                       |
-| ~maak install-flatpak-overrides~ | Apply the per-application Flatpak permissions the settings declare.  What a program may reach is a machine's decision, so nothing is declared by default; [[file:installation.org][the installation page]] says what a grant may name. |
-| ~maak install-snapshots~ | Install ~heks-snapshot~ and the daily schedule for this machine's init system - the missing half on a machine whose three subvolumes were made by hand. [[file:snapshots.org][BTRFS and snapshots]] has the layout it expects. |
-| ~maak gc-snapshots~    | Delete the oldest BTRFS snapshots, keeping the newest fourteen.       |
-| ~maak install-vm-guest~ | Install the guest tools the machine's hypervisor wants, if it is a virtual machine. |
-| ~maak install-collection~ | Install the collection's programs - AugaLens, Bálkr, gagn, Gná, heill, hittir, kveld, loka, Skýla, vindauga, Lambdock and the command line tools - from the packages built here, with the libraries the machine has no package of its own for. |
-| ~maak xbps-build~      | Build the collection's Void packages into ~dist/xbps~, and only the ones whose archive is not already there for the release their template names.  ~maak xbps-build balkr gna~ builds those two alone. |
-| ~maak deb-build~       | Build the collection's Debian packages into ~dist/deb~ (Debian). |
-| ~maak install-nix-packages~ | Install the development tooling the distribution does not carry. |
-| ~maak install-unsloth~ | Install Unsloth Desktop, the local-model window, from its own pinned and digest-checked release.  No catalog carries it, and the download is 170 MB, so it is a task and not part of a reconfigure.  The window lands in the launcher, with the icon the release carries. |
-| ~maak install-model~ | Install the local model: llama.cpp's pinned `llama-server`, the `heks-model` program and the weights of the tier `heks-model doctor` recommends, each checked against its SHA-256.  A second run fetches nothing. |
-| ~maak install-model-weights~ | Install the weights of one tier: `maak install-model-weights -- --tier large` (small, default or large).  Digest-checked and stamped beside the file; a digest that does not match fails and leaves no file. |
-| ~maak update-flatpak~  | Update Flatpak applications and garbage-collect.            |
-| ~maak update-guix~     | Pull the pinned channels and upgrade Guix packages.         |
-| ~maak update-nix~      | Upgrade Nix packages and garbage-collect.                   |
-| ~maak check-updates~   | Report what has an update, Guix channels included, and change nothing. |
-| ~maak update~          | Run all of the update helpers.                              |
+- ~maak install-xbps~ :: Install the Void system package set.
+- ~maak update-xbps~ :: Sync and upgrade XBPS packages.
+- ~maak install-apt~ :: Install the Debian system package set (Debian 13 and
+  newer).
+- ~maak install-polkit~ :: Install the rule that lets the administration group
+  power off, sleep and manage the network without a password (~wheel~ on Void,
+  ~sudo~ on Debian).  Both mediums already carry it; this is for a machine
+  that did not come from one.
+- ~maak install-upgrade~ :: Install ~heks-upgrade~ and the schedule that
+  upgrades this machine once a day.  On by default on a machine this tree
+  installed; ~(upgrade-enabled? #f)~ in the settings installs the program and
+  no schedule.  [[file:upgrades.org][The machine upgrades itself]] says what
+  each half runs.
+- ~maak system-reconfigure~ :: Provision this machine system-wide the way the
+  tree declares, and only what it lacks: the services a Void machine links
+  into runit's runlevel and the units a Debian machine enables, the groups the
+  administering account belongs in, sudo's drop-in, the polkit rule that makes
+  that membership an administration right, the host firewall (written and
+  loaded with ~nft -f~ when the machine's copy is not the tree's), the ids a
+  rootless container maps for an account with no line in ~/etc/subuid~ and
+  ~/etc/subgid~ (added with ~usermod --add-subuids~), and the tty1 getty
+  parked so greetd owns the console.  Every probe is a file, a directory
+  listing or one ~id~, so a machine that already matches runs no command and
+  asks for no password.  ~--dry-run~ prints the plan instead (written ~maak
+  system-reconfigure -- --dry-run~).
+- ~maak install-apps~ :: Install the applications the desktop's keys, cards
+  and file types open: browser, file manager, GIMP, OBS, the GNOME parts
+  (calendar, clocks, calculator, text editor, font viewer, image viewer, PDF
+  reader, archive manager, disk tools, maps, weather, contacts, music, photos,
+  logs, notes) and the Flatpak ones (Signal, Bruno, 1Password).  Native
+  package first, the Flatpak standing in where a distribution carries none
+  (~org.gnome.Logs~ on Void, ~org.gnome.Notes~ on both).  ~-- packages~ or ~--
+  flatpak~ installs one half: the first is root's, the second the account's.
+- ~maak install-shell-emacs~ :: Install and configure the shell (heks-bash)
+  and the editor (heks-emacs), with the distribution's Emacs when the machine
+  has none.
+- ~maak update-apt~ :: Refresh apt's indexes and upgrade, without removing a
+  package.
+- ~maak install-flatpak~ :: Install the Flatpak application set.
+- ~maak install-flatpak-overrides~ :: Apply the per-application Flatpak
+  permissions the settings declare.  What a program may reach is a machine's
+  decision, so nothing is declared by default; [[file:installation.org][the
+  installation page]] says what a grant may name.
+- ~maak install-snapshots~ :: Install ~heks-snapshot~ and the daily schedule
+  for this machine's init system - the missing half on a machine whose three
+  subvolumes were made by hand. [[file:snapshots.org][BTRFS and snapshots]]
+  has the layout it expects.
+- ~maak gc-snapshots~ :: Delete the oldest BTRFS snapshots, keeping the newest
+  fourteen.
+- ~maak install-vm-guest~ :: Install the guest tools the machine's hypervisor
+  wants, if it is a virtual machine.
+- ~maak install-collection~ :: Install the collection's programs - AugaLens,
+  Bálkr, gagn, Gná, heill, hittir, kveld, loka, Skýla, vindauga, Lambdock and
+  the command line tools - from the packages built here, with the libraries
+  the machine has no package of its own for.
+- ~maak xbps-build~ :: Build the collection's Void packages into ~dist/xbps~,
+  and only the ones whose archive is not already there for the release their
+  template names.  ~maak xbps-build balkr gna~ builds those two alone.
+- ~maak deb-build~ :: Build the collection's Debian packages into ~dist/deb~
+  (Debian).
+- ~maak install-nix-packages~ :: Install the development tooling the
+  distribution does not carry.
+- ~maak install-unsloth~ :: Install Unsloth Desktop, the local-model window,
+  from its own pinned and digest-checked release.  No catalog carries it, and
+  the download is 170 MB, so it is a task and not part of a reconfigure.  The
+  window lands in the launcher, with the icon the release carries.
+- ~maak install-model~ :: Install the local model: llama.cpp's pinned
+  `llama-server`, the `heks-model` program and the weights of the tier
+  `heks-model doctor` recommends, each checked against its SHA-256.  A second
+  run fetches nothing.
+- ~maak install-model-weights~ :: Install the weights of one tier: `maak
+  install-model-weights -- --tier large` (small, default or large).
+  Digest-checked and stamped beside the file; a digest that does not match
+  fails and leaves no file.
+- ~maak update-flatpak~ :: Update Flatpak applications and garbage-collect.
+- ~maak update-guix~ :: Pull the pinned channels and upgrade Guix packages.
+- ~maak update-nix~ :: Upgrade Nix packages and garbage-collect.
+- ~maak check-updates~ :: Report what has an update, Guix channels included,
+  and change nothing.
+- ~maak update~ :: Run all of the update helpers.
 
 ** Development commands
 
-| *Command*          | *What it does*                                                   |
-|--------------------+------------------------------------------------------------------|
-| ~maak compile~      | Byte-compile every module in parallel; a compiler warning fails it. |
-| ~maak test~         | Run the Veritas suite in a hermetic container and report coverage. |
-| ~maak test-spec NAME~ | Run one spec, in the pinned toolchain, with a private cache.    |
-| ~maak validate~     | Check the formatting, compile, and test: the pre-contribution check. |
-| ~maak ci~           | What the pipeline asks: formatting, the warning budget, compile, the suite, and the API reference. |
-| ~maak check-formatting~ | Fail when a Scheme file is not the way the pinned ~sift~ writes it. |
-| ~maak lint~         | Fail when a warning-level ~sift~ finding grows past the tree's budget. |
-| ~maak fmt~          | Rewrite every Scheme file with the pinned ~sift~.                |
-| ~maak repl~         | Start the development REPL.                                      |
-| ~maak docs~         | Generate the API documentation into ~doc/api-dist/~.             |
-| ~maak docs-keybindings~ | Regenerate [[file:keybindings.org][the keybinding reference]] from the table both sessions are rendered from. |
-| ~maak docs-surfaces~ | Regenerate [[file:surfaces.org][the surface manifest]] by rendering every surface into a scratch directory. |
-| ~maak website~      | Render [[file:website.org][the manual as a website]] into ~dist/site/~: every page under ~docs/~, the README as the front page, and the stylesheet and images they draw. |
-| ~maak deploy~       | Publish the API documentation and the website to jointhefreeworld.org. CI runs it after the gates on every push to ~trunk~. |
-| ~maak release X.Y.Z~ | Cut and publish release ~X.Y.Z~: refuse a dirty tree, a version the notes do not mention or a tag that exists, run ~maak validate~, tag ~vX.Y.Z~ with the section of [[file:../NEWS.org][NEWS.org]] as its message and body, push the branch and the tag, and open the GitHub release with the media built for this version attached - and the checksums signed when ~HEKS_RELEASE_GPG_KEY~ names a key.  ~--dry-run~ prints the title, the body, the artefacts and the commands and touches nothing. |
-| ~maak coverage-report~ | Build the HTML coverage report.                               |
-| ~maak install-kotlin-lsp~ | Install JetBrains' Kotlin Language Server.                 |
+- ~maak compile~ :: Byte-compile every module in parallel; a compiler warning
+  fails it.
+- ~maak test~ :: Run the Veritas suite in a hermetic container and report
+  coverage.
+- ~maak test-spec NAME~ :: Run one spec, in the pinned toolchain, with a
+  private cache.
+- ~maak validate~ :: Check the formatting, compile, and test: the
+  pre-contribution check.
+- ~maak ci~ :: What the pipeline asks: formatting, the warning budget,
+  compile, the suite, and the API reference.
+- ~maak check-formatting~ :: Fail when a Scheme file is not the way the pinned
+  ~sift~ writes it.
+- ~maak lint~ :: Fail when a warning-level ~sift~ finding grows past the
+  tree's budget.
+- ~maak fmt~ :: Rewrite every Scheme file with the pinned ~sift~.
+- ~maak repl~ :: Start the development REPL.
+- ~maak docs~ :: Generate the API documentation into ~doc/api-dist/~.
+- ~maak docs-keybindings~ :: Regenerate [[file:keybindings.org][the keybinding
+  reference]] from the table both sessions are rendered from.
+- ~maak docs-surfaces~ :: Regenerate [[file:surfaces.org][the surface
+  manifest]] by rendering every surface into a scratch directory.
+- ~maak website~ :: Render [[file:website.org][the manual as a website]] into
+  ~dist/site/~: every page under ~docs/~, the README as the front page, and
+  the stylesheet and images they draw.
+- ~maak deploy~ :: Publish the API documentation and the website to
+  jointhefreeworld.org. CI runs it after the gates on every push to ~trunk~.
+- ~maak release X.Y.Z~ :: Cut and publish release ~X.Y.Z~: refuse a dirty
+  tree, a version the notes do not mention or a tag that exists, run ~maak
+  validate~, tag ~vX.Y.Z~ with the section of [[file:../NEWS.org][NEWS.org]]
+  as its message and body, push the branch and the tag, and open the GitHub
+  release with the media built for this version attached - and the checksums
+  signed when ~HEKS_RELEASE_GPG_KEY~ names a key.  ~--dry-run~ prints the
+  title, the body, the artefacts and the commands and touches nothing.
+- ~maak coverage-report~ :: Build the HTML coverage report.
+- ~maak install-kotlin-lsp~ :: Install JetBrains' Kotlin Language Server.
 
 Since this system is written in Lisp, you can load an Arei Guile Scheme REPL
 from Emacs with ~maak repl~ and interact with code, install configurations, and

@@ -30,27 +30,63 @@ tree is written on, and Debian with [[file:install-debian.org][systemd and apt]]
 the second target.  Everything above that - the modules, the renderer, the
 palettes, the task deck - is the same on both.
 
-| *Requirement*              | *Why you need it*                                              | *How to get it*                                      |
-|----------------------------+----------------------------------------------------------------+------------------------------------------------------|
-| A GNU/Linux distribution   | Heks configures a running system; it is not a distro.          | Void Linux (glibc) is the official target; Debian 13 or newer is the second. |
-| Guile 3.0                  | The language the renderer is written in, and the one the guide's one-liners run. | your package manager (~guile~ on Void, ~guile-3.0~ on Debian); ~maak install-xbps~ installs it |
-| GNU Guix                   | The pinned environment the renderer and every task run in: it supplies ~guile-scriba~, ~guile-json~, ~guile-gcrypt~ and ~maak~ at the versions the tree is tested against.  It is not where the desktop's programs or their tools come from - those are packages now, see ~packaging/~. | [[https://guix.gnu.org/][guix.gnu.org]], once |
-| Maak                       | The task runner that drives every install.                     | your distribution's manager first: ~packaging/void/maak/template~ on Void, ~packaging/debian/maak/~ on Debian - the "Where the runner comes from" table below has the commands.  ~guix install maak~ (the pinned channel) and ~nix profile install github:jjba23/nix-jointhefreeworld#maak~ are the two alternatives. |
-| Niri and Kitty             | The core Wayland session Heks targets.                         | ~maak install-xbps~ on Void, ~maak install-apt~ on Debian, or your package manager. |
-| AugaLens                   | The lens, the zoom, the colour picker, the key HUD and the volume card. | ~maak install-collection~ for the program, then ~maak install-auga-lens~ for its settings; [[https://github.com/jjba23/auga-lens][its project page]] otherwise.  The key HUD reads =/dev/input/event*=, which is the =input= group the account is in. |
-| Bálkr                      | The bar: readings, the overflow shelf and its clicks.          | ~maak install-collection~ for the program, then ~maak install-balkr~ for its settings; [[https://github.com/jjba23/balkr][its project page]] otherwise. |
-| gagn                       | The desktop cards: clock, calendar, weather, notes, stocks.    | ~maak install-collection~, then ~maak install-gagn~.          |
-| Gná                        | Notifications and the notification centre.                     | ~maak install-collection~, then ~maak install-gna~.           |
-| hittir                     | The launcher, window switcher, clipboard and session menu.     | ~maak install-collection~, then ~maak install-hittir~.        |
-| kveld                      | The night light.                                               | ~maak install-collection~, then ~maak install-kveld~.         |
-| loka                       | The lock screen and PAM authentication.                        | ~maak install-collection~, then ~maak install-loka~.          |
-| Skýla                      | The wallpaper engine.                                          | ~maak install-collection~, then ~maak install-skyla~.         |
-| vindauga                   | The display studio: the arrangement, modes and scale.          | ~maak install-collection~, then ~maak install-vindauga~.      |
-| Lambdock                   | The application dock.                                          | ~maak install-collection~ (the same packages; no distribution repository carries it). |
-| The command line tools     | ggg, sift, veritas, skapa, araneola, iter-vitae, lenkesamler, mutastructura, guile-dokgen, guile-openapi-generator and mimir: badges, formatting and linting, the test framework, scaffolding, crawling, CVs, bookmarks, migrations, API docs and the project atlas. | ~maak install-collection~, which installs the Guile libraries they need with them; ~packaging/README.org~ says which library each one asks for. |
-| Fonts and icons            | The intended look: JuliaMono, Work Sans, Source Serif 4, Tela icons and the DMZ cursor. | ~maak install-xbps~ for the fonts Void carries (Source Serif 4 is =font-adobe-source-serif-pro=) and the two DMZ cursor packages, ~maak install-apt~ for the ones Debian carries (=dmz-cursor-theme= among them), ~maak install-icon-files~ for the icons; JuliaMono and Work Sans have no package on either and are installed by hand. |
-| Optional: Emacs 30 PGTK    | The full Emacs-integrated experience.                          | Build from source or use your distro package.         |
-| Optional: Flatpak, Podman, Nix | Extra applications and development workflows.  The desktop needs none of the three: Nix is the development tooling's second store and skipping it costs a first install nothing. | See the sections below. |
+- *A GNU/Linux distribution* :: Heks configures a running system; it is not a
+  distro.  Void Linux (glibc) is the official target, Debian 13 or newer the
+  second.
+- *Guile 3.0* :: the language the renderer is written in, and the one the
+  guide's one-liners run.  Your package manager (~guile~ on Void, ~guile-3.0~ on
+  Debian), or ~maak install-xbps~ on Void.
+- *GNU Guix* :: the pinned environment the renderer and every task run in: it
+  supplies ~guile-scriba~, ~guile-json~, ~guile-gcrypt~ and ~maak~ at the
+  versions the tree is tested against.  It is not where the desktop's programs
+  or their tools come from - those are packages now, see ~packaging/~.
+  [[https://guix.gnu.org/][guix.gnu.org]], once.
+- *Maak* :: the task runner that drives every install.  Your distribution's
+  manager first: ~packaging/void/maak/template~ on Void, ~packaging/debian/maak/~
+  on Debian - the "Where the runner comes from" table below has the commands.
+  ~guix install maak~ (the pinned channel) and ~nix profile install
+  github:jjba23/nix-jointhefreeworld#maak~ are the two alternatives.
+- *Niri and Kitty* :: the core Wayland session Heks targets.  ~maak install-xbps~
+  on Void, ~maak install-apt~ on Debian, or your package manager.
+- *The collection's programs* :: ~maak install-collection~ for every one of
+  them, then the task that renders its settings:
+  - *AugaLens* :: the lens, the zoom, the colour picker, the key HUD and the
+    volume card — ~maak install-auga-lens~, or
+    [[https://github.com/jjba23/auga-lens][its project page]].  The key HUD
+    reads =/dev/input/event*=, which is the =input= group the account is in.
+  - *Bálkr* :: the bar: readings, the overflow shelf and its clicks —
+    ~maak install-balkr~, or [[https://github.com/jjba23/balkr][its project
+    page]].
+  - *gagn* :: the desktop cards: clock, calendar, weather, notes, stocks —
+    ~maak install-gagn~.
+  - *Gná* :: notifications and the notification centre — ~maak install-gna~.
+  - *hittir* :: the launcher, window switcher, clipboard and session menu —
+    ~maak install-hittir~.
+  - *kveld* :: the night light — ~maak install-kveld~.
+  - *loka* :: the lock screen and PAM authentication — ~maak install-loka~.
+  - *Skýla* :: the wallpaper engine — ~maak install-skyla~.
+  - *vindauga* :: the display studio: the arrangement, modes and scale —
+    ~maak install-vindauga~.
+  - *Lambdock* :: the application dock — ~maak install-lambdock~; no
+    distribution repository carries it.
+- *The command line tools* :: ggg, sift, veritas, skapa, araneola, iter-vitae,
+  lenkesamler, mutastructura, guile-dokgen, guile-openapi-generator and mimir:
+  badges, formatting and linting, the test framework, scaffolding, crawling, CVs,
+  bookmarks, migrations, API docs and the project atlas.  ~maak
+  install-collection~ installs the Guile libraries they need with them, and
+  ~packaging/README.org~ says which library each one asks for.
+- *Fonts and icons* :: the intended look: JuliaMono, Work Sans, Source Serif 4,
+  Tela icons and the DMZ cursor.  ~maak install-xbps~ for the fonts Void carries
+  (Source Serif 4 is =font-adobe-source-serif-pro=) and the two DMZ cursor
+  packages, ~maak install-apt~ for the ones Debian carries (=dmz-cursor-theme=
+  among them), ~maak install-icon-files~ for the icons.  JuliaMono and Work Sans
+  have no package on either target and are installed by hand.
+- *Optional: Emacs 30 PGTK* :: the full Emacs-integrated experience.  Build from
+  source, or use your distribution's package.
+- *Optional: Flatpak, Podman, Nix* :: extra applications and development
+  workflows.  The desktop needs none of the three: Nix is the development
+  tooling's second store, and skipping it costs a first install nothing.  See
+  the sections below.
 
 #+begin_quote
 *Tip:* Void Linux with runit and xbps is the path this tree is tested against:
@@ -86,11 +122,17 @@ down for the case where the disk is a thing you carry.
 The first of those answers is the *layout*, because the question after it
 depends on it:
 
-| *Layout*                        | *What it writes*                                     |
-|---------------------------------+------------------------------------------------------|
-| One disk, encrypted             | The default, and the layout this desktop is built around: GPT or MBR, a 1 GiB ESP on UEFI, a 1 GiB =/boot=, a LUKS2 container with BTRFS inside it, and the =@=, =@home= and =@snapshots= subvolumes.  Everything on the disk is erased. |
-| One disk, unencrypted           | The same disk and the same filesystem without the container: no passphrase at boot, and =rd.luks.uuid= is not on the kernel command line at all.  Everything on the disk is erased. |
-| Partitions I have already made  | The wizard mounts the root, =/boot= and the ESP you name and writes nothing else: no table, no filesystem, no container and no subvolume.  Partition and format the disk yourself first - =cfdisk= draws it, =fdisk= exists on everything - and the wizard takes it from there. |
+- *One disk, encrypted* :: the default, and the layout this desktop is built
+  around: GPT or MBR, a 1 GiB ESP on UEFI, a 1 GiB =/boot=, a LUKS2 container
+  with BTRFS inside it, and the =@=, =@home= and =@snapshots= subvolumes.
+  Everything on the disk is erased.
+- *One disk, unencrypted* :: the same disk and the same filesystem without the
+  container: no passphrase at boot, and =rd.luks.uuid= is not on the kernel
+  command line at all.  Everything on the disk is erased.
+- *Partitions I have already made* :: the wizard mounts the root, =/boot= and the
+  ESP you name and writes nothing else: no table, no filesystem, no container
+  and no subvolume.  Partition and format the disk yourself first - =cfdisk=
+  draws it, =fdisk= exists on everything - and the wizard takes it from there.
 
 The fourth door is not a layout: *A fully manual install* in the main menu opens
 a shell and prints the four steps - partition, make the filesystems, mount and
@@ -1021,7 +1063,7 @@ it: green ink on the rain, the system's name above it, the entry under the curso
 in the palette's light ink - a bar behind it would be a pixmap, and a dark ink on
 a black screen is an entry nobody can read - five seconds of menu, and the keys
 written under the entries - because the one thing a boot menu never says is that
-@kbd{e} edits an entry and @kbd{c} is a command line.  Under the entries the
+~e~ edits an entry and ~c~ is a command line.  Under the entries the
 install left behind:
 
 - *verbose* - the same kernel without =quiet= and with =loglevel=7=, for the boot
@@ -1031,10 +1073,10 @@ install left behind:
   the note above: the console is the default for a reason);
 - *rescue shell* - =init=/bin/sh=, for the machine that boots but does not reach
   a prompt;
-- *UEFI firmware settings*, *restart* and *power off*, on @kbd{f}, @kbd{b} and
-  @kbd{p};
+- *UEFI firmware settings*, *restart* and *power off*, on ~f~, ~b~ and
+  ~p~;
 - *Heks: what this is, and the keys* - the name in block letters, a frame of the
-  rain, and where the quickstart is.  @kbd{m} opens it.
+  rain, and where the quickstart is.  ~m~ opens it.
 
 All of them are one file of the payload's, =/etc/grub.d/40_custom=, which
 @command{grub-mkconfig} runs and whose output it takes as entries - so they

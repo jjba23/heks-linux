@@ -14,8 +14,11 @@ already has.
 The frame around those pages is [[https://github.com/jjba23/hygguile][hygguile]]
 components painted with [[https://github.com/jjba23/olive-css][Olive CSS]]
 utilities, the same two the desktop's own screens are built from, and the ink is
-a terminal's: Olive's onyx for the paper, Olive's mantis for the phosphor, one
-monospace face, no rounded corner a terminal would not have.
+a terminal's: a green night for the paper - Olive's onyx pressed that way,
+darker than the bar the desktop draws and never black - white for the text, and
+Olive's mantis lifted to a phosphor for the accents.  One monospace face, flat
+corners, a `//` before each group in the sidebar and a `#` before each heading,
+the way a shell comments a file.
 
 * Building it
 
@@ -51,7 +54,7 @@ own:
 * How a page becomes a page of the site
 
 ~src/heks-linux/website.scm~ renders the Org and
-[[https://github.com/jjba23/orgwebalchemy][OrgWebAlchemy]] parses it.  Five
+[[https://github.com/jjba23/orgwebalchemy][OrgWebAlchemy]] parses it.  Six
 things are the module's own, all of them things a library cannot know:
 
 - *The wrap.*  The manual is written for a 72-column reader and OrgWebAlchemy
@@ -60,6 +63,11 @@ things are the module's own, all of them things a library cannot know:
   joins a paragraph's lines, joins a bullet's indented continuations, dedents a
   block marker written inside a list item, and leaves a src block exactly as
   typed.
+- *The quotes.*  A quote block is one string to OrgWebAlchemy, and it renders
+  what comes before the first blank line - so a quote that argues in two
+  paragraphs arrived as one sentence.  ~website-split-quotes~ writes each
+  paragraph as its own block: two quotes in a row read as one, and none of the
+  author's words is dropped.
 - *The links.*  ~website-rewrite-links~ resolves a ~file:~ link against the page
   it is written in and maps it through the page table: ~installation.org~ is
   ~installation.html~, an anchor survives, a ~::*Heading~ link becomes the
@@ -71,11 +79,15 @@ things are the module's own, all of them things a library cannot know:
 - *The backticks.*  The manual writes inline code with a backtick where Org's own
   are =~code~= and =verbatim=.  ~website-code-spans~ writes the span as Org code
   and leaves alone one that holds a tilde: that tilde is a path, =~/.config/x=.
-- *The frame.*  A title, a sidebar built from the page table with the current
-  page marked, a header and a footer, built from hygguile's components.  The
-  document is dark on purpose: ~data-theme="dark"~ on the ~<html>~ element is what
-  Olive's dark utilities and the hacker ink both key on, so a browser that runs
-  no script still gets the site the manual is written for.
+- *The frame, and the outline.*  A title, a sidebar built from the page table
+  with the current page marked, a header and a footer, built from hygguile's
+  components.  The page's title is its one first-level heading: a page whose own
+  first heading is the same words is given that heading, and every other page
+  has its sections moved one level down by ~website-demote-headings~, so the
+  outline says what the document is instead of repeating two headlines a line
+  apart.  The document is dark on purpose: ~data-theme="dark"~ on the ~<html>~
+  element is what Olive's dark utilities and the hacker ink both key on, so a
+  browser that runs no script still gets the site the manual is written for.
 
 * Adding a page
 
