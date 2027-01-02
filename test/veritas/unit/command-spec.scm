@@ -80,6 +80,18 @@
         #:got (command-run '("sh" "-c" "exit 3"))
         #:name "a program's own status is the one the caller checks"))
 
+    (test "An Input Reaches The Program On Its Standard Input"
+      ;; The installer hands cryptsetup a passphrase this way: on standard
+      ;; input, where neither `ps' nor a file on the disk can read it.
+      (assert-equal #:expect 0
+        #:got (command-run '("sh" "-c" "read x; test \"$x\" = secret1")
+                           #:input "secret1\n")
+        #:name "a program that reads the input it was given succeeds")
+      (assert-equal #:expect 1
+        #:got (command-run '("sh" "-c" "read x; test \"$x\" = other")
+                           #:input "secret1\n")
+        #:name "and the one that read something else does not"))
+
     (test "An Argument Reaches The Program As One Word"
       (assert-equal #:expect '(0 . "[two words]")
         #:got (command-capture '("printf" "[%s]" "two words"))

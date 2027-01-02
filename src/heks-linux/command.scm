@@ -114,19 +114,39 @@ are quoted for the eye, and a caller that wants to run them hands @var{argv} to
 ;; calls $? - 768 is a program that exited 3 - and a program killed by a signal is
 ;; not a number at all.  Both become the exit status here, because every caller in
 ;; this tree asks one question: did it work?
-(define (command-run argv)
+(define* (command-run argv #:key input)
   "Run @var{argv} and return its exit status as an integer.
 
 Output is not captured: a command that prints prints on the terminal, which is
 what the record and the log window are for.  A program killed by a signal answers
 1 - it did not work, and that is the question the callers ask.
 
+@var{input} is a string the program reads on its standard input, and it is
+exactly that much: what a program takes a secret on, because a secret is neither
+on a command line where @command{ps} reads it nor in a file where the next person
+at the machine does.  It goes in through a redirection of a fixed shell line, as
+@code{command-capture}'s input does, so no word of it is ever read as shell.
+
 @example
 (command-run '(\"true\"))
 @result{} 0
+
+(command-run '(\"sh\" \"-c\" \"read x; test \\\"$x\\\" = hi\") #:input \"hi\\n\")
+@result{} 0
 @end example"
   (force-output)
-  (or (status:exit-val (apply system* (car argv) (cdr argv))) 1))
+  (if input
+    (call-with-input-file-contents
+     input
+     (lambda (path)
+       (or (status:exit-val
+            (apply system* "sh" "-c"
+                   "f=$1; shift; exec \"$@\" < \"$f\""
+                   "heks"
+                   path
+                   argv))
+         1)))
+    (or (status:exit-val (apply system* (car argv) (cdr argv))) 1)))
 
 (define (command-run-in directory argv)
   "Run @var{argv} with @var{directory} as its working directory, and answer the

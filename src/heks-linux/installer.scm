@@ -26,9 +26,10 @@
 ;; The wizard asks for what it cannot guess - the disk, the passphrase, the
 ;; machine's name and the user's - and defaults everything else.  It accepts no
 ;; answer that could be a typo of another disk: the target is typed out, the
-;; medium the live system runs from is refused, and the passphrase travels in a
-;; file only its owner can read and is shredded as soon as the volume exists,
-;; so it is never on a command line and never in `ps'.
+;; medium the live system runs from is refused, and the passphrase never reaches
+;; a filesystem at all: it is kept in the wizard's own memory and handed to
+;; @command{cryptsetup} on its standard input, so it is never on a command line,
+;; never in `ps', and not in a file the next person at the machine could read.
 ;;
 ;; The plan answers argument vectors, not shell lines: a command is a list of
 ;; words, and @code{(heks-linux command)} runs it.  The screens are
@@ -64,7 +65,6 @@
             installer-dmi-dir
             installer-zoneinfo-dir
             installer-keymap-dir
-            installer-keyfile
             installer-locale-dir
             installer-setup-i18n!
             installer-G
@@ -129,7 +129,8 @@
             installer-capture
             installer-take-lock!
             installer-process-alive?
-            installer-write-secret-file
+            installer-secret-row?
+            installer-run-command
             main
             installer-script))
 
@@ -357,11 +358,11 @@ moves a word still gets the value in the right one."
         (installer-G msg)
         replacements))
 
-;; Where the passphrase waits for the container to be made.  It is a parameter
-;; so a spec can keep it in its own scratch directory, and so a medium that has
-;; a better place than /tmp can say so.
-(define installer-keyfile
-  (make-parameter #f))
+;; Where the passphrase waits for the container to be made.
+;;
+;; Nowhere: it is a string in the wizard's own state, and it goes to
+;; @command{cryptsetup} on that command's standard input.  There is no file to
+;; name, no mode to get wrong and nothing to shred afterwards.
 
 ;; Where the firmware says what machine this is.  A parameter for the same
 ;; reason: a spec asks about a guest without being one.
@@ -578,7 +579,6 @@ the opened container, or the root partition when there is no container."
                                    #:key (encrypted? #t)
                                    (disk "/dev/vda")
                                    (target "/mnt")
-                                   (keyfile "/tmp/heks-key")
                                    (pbkdf-memory (installer-pbkdf-memory)))
   "Return the argument vectors that lay out and mount @var{mode}'s BTRFS root.
 
@@ -654,8 +654,11 @@ way, because it is the same layout."
      ;; refuses a device that still carries one (exit 1).
      (if encrypted?
        (list
-        ;; The key comes from a file, never from the command line: `ps' is
-        ;; world-readable, and a passphrase in argv is on the record.
+        ;; The key comes from standard input, never from the command line and
+        ;; never from a file: `ps' is world-readable, and a passphrase on a
+        ;; filesystem is one the next person at the machine can read.
+        ;; `--key-file -' is cryptsetup reading its standard input, and
+        ;; `installer-secret-row?' is what tells the runner to give it one.
         ;; --batch-mode stops cryptsetup's own "Are you sure?" on the terminal:
         ;; under the log window that prompt cannot be read, so the answer it
         ;; gets is an abort (exit 1) and the disk keeps a table with no
@@ -663,9 +666,8 @@ way, because it is the same layout."
         (list "cryptsetup" "luksFormat" "--batch-mode" "--type" "luks2"
               "--pbkdf" "argon2id"
               "--pbkdf-memory" (number->string pbkdf-memory)
-              "--pbkdf-parallel" "4" "--key-file" keyfile root-part)
-        (list "cryptsetup" "open" "--key-file" keyfile root-part "cryptroot")
-        (list "shred" "-u" keyfile)
+              "--pbkdf-parallel" "4" "--key-file" "-" root-part)
+        (list "cryptsetup" "open" "--key-file" "-" root-part "cryptroot")
         (list "mkfs.btrfs" "-f" "-L" "heks" root-source))
        (list (list "mkfs.btrfs" "-f" "-L" "heks" root-source)))
      (list (list "mount" root-source target))
@@ -891,13 +893,37 @@ so its spaces stay inside one argument."
 (define installer-capture
   (make-parameter installer-capture-default))
 
-(define (installer-run-command argv)
-  "Run @var{argv} and answer its exit status."
-  ((installer-command) argv))
+(define (installer-secret-row? argv)
+  "Return @code{#t} when @var{argv} reads the passphrase on its standard input.
 
-(define (installer-run! argv)
+@command{cryptsetup --key-file -} is the one command that does.  The wizard keeps
+the passphrase in its own state and hands it over as input, so it is neither an
+argument another process can read nor a file the machine holds."
+  (and (pair? argv)
+    (string=? (car argv) "cryptsetup")
+    (let loop ((words (cdr argv)))
+      (cond
+        [(null? words) #f]
+        [(and (string? (car words))
+           (string=? (car words) "--key-file")
+           (pair? (cdr words))
+           (string=? (cadr words) "-"))
+         #t]
+        [else (loop (cdr words))]))))
+
+(define* (installer-run-command argv #:key input)
+  "Run @var{argv} and answer its exit status, with @var{input} on its standard input.
+
+The input is passed on only when there is one: the runner is a parameter a spec
+replaces with a stub, and a stub that never sees a passphrase is a stub that
+takes one argument."
+  (if input
+    ((installer-command) argv #:input input)
+    ((installer-command) argv)))
+
+(define* (installer-run! argv #:key input)
   "Run @var{argv}, and stop the install when it fails."
-  (let ((status (installer-run-command argv)))
+  (let ((status (installer-run-command argv #:input input)))
     (unless (zero? status)
       (installer-die (format #f "~a failed (exit ~a)"
                              (command-line-text argv) status)))))
@@ -958,22 +984,6 @@ so its spaces stay inside one argument."
   "Write @var{contents} to @var{path} and give it @var{mode}."
   (installer-write-file path contents)
   (chmod path mode))
-
-(define (installer-write-secret-file path contents)
-  "Write @var{contents} to @var{path}, created readable by its owner alone.
-
-The mode is set when the file is created, not after: a passphrase written into a
-world-readable file and chmodded afterwards is a passphrase another account
-could read in the window between the two."
-  (catch 'system-error
-         (lambda () (delete-file path))
-         (lambda (key . args) #f))
-  (let ((port (open path (logior O_WRONLY O_CREAT O_EXCL) #o600)))
-    (set-port-encoding! port "UTF-8")
-    (dynamic-wind
-      (lambda () #t)
-      (lambda () (display contents port))
-      (lambda () (close-port port)))))
 
 (define (installer-read-file path)
   "Return what @var{path} holds, or @code{#f} when it is not there."
@@ -2158,7 +2168,12 @@ in a shell (ip link, dhcpcd) and the wizard will use it.")
         (state-set! 'online? #f)))))
 
 (define (installer-ask-passphrase)
-  "Ask twice for the passphrase that opens the container, and keep it in a file."
+  "Ask twice for the passphrase that opens the container, and keep it in memory.
+
+The answer goes into the wizard's own state and from there onto
+@command{cryptsetup}'s standard input: no file is written, so there is nothing
+in @file{/tmp} for the next person at the machine and nothing to shred when an
+install fails halfway."
   (let loop ()
     (let ((first (installer-secret
                   "Encryption"
@@ -2171,14 +2186,7 @@ with a US keyboard: use letters and digits you can find blind.")))
         (let ((second (installer-secret "Encryption"
                                         "The same passphrase again.")))
           (if (string=? first second)
-            (let ((keyfile (or (installer-keyfile)
-                             (format #f "/tmp/heks-key.~a" (getpid)))))
-              ;; The state names the file before it is written: a write that
-              ;; fails halfway leaves a partial passphrase, and the failure path
-              ;; shreds the file the state names.
-              (state-set! 'keyfile keyfile)
-              (installer-write-secret-file keyfile first)
-              (state-set! 'passphrase #f))
+            (state-set! 'passphrase first)
             (begin
               (installer-message "Encryption" "The two passphrases differ.")
               (loop))))))))
@@ -3072,7 +3080,6 @@ machine."
      #:encrypted? (installer-layout-encrypted? (state-ref 'layout))
      #:disk (state-ref 'disk)
      #:target (installer-target)
-     #:keyfile (state-ref 'keyfile)
      #:pbkdf-memory (state-ref 'pbkdf-memory))))
 
 (define (installer-payload-phase)
@@ -3103,7 +3110,9 @@ machine."
         "  .. creating the encrypted volume (argon2id, a few seconds)"))
      (when (equal? (car argv) "mkfs.btrfs")
        (installer-log-line "  .. making the filesystem"))
-     (installer-run! argv))
+     (installer-run! argv
+                     #:input (and (installer-secret-row? argv)
+                               (state-ref 'passphrase))))
    (installer-layout-commands))
   ;; From here the target is a mounted tree, and a failure has something to put
   ;; back.
@@ -3985,19 +3994,6 @@ unpack it yourself")
       [(shell) (execlp "bash" "bash" "-li")]
       [(reboot) (execlp "reboot" "reboot")])))
 
-(define (installer-shred-keyfile)
-  "Remove the passphrase file, by shredding it when the machine has shred.
-
-A failed install must not leave the passphrase in /tmp for the next person at
-the machine, and the disk phase's `shred` is after the command that can fail."
-  (let ((keyfile (state-ref 'keyfile)))
-    (when (and keyfile (file-exists? keyfile))
-      (if (command-on-path? "shred")
-        (installer-forgive (list "shred" "-u" keyfile))
-        (catch #t
-               (lambda () (delete-file keyfile))
-               (lambda (key . args) #f))))))
-
 (define (installer-process-alive? pid)
   "Return @code{#t} when @var{pid} is a process the kernel still has."
   (and (integer? pid)
@@ -4105,7 +4101,6 @@ answers with."
              (lambda (key . args)
                (installer-die (format #f "~a: ~a" key args)))))
     (lambda ()
-      (installer-shred-keyfile)
       (catch #t (lambda () (delete-file (installer-lock)))
              (lambda (key . args) #f)))))
 

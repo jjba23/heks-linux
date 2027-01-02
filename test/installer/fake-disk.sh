@@ -50,7 +50,6 @@ export FAKE_PAYLOAD_BROKEN=${FAKE_PAYLOAD_BROKEN:-0}
 export HEKS_PAYLOAD=$scratch/payload/heks-linux-test-rootfs.x86_64.tar.xz
 export HEKS_ROOT=$scratch/rootfs
 export HEKS_TARGET=$scratch/target
-export HEKS_KEYFILE=$scratch/key
 export HEKS_LOG=$scratch/heks-install.log
 export HEKS_NM_ETC=$scratch/nm-etc
 export HEKS_NM_RUN=$scratch/nm-run
@@ -116,7 +115,6 @@ medium
 # /mnt exists on the medium; the program only makes its own target after the
 # first mount, because that mount is what proves the container opened.
 mkdir -p "$HEKS_TARGET"
-: > "$HEKS_KEYFILE"
 
 # The existing-partitions layout is handed devices instead of making them: the
 # person partitioned the disk before this wizard started, so the nodes are here

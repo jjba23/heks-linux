@@ -222,7 +222,9 @@ should have to do - not answer fifteen questions again."
           (cons 'root-part (if existing? "/dev/vda3" #f))
           (cons 'boot-part (if existing? "/dev/vda2" #f))
           (cons 'esp-part (if existing? "/dev/vda1" #f))
-          (cons 'keyfile (format #f "~a/key" dir))
+          ;; The passphrase is a string in the wizard's own state: the disk
+          ;; phase hands it to cryptsetup on standard input.
+          (cons 'passphrase "hunter2hunter2")
           (cons 'swap (string->number swap))
           (cons 'hostname "box")
           (cons 'timezone "Europe/Madrid")
@@ -432,8 +434,8 @@ transactions inside the target the mirror refuses."
              (heks-linux command))
 (define* (capture argv #:key input)
   (command-capture (cons (getenv \"HEKS_DISPATCH\") argv) #:input input))
-(define (dispatch argv)
-  (command-run (cons (getenv \"HEKS_DISPATCH\") argv)))
+(define* (dispatch argv #:key input)
+  (command-run (cons (getenv \"HEKS_DISPATCH\") argv) #:input input))
 (installer-command dispatch)
 (installer-capture capture)
 (installer-facts (call-with-input-file ~s read))
@@ -444,14 +446,12 @@ transactions inside the target the mirror refuses."
                                        (format #f "(parameterize ((installer-target ~s)
                (installer-log ~s)
                (installer-lock ~s) (installer-dmi-dir ~s)
-               (installer-zoneinfo-dir ~s) (installer-keymap-dir ~s)
-               (installer-keyfile ~s))
+               (installer-zoneinfo-dir ~s) (installer-keymap-dir ~s))
   (main (command-line) (installer-facts)))
 "
                                                target log
                                                (format #f "~a/heks-install.lock" dir)
-                                               dmi zoneinfo keymaps
-                                               (format #f "~a/key" dir))
+                                               dmi zoneinfo keymaps)
                                        (format #f "(installer-state '~s)
 (parameterize ((installer-target ~s) (installer-log ~s) (installer-lock ~s)
                (installer-dmi-dir ~s))
@@ -755,8 +755,8 @@ also the start of @code{umount /mnt/dev}, and the two are not the same mount."
             (encrypted (plan-text (installer-mount-commands 'uefi))))
         (assert-true (not (contains? plain "cryptsetup"))
           #:name "Nothing formats or opens a container")
-        (assert-true (not (contains? plain "keyfile"))
-          #:name "And there is no passphrase file to shred")
+        (assert-true (not (contains? plain "--key-file"))
+          #:name "And no command asks for a key it has no passphrase to give")
         (assert-true (contains? plain "mkfs.btrfs -f -L heks /dev/vda3")
           #:name "The filesystem is made on the partition itself")
         (assert-true (contains? plain "mount /dev/vda3 /mnt")
@@ -982,28 +982,36 @@ and fail in a pipeline on a virtual machine."
                       (step-position 'mbr "mkfs.ext4"))
         #:name "An MBR disk is probed before its boot partition is formatted"))
 
-    (test "The Passphrase Travels In A File, Never In A Command"
-      ;; `ps' is world-readable, and a passphrase in argv is on the record.
-      (let ((commands (installer-mount-commands 'uefi
-                                                #:keyfile "/run/heks-key")))
+    (test "The Passphrase Goes In On Standard Input, Never In A Command"
+      ;; `ps' is world-readable, and a passphrase in argv is on the record - and
+      ;; a passphrase in a file is one the next person at the machine can read.
+      ;; cryptsetup takes it on its standard input, and the wizard hands it over
+      ;; from its own state: no file is named, so there is nothing to shred.
+      (let ((commands (installer-mount-commands 'uefi)))
+        (assert-true (every (lambda (argv)
+                              (or (not (member "cryptsetup" argv))
+                                (installer-secret-row? argv)))
+                            commands)
+          #:name "Every cryptsetup command reads the key from standard input")
         (assert-true (any (lambda (argv)
-                            (and (member "cryptsetup" argv)
+                            (and (equal? "cryptsetup" (car argv))
+                              (member "luksFormat" argv)
                               (member "--key-file" argv)
-                              (member "/run/heks-key" argv)
+                              (member "-" argv)
                               #t))
                           commands)
-          #:name "cryptsetup is handed the key's path, not the key")
-        (assert-true (any (lambda (argv)
-                            (equal? argv (list "shred" "-u" "/run/heks-key")))
-                          commands)
-          #:name "And the file is shredded as soon as the volume exists")))
+          #:name "luksFormat names `-', which is standard input")
+        (assert-true (not (any (lambda (argv)
+                                 (equal? "shred" (car argv)))
+                               commands))
+          #:name "And there is no key file to shred afterwards")))
 
     (test "The Container Is Formatted Without Asking The Terminal"
       ;; cryptsetup's own "Are you sure?" is asked on the terminal and answers
       ;; with exit 1 when nobody types yes: under the log window the prompt is
       ;; unreadable and the install stopped there.  --key-file answers the
       ;; passphrase; --batch-mode is what stops the confirmation.
-      (let ((commands (installer-mount-commands 'uefi #:keyfile "/run/heks-key")))
+      (let ((commands (installer-mount-commands 'uefi)))
         (assert-true (any (lambda (argv)
                             (and (member "luksFormat" argv)
                               (member "--batch-mode" argv)
@@ -1978,20 +1986,65 @@ process the kernel still has."
     (close-pipe port)
     (string->number (string-trim-both text))))
 
+(define (regular-files dir)
+  "Return every file under @var{dir}, as paths.
+
+A symbolic link that points nowhere is skipped rather than raising: the
+target's @file{etc/localtime} is one until the machine it belongs to boots, and
+this walks a tree an install wrote, not a machine that has to resolve it."
+  (let ((names (false-if-exception
+                (scandir dir
+                         (lambda (name)
+                           (not (member name '("." ".."))))))))
+    (if (pair? names)
+      (append-map (lambda (name)
+                    (let* ((path (format #f "~a/~a" dir name))
+                           (type (false-if-exception (stat:type (stat path)))))
+                      (cond
+                        [(eq? type 'directory) (regular-files path)]
+                        [(eq? type 'regular) (list path)]
+                        [else '()])))
+                  names)
+      '())))
+
 (define (secret-suite)
-  (suite "The passphrase waits in a file only its owner can read"
-    (test "The File Is Created 0600, Not Chmodded To It"
-      ;; A passphrase written into a world-readable file and chmodded afterwards
-      ;; is a passphrase another account can read in the window between the two.
-      (let ((path (format #f "/tmp/heks-secret-~a" (getpid))))
-        (catch #t (lambda () (delete-file path)) (lambda (key . args) #f))
-        (call-with-output-file path
-                               (lambda (port) (display "an old secret" port)))
-        (installer-write-secret-file path "secret1secret1")
-        (assert-equal #:expect #o600
-          #:got (stat:perms (stat path))
-          #:name "A file that was 0644 is replaced by a 0600 one")
-        (delete-file path)))))
+  (suite "The passphrase travels on standard input, never through a file"
+    (test "The Runner Gives The Command Its Input"
+      ;; The disk phase hands cryptsetup the passphrase on its standard input.
+      ;; The runner is where that happens, so what it passes on is the thing
+      ;; worth asserting: the words of the command, and the secret beside them.
+      (let ((seen '()))
+        (parameterize ((installer-command
+                        (lambda (argv . rest)
+                          (set! seen (cons argv rest))
+                          0)))
+          (installer-run-command
+           (list "cryptsetup" "luksFormat" "--key-file" "-" "/dev/vda3")
+           #:input "secret1secret1"))
+        (assert-equal #:expect
+          (list (list "cryptsetup" "luksFormat" "--key-file" "-"
+                      "/dev/vda3")
+                #:input "secret1secret1")
+          #:got seen
+          #:name "The command is the argument vector and the passphrase is its input")))
+
+    (test "A Row With No Secret Is Still Run With One Argument"
+      ;; The runner is a parameter a spec replaces with a stub, and every stub
+      ;; in this file took one argument: the keyword is passed on only when
+      ;; there is an input to pass.
+      (parameterize ((installer-command (lambda (argv) (length argv))))
+        (assert-equal #:expect 2
+          #:got (installer-run-command (list "mkfs.btrfs" "/dev/vda3"))
+          #:name "A one-argument runner is asked with one argument")))
+
+    (test "The Passphrase Is Not In The Plan"
+      ;; Whatever the runner does with it, the plan is a list of argument
+      ;; vectors a person can read out loud, and the passphrase is not in it.
+      (let ((text (plan-text (installer-mount-commands 'uefi))))
+        (assert-true (not (contains? text "heks-key"))
+          #:name "No row names a key file")
+        (assert-true (not (contains? text "shred"))
+          #:name "And nothing is left to shred")))))
 
 (define (wizard-dir)
   "Return the scratch directory the answered wizard wrote into."
@@ -2187,10 +2240,37 @@ it, and a word split at its newlines is not the word @command{dialog} was given.
                     "(heks-linux-timezone \"Europe/Madrid\")")
         #:name "The clock the desktop will read"))
 
-    (test "The Passphrase File Is Gone When The Volume Exists"
-      (assert-equal #:expect #f
-        #:got (file-exists? (format #f "~a/key" (wizard-dir)))
-        #:name "The file only its owner could read is shredded"))
+    (test "No Passphrase Is Written To A Filesystem"
+      ;; The wizard keeps the passphrase in its own state and hands it to
+      ;; cryptsetup on standard input, so there is no file a later install, a
+      ;; crash or the next person at the machine can read it out of.
+      (let* ((target (format #f "~a/target" (wizard-dir)))
+             (holders (filter-map
+                       (lambda (path)
+                         (and (contains? (call-with-input-file path get-string-all)
+                                         "secret1secret1")
+                           path))
+                       (regular-files target))))
+        (assert-equal #:expect '()
+          #:got holders
+          #:name "Nothing the wizard wrote into the target holds the passphrase")
+        (assert-equal #:expect #f
+          #:got (file-exists? (format #f "~a/key" (wizard-dir)))
+          #:name "And there is no key file beside the install")))
+
+    (test "The Runner Hands The Passphrase Over On Standard Input"
+      ;; The plan's cryptsetup rows name `--key-file -', and the disk phase is
+      ;; what gives them something on that input: the runner is asked with an
+      ;; input, and the rows that need one are the ones the predicate names.
+      (assert-true (installer-secret-row?
+                    (list "cryptsetup" "luksFormat" "--key-file" "-" "/dev/vda3"))
+        #:name "A cryptsetup row that names `--key-file -' is a secret row")
+      (assert-false (installer-secret-row?
+                     (list "mkfs.btrfs" "-f" "/dev/vda3"))
+        #:name "A row that formats a filesystem is not")
+      (assert-false (installer-secret-row?
+                     (list "cryptsetup" "luksUUID" "/dev/vda3"))
+        #:name "And neither is a cryptsetup row that reads no key"))
 
     (test "The Lock The Wizard Took Is Released When It Ends"
       (assert-equal #:expect #f
