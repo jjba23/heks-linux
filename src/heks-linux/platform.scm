@@ -27,6 +27,7 @@
 
 (define-module (heks-linux platform)
   #:declarative? #t
+  #:use-module (heks-linux user-settings)
   #:export (target-libc
             target-arch
             xbps-arch
@@ -60,10 +61,15 @@ conventions meet."
   "Return the Void repository URL for the target.
 
 The musl tree is a subdirectory of the same host, which is why the two URLs
-differ by one path segment rather than by a host name."
+differ by one path segment rather than by a host name.
+
+The host itself is @code{heks-linux-void-mirror} rather than a name written
+here: a machine whose route to the project's own name is slow sets that one
+value, and this and the checkout's @file{etc/conf} - what @code{maak
+xbps-build} fetches its chroot packages from - follow it together."
   (case (target-libc)
-    [(glibc) "https://repo-default.voidlinux.org/current"]
-    [(musl) "https://repo-default.voidlinux.org/current/musl"]
+    [(glibc) (heks-linux-void-mirror)]
+    [(musl) (string-append (heks-linux-void-mirror) "/musl")]
     [else (error "xbps-repository: unknown libc:" (target-libc))]))
 
 (define (ensure-supported-libc!)

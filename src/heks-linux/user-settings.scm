@@ -14,6 +14,7 @@
                                heks-linux-password-startup-args
                                heks-linux-session-startups
                                heks-linux-clone-dir
+                               heks-linux-void-mirror
                                heks-linux-mono-font
                                heks-linux-serif-font
                                heks-linux-sans-font
@@ -288,6 +289,18 @@
 
 (define heks-linux-clone-dir
   (make-parameter "~/Hacking/heks-linux"))
+
+;; The Void mirror the images fetch their packages from and the checkout
+;; `maak xbps-build' builds in fetches its chroot packages from.  The default is
+;; the project's own load-balanced name; a machine whose route to it is slow
+;; names a closer mirror here and both follow, because the mirror is one value
+;; rather than two files.
+;;
+;; A mirror serves the same tree under the same path, so the value is the full
+;; repository URL - `https://repo-de.voidlinux.org/current' - and the musl tree
+;; is that path plus `/musl'.
+(define heks-linux-void-mirror
+  (make-parameter "https://repo-default.voidlinux.org/current"))
 
 ;; Where the heks-emacs configuration lives, if it is checked out at all.
 ;; A separate project with its own release cycle: the keyboard reference reads

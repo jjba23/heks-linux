@@ -62,6 +62,7 @@
   #:use-module (srfi srfi-9)
   #:use-module (heks-linux command)
   #:use-module (heks-linux prelude)
+  #:use-module (heks-linux user-settings)
   #:use-module (heks-linux validation)
   #:use-module (heks-linux versions)
   #:export (collection-void-directory
@@ -1424,26 +1425,50 @@ is the set a medium carries and the set this task promises is whole."
 ;; once.  Turning this on is one line in the checkout's @file{etc/conf}, and the
 ;; checkout is a directory this task owns.
 (define (xbps-ccache-conf!)
-  "Turn on @code{xbps-src}'s shared ccache in the checkout, once.
+  "Write the checkout's @file{etc/conf}: the mirror, and shared ccache.
 
 Appending is what @command{xbps-src} documents: @file{etc/conf} is shell it
-sources, so a line is the whole change.  A checkout that already names it is left
-as it is, because a machine that turned it off on purpose is a machine whose
-choice this is not."
+sources, so a line is the whole change.  Two assignments are the tree's, and
+both come from values the tree holds rather than from whatever was written
+first - @code{XBPS_MIRROR}, which is @code{heks-linux-void-mirror}, the same one
+setting the images' repository follows, and @code{XBPS_CCACHE}, the cache the
+checkout shares.  A checkout that already names @code{XBPS_CCACHE} with another
+value keeps it: a machine that turned the cache off on purpose is a machine
+whose choice this is not.
+
+The two lines are rewritten in one place and in one order, so a second build
+writes the bytes the first one did: a file rewritten on every run is a file an
+audit reports as drift."
   (let* ((conf (format #f "~a/etc/conf" (collection-void-checkout)))
          (text (if (file-exists? conf)
                  (call-with-input-file conf get-string-all)
-                 "")))
-    (unless (string-contains text "XBPS_CCACHE=yes")
+                 ""))
+         (lines (string-split text #\newline))
+         (body (if (and (pair? lines) (string-null? (last lines)))
+                 (drop-right lines 1)
+                 lines))
+         (ours? (lambda (existing)
+                  (or (string-prefix? "XBPS_MIRROR=" existing)
+                    (string-prefix? "XBPS_CCACHE=" existing))))
+         (kept (remove ours? body))
+         (cache (or (find (lambda (existing)
+                            (string-prefix? "XBPS_CCACHE=" existing))
+                          body)
+                  "XBPS_CCACHE=yes"))
+         (written (string-append
+                   (string-join
+                    (append kept
+                            (list (format #f "XBPS_MIRROR=~a"
+                                          (heks-linux-void-mirror))
+                                  cache))
+                    "\n")
+                   "\n")))
+    (unless (string=? text written)
       (ensure-directory-tree! (dirname conf))
       (call-with-output-file conf
-                             (lambda (port)
-                               (display text port)
-                               (unless (string-null? text) (display "\n" port))
-                               (display "\n# Set by heks-linux: share compiled C" port)
-                               (display " objects across every package\n" port)
-                               (display "XBPS_CCACHE=yes\n" port)))
-      (format #t "==> ccache: on, shared at ~a/hostdir/ccache\n"
+                             (lambda (port) (display written port)))
+      (format #t "==> mirror: ~a\n==> ccache: ~a/hostdir/ccache\n"
+              (heks-linux-void-mirror)
               (collection-void-checkout))))
   #t)
 

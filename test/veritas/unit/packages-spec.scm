@@ -23,6 +23,8 @@
   #:use-module (veritas support)
   #:use-module (heks-linux packages)
   #:use-module (heks-linux packages collection)
+  #:use-module (heks-linux platform)
+  #:use-module (heks-linux user-settings)
   #:use-module (heks-linux packages apt)
   #:use-module (heks-linux packages xbps)
   #:use-module (heks-linux packages flatpak)
@@ -571,6 +573,45 @@ mkdir -p hostdir/binpkgs
         (assert-equal #:expect 1
           #:got (length (xbps-bootstrap-steps))
           #:name "A checkout with no masterdir is bootstrapped once")))
+    (test "The Checkout's Conf Carries The Mirror The Tree Names"
+      ;; The chroot's packages come from the mirror `etc/conf' names, and the
+      ;; tree names one value: a machine whose route to the project's own name
+      ;; is slow sets `heks-linux-void-mirror' and the images and the build
+      ;; fetch from the same place.  The line is replaced, not appended to.
+      (let* ((machine (void-build-machine "void-build-mirror"))
+             (checkout (machine-path machine "void-packages"))
+             (conf (format #f "~a/etc/conf" checkout)))
+        (make-directories (format #f "~a/etc" checkout))
+        (call-with-output-file conf
+                               (lambda (port)
+                                 (display "XBPS_MIRROR=https://slow.example/current\n"
+                                          port)))
+        (parameterize ((collection-void-checkout checkout)
+                       (heks-linux-void-mirror "https://fast.example/current"))
+          ((@@ (heks-linux packages collection) xbps-ccache-conf!))
+          (let ((text (call-with-input-file conf get-string-all)))
+            (assert-true (and (string-contains text
+                                               "XBPS_MIRROR=https://fast.example/current")
+                           #t)
+              #:name "The mirror the tree names is the one the build reads")
+            (assert-equal #:expect 1
+              #:got (length (filter (lambda (line)
+                                      (string-prefix? "XBPS_MIRROR=" line))
+                                    (string-split text #\newline)))
+              #:name "And the assignment it replaced is gone rather than kept")
+            (assert-true (and (string-contains text "XBPS_CCACHE=yes") #t)
+              #:name "The shared cache is turned on beside it")))))
+
+    (test "The Images Fetch From The Mirror The Tree Names"
+      (parameterize ((heks-linux-void-mirror "https://fast.example/current"))
+        (assert-equal #:expect "https://fast.example/current"
+          #:got (xbps-repository)
+          #:name "The repository an image installs from is the setting")
+        (parameterize ((target-libc 'musl))
+          (assert-equal #:expect "https://fast.example/current/musl"
+            #:got (xbps-repository)
+            #:name "And the musl tree is that path plus one segment"))))
+
     (test "A Checkout That Has A Masterdir Is Not Bootstrapped"
       (let* ((machine (void-build-machine "void-build-masterdir"))
              (checkout (machine-path machine "void-packages")))

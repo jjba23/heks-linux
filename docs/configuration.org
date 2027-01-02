@@ -440,6 +440,7 @@ declares.
 | ~heks-linux-timezone~              | ~"UTC"~                   | System timezone.                           |
 | ~heks-linux-hostname~              | ~"heks-linux"~            | Machine hostname.                          |
 | ~heks-linux-clone-dir~             | ~"~/Hacking/heks-linux"~  | Where Heks lives on disk.                  |
+| ~heks-linux-void-mirror~           | ~"https://repo-default.voidlinux.org/current"~ | The Void repository the images fetch from, and the one `maak xbps-build` fetches its chroot's packages from. Name a closer mirror on a machine whose route to the default is slow. |
 | ~heks-linux-screenshots-dir~       | ~"~/Pictures/Screenshots"~ | Where a screenshot lands, for the compositor and the dock's stack alike. |
 | ~heks-linux-session-startups~      | ~("emacs --daemon" "podman system service …")~ | The programs a session starts, one per line, each only when it is installed. |
 | ~heks-linux-notes-roam-dir~        | ~"~/Hacking/private-notes"~ | Notes directory shared with Emacs.       |
