@@ -6,6 +6,62 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 11.45.0 — the manual is read in a terminal's ink
+
+Released 2027-01-02.
+
+** The site is darker, greener, and still white on dark
+
+`resources/site/style.css` is the site's ink, and it now paints a green night
+rather than a grey one: Olive's onyx pressed towards green for the paper - darker
+than the bar the desktop draws, and never black - white for the text, and Olive's
+mantis lifted to a phosphor for the accents.  The body text stands better than
+16:1 against the paper and a link better than 13:1, so nothing legible was traded
+for the mood.
+
+The terminals the manual is read in are in the frame as well: a `#` before each
+heading and a `//` before each group in the sidebar, both in the dim phosphor and
+neither of them part of what a copy takes; a `$` before the site's name in the
+bar; a green rule at the head of every code block; dashes where the page used to
+draw a line; and a skip link for a keyboard visitor, hidden until it is focused.
+
+Two things the reset was taking away are back: a list in the prose has its
+markers again (`disc`, then `circle` when a list is inside a list), and a table
+wider than the column scrolls inside it instead of pushing the page sideways on a
+phone.  A description list is now a first-class shape in the manual - a term in
+the white ink, its answer indented beneath it, and a rule beside the entries that
+belong to one term.
+
+** A page has one first-level heading
+
+Half the manual's pages opened with a heading that repeated their own title, so
+every one of them arrived with the title twice, one line apart, and the reader
+spent the first sentence working out which to read.  The frame prints the title
+as the page's heading now, and the page's own sections sit under it:
+`website-demote-headings` moves every heading of a page whose first one is not
+its title a level down, and a page whose first heading already says those words
+keeps it and gets no second.  The outline of a page is what the document is
+rather than a headline printed twice, and every heading keeps its anchor.
+
+** A quote keeps every paragraph
+
+OrgWebAlchemy reads a quote block's body as one string and renders what stands
+before the first blank line, so a README quote that argued in two paragraphs
+arrived as one sentence and the reader was never told what the other said.  Each
+paragraph is written as a block of its own now: two quotes in a row read as one
+quote, and none of the author's words is dropped on the way to the page.
+
+** The front page and the manual's map are lines, not tables
+
+The README's "At a glance" and the four tables that mapped the manual were cells
+of wrapped prose in a two-column cell, which is the hardest thing on a page to
+read.  They are description lists now - the page or the question in the white
+ink, its answer underneath - and `docs/commands.org` spells its 112 commands the
+same way: the command, then what it does.  `docs/installation.org`'s
+requirements and disk layouts are lines too, and the README's 30-row
+documentation table became one line per group.  Every one of the manual's facts
+is still on the page; the walls of text around them are not.
+
 * 11.44.0 — one catalog of versions, and AugaLens's whole settings language
 
 Released 2027-01-01.
