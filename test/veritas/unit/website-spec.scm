@@ -162,8 +162,8 @@
           #:name "A page is a document, not a fragment")
         (assert-true (has? html "<title>BTRFS and the snapshots")
           #:name "The title is the page's own #+title:")
-        (assert-true (has? html "<h1 id=\"the-layout-three-subvolumes-not-one\">")
-          #:name "The first heading is a heading the reader can link to")))
+        (assert-true (has? html "<h2 id=\"the-layout-three-subvolumes-not-one\">")
+          #:name "The first heading is a heading under the page's own title")))
     (test "The Metadata Lines Are Not Rendered As Text"
       (let ((html (website-page-html "docs/installation.org")))
         (assert-false (has? html "options:")
@@ -202,6 +202,24 @@
           #:name "A block marker the renderer did not read is code the reader cannot run")
         (assert-true (has? html "<pre class=\"shell\">")
           #:name "The commands the installer prints are a block, not a paragraph")))
+    (test "The Page Carries One First-Level Heading"
+      (let ((html (website-page-html "docs/installation.org")))
+        (assert-true (has? html "<h2 id=\"requirements\">")
+          #:name "A section of the page sits a heading under the page's own title")
+        (assert-false (has? html "<h1 id=\"requirements\">")
+          #:name "Two first-level headings a line apart make an outline that says nothing"))
+      (let ((html (website-page-html "docs/bar.org")))
+        (assert-equal #:expect 1
+          #:got (length (matches-of (make-regexp "<h1[ >]") html))
+          #:name "A page whose first heading is its title says it once")))
+
+    (test "A Quote Of Several Paragraphs Keeps Every One Of Them"
+      (let ((html (website-page-html "README.org")))
+        (assert-true (has? html "Not the kind of witch that hides her work")
+          #:name "The first paragraph of a quote is rendered")
+        (assert-true (has? html "No incantation you have to remember")
+          #:name "And so is the second: a quote is not a sentence")))
+
     (test "A Page Describes Itself To A Reader That Never Sees It"
       (let ((html (website-page-html "docs/installation.org")))
         (assert-true (has? html "<meta name=\"description\" content=\"")

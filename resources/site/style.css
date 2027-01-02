@@ -4,9 +4,13 @@
  * utilities, and this file is written after the pruned Olive sheet: it is the
  * half a utility class cannot say.  OrgWebAlchemy renders a page as bare tags -
  * h1, p, pre, table, blockquote - with no class for a rule to hang on, so the
- * prose is dressed here, in the ink the desktop's own panels are drawn in:
- * Olive's onyx for the paper and Olive's mantis for the phosphor.  One
- * monospace face, one green, no rounded corner a terminal would not have.
+ * prose is dressed here, in the ink the desktop's own panels are drawn in.
+ *
+ * The paper is Olive's onyx pressed towards a green night: darker than the
+ * shaded bar the desktop draws, never black, because a screen looked at for an
+ * hour wants a little light in it.  The ink is white, the phosphor is Olive's
+ * mantis lifted to a terminal's brightness, and the whole page is one monospace
+ * face with the flat corners a terminal has.
  *
  * Nothing is fetched a second time: the faces are the three hygguile declares,
  * and a machine that has none of them reads the page in its own mono.
@@ -14,25 +18,134 @@
 
 :root {
   color-scheme: dark;
-  --paper: oklch(0.2588 0.0044 247.95);        /* olive onyx-900, the bar's ink */
-  --paper-sunk: oklch(0.3088 0.0044 247.95);   /* olive onyx-700 */
-  --ink: oklch(0.947 0.0013 286.37);           /* olive stone-300 */
-  --ink-soft: oklch(0.7548 0.1321 144.02);     /* olive mantis-300 */
-  --accent: oklch(0.8048 0.1321 144.02);       /* olive mantis-100, the phosphor */
-  --rule: oklch(0.6048 0.1321 144.02 / 0.35);  /* olive mantis-900, faded */
-  --glow: 0 0 0.5rem oklch(0.8048 0.1321 144.02 / 0.45);
+  --paper: oklch(0.2 0.02 155);                /* the screen: dark green, not black */
+  --paper-sunk: oklch(0.245 0.024 155);        /* code, quotes, the row under the cursor */
+  --paper-raised: oklch(0.28 0.028 155);       /* the bar across the top */
+  --ink: oklch(0.975 0.006 150);               /* the text: white */
+  --ink-soft: oklch(0.87 0.012 150);           /* links in the frame, dim prose */
+  --ink-dim: oklch(0.74 0.016 150);            /* small print, still 8:1 on paper */
+  --accent: oklch(0.89 0.21 148);              /* the phosphor */
+  --accent-soft: oklch(0.78 0.15 148);         /* the phosphor, one step down */
+  --accent-dim: oklch(0.66 0.12 148);          /* markers and names */
+  --rule: oklch(0.62 0.12 148 / 0.3);          /* a hairline of green */
+  --glow: 0 0 0.5rem oklch(0.89 0.21 148 / 0.3);
   --mono: "JuliaMono", ui-monospace, "SF Mono", "DejaVu Sans Mono", monospace;
-  --measure: 78ch;
+  --measure: 76ch;
 }
 
-body {
+/* The frame names Olive's onyx classes; the paper is this file's, and it is
+ * written later, so the class and the variable cannot disagree. */
+.hg-site {
+  background-color: var(--paper);
+  color: var(--ink);
   line-height: 1.7;
   font-size: 16px;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
+.hg-site ::selection {
+  background: var(--accent);
+  color: var(--paper);
+}
+
 /* ---------- the frame ---------- */
+
+/* A keyboard visitor's first stop: off the page until it is focused, and then a
+ * bar of phosphor where the eye already is. */
+.hg-skip {
+  position: absolute;
+  top: 0;
+  left: -9999px;
+  padding: 0.5rem 0.9rem;
+  background: var(--accent);
+  color: var(--paper);
+  font-weight: 700;
+  z-index: 50;
+}
+
+.hg-skip:focus {
+  left: 1rem;
+  top: 1rem;
+}
+
+.hg-site-header {
+  background: oklch(0.22 0.022 155 / 0.94);
+  backdrop-filter: blur(8px);
+  border-bottom-color: var(--rule);
+}
+
+/* The mark and the name are the shell's prompt: the door says what a line of
+ * this machine's terminal says. */
+.hg-site-header > a {
+  color: var(--accent);
+  letter-spacing: 0.01em;
+}
+
+.hg-prompt {
+  color: var(--accent-dim);
+  user-select: none;
+}
+
+.hg-site-header nav a,
+.hg-site-nav a {
+  color: var(--ink-soft);
+  text-decoration: none;
+  border-left: 2px solid transparent;
+  border-radius: 0;
+  transition: color 120ms, border-color 120ms, background-color 120ms;
+}
+
+.hg-site-header nav a:hover,
+.hg-site-nav a:hover {
+  color: var(--accent);
+  background: var(--paper-sunk);
+}
+
+.hg-site-header nav a:focus-visible,
+.hg-site-nav a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.hg-site-nav h2 {
+  color: var(--accent-dim);
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  margin: 1.4rem 0 0.4rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px dashed var(--rule);
+}
+
+/* A comment in the shell's own spelling: `// the manual'. */
+.hg-site-nav h2::before {
+  content: "// ";
+  color: var(--accent-dim);
+  opacity: 0.7;
+}
+
+.hg-site-nav a {
+  padding-left: 0.6rem;
+}
+
+.hg-site-nav a[aria-current="page"] {
+  color: var(--accent);
+  background: var(--paper-sunk);
+  border-left-color: var(--accent);
+}
+
+.hg-site-footer {
+  color: var(--ink-dim);
+  border-top-color: var(--rule);
+}
+
+.hg-site-footer a {
+  color: var(--accent-soft);
+}
+
+.hg-site-footer a:hover {
+  color: var(--ink);
+}
 
 /* A wide screen keeps the manual's map beside the page; a narrow one puts the
  * same links above it, wrapped into rows.  A list of a hundred pages down the
@@ -41,6 +154,10 @@ body {
   .hg-site-nav ol {
     flex-direction: row;
     flex-wrap: wrap;
+  }
+
+  .hg-site-nav h2 {
+    width: 100%;
   }
 }
 
@@ -56,25 +173,44 @@ body {
 .hg-site-main h4,
 .hg-site-main h5,
 .hg-site-main h6 {
-  margin: 2.2rem 0 0.7rem;
+  margin: 2.4rem 0 0.8rem;
   font-weight: 700;
   line-height: 1.25;
   color: var(--accent);
-  text-shadow: var(--glow);
   scroll-margin-top: 5rem;
 }
 
-.hg-site-main h1 { font-size: 1.6rem; }
-.hg-site-main h2 { font-size: 1.3rem; }
+/* The heading is numbered the way a shell comment is: the marker is dim, the
+ * words are the phosphor, and the marker is not part of what a copy takes. */
+.hg-site-main h1::before,
+.hg-site-main h2::before,
+.hg-site-main h3::before,
+.hg-site-main h4::before,
+.hg-site-main h5::before,
+.hg-site-main h6::before {
+  color: var(--accent-dim);
+  font-weight: 400;
+  user-select: none;
+}
+
+.hg-site-main h1::before { content: "# "; }
+.hg-site-main h2::before { content: "## "; }
+.hg-site-main h3::before { content: "### "; }
+.hg-site-main h4::before { content: "#### "; }
+.hg-site-main h5::before { content: "##### "; }
+.hg-site-main h6::before { content: "###### "; }
+
+.hg-site-main h1 { font-size: 1.6rem; text-shadow: var(--glow); }
+.hg-site-main h2 { font-size: 1.3rem; text-shadow: var(--glow); }
 .hg-site-main h3 { font-size: 1.1rem; }
 .hg-site-main h4,
 .hg-site-main h5,
 .hg-site-main h6 { font-size: 1rem; }
 
-.hg-site-main p { margin: 0 0 1rem; }
+.hg-site-main p { margin: 0 0 1.05rem; }
 
-.hg-site-main strong { font-weight: 700; color: var(--accent); }
-.hg-site-main em { font-style: italic; }
+.hg-site-main strong { font-weight: 700; color: var(--ink); }
+.hg-site-main em { font-style: italic; color: var(--ink-soft); }
 
 .hg-site-main a {
   color: var(--accent);
@@ -88,23 +224,49 @@ body {
 }
 
 .hg-site-main ul,
-.hg-site-main ol { margin: 0 0 1rem; padding-left: 1.4rem; }
-.hg-site-main li { margin: 0.25rem 0; }
+.hg-site-main ol { margin: 0 0 1.05rem; padding-left: 1.5rem; }
+/* A reset in the framework takes the marker off every list; in prose the
+ * marker is what tells one item from the next, so it comes back — and a list
+ * inside a list changes shape the way a manual's does. */
+.hg-site-main ul { list-style: disc; }
+.hg-site-main ul ul { list-style: circle; }
+.hg-site-main ol { list-style: decimal; }
+.hg-site-main li { margin: 0.3rem 0; }
+.hg-site-main li::marker { color: var(--accent-dim); }
+.hg-site-main li > ul,
+.hg-site-main li > ol { margin: 0.3rem 0 0.3rem; }
 
-.hg-site-main dl { margin: 0 0 1.1rem; }
-.hg-site-main dt { margin-top: 0.7rem; font-weight: 700; color: var(--ink); }
-.hg-site-main dd { margin: 0.1rem 0 0.4rem 1.2rem; color: var(--ink); }
+.hg-site-main dl { margin: 0 0 1.2rem; }
+.hg-site-main dt { margin-top: 0.9rem; font-weight: 700; color: var(--ink); }
+.hg-site-main dd { margin: 0.1rem 0 0.5rem 1.2rem; color: var(--ink-soft); }
+/* A list inside a definition: the entry owns several of its own, and the rule
+ * beside them is what says they belong to it. */
+.hg-site-main dd dl {
+  margin: 0.4rem 0 0.6rem 0.5rem;
+  padding-left: 0.9rem;
+  border-left: 1px solid var(--rule);
+}
+.hg-site-main dd dl dt { margin-top: 0.6rem; }
 
-.hg-site-main hr { border: 0; border-top: 1px solid var(--rule); margin: 2rem 0; }
+.hg-site-main hr {
+  border: 0;
+  border-top: 1px dashed var(--rule);
+  margin: 2.2rem 0;
+}
 
 .hg-site-main blockquote {
-  margin: 1.4rem 0;
-  padding: 0.85rem 1.15rem;
-  border-left: 3px solid var(--accent);
+  margin: 1.5rem 0;
+  padding: 0.9rem 1.15rem;
+  border-left: 3px solid var(--accent-soft);
   background: var(--paper-sunk);
   color: var(--ink);
 }
 .hg-site-main blockquote p:last-child { margin-bottom: 0; }
+
+/* A quote written in two paragraphs arrives as two blocks, because the renderer
+ * reads only the first paragraph of one; they are one quote to the reader, so
+ * the second starts where the first one ended. */
+.hg-site-main blockquote + blockquote { margin-top: -0.9rem; }
 
 /* ---------- the machine's own words ---------- */
 
@@ -123,14 +285,22 @@ body {
   overflow-wrap: anywhere;
 }
 
-.hg-site-main pre {
-  margin: 1.1rem 0;
-  padding: 0.9rem 1.05rem;
+.hg-site-main kbd {
+  padding: 0.05em 0.35em;
   border: 1px solid var(--rule);
+  background: var(--paper-raised);
+  color: var(--ink);
+}
+
+.hg-site-main pre {
+  margin: 1.2rem 0;
+  padding: 0.95rem 1.1rem;
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--accent-dim);
   background: var(--paper-sunk);
   color: var(--ink);
   overflow-x: auto;
-  line-height: 1.5;
+  line-height: 1.55;
 }
 .hg-site-main pre code {
   padding: 0;
@@ -143,13 +313,13 @@ body {
 
 .hg-site-main table {
   width: 100%;
-  margin: 1.3rem 0;
+  margin: 1.4rem 0;
   border-collapse: collapse;
   font-size: 0.93em;
 }
 .hg-site-main th,
 .hg-site-main td {
-  padding: 0.5rem 0.7rem;
+  padding: 0.55rem 0.75rem;
   text-align: left;
   vertical-align: top;
   border-bottom: 1px solid var(--rule);
@@ -159,10 +329,21 @@ body {
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--accent);
+  white-space: nowrap;
   border-bottom-width: 2px;
 }
-.hg-site-main tbody tr:hover { background: var(--paper-sunk); }
+.hg-site-main tbody tr:nth-child(even) { background: var(--paper-sunk); }
+.hg-site-main tbody tr:hover { background: var(--paper-raised); }
 .hg-site-main td code { white-space: nowrap; }
+
+/* A table wider than the column scrolls inside it rather than pushing the page
+ * sideways on a phone. */
+@media (max-width: 48rem) {
+  .hg-site-main table {
+    display: block;
+    overflow-x: auto;
+  }
+}
 
 /* ---------- the pictures ---------- */
 
@@ -179,8 +360,13 @@ body {
 @media print {
   .hg-site-header, .hg-site-nav, .hg-site-footer { display: none; }
   .hg-site-body { display: block; padding: 0; }
-  body { background: #fff; color: #000; }
+  body, .hg-site { background: #fff; color: #000; }
   .hg-site-main h1,
   .hg-site-main h2,
   .hg-site-main h3 { color: #000; text-shadow: none; }
+  .hg-site-main h1::before,
+  .hg-site-main h2::before,
+  .hg-site-main h3::before { color: #555; }
+  .hg-site-main pre,
+  .hg-site-main blockquote { background: #f4f4f4; color: #000; }
 }

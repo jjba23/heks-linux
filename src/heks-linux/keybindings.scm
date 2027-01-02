@@ -263,11 +263,13 @@ eight events and eight events are eight desktops without it."
   "Return the sentence that says what @var{session}'s layout is for."
   (case (keybinding-layout session)
     [(emacs)
-     (string-append "Movement is Emacs' own: n, p, f and b walk the windows, "
-                    "Mod+o is the other window, and the clipboard is where yank is.")]
+     (string-append "Movement is Emacs' own: ~n~, ~p~, ~f~ and ~b~ walk the "
+                    "windows, ~Mod+o~ is the other window, and the clipboard is "
+                    "where yank is.")]
     [(cua)
      (string-append "A window that behaves like a window of the nineties is told so "
-                    "with its keys: Mod+q closes, the arrows snap, Tab switches.")]))
+                    "with its keys: ~Mod+q~ closes, the arrows snap, Tab "
+                    "switches.")]))
 
 ;; The rules behind the chords, one list per layout.
 ;;
@@ -280,46 +282,51 @@ eight events and eight events are eight desktops without it."
   `((emacs
      ("The four directions"
       ,(string-append
-        "n, p, f and b are what C-n, C-p, C-f and C-b are in Emacs - down, up, "
-        "right and left - and Alt is the same four carrying the window rather "
-        "than the focus."))
+        "~n~, ~p~, ~f~ and ~b~ are what ~C-n~, ~C-p~, ~C-f~ and ~C-b~ are in "
+        "Emacs - down, up, right and left - and Alt is the same four carrying the "
+        "window rather than the focus."))
      ("The ends of the row"
       ,(string-append
-        "Comma and period are the first and last column, the way M-< and M-> are "
-        "the ends of a buffer; Alt moves the column there instead of the focus."))
+        "Comma and period are the first and last column, the way ~M-<~ and ~M->~ "
+        "are the ends of a buffer; Alt moves the column there instead of the "
+        "focus."))
+     ;; Every chord is written as Org code: `Shift+T' and `Shift+E' in one
+     ;; sentence are a `+' either side of the words between them, and Org reads
+     ;; that as a strikethrough - the page arrived with the rule crossed out.
      ("Shift is the bigger sibling"
       ,(string-append
-        "The letter keeps its verb and Shift grows it: t is a terminal and Shift+T "
-        "an Eshell, e an Emacs frame and Shift+E an Emacs client in a terminal, "
-        "w picks a wallpaper and Shift+W paints the screen."))
+        "The letter keeps its verb and Shift grows it: ~t~ is a terminal and "
+        "~Shift+T~ an Eshell, ~e~ an Emacs frame and ~Shift+E~ an Emacs client "
+        "in a terminal, ~w~ picks a wallpaper and ~Shift+W~ paints the screen."))
      ("Ctrl is the session's own service"
       ,(string-append
         "A Ctrl chord restarts what the session runs rather than acting on a "
-        "window: Ctrl+W the bar and its siblings, Ctrl+E the editor daemon, "
-        "Ctrl+B the next wallpaper."))
+        "window: ~Ctrl+W~ the bar and its siblings, ~Ctrl+E~ the editor daemon, "
+        "~Ctrl+B~ the next wallpaper."))
      ("The window verbs are Emacs verbs"
       ,(string-append
-        "m maximizes the column the way M-m returns to the indentation, c centers "
-        "it, k kills the window, y yanks the clipboard, o is the other window "
-        "(C-x o) and d is dired.")))
+        "~m~ maximizes the column the way ~M-m~ returns to the indentation, ~c~ "
+        "centers it, ~k~ kills the window, ~y~ yanks the clipboard, ~o~ is the "
+        "other window (~C-x o~) and ~d~ is dired.")))
     (cua
      ("The window keys of every desktop since 1995"
       ,(string-append
-        "Alt+F4 closes, Alt+F7 moves, Alt+F8 resizes, Alt+F9 minimizes and "
-        "Alt+F10 maximizes, and Alt+space opens the window's own menu."))
+        "~Alt+F4~ closes, ~Alt+F7~ moves, ~Alt+F8~ resizes, ~Alt+F9~ minimizes "
+        "and ~Alt+F10~ maximizes, and ~Alt+space~ opens the window's own menu."))
      ("The arrows snap, Ctrl+Alt walks the monitors"
       ,(string-append
-        "Mod plus an arrow pushes the window against that edge; Ctrl+Alt plus an "
-        "arrow gives the keyboard to the next monitor, and Ctrl+Alt+Shift takes "
-        "the window along."))
+        "Mod plus an arrow pushes the window against that edge; ~Ctrl+Alt~ plus "
+        "an arrow gives the keyboard to the next monitor, and ~Ctrl+Alt+Shift~ "
+        "takes the window along."))
      ("Every desktop is a digit"
       ,(string-append
-        "Mod+1 to Mod+4 are the four desktops and Shift takes the window with "
-        "you, which is how a desktop has been reached since the first taskbar."))
+        "~Mod+1~ to ~Mod+4~ are the four desktops and Shift takes the window "
+        "with you, which is how a desktop has been reached since the first "
+        "taskbar."))
      ("Tab switches, Escape walks"
       ,(string-append
-        "Mod+Tab and Alt+Tab raise the switcher; Alt+Escape moves to the next "
-        "window without it.")))))
+        "~Mod+Tab~ and ~Alt+Tab~ raise the switcher; ~Alt+Escape~ moves to the "
+        "next window without it.")))))
 
 (define (keybinding-layout-mnemonics session)
   "Return the rules that make @var{session}'s chords memorable, as (TITLE SENTENCE).
@@ -442,6 +449,15 @@ reader types anyway."
   (string-join (append (map canonical-modifier (chord-modifiers chord))
                        (list (display-key (chord-key chord))))
                "+"))
+
+(define (chord-org-label chord)
+  "Return @var{chord} as the manual writes it in Org: @code{~Mod+Shift+K~}.
+
+A chord carries a @code{+} either side of its modifiers, and Org reads two of
+them as a strikethrough: the page arrived with @code{Mod+Shift+P} printed as
+@code{Mod}, the word @code{Shift} crossed out, and the letter.  Written as Org
+code it is the monospace word the reader expects, and nothing in it is markup."
+  (format #f "~a~a~a" "~" (chord-label chord) "~"))
 
 ;;; ====== The table ======
 ;;
@@ -1773,7 +1789,7 @@ carry what.
                 (for-each (lambda (row)
                             (format port "| ~a | ~a |~%"
                                     (string-join
-                                     (map chord-label (list-ref row 2))
+                                     (map chord-org-label (list-ref row 2))
                                      ", ")
                                     (list-ref row 1)))
                           rows)

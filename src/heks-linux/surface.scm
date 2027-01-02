@@ -604,6 +604,18 @@ rows, which is what makes the docs, the doctor and the audit agree."
                  (if key (cdr (assq 'desc key)) "-"))))
        surfaces))
 
+(define (key-cell key)
+  "Return KEY, the chord that reaches a surface, as the Org page writes it.
+
+A chord carries a @code{+} either side of its modifiers and Org reads two of
+them as a strikethrough, so the page printed @code{Mod+Shift+P} as @code{Mod},
+the word @code{Shift} crossed out, and the letter.  As Org code it is the
+monospace chord the reader types."
+  (let ((trimmed (string-trim-both key)))
+    (if (or (string-null? trimmed) (string=? trimmed "-"))
+      key
+      (format #f "~a~a~a" "~" trimmed "~"))))
+
 (define (org-table)
   "Return the surface table as an Org table."
   (let ((rows (surface-rows)))
@@ -615,7 +627,7 @@ rows, which is what makes the docs, the doctor and the audit agree."
                             (surface-name (first row))
                             (file-cell (second row))
                             (third row)
-                            (fourth row)))
+                            (key-cell (fourth row))))
                   rows))
      "\n")))
 

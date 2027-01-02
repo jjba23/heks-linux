@@ -55,7 +55,10 @@ are the drift a page left behind shows, and both are here.
   "
   (map (lambda (line)
          (let ((cells (map string-trim-both (string-split line #\|))))
-           (list (second cells) (fifth cells))))
+           ;; The chord is Org code on the page - `~Mod+Shift+P~' - because a
+           ;; bare chord is two plus signs around the word between them, which
+           ;; Org prints crossed out.
+           (list (second cells) (string-trim-both (fifth cells) #\~))))
        (filter (lambda (line)
                  (and (string-prefix? "|" line)
                    (not (string-contains line "---"))

@@ -14,7 +14,7 @@
 ;;; table is one: a page written twice is a page that disagrees with itself.
 ;;;
 ;;; OrgWebAlchemy does the Org: it parses a real AST and renders it to HTML.
-;;; What it cannot know is the five things that turn a directory of pages into a
+;;; What it cannot know is the six things that turn a directory of pages into a
 ;;; site, and they are all this module's:
 ;;;
 ;;; - *The wrap.* The manual is written for a 72-column reader, so a paragraph is
@@ -25,6 +25,11 @@
 ;;;   brackets nobody can click.  `website-unwrap' joins a paragraph's lines
 ;;;   back into the one line it was written as, dedents a block marker written
 ;;;   inside a list item, and leaves a src block exactly as it was typed.
+;;;
+;;; - *The quotes.* A quote block's body is one string to OrgWebAlchemy, which
+;;;   renders what stands before the first blank line; a quote that argues in
+;;;   two paragraphs would arrive as one sentence.  `website-split-quotes'
+;;;   writes each paragraph as a block of its own, so the reader gets all of it.
 ;;;
 ;;; - *The links.* A link in the manual names a file: `file:docs/x.org', or
 ;;;   `file:../README.org' from a page under @file{docs/}.  On the site those are
@@ -42,13 +47,16 @@
 ;;;   Org means, and one holding a tilde is written verbatim because that tilde
 ;;;   is a path.
 ;;;
-;;; - *The frame, and the ink.* A `<title>`, a sidebar built from the page table,
-;;;   a header that reaches the front door and a footer that names the licence -
-;;;   hygguile components painted with Olive CSS utilities, so the site is built
-;;;   the way the desktop's own screens are.  The stylesheet is that framework's
-;;;   sheet pruned to the classes the built pages name, with the hacker ink in
-;;;   @file{resources/site/style.css} written after it for the prose, which
-;;;   OrgWebAlchemy renders as bare tags with no class to paint.
+;;; - *The frame, the outline and the ink.* A `<title>`, a sidebar built from
+;;;   the page table, a header that reaches the front door and a footer that
+;;;   names the licence - hygguile components painted with Olive CSS utilities,
+;;;   so the site is built the way the desktop's own screens are.  The page's
+;;;   title is its one first-level heading: a page whose own first heading
+;;;   already says those words keeps it, and every other one has its headings
+;;;   moved a level down by `website-demote-headings'.  The stylesheet is that
+;;;   framework's sheet pruned to the classes the built pages name, with the
+;;;   ink in @file{resources/site/style.css} written after it for the prose,
+;;;   which OrgWebAlchemy renders as bare tags with no class to paint.
 ;;;
 ;;; The site is written into @file{dist/site} by `maak website', and `maak
 ;;; deploy' puts it beside the API reference on the machine that serves the
@@ -386,6 +394,52 @@ the manual shows inside a numbered step would otherwise arrive as the text
                    (loop (cdr lines) #f #t (cons trimmed out)))]
                 [else
                   (loop (cdr lines) #f (eq? kind 'bullet) (cons line out))]))])))))
+
+(define (website-paragraphs lines)
+  "Return LINES split into paragraphs: a list of lists of lines."
+  (let loop ((rest lines) (current '()) (out '()))
+    (cond
+      [(null? rest) (reverse (if (pair? current) (cons (reverse current) out) out))]
+      [(string-null? (string-trim-both (car rest)))
+       (loop (cdr rest) '() (if (pair? current) (cons (reverse current) out) out))]
+      [else (loop (cdr rest) (cons (car rest) current) out)])))
+
+(define (website-split-quotes text)
+  "Return TEXT with every quote of several paragraphs written as one quote each.
+
+OrgWebAlchemy takes a quote block's body as one string and renders what comes
+before its first blank line, so a quote that argues in two paragraphs arrives as
+one sentence and the reader is never told what the other said.  Each paragraph
+becomes a block of its own here: two quotes in a row read as one quote, and no
+word of the author's is dropped on the way to the page.
+
+A paragraph that carries a block marker - a command shown inside a quote - is
+left outside the quotation.  A quote's body is inline text to the renderer, so a
+source block written inside one is a command the reader would be handed as
+prose."
+  (let loop ((lines (string-split text #\newline)) (body #f) (out '()))
+    (if (null? lines)
+      (string-join (reverse (if body (append (reverse body) out) out)) "\n")
+      (let* ((line (car lines))
+             (marker (website-block-marker line)))
+        (cond
+          [(and marker (string=? (cdr marker) "quote"))
+           (if (car marker)
+             (loop (cdr lines) '() out)
+             (loop (cdr lines)
+                   #f
+                   (append (reverse
+                            (append-map
+                             (lambda (paragraph)
+                               (if (any website-block-marker paragraph)
+                                 (append paragraph (list ""))
+                                 (append (list "#+begin_quote")
+                                         paragraph
+                                         (list "#+end_quote" ""))))
+                             (website-paragraphs (reverse body))))
+                           out)))]
+          [body (loop (cdr lines) (cons line body) out)]
+          [else (loop (cdr lines) #f (cons line out))])))))
 
 ;; ===========================================
 ;; The links
@@ -769,8 +823,10 @@ file name - and one it does not is written before the tag closes."
      (fold (lambda (pair html) (website-remap-anchor html pair))
            (org->html (website-code-spans
                        (website-rewrite-links
-                        (website-unwrap
-                         (website-strip-drawers (website-strip-instructions text)))
+                        (website-split-quotes
+                         (website-unwrap
+                          (website-strip-drawers
+                           (website-strip-instructions text))))
                         source)))
            (website-custom-ids text))
      pictures)))
@@ -823,7 +879,12 @@ file name - and one it does not is written before the tag closes."
                       #:height 36
                       #:shadow '()
                       #:rounding '(rounded-lg))
-               (span "heks-linux"))
+               ;; The name is the prompt of the shell this site pretends to be:
+               ;; a `$' in the dim phosphor and the machine's name in the bright
+               ;; one, which is the first thing a terminal shows and the one
+               ;; place the visitor is told what kind of page this is.
+               (span (span (@ (class "hg-prompt")) "$ ")
+                     "heks-linux"))
             (nav (@ (class ,(mk-class '(flex flex-wrap items-center gap-2)))
                     (aria-label "The project"))
                  ,@(append-map
@@ -914,6 +975,33 @@ file name - and one it does not is written before the tag closes."
                  #:weight '(font-normal)
                  #:leading '(leading-6)))))
 
+(define (website-first-heading text)
+  "Return the words of TEXT's first Org heading, or @code{#f} when it has none.
+
+The frame prints the page's title as its heading, and half the manual's pages
+open with the same words as their own first heading - so a page that does both
+arrives with the title twice, one line apart, and the reader spends the first
+sentence working out which one to read."
+  (let loop ((lines (string-split text #\newline)))
+    (and (pair? lines)
+      (let ((match (string-match "^\\*+[ \t]+(.+)$" (car lines))))
+        (if match
+          (string-trim-both (match:substring match 1))
+          (loop (cdr lines)))))))
+
+(define (website-demote-headings text)
+  "Return TEXT with every heading one level down.
+
+The frame prints the page's title as its first-level heading, so the page's own
+sections sit under it: `*' becomes `**', and the outline says what the document
+is rather than repeating two headlines a line apart.  A literal block is left
+alone - a shell comment or a C bullet that starts with an asterisk is the
+program's own text."
+  (website-map-prose
+   text
+   (lambda (line)
+     (if (string-match "^\\*+[ \t]+" line) (string-append "*" line) line))))
+
 (define (website-description text title)
   "Return what the page says about itself: its @code{#+description:} or its title.
 
@@ -958,11 +1046,14 @@ the two files it links: the pruned Olive sheet and the mark."
      (link (@ (rel "stylesheet") (href "olive.min.css")) "")
      (link (@ (rel "icon") (href "logo.svg")) ""))))
 
-(define (website-document title description current body)
+(define* (website-document title description current body #:key (heading? #t))
   "Return the whole HTML document for a page called TITLE with BODY in it.
 
 DESCRIPTION is the sentence a search result prints, and CURRENT is the page's
 own file name: it is what the sidebar marks and what the card links to.
+HEADING? says whether the frame prints the title as the page's heading: a page
+whose own first heading already says those words leaves the job to it, so the
+document carries one heading rather than two a line apart.
 
 The document is dark on purpose.  `data-theme' is what Olive's dark utilities and
 the hacker ink in `resources/site/style.css' both key on, so a browser that runs
@@ -971,17 +1062,21 @@ no script still gets the site the manual is written for."
    "<!doctype html>\n"
    "<html lang=\"en\" data-theme=\"dark\">\n"
    (website-head title description current)
-   "\n<body class=\"bg-onyx-900 text-stone-300 font-mono min-h-screen\">\n"
+   "\n<body class=\"hg-site bg-onyx-900 text-stone-300 font-mono min-h-screen\">\n"
+   "<a class=\"hg-skip\" href=\"#content\">skip to the page</a>\n"
    (website-header)
    "<div class=\"hg-site-body mx-auto w-full max-w-6xl px-4 py-6"
    " flex flex-col md:flex-row items-start gap-8\">\n"
    (website-nav current)
-   "<main class=\"hg-site-main min-w-0 flex-1\">\n"
-   (website-render (h1 title
-                       #:family '(font-mono)
-                       #:color '(text-mantis-100)
-                       #:size '(text-3xl)))
-   "\n"
+   "<main id=\"content\" class=\"hg-site-main min-w-0 flex-1\">\n"
+   (if heading?
+     (string-append
+      (website-render (h1 title
+                          #:family '(font-mono)
+                          #:color '(text-mantis-100)
+                          #:size '(text-3xl)))
+      "\n")
+     "")
    body
    "\n</main>\n</div>\n"
    (website-footer)
@@ -991,11 +1086,19 @@ no script still gets the site the manual is written for."
   "Return the whole HTML document for the page at SOURCE."
   (let* ((text (website-slurp source))
          (title (website-title source))
-         (output (website-output source)))
+         (output (website-output source))
+         ;; A page whose first heading already is its title is given the frame's
+         ;; heading: the two would otherwise arrive one line apart, saying the
+         ;; same words.  Every other page keeps its own outline, one level down.
+         (own-heading? (equal? title (website-first-heading text))))
     (website-document title
                       (website-description text title)
                       output
-                      (website-org-html text source))))
+                      (website-org-html (if own-heading?
+                                          text
+                                          (website-demote-headings text))
+                                        source)
+                      #:heading? (not own-heading?))))
 
 ;; ===========================================
 ;; Writing the site

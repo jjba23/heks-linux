@@ -7,11 +7,9 @@
 [[./badges/scheme-guile.svg]] [[./badges/maak.svg]] [[./badges/license-mit.svg]] [[./badges/gnu-guix.svg]]
 
 #+begin_quote
-Flexible, reactive system, modular, horizontal & vertical control surfaces
+Modular, horizontal and vertical control surfaces, written in Lisp
 
-The Warlock's GNU/Linux: reproducible, declarative, interactive Lisp (Scheme)
-
-Niri, LabWC, GTK4, Void Linux, Debian ISO and more
+Niri, LabWC, GTK4, Void Linux, Debian, and a live medium that installs itself
 #+end_quote
 
 *[[file:docs/installation.org][Install]]* · *[[file:docs/index.org][The manual]]* · *[[https://jointhefreeworld.org/heks-linux/][The website]]* · [[https://github.com/jjba23/heks-linux][GitHub]] · [[https://github.com/jjba23/heks-linux/issues][Issues]] · [[https://jointhefreeworld.org/api-docs/heks-linux/index.html][API reference]] · [[https://bmc.link/jjbigorra][Buy me a coffee ☕]]
@@ -24,59 +22,73 @@ Niri, LabWC, GTK4, Void Linux, Debian ISO and more
 [[file:logo.svg]]
 
 #+begin_quote
-Not the kind of witch that hides her work but the kind that writes it
-down, declaratively.
+Not the kind of witch that hides her work, but the kind that writes it down,
+declaratively. Heks GNU/Linux is her grimoire: Lisp modules that render every
+file a desktop reads — the compositor's config, the bar's ink, the terminal's
+palette — and the images, the installers and the tests that go with them.
 
-Heks GNU/Linux is her grimoire — a library of Lisp, s-expressions,  [[https://www.gnu.org/software/guile/][Guile Scheme]] modules that render every
-file a desktop actually reads, installers, automation, and more.
-
-From [[https://github.com/YaLTeR/niri][Niri]]'s tiling or [[https://labwc.github.io/][LabWC]]'s floating, to the ink on the bar, all the settings around it, all the packaging of useful programs pinned and declared reproducibly.
-
-No incantation you have to remember, no state you cannot read back.
-
-You *change a parameter, the system is re-derived as if it were magic*, and the same /spell/
-gives the same desktop on the next machine.
-
-It stands on *[[https://voidlinux.org/][Void]]* and *[[https://www.debian.org/][Debian]]*. Heks as in the witch, as in the magical
-one, the one who can bend the digital world with [[https://en.wikipedia.org/wiki/Lisp_(programming_language)][Lisp]]. The void is the ground she draws it on.
+No incantation you have to remember, and no state you cannot read back. Change
+a parameter and the system is re-derived; the same module gives the same
+desktop on the next machine.
 #+end_quote
 
-*Heks is a Lisp program.* Every file the desktop reads — the compositor's
-config, the bar's ink, the terminal's palette, the notifications' material, the
-lock screen's colours — is rendered by
+*Heks is a Lisp program.* Every file the desktop reads is rendered by
 [[https://www.gnu.org/software/guile/][GNU Guile Scheme]] from parameters
-declared in  [[https://en.wikipedia.org/wiki/Lisp_(programming_language)][Lisp]]
+declared in [[https://en.wikipedia.org/wiki/Lisp_(programming_language)][Lisp]]
 modules you can read and evaluate yourself. There is no YAML layer, no
-templating language and no generated shell to reverse-engineer: the desktop is
+templating language, no generated shell to reverse-engineer: the desktop is
 re-derived from the source you are reading, the tests assert on the text the
 real programs parse, and a REPL into a running session is the debugging tool.
-Change a parameter and the next render is a different desktop; keep the file and
-the next machine is the same one.
+
+It stands on *[[https://voidlinux.org/][Void]]* first and *[[https://www.debian.org/][Debian]]*
+second. Heks as in the witch: the one who bends the digital world with
+[[https://en.wikipedia.org/wiki/Lisp_(programming_language)][Lisp]]. The void is
+the ground she draws it on.
 
 ** Start here
 
 - *Install it.* [[file:docs/installation.org][Installation]] is the whole path:
   the requirements, the six lines, full-disk encryption and the live medium.
-- *Install it, step by step.*
-  [[file:docs/install-void.org][Void]] or
-  [[file:docs/install-debian.org][Debian]]: every command, in order, with
-  the check that says it worked.
+- *Install it, step by step.* [[file:docs/install-void.org][Void]] or
+  [[file:docs/install-debian.org][Debian]]: every command, in order, with the
+  check that says it worked.
 - *Read the manual.* [[file:docs/index.org][The manual]] maps every page, and
   [[file:docs/commands.org][the command deck]] is the one to keep open.
 
 ** At a glance
 
-| *Question*        | *Answer*                                                                   |
-|-------------------+----------------------------------------------------------------------------|
-| What is it?       | A Lisp program that provisions a desktop: small Guile Scheme modules render every file a session reads. |
-| What is it not?   | A distribution, a desktop environment, or a package manager.               |
-| What else is it?  | The image: a live Void ISO and an installable rootfs, built by the same modules, and a Debian live medium carrying the same desktop's packages. |
-| Who is it for?    | Power users, developers, researchers, engineers, Emacs people, and tinkerers who want a system they can read, shape, and reproduce. |
-| What is it written in? | [[https://www.gnu.org/software/guile/][GNU Guile Scheme]], a [[https://en.wikipedia.org/wiki/Lisp_(programming_language)][Lisp]]: parameters, modules, records, and a REPL into the system, with unit specs in [[https://github.com/jjba23/veritas][Veritas]]. No YAML, no templating language, no shell templates. |
-| Official path     | Void Linux (runit, xbps) with Niri, Labwc and greetd, validated daily.     |
-| Second target     | Debian 13 or newer (systemd, apt): the same desktop, the distribution's own package names. |
-| Core stack        | [[https://guix.gnu.org/][GNU Guix]], [[https://www.gnu.org/software/guile/][Guile Scheme]], [[https://github.com/jjba23/maak][Maak]], [[https://github.com/YaLTeR/niri][Niri]], [[https://labwc.github.io/][Labwc]], [[https://github.com/jjba23/auga-lens][AugaLens]], [[https://github.com/jjba23/balkr][Bálkr]], [[https://github.com/jjba23/gagn][gagn]], [[https://github.com/jjba23/gna][Gná]], [[https://github.com/jjba23/hittir][hittir]], [[https://github.com/jjba23/kveld][kveld]], [[https://github.com/jjba23/loka][loka]], [[https://github.com/jjba23/skyla][Skýla]], [[https://github.com/jjba23/vindauga][vindauga]], [[https://sw.kovidgoyal.net/kitty/][Kitty]], [[https://github.com/jjba23/lambdock][Lambdock]]. |
-| License           | [[https://opensource.org/license/mit][MIT]] for code, documentation, and every font configuration in the tree.   |
+- *What is it?* :: a Lisp program that provisions a desktop: small Guile Scheme
+  modules render every file a session reads
+- *What is it not?* :: a distribution, a desktop environment, or a package
+  manager
+- *What else?* :: the image — a live Void ISO and an installable rootfs built by
+  the same modules, and a Debian live medium carrying the same desktop's packages
+- *Who is it for?* :: power users, developers, researchers, engineers, Emacs
+  people, and tinkerers who want a system they can read, shape and reproduce
+- *Written in* :: [[https://www.gnu.org/software/guile/][GNU Guile Scheme]] —
+  parameters, modules, records, a REPL into the system, and unit specs in
+  [[https://github.com/jjba23/veritas][Veritas]]
+- *Official path* :: Void Linux (runit, xbps) with Niri, Labwc and greetd,
+  validated daily
+- *Second target* :: Debian 13 or newer (systemd, apt): the same desktop, in the
+  distribution's own package names
+- *Core stack* :: [[https://guix.gnu.org/][GNU Guix]],
+  [[https://github.com/jjba23/maak][Maak]],
+  [[https://github.com/YaLTeR/niri][Niri]],
+  [[https://labwc.github.io/][Labwc]],
+  [[https://github.com/jjba23/auga-lens][AugaLens]],
+  [[https://github.com/jjba23/balkr][Bálkr]],
+  [[https://github.com/jjba23/gagn][gagn]],
+  [[https://github.com/jjba23/gna][Gná]],
+  [[https://github.com/jjba23/hittir][hittir]],
+  [[https://github.com/jjba23/kveld][kveld]],
+  [[https://github.com/jjba23/loka][loka]],
+  [[https://github.com/jjba23/skyla][Skýla]],
+  [[https://github.com/jjba23/vindauga][vindauga]],
+  [[https://sw.kovidgoyal.net/kitty/][Kitty]],
+  [[https://github.com/jjba23/lambdock][Lambdock]]
+- *License* :: [[https://opensource.org/license/mit][MIT]] for code,
+  documentation, and every font configuration in the tree
 
 #+begin_quote
 *Status:* Heks is used daily on Joe's machines — 1 laptop and 1 desktop. It is
@@ -86,35 +98,33 @@ growing.
 
 All features are opt-in and modular. The modules render configuration files
 rather than distribution state, so another distribution is a package backend
-away, but [[https://voidlinux.org/][Void]] is the one this desktop is built and
+away — but [[https://voidlinux.org/][Void]] is the one this desktop is built and
 tested on, and the one every instruction here is written against.
-
-The whole project is the picture below: settings go in, renderers turn them into
-files, and the programs that read those files are the desktop. The loop back is
-the part people miss — the same render that writes a file is what the tests, the
-manifest and the audit inspect — and the surface table below draws it.
 
 #+attr_html: :width 900 :alt A setting becomes a parameter, a parameter becomes a file, and the files become the session
 [[file:resources/diagrams/architecture.svg]]
 
-[[file:docs/how-it-works.org][How Heks works]] takes the picture apart, step by step.
+Settings go in, renderers turn them into files, and the programs that read those
+files are the desktop. The loop back is the part people miss: the same render
+that writes a file is what the tests, the manifest and the audit inspect.
+[[file:docs/how-it-works.org][How Heks works]] takes the picture apart, step by
+step.
 
 ** Ten minutes to a desk
 
-Heks provisions a session on a machine you already run.  One program is needed
-before the repository can do anything, and it is the runner: Maak.  It comes from
-the machine's own manager like everything else - the recipe is in this
-repository, ~packaging/void/maak/template~ on Void and ~packaging/debian/maak/~
-on Debian - and [[file:docs/installation.org][the installation page]] has the
-command for each target.  Two stores carry it as well, for a machine that would rather not build
-it: [[https://guix.gnu.org/][Guix]] (~guix install maak~, from the pinned
-channel) and [[https://nixos.org/][Nix]]
-(~nix profile install github:jjba23/nix-jointhefreeworld#maak~, which is also how
-the runner and the command line tools reach macOS - the Wayland programs in this
-tree are Linux's).
+Heks provisions a session on a machine you already run. One program is needed
+first — the runner, [[https://github.com/jjba23/maak][Maak]]. It comes from the
+machine's own manager: the recipe is in this repository, ~packaging/void/maak/template~
+on Void and ~packaging/debian/maak/~ on Debian, and
+[[file:docs/installation.org][the installation page]] has the command for each
+target. Two stores carry it too, for a machine that would rather not build it:
+[[https://guix.gnu.org/][Guix]] (~guix install maak~, from the pinned channel)
+and [[https://nixos.org/][Nix]]
+(~nix profile install github:jjba23/nix-jointhefreeworld#maak~, which is also
+how the runner reaches macOS — the Wayland programs in this tree are Linux's).
 
-With the runner on the ~PATH~, on [[https://voidlinux.org/][Void]] with
-[[https://guix.gnu.org/][Guix]] installed, the whole path is six lines:
+With the runner on the ~PATH~, on [[https://voidlinux.org/][Void]], the whole
+path is six lines:
 
 #+begin_src shell
 git clone https://github.com/jjba23/heks-linux.git
@@ -126,39 +136,27 @@ maak home-reconfigure                      # render every file, start what is id
 #+end_src
 
 On [[https://www.debian.org/][Debian]] the same six lines carry two words: the
-package step is ~maak install-apt~ and the programs step is ~maak deb-build~,
-and everything under them - the channels, the shell, the dock, the render - is
-the file it is on Void.  Debian spells a few names differently (~fd-find~ for
-~fd~, ~libgl1-mesa-dri~ for the drivers, ~guile-3.0~, ~rustc~), and
-[[file:docs/install-debian.org][the Debian page]] has the whole of it,
-including what Debian does not carry at all.
+package step is ~maak install-apt~ and the programs step is ~maak deb-build~.
+Debian spells a few names differently (~fd-find~ for ~fd~, ~libgl1-mesa-dri~ for
+the drivers, ~guile-3.0~, ~rustc~) and carries neither Niri nor the X11
+satellite its launcher needs, so both are built from their own repositories;
+[[file:docs/install-debian.org][the Debian page]] has the whole of it, including
+what Debian does not carry at all.
 
-The editor is not on that list, on either target: ~maak install-emacs~ builds GNU
-Emacs from its master branch into =/usr/local= - native compilation ahead of
-time, tree-sitter, the pure GTK build - and ~maak rebuild-emacs~ is the week
-after.  [[file:docs/guides.org][The Emacs guide]] has the flags and the
-rollback, and both mediums build it for you.
-
-Two of those things are the reason the Debian path has a page of its own:
-Debian 13 packages neither [[https://github.com/YaLTeR/niri][Niri]] nor the X11
-satellite its launcher needs, so both are built from their own repositories, and
-Guix's installer stops at =Missing commands: newgidmap= until ~sudo apt-get
-install uidmap~ has run.  Neither is a step on Void.
-[[file:docs/install-debian.org][The Debian page]] has the commands.
+The editor is on neither list: ~maak install-emacs~ builds GNU Emacs from its
+master branch into =/usr/local= — native compilation ahead of time,
+tree-sitter, the pure GTK build — and ~maak rebuild-emacs~ is the week after.
+[[file:docs/guides.org][The Emacs guide]] has the flags and the rollback, and
+both mediums build it for you.
 
 Nix appears nowhere in those lines, and that is the point: the desktop's
-programs are packages this repository builds from the recipes under
-~packaging/~, so a session that draws with them needs no store running.  The
-runner is the one program the lines do not install, because it is the one you
-installed first - from the machine's own manager where the recipe fits, from Guix
-or from Nix where it does not -
-[[https://nixos.org/][Nix]] is otherwise what the development tooling comes from,
-when you want it.
+programs are packages this repository builds from the recipes under ~packaging/~,
+so a session that draws with them needs no store running. Nix is what the
+development tooling comes from, when you want it.
 
 Log out, pick the Heks session from the prompt, log back in. Nothing else is
 required: every surface that was written watches its own file and reloads
-itself, which is the same path a running session takes when you edit one by
-hand.
+itself.
 
 The other way in is the medium this project builds itself — a live Void ISO and
 an installable rootfs carrying this desktop, with a guided installer that asks
@@ -170,7 +168,7 @@ maak image                                 # both artefacts, into dist/image
 
 There is a Debian medium as well, second class to the Void one: Debian's own
 live-build and Debian's own installer, with this desktop's packages and
-~heks-setup~ on the medium instead of a wizard or a finished desktop.  It builds
+~heks-setup~ on the medium instead of a wizard or a finished desktop. It builds
 on Debian, and anywhere else with Podman or Docker, where its live-build runs in
 a Debian container:
 
@@ -178,50 +176,38 @@ a Debian container:
 maak image-debian                          # one ISO, into dist/image-debian
 #+end_src
 
-It is =experimental=, and this is what that means: the medium installs Debian and
-the installed machine boots, and the collection's own packages - ~maak~ among
-them - are built by Debian's packaging tools at build time, so a medium built on
-a machine that is not Debian carries none of them and ~heks-setup~ stops where it
-needs ~maak~.  The Debian path that is solid is the manual one,
+It is =experimental=: the medium installs Debian and the installed machine
+boots, but the collection's own packages — ~maak~ among them — are built by
+Debian's packaging tools at build time, so a medium built on a machine that is
+not Debian carries none of them and ~heks-setup~ stops where it needs ~maak~.
+The Debian path that is solid is the manual one,
 [[file:docs/install-debian.org][Installing Heks on Debian, step by step]]; the
-medium is worth building to see where it stands, not to install from.  The Void
-medium and the Void manual install are the two ways in this tree stands behind.
+medium is worth building to see where it stands, not to install from.
 
-[[file:docs/installation.org][Installation]] has the long version of all three: the
-requirements, the step-by-step install, full-disk encryption, and what to do when
-the login refuses the password.
+[[file:docs/installation.org][Installation]] has the long version of all three:
+the requirements, the step-by-step install, full-disk encryption, and what to do
+when the login refuses the password.
 
 ** What makes Heks different?
 
-- *Reproducible by construction.* [[https://guix.gnu.org/][GNU Guix]] and
-  pinned channels mean "works on my machine" is a starting point, not an excuse.
+- *Reproducible by construction.* [[https://guix.gnu.org/][GNU Guix]] and pinned
+  channels mean "works on my machine" is a starting point, not an excuse.
 - *A Lisp program, not a config generator.* The unit of the tree is a Guile
-  module, not a shell script that writes YAML. Parameters, records, macros and
-  the REPL are the implementation, not an afterthought bolted onto static files
-  — which is why the same modules produce the desktop, its tests, its
-  documentation and the ISO.
+  module: the same modules produce the desktop, its tests, its documentation and
+  the ISO.
 - *Modular by design.* Install the [[https://github.com/YaLTeR/niri][Niri]] config
-  without the shell's config; install the music stack without either. Modules
-  are opt-in and independently useful — there is no central registry to update
-  and no daemon.
+  without the shell's config, the music stack without either. There is no
+  central registry to update and no daemon.
 - *Programmable all the way down.* Every setting is an object you can read back,
-  every surface a function you can call, and a REPL into a running session is
-  the debugging tool.
+  every surface a function you can call.
 - *Emacs-native.* [[https://sw.kovidgoyal.net/kitty/][Kitty]]'s Emacs-shaped key
   layer, the Emacs bridge, and the shell workflow all assume you live in
   [[https://www.gnu.org/software/emacs/][Emacs]] and the terminal.
-- *Beautiful by default.* A curated palette set drives the whole desktop, not
-  just one application — and where a palette's legibility is a claim, the suite
-  measures it: the bar's ink against its own material, Luna's black against its
-  beige.
+- *Beautiful by default.* One curated palette drives the whole desktop, and
+  where a palette's legibility is a claim, the suite measures it.
 - *Tested with the real thing.* The unit suite renders whole configuration files
-  and asserts on the text the real program will parse, the documentation
+  and asserts on the text the real program will parse — the documentation
   included: a link to a page that moved fails the tests.
-- *Portable where it costs nothing.* The modules render files, not distribution
-  state: the package lists are data, and the session does not care which manager
-  installed a program. Void is the path, Debian is the second target with a
-  backend and a page of its own, and a third distribution is a module that
-  implements the same four answers.
 - *Yours to shape.* Per-machine overrides live outside Git and are read inside
   the module's own namespace, so you can change a machine without forking.
 
@@ -235,65 +221,54 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
 - Power users who want an opinionated, smooth and customizable
   [[https://wayland.freedesktop.org/][Wayland]] desktop.
 - Researchers and engineers who value reproducibility on their own device too.
-- *Tinkerers who want to read and change every line.* Every module is small,
+- Tinkerers who want to read and change every line: every module is small,
   documented, independently useful and loosely coupled.
-- *People who want the same setup on their next machine.* The parameters live in
-  Git and the machine's overrides outside it, so a fresh Void install is a
-  clone, a pull and a reconfigure.
-- *Anyone who thinks a desktop should feel like a well-kept workshop.*
-- Developers and tech savvy people who live in the *terminal* or in
+- People who want the same setup on their next machine: a fresh Void install is
+  a clone, a pull and a reconfigure.
+- Developers who live in the *terminal* or in
   *[[https://www.gnu.org/software/emacs/][Emacs]]*.
 
 ** Core features
 
 *** Desktop and session
 
-- [[https://wayland.freedesktop.org/][Wayland]]-first environment:
-  [[https://github.com/YaLTeR/niri][Niri]] scrollable tiling compositor,
-  [[https://github.com/jjba23/auga-lens][AugaLens]] (the lens, the picker and the key HUD),
-  [[https://github.com/jjba23/balkr][Bálkr]] (the bar),
-  [[https://github.com/jjba23/gagn][gagn]] (the desktop cards),
-  [[https://github.com/jjba23/gna][Gná]] (notifications),
-  [[https://github.com/jjba23/hittir][hittir]] (the launcher and clipboard),
-  [[https://github.com/jjba23/kveld][kveld]] (the night light),
-  [[https://github.com/jjba23/loka][loka]] (the lock screen),
-  [[https://github.com/jjba23/skyla][Skýla]] (the wallpaper),
-  [[https://github.com/jjba23/vindauga][vindauga]] (the display studio),
-  [[https://github.com/jjba23/lambdock][Lambdock]],
-  [[https://www.gnu.org/software/emacs/][Emacs]] PGTK,
-  [[https://sw.kovidgoyal.net/kitty/][Kitty]], and friends.
+- A [[https://wayland.freedesktop.org/][Wayland]]-first environment:
+  [[https://github.com/YaLTeR/niri][Niri]] scrollable tiling,
+  [[https://labwc.github.io/][LabWC]] stacking and floating, and the collection's
+  own programs — [[https://github.com/jjba23/auga-lens][AugaLens]],
+  [[https://github.com/jjba23/balkr][Bálkr]],
+  [[https://github.com/jjba23/gagn][gagn]],
+  [[https://github.com/jjba23/gna][Gná]],
+  [[https://github.com/jjba23/hittir][hittir]],
+  [[https://github.com/jjba23/kveld][kveld]],
+  [[https://github.com/jjba23/loka][loka]],
+  [[https://github.com/jjba23/skyla][Skýla]],
+  [[https://github.com/jjba23/vindauga][vindauga]],
+  [[https://github.com/jjba23/lambdock][Lambdock]] — beside
+  [[https://www.gnu.org/software/emacs/][Emacs]] PGTK and
+  [[https://sw.kovidgoyal.net/kitty/][Kitty]].
 - Rounded windows, soft shadows, spring-driven animations, and optional blur.
-- *Two sessions, one desktop.* [[https://github.com/YaLTeR/niri][Niri]]
-  scrolls and tiles;
-  [[https://labwc.github.io/][LabWC]] stacks and floats.  The same bar,
-  palettes, faces, launcher, notifications, capture and editor bridge run on
-  both, and the settings that differ - window rules, input, decorations - are
-  rendered from the same parameters.  The floating session keeps its window
-  list in the bar instead of a dock.
+- *Two sessions, one desktop.* Niri scrolls and tiles; LabWC stacks and floats.
+  The same bar, palettes, faces, launcher, notifications, capture and editor
+  bridge run on both, and the settings that differ are rendered from the same
+  parameters.
 - Clipboard history with a searchable picker: ~Mod+Y~ in the tiling session,
-  ~Mod+V~ in the floating one, or the clipboard glyph
-  on the bar. The history is ~cliphist~'s when hittir reads it and ~clipman~'s on
-  the fallback bar; the session starts one watcher and the package lists install
-  ~wl-clipboard~ either way.
-- Passwords on the bar: the key glyph opens the machine's password manager,
-  started with the session and raised when it is already running. One setting
-  (~heks-linux-password-command~) drives both the login line and the glyph, so
-  the distribution's =1password= and the Flatpak are both one line away, and the
-  bar can still be pointed at a manager of its own.
-- Do-not-disturb mode for notifications, owned by the shell and bound to
-  ~Mod+Shift+N~.
+  ~Mod+V~ in the floating one, or the clipboard glyph on the bar. The history is
+  ~cliphist~'s when hittir reads it and ~clipman~'s on the fallback bar.
+- Passwords on the bar: the key glyph opens the machine's password manager, and
+  one setting (~heks-linux-password-command~) drives both the login line and the
+  glyph.
+- Do-not-disturb for notifications, owned by the shell and bound to ~Mod+Shift+N~.
 - The shell's own lock screen, bound to ~Mod+L~: the compositor holds the
-  session lock, and PAM is what releases it.
-  [[https://github.com/swaywm/swayidle][Swayidle]] remains for the idle timeout.
-- *A welcome screen, once.* [[https://github.com/jjba23/heill][heill]] opens the
-  session with one card: the manual, the three chords the desktop is built
-  around, the two pickers, and where to look when something is off. Every row
-  runs the tree's own verb and carries the chord beside it, and the footer's
-  checkbox ends the screen for good - see
-  [[file:docs/welcome.org][the welcome screen]] for the rows, the material and the way back.
-- Niri keybindings biased toward power users, with a hotkey cheatsheet overlay —
-  and [[file:docs/keybindings.org][a page of the same table]], generated from the
-  bindings the compositors are actually rendered from.
+  session lock, and PAM releases it. [[https://github.com/swaywm/swayidle][Swayidle]]
+  remains for the idle timeout.
+- *A welcome screen, once.* [[https://github.com/jjba23/heill][heill]] opens
+  the session with one card: the manual, the three chords the desktop is built
+  around, the two pickers, and where to look when something is off. See
+  [[file:docs/welcome.org][the welcome screen]].
+- [[file:docs/keybindings.org][Keybindings]]: a hotkey cheatsheet overlay, and a
+  page of the same table generated from the bindings the compositors are
+  rendered from.
 
 *** Capture: screenshots, GIFs, video
 
@@ -301,16 +276,13 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
   region, a monitor or a window; a GIF at full size or cut down small enough for
   a chat window; a video the GPU encodes through
   [[https://github.com/rosalyntg/wl-screenrec][wl-screenrec]].
-- One capture menu on ~Mod+A~, and the bar's camera: what am I taking, and of
-  how much.
-- Windows are taken by the compositor and GIFs are encoded by
-  [[https://gif.ski/][gifski]]; the annotator is whichever of
-  [[https://github.com/gabm/Satty][satty]],
+- One capture menu on ~Mod+A~, and the bar's camera. Windows are taken by the
+  compositor, GIFs encoded by [[https://gif.ski/][gifski]], and the annotator is
+  whichever of [[https://github.com/gabm/Satty][satty]],
   [[https://github.com/jtheoof/swappy][swappy]] or
   [[https://www.gimp.org/][GIMP]] the machine has.
 - ~heks-capture doctor~ says which of the tools it drives are missing and which
-  task installs them.
-- [[file:docs/capture.org][The whole of it, verb by verb]].
+  task installs them. [[file:docs/capture.org][The whole of it, verb by verb]].
 
 *** Terminals and the Emacs connection
 
@@ -319,10 +291,8 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
 - Kitty claims no bare Emacs chord, because a chord it claims never reaches
   [[https://www.gnu.org/software/emacs/][Emacs]] or readline again. The
   terminal's commands live behind a modal prefix, =ctrl+shift+x=, shaped like
-  Emacs's ~C-x~.
-- Tabs and windows behave like Emacs buffers and windows: after =ctrl+shift+x=,
-  ~t~ opens a tab, ~o~ moves to the other window, ~0~ closes it, and ~b~ moves to
-  the next tab.
+  Emacs's ~C-x~: ~t~ opens a tab, ~o~ moves to the other window, ~0~ closes it,
+  ~b~ moves to the next tab.
 - Kitty's tab bar is hidden by default; ~tab-bar?~ in a profile brings it back.
 - Bridges connect Heks Linux to
   [[https://www.gnu.org/software/bash/][Bash]] and Emacs, so fonts, theme,
@@ -330,82 +300,60 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
 
 *** Browser
 
-- The browser the keys open is [[https://www.chromium.org/][Chromium]] from the
-  distribution's own repository - the one both targets carry - and =Super+i=,
-  the dock and =x-scheme-handler/http= all reach the same binary.
-  [[https://www.mozilla.org/firefox/][Firefox]] is one line away, and the
-  =mimeapps.list= this tree renders hands the web to Chromium by default.
+- =Super+i=, the dock and =x-scheme-handler/http= all reach the same binary:
+  [[https://www.chromium.org/][Chromium]] from the distribution's repository.
+  [[https://www.mozilla.org/firefox/][Firefox]] is one line away.
 - A page, a PDF, a directory, an archive, a picture, a sound and a video each
   have a handler from the programs this desktop installs: see
   [[file:docs/mime-types.org][the file types]].
 
 *** The launcher, the notifications and the dock
 
-- [[https://github.com/jjba23/hittir][hittir]] is the launcher: one
-  overlay with one fuzzy matcher: applications, windows, commands with
-  completion, arithmetic, files, the web, SSH hosts, the clipboard and menus.
-  Every mode has a prefix or a key — ~Mod+Space~ or ~Mod+/~ for applications,
-  ~Mod+O~ for the window switcher in the tiling session and ~Mod+Tab~ in the
-  floating one — and the applications mode is the
-  desktop's search, one click away three times over: the magnifier next to the
-  clock, the search row of the session menu, and ~Mod+Space~.
-- [[https://github.com/jjba23/gna][Gná]] is the notification daemon. Toasts
-  arrive at the top right in the palette's own ink, a grouped centre keeps what
-  they said, actions are buttons, and do-not-disturb is a switch rather than a
-  mode in another program's config file. A critical notification waits to be
-  dismissed. It also draws the small square HUD a brightness, volume,
-  microphone or backlight key asks for - ~gna --hud volume 65~ - which is
-  feedback and not a notification: never stored, never counted, never silenced
-  by do-not-disturb. Gná draws its own material for every one of those
-  surfaces, so the compositor adds no shadow or blur behind them.
-- A keyboard reference, one page per application
-  ([[https://github.com/YaLTeR/niri][Niri]],
-  [[https://sw.kovidgoyal.net/kitty/][Kitty]],
-  [[https://www.gnu.org/software/emacs/][Emacs]],
-  [[https://github.com/jjba23/balkr][Bálkr]],
-  [[https://github.com/jjba23/hittir][hittir]],
-  [[https://github.com/jjba23/gna][Gná]]), opens from the ~?~ button on the
-  bar: one [[https://docs.gtk.org/gtk4/][GTK4]] window with the walls and the
-  palettes beside it, not a page in a browser.
+- [[https://github.com/jjba23/hittir][hittir]] is the launcher: one overlay with
+  one fuzzy matcher — applications, windows, commands with completion,
+  arithmetic, files, the web, SSH hosts, the clipboard and menus. Every mode has
+  a prefix or a key, and the applications mode is ~Mod+Space~, the magnifier
+  next to the clock, or the session menu's search row.
+- [[https://github.com/jjba23/gna][Gná]] is the notification daemon: toasts in
+  the palette's own ink, a grouped centre, actions as buttons, and
+  do-not-disturb as a switch rather than a mode in another program's config. It
+  also draws the small HUD a brightness, volume or backlight key asks for —
+  ~gna --hud volume 65~ — which is feedback, never stored or silenced.
+- A keyboard reference, one page per application, opens from the ~?~ button on
+  the bar: one [[https://docs.gtk.org/gtk4/][GTK4]] window with the walls and
+  the palettes beside it, not a page in a browser.
 - [[https://github.com/jjba23/lambdock][Lambdock]] is the Wayland-native GTK4
   dock: auto-hide, window tracking, indicators, popovers, and a palette-derived
-  theme. Its Kitty entry uses Kitty's own icon.
+  theme.
 
 *** Theming and palettes
 
-- A curated collection of gorgeous, modern, and accessible colour palettes —
+- A curated collection of accessible colour palettes —
   [[file:docs/palettes.org][every one of them listed here]].
-- One palette symbol drives [[https://docs.gtk.org/gtk4/][GTK]], dconf, the
-  bar, the cards, the notifications,
-  [[https://sw.kovidgoyal.net/kitty/][Kitty]],
+- One palette symbol drives [[https://docs.gtk.org/gtk4/][GTK]], dconf, the bar,
+  the cards, the notifications, [[https://sw.kovidgoyal.net/kitty/][Kitty]],
   [[https://github.com/jjba23/lambdock][Lambdock]],
   [[https://github.com/aristocratos/btop][btop]], and the matching wallpaper set.
-  [[https://www.gnu.org/software/emacs/][Emacs]] receives the matching theme
-  through the Emacs bridge.
-- Change the palette from the palette menu
-  with ~Mod+Shift+C~, from the bar's palette glyph, or from the picker that
-  glyph opens on a right click: every palette is drawn as a card of its own four
-  colours, and choosing one repaints the whole desktop, the bar, the
-  notifications, the terminal and the running Emacs in about a second.
-- [[https://github.com/vinceliuice/Tela-icon-theme][Tela icons]] in the palette's
-  accent colour and its light or dark brightness, and the Adwaita cursors that
-  come with the toolkit, with sensible fallbacks for fonts.
-- A wallpaper chooser that follows the palette: ~Mod+Shift+W~, or the picture
-  glyph on the bar, opens the whole collection as one window with a large
-  preview of whatever is selected, while ~Mod+Shift+B~ shuffles and ~Mod+L~
-  locks over whatever is currently on screen. Rotation is
-  [[https://github.com/jjba23/skyla][Skýla]]'s — ninety minutes by default — so
-  the desktop turns over while you are working instead of overnight.
+  [[https://www.gnu.org/software/emacs/][Emacs]] gets the matching theme through
+  the Emacs bridge.
+- Change the palette with ~Mod+Shift+C~, from the bar's palette glyph, or from
+  the picker that glyph opens on a right click: choosing a card repaints the
+  whole desktop, the bar, the notifications, the terminal and the running Emacs
+  in about a second.
+- [[https://github.com/vinceliuice/Tela-icon-theme][Tela icons]] in the
+  palette's accent colour, and the Adwaita cursors the toolkit ships.
+- A wallpaper chooser that follows the palette: ~Mod+Shift+W~ opens the whole
+  collection with a large preview, ~Mod+Shift+B~ shuffles, ~Mod+L~ locks over
+  whatever is on screen. Rotation is
+  [[https://github.com/jjba23/skyla][Skýla]]'s — ninety minutes by default.
 
 *** Developer experience
 
-- [[https://www.gnu.org/software/guile/][Guile Scheme]] all the way down:
-  parameters, modules, REPL, and testable data structures.
-- Per-machine overrides without forking: drop a file in
-  ~$XDG_CONFIG_HOME/heks-linux/~.
+- [[https://www.gnu.org/software/guile/][Guile Scheme]] all the way down, with
+  per-machine overrides in ~$XDG_CONFIG_HOME/heks-linux/~ and no forking.
 - A task runner, [[https://github.com/jjba23/maak][Maak]], with small composable
-  tasks instead of one giant script —
-  [[file:docs/commands.org][the whole deck is on one page]].
+  tasks instead of one giant script — [[file:docs/commands.org][the whole deck is
+  on one page]].
 - [[https://guix.gnu.org/][GNU Guix]] manifest and pinned channels for
   reproducible development shells.
 - Unit specs with [[https://github.com/jjba23/veritas][Veritas]] and coverage
@@ -415,31 +363,27 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
 - ~maak doctor~ says which reader program is missing and which surface no key
   reaches; ~maak audit~ diffs what the modules would write against what is on
   disk, read-only; ~maak describe~ prints the desktop as one JSON document.
-- Git identities selected by directory with ~includeIf~.
-- [[https://podman.io/][Podman]] container configuration for rootless development.
-- Kotlin Language Server installation task for JetBrains users.
-- Generated API documentation from module docstrings.
+- Git identities selected by directory with ~includeIf~, a
+  [[https://podman.io/][Podman]] configuration for rootless development, and
+  generated API documentation from module docstrings.
 
 *** The Bálkr bar
 
-- A bar shaped like a classic menu bar, not a floating capsule: flush with the
-  top edge, the full width of the screen, 32 pixels tall, with the machine's own
-  mark at the far left and the focused application's name, File, Edit, View,
-  Window and Help beside it.
+- Shaped like a classic menu bar, not a floating capsule: flush with the top
+  edge, the full width of the screen, 32 pixels tall, with the machine's mark at
+  the far left and the focused application's menus beside it.
 - The menu is the application's own documented shortcuts, and a click types the
-  chord into the focused window; the session installs ~wtype~ for it. The rows
-  that do not need a keystroke - View's full-screen verb and Help - work on a
-  machine without one. Bálkr draws the menu's own paper, so it is the bar's
-  material rather than a toolkit default.
-- The session's windows in the centre: one button per window, grouped by
-  workspace, a click to focus and the middle button to close. It is the bar's
-  taskbar, and on LabWC it is the window tracking that replaces the dock.
+  chord into the focused window (the session installs ~wtype~ for it). Bálkr
+  draws the menu's own paper, so it is the bar's material rather than a toolkit
+  default.
+- The session's windows in the centre, grouped by workspace: a click to focus,
+  the middle button to close. On LabWC it is the window tracking that replaces
+  the dock.
 - The material under it is the wallpaper the compositor blurred, a veil tinted
   between the palette and a neutral grey, a lit top edge and a hairline at its
-  foot - and there is no shadow, because a menu bar is the top of the screen.
-- Everything read once in a while - the load, the disk, the temperature, the
-  keyboard reference, the wallpapers, the palettes, the night light, the
-  keyboard layout, the brightness -
+  foot — and no shadow, because a menu bar is the top of the screen.
+- Everything read once in a while — load, disk, temperature, the keyboard
+  reference, wallpapers, palettes, night light, keyboard layout, brightness —
   waits behind a chevron, so the clock stays where a menu bar puts it.
 - [[file:docs/bar.org][The bar, measured and argued through]].
 
@@ -455,36 +399,24 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
   a program beside it.
 - Two hooks make it part of the desktop: a notification with the album art on
   every song change, and a radio stream that keeps playing across them.
-- [[file:docs/media.org][Music and media, in full]].
+  [[file:docs/media.org][Music and media, in full]].
 
 *** Packages and system setup
 
-- Package lists for each target, curated: the packages a
-  session needs, in lists you can read and edit -
-  [[https://github.com/void-linux/xbps][xbps]] on Void, apt on Debian.
-- The desktop's own programs -
-  [[https://github.com/jjba23/auga-lens][AugaLens]],
-  [[https://github.com/jjba23/balkr][Bálkr]],
-  [[https://github.com/jjba23/gagn][gagn]],
-  [[https://github.com/jjba23/gna][Gná]],
-  [[https://github.com/jjba23/hittir][hittir]],
-  [[https://github.com/jjba23/kveld][kveld]],
-  [[https://github.com/jjba23/loka][loka]],
-  [[https://github.com/jjba23/skyla][Skýla]],
-  [[https://github.com/jjba23/vindauga][vindauga]],
-  [[https://github.com/jjba23/lambdock][Lambdock]],
-  - as **native packages**,
-  built from the recipes under ~packaging/~: ~maak xbps-build~ or ~maak
-  deb-build~, then ~maak install-collection~.  No store is needed for a
-  session to start, and the machine's own manager upgrades them.
+- Curated package lists for each target: [[https://github.com/void-linux/xbps][xbps]]
+  on Void, apt on Debian — lists you can read and edit.
+- The desktop's own programs as **native packages**, built from the recipes
+  under ~packaging/~: ~maak xbps-build~ or ~maak deb-build~, then
+  ~maak install-collection~. No store is needed for a session to start, and the
+  machine's own manager upgrades them.
 - An encrypted disk layout in the official instructions:
   [[https://gitlab.com/cryptsetup/cryptsetup][LUKS2]] with Argon2id,
   [[https://btrfs.readthedocs.io/][BTRFS]] subvolumes, and GRUB — plus daily
   snapshots and the commands to roll back to one. See
   [[file:docs/installation.org::#full-disk-encryption][Full disk encryption]].
 - *Snapshots that are a habit, not an event.* The system snapshots its root
-  subvolume once a day and keeps the newest fourteen, and one program answers the
-  rest: ~heks-snapshot list~, ~create~, ~delete~, ~cleanup~ and ~restore~. A
+  subvolume once a day and keeps the newest fourteen, and one program answers
+  the rest: ~heks-snapshot list~, ~create~, ~delete~, ~cleanup~ and ~restore~. A
   machine that was not installed by the medium gets the schedule on either
   target with ~maak install-snapshots~.
   [[file:docs/snapshots.org][The whole of it, verb by verb and rollback by rollback]].
@@ -493,33 +425,30 @@ opinionated. If you want a system you can shape with Lisp, welcome home.
   update/garbage-collection tasks.
 - [[https://guix.gnu.org/][Guix]] for reproducible tools and development
   environments; [[https://nixos.org/][Nix]] for the development tooling the
-  distributions do not carry - language servers, debuggers, and a shell to try a
-  package in - and nothing the desktop draws with;
-  [[https://podman.io/][Podman]] for containers and complex workflows.
+  distributions do not carry; [[https://podman.io/][Podman]] for containers.
 - Update helpers for every package manager in the stack, and ~maak
   check-updates~, which asks all of them what would change and installs nothing.
 
 *** The image
 
-- The desktop as a live Void ISO and as an installable rootfs, described in
+- The desktop as a live Void ISO and an installable rootfs, described in
   [[https://www.gnu.org/software/guile/][Guile]] and built with
   [[https://github.com/void-linux/void-mklive][void-mklive]]: the package list,
   the =config.sh= that runs in the chroot and the two build scripts are rendered
   from the same parameters the session reads, so the image and the desktop
   cannot disagree about a palette or a hostname.
 - The medium carries the disk tools and a guided installer, ~heks-install~:
-  nineteen screens, full-disk encryption, snapshots, and a system that boots
-  into the desktop rather than into a session with a bar and nothing else.
-- See [[file:docs/void-image.org][docs/void-image.org]].
+  nineteen screens, full-disk encryption, snapshots, and a system that boots into
+  the desktop rather than into a session with a bar and nothing else. See
+  [[file:docs/void-image.org][docs/void-image.org]].
 - A Debian live medium as well, built by Debian's own live-build out of the apt
   backend's package list: Debian's installer, the same payload, and ~heks-setup~
-  to install the stores and render the desktop afterwards.  It is second class
-  to the Void image and says so - no wizard of this tree's, and no desktop baked
-  into the medium - and it is *experimental*: a medium built where Debian's
-  packaging tools are missing carries no collection packages, so the machine it
-  installs boots and finishes by hand.  The Debian path that is solid is
-  [[file:docs/install-debian.org][the manual one]]; see
-  [[file:docs/debian-image.org][docs/debian-image.org]] for where the medium stands.
+  to install the stores and render the desktop afterwards. It is second class to
+  the Void image, and *experimental*: a medium built where Debian's packaging
+  tools are missing carries no collection packages. The Debian path that is
+  solid is [[file:docs/install-debian.org][the manual one]]; see
+  [[file:docs/debian-image.org][docs/debian-image.org]] for where the medium
+  stands.
 
 See here the Heks Linux installer, from GRUB boot to the login screen on a Void system
 [[file:resources/img/heks-linux-install.gif]]
@@ -539,46 +468,42 @@ front door: what Heks is, what it looks like and where to read next.
 [[file:docs/index.org][The manual]] is the map — every page, grouped, with the
 reading order for the three kinds of reader.
 
-| Document | What it covers |
-|----------|----------------|
-| [[file:docs/download.org][Download]] | The media, what each file is, the checksum that verifies it, and how to build it from the tag |
-| [[file:docs/index.org][The manual]] | The map: every page, what it answers, and where to start |
-| [[file:docs/installation.org][Installation]] | Requirements, the ways in, the quick start, encryption, the live medium |
-| [[file:docs/snapshots.org][BTRFS and snapshots]] | The three subvolumes, the five commands, going back to a snapshot and what a rollback does not touch |
-| [[file:docs/upgrades.org][The machine upgrades itself]] | The daily upgrade, in two halves: root's packages and the collection's install, the account's pins and profiles, and the one line that turns it off |
-| [[file:docs/install-void.org][Installing on Void]] | The Void install by hand, step by step, with what to check after each |
-| [[file:docs/install-debian.org][Installing on Debian]] | The same install in Debian's own words: apt, systemd, and what Debian does not carry |
-| [[file:docs/portable.org][A medium, a stick, and a vault]] | What travels and what does not: a live stick that keeps its changes, an encrypted system on a USB disk, a vault of files, and the recipes for each |
-| [[file:docs/commands.org][The command deck]] | Every Maak task, what it does and when to reach for it |
-| [[file:docs/how-it-works.org][How Heks works]] | The renderer, the surfaces, the task graph and the write path |
-| [[file:docs/configuration.org][Configuration and customization]] | Parameters, per-machine overrides, worked examples and font rendering |
-| [[file:docs/palettes.org][Palettes]] | Every palette the collection ships |
-| [[file:docs/users.org][Other users]] | Declaring the machine's accounts and rendering each home |
-| [[file:docs/kitty.org][Kitty]] | The Emacs terminal, its keys and its modal command layer |
-| [[file:docs/eca.org][Chatting with the agents]] | The chat Emacs runs, the two terminal clients and the two desktop windows onto the same accounts |
-| [[file:docs/model.org][The local model]] | An opt-in assistant that runs here: Qwen2.5-Coder-Instruct on llama.cpp, a corpus of this tree, and a key, a command and a launcher entry |
-| [[file:docs/mime-types.org][The file types]] | ~mimeapps.list~: which program opens a page, a file, a picture and a video |
-| [[file:docs/desktop.org][The desktop, piece by piece]] | Switching palettes at runtime and the wallpaper engine |
-| [[file:docs/welcome.org][The welcome screen]] | The card a session opens with: its rows, its material and how to end it |
-| [[file:docs/bar.org][The bar]] | The menu bar's shape, its material and the shelf behind the chevron |
-| [[file:docs/capture.org][Screenshots, GIFs and video]] | One program, its verbs, and the tool behind each |
-| [[file:docs/media.org][Music and media]] | MPD, RMPC and Cava; the theme, and the two hooks that make them part of the desktop |
-| [[file:docs/keybindings.org][Keybindings]] | The default Niri and LabWC key bindings / chords  |
-| [[file:docs/surfaces.org][The surface manifest]] | Every surface, the files it writes, what reads them and the key that reaches it |
-| [[file:docs/guides.org][Guides]] | Emacs, Flatpak, Nix, containers, browsers and the small things |
-| [[file:docs/debian-image.org][The Debian medium]] | The second-class image: Debian's live-build, Debian's installer, heks-setup afterwards |
-| [[file:docs/distrobox.org][Distrobox and .deb packages]] | A Debian box for .deb programs, with this session's audio and GPU |
-| [[file:docs/sandbox.org][One program, in a sandbox]] | A profile is a program and the paths it may write: the runner, the backend, and what it does not isolate |
-| [[file:docs/philosophy.org][Philosophy]] | Why Guix, and the four ideas worth internalizing |
-| [[file:docs/contributing.org][Contributing]] | Ways to contribute, the development quick start and review |
-| [[file:docs/website.org][The website]] | How the manual is rendered as a site: the page table, the wrap, the links and the stylesheet |
-| [[file:docs/troubleshooting.org][When it does not work]] | The failures that actually happen, and the page that explains each one |
+The pages, by the question they answer:
 
-The pages that describe the distribution this tree is built for:
-[[file:docs/void-image.org][the Void image]],
-[[file:docs/how-it-works.org][how the pieces fit]] and
-[[file:docs/about-ssh.org][SSH hosts and keys]].
-[[file:HACKING.org][HACKING.org]] is the contributor's tour of the source layout.
+- *Getting a machine* · [[file:docs/download.org][Download]],
+  [[file:docs/installation.org][Installation]],
+  [[file:docs/install-void.org][Installing on Void]],
+  [[file:docs/install-debian.org][Installing on Debian]],
+  [[file:docs/portable.org][A medium, a stick, and a vault]],
+  [[file:docs/void-image.org][The Void image]],
+  [[file:docs/debian-image.org][The Debian medium]]
+- *Living with it* · [[file:docs/commands.org][The command deck]],
+  [[file:docs/snapshots.org][BTRFS and snapshots]],
+  [[file:docs/upgrades.org][The machine upgrades itself]],
+  [[file:docs/troubleshooting.org][When it does not work]],
+  [[file:docs/users.org][Other users]],
+  [[file:docs/about-ssh.org][SSH hosts and keys]]
+- *The desktop* · [[file:docs/desktop.org][The desktop, piece by piece]],
+  [[file:docs/welcome.org][The welcome screen]],
+  [[file:docs/bar.org][The bar]],
+  [[file:docs/capture.org][Screenshots, GIFs and video]],
+  [[file:docs/media.org][Music and media]],
+  [[file:docs/keybindings.org][Keybindings]],
+  [[file:docs/kitty.org][Kitty]],
+  [[file:docs/mime-types.org][The file types]],
+  [[file:docs/palettes.org][Palettes]]
+- *Changing it* · [[file:docs/configuration.org][Configuration and customization]],
+  [[file:docs/how-it-works.org][How Heks works]],
+  [[file:docs/surfaces.org][The surface manifest]],
+  [[file:docs/sandbox.org][One program, in a sandbox]],
+  [[file:docs/distrobox.org][Distrobox and .deb packages]],
+  [[file:docs/guides.org][Guides]]
+- *The agents* · [[file:docs/eca.org][Chatting with the agents]],
+  [[file:docs/model.org][The local model]]
+- *The project* · [[file:docs/philosophy.org][Philosophy]],
+  [[file:docs/contributing.org][Contributing]],
+  [[file:docs/website.org][The website]],
+  [[file:HACKING.org][HACKING.org]]
 
 *** How the surface table is built
 
@@ -594,37 +519,39 @@ what a surface writes.
 
 ** Companion projects
 
-Some more modules that are recommended if you like Heks GNU/Linux, adding
-important functionality:
-
 - [[https://github.com/jjba23/heks-bash][heks-bash]] is my
-  [[https://www.gnu.org/software/bash/][Bash]] shell configuration. It integrates
-  nicely with Heks Linux.
+  [[https://www.gnu.org/software/bash/][Bash]] shell configuration.
 - [[https://github.com/jjba23/heks-emacs][heks-emacs]] is my
-  [[https://www.gnu.org/software/emacs/][Emacs]] configuration. It is a key
+  [[https://www.gnu.org/software/emacs/][Emacs]] configuration; it is a key
   member of Heks Linux too.
-- [[https://github.com/jjba23/lambdock][lambdock]] is the dock I use,
-  built by me ([[https://github.com/jjba23][jjba23]]): hyper-hackable, smooth,
-  high-performance, hot-reloading, Wayland-native
-  [[https://docs.gtk.org/gtk4/][GTK4]] (C + Guile Scheme).
+- [[https://github.com/jjba23/lambdock][lambdock]] is the dock I use, built by
+  me ([[https://github.com/jjba23][jjba23]]): hyper-hackable, hot-reloading,
+  Wayland-native [[https://docs.gtk.org/gtk4/][GTK4]] (C + Guile Scheme).
 
 The desktop's own programs are separate projects, each readable on its own:
 
-| Program | What it is |
-|---------|------------|
-| [[https://github.com/jjba23/auga-lens][AugaLens]] | The lens, the zoom, the colour picker, the key HUD and the volume card |
-| [[https://github.com/jjba23/balkr][Bálkr]] | The menu bar: segments, glyphs and the material under them |
-| [[https://github.com/jjba23/gagn][gagn]] | The desktop widget cards |
-| [[https://github.com/jjba23/gna][Gná]] | The notification daemon and its centre |
-| [[https://github.com/jjba23/hittir][hittir]] | The launcher, the clipboard history and the session menu |
-| [[https://github.com/jjba23/kveld][kveld]] | The night light |
-| [[https://github.com/jjba23/loka][loka]] | The lock screen |
-| [[https://github.com/jjba23/skyla][Skýla]] | The wallpaper engine |
-| [[https://github.com/jjba23/vindauga][vindauga]] | The display studio for the monitors |
-| [[https://github.com/jjba23/maak][Maak]] | The task runner this tree is automated with |
-| [[https://github.com/jjba23/veritas][Veritas]] | The test framework its specs are written in |
-| [[https://github.com/jjba23/scriba][Scriba]] | The logging library its modules talk through |
-| [[https://github.com/jjba23/guile-dokgen][dokgen]] | The API reference generator, which CI runs on every push |
+- [[https://github.com/jjba23/auga-lens][AugaLens]] :: the lens, the zoom, the
+  colour picker, the key HUD and the volume card
+- [[https://github.com/jjba23/balkr][Bálkr]] :: the menu bar: segments, glyphs
+  and the material under them
+- [[https://github.com/jjba23/gagn][gagn]] :: the desktop widget cards
+- [[https://github.com/jjba23/gna][Gná]] :: the notification daemon and its
+  centre
+- [[https://github.com/jjba23/hittir][hittir]] :: the launcher, the clipboard
+  history and the session menu
+- [[https://github.com/jjba23/kveld][kveld]] :: the night light
+- [[https://github.com/jjba23/loka][loka]] :: the lock screen
+- [[https://github.com/jjba23/skyla][Skýla]] :: the wallpaper engine
+- [[https://github.com/jjba23/vindauga][vindauga]] :: the display studio for
+  the monitors
+- [[https://github.com/jjba23/maak][Maak]] :: the task runner this tree is
+  automated with
+- [[https://github.com/jjba23/veritas][Veritas]] :: the test framework its
+  specs are written in
+- [[https://github.com/jjba23/scriba][Scriba]] :: the logging library its
+  modules talk through
+- [[https://github.com/jjba23/guile-dokgen][dokgen]] :: the API reference
+  generator, which CI runs on every push
 
 ** Philosophy, in four lines
 
@@ -644,14 +571,13 @@ Heks names the faces it draws in and ships none of them. The interface face is
 *[[https://github.com/weiweihuanghuang/Work-Sans][Work Sans]]*, the terminal face
 is *[[https://juliamono.netlify.app/][JuliaMono]]* and the serif is
 *[[https://github.com/adobe-fonts/source-serif][Source Serif 4]]*: all three free
-software under the
-[[https://openfontlicense.org/][SIL Open Font License 1.1]], and all three
-packaged by the distributions this project targets (Void carries Source Serif 4
-as =font-adobe-source-serif-pro=; JuliaMono and Work Sans have no Void package
-and are installed by hand).
-Nothing in this repository is a typeface, so the MIT license below covers
-everything a clone of it contains. [[file:docs/configuration.org][Why these three
-faces]] is where the choice is argued.
+software under the [[https://openfontlicense.org/][SIL Open Font License 1.1]],
+and all three packaged by the distributions this project targets — Void carries
+Source Serif 4 as =font-adobe-source-serif-pro=; JuliaMono and Work Sans have no
+Void package and are installed by hand. Nothing in this repository is a
+typeface, so the MIT license below covers everything a clone of it contains.
+[[file:docs/configuration.org][Why these three faces]] is where the choice is
+argued.
 
 ** Contributing
 
@@ -664,27 +590,21 @@ count.
   file if it is relevant, and say which Void release you are on.
 - *Translate it.* The installer speaks Dutch, German, Spanish, French,
   Portuguese, Russian, Japanese and Chinese, and English when nothing else
-  answers. Each of those is a file under `po/`, and none of them is finished: the
-  long explanation under each question is still English, and a language nobody
-  has started on yet is a welcome card in English on a machine that speaks
-  something else. If you speak one of the eight, the missing lines are yours to
-  write; if you speak one that is not there, a new `po/` file and one line in
-  `image-locales` is the whole change.
-  [[file:docs/contributing.org][The contributing page]] has the four steps and
-  what `maak test` checks afterwards.
+  answers. Each of those is a file under ~po/~, and none of them is finished. If
+  you speak one of the eight, the missing lines are yours to write; if you speak
+  one that is not there, a new ~po/~ file and one line in ~image-locales~ is the
+  whole change. [[file:docs/contributing.org][The contributing page]] has the
+  four steps and what ~maak test~ checks afterwards.
 - *Improve the docs.* The README, the pages under ~docs/~, and
   [[file:HACKING.org][HACKING.org]] are all fair game.
 - *Add a module* for a tool you use every day, or *add a palette* and make sure
   it looks good across GTK, the shell, Kitty, Lambdock, btop, and the wallpaper
   set.
 - *Report bugs* at [[https://github.com/jjba23/heks-linux/issues][the GitHub
-  issue tracker]], and *send a patch or pull request* that keeps the diff
-  focused on one module or one feature.
+  issue tracker]], and *send a patch* that keeps the diff focused on one module
+  or one feature.
 
-Getting set up, the test runner's environment variables and what CI runs are on
-[[file:docs/contributing.org][the contributing page]]; the repository map, the
-conventions and how to add a module step by step are in
-[[file:HACKING.org][HACKING.org]]. The short version, from a machine with Guix:
+The short version, from a machine with Guix:
 
 #+begin_src shell
 guix shell -m manifest.scm          # guile, veritas, scriba, dokgen
@@ -701,8 +621,8 @@ guile -L ./src -L ./test -c '((@ (veritas unit desktop-spec) spec))'
 CI runs ~maak ci~ and then ~maak deploy~ on every push to ~trunk~ from
 [[https://github.com/jjba23/heks-linux/actions][GitHub Actions]], with
 [[https://github.com/jjba23/byggsteg-github][Byggsteg]] as the pipeline the job
-calls -- gates first, so a tree that fails its own checks is never the tree the
-site serves -- and the published website and API reference track the tree they
+calls — gates first, so a tree that fails its own checks is never the tree the
+site serves — and the published website and API reference track the tree they
 were built from.
 
 ** AI policy
@@ -712,40 +632,29 @@ This project follows the [[https://jointhefreeworld.org/ai-policy/][jointhefreew
 
 ** Code of conduct
 
-This project adheres to the jointhefreeworld code of conduct. Find it here:
-
-[[https://jointhefreeworld.org/blog/articles/personal/jointhefreeworld-code-of-conduct/index.html][the jointhefreeworld code of conduct]].
-
-In summary, we foster an inclusive, respectful, and cooperative environment for
-all contributors and users of this free software project. Inspired by the ideals
-of the GNU Project, we strive to uphold freedom, equality, and community as
-guiding principles. We believe that collaboration in a community of mutual
-respect is essential to creating excellent free software.
+This project adheres to the jointhefreeworld code of conduct, which is
+[[https://jointhefreeworld.org/blog/articles/personal/jointhefreeworld-code-of-conduct/index.html][here]].
+We foster an inclusive, respectful and cooperative environment for all
+contributors and users of this free software project, and we hold freedom,
+equality and community as the guiding principles of the collaboration.
 
 ** License
 
-Heks GNU/Linux is free software: you can redistribute it and/or modify it under
-the terms of the [[https://opensource.org/license/mit][MIT License]].
-
+Heks GNU/Linux is free software under the [[https://opensource.org/license/mit][MIT License]].
 The source code and the documentation are distributed under *MIT*; see
 [[file:LICENSE][COPYING]] for the full text.
 
-The repository carries no third-party assets either: every font it configures is
-a package of your distribution, and every face it names is free software.
-
-If you reuse a module in your own project, keep the license header and share
-your improvements. That is how the commons grows.
+The repository carries no third-party assets: every font it configures is a
+package of your distribution, and every face it names is free software. If you
+reuse a module in your own project, keep the license header and share your
+improvements.
 
 ** Support the project
 
 If Heks saves you time, makes your desktop nicer, or teaches you something about
-Guile, consider supporting the work:
-
-[[https://bmc.link/jjbigorra][Buy me a cup of coffee ☕]]
-
-Your support directly contributes to sustained focus and ongoing improvements.
-You can also help by starring the repository, reporting bugs, improving the
-docs, or sending a patch.
+Guile, consider [[https://bmc.link/jjbigorra][buying me a cup of coffee ☕]]. You
+can also help by starring the repository, reporting bugs, improving the docs, or
+sending a patch.
 
 ** Acknowledgements
 
