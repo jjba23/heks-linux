@@ -15,7 +15,7 @@
 # instead of whatever upstream is at today.  The checksum is the one
 # `sha256sum` gives for the GitHub archive of v0.2.0.
 pkgname=auga-lens
-version=0.2.0
+version=0.3.0
 revision=1
 build_style=cargo
 hostmakedepends="pkg-config"
@@ -36,7 +36,7 @@ distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
 # that agreed.  auga-lens's own template says SKIP - a tree cannot carry the
 # digest of an archive that holds the template naming it - and this repository
 # never skips it: `maak deb-build' checks the same value before it unpacks.
-checksum=dd53645ec0812c1e8ab5f6e7d5c62911a2c94bf203b1aa1adad3d81b3e3daca4
+checksum=6646cac8486f68cf9d961c737da0e7368805f90e51b5310b5fad215a5d85bba2
 
 do_install() {
 	# scripts/install.sh stages the binary, the (auga-lens config) settings

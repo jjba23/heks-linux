@@ -39,13 +39,13 @@
 (define (catalog-suite)
   (suite "The Catalog"
     (test "A Packaged Release Is Named By Its Package"
-      (assert-equal #:expect "0.2.0"
+      (assert-equal #:expect "0.3.0"
         #:got (version-of "auga-lens")
         #:name "auga-lens is the release the template and the changelog name")
       (assert-equal #:expect "3.3.0"
         #:got (version-of "guile-dbi")
         #:name "A library the collection needs is in the same table")
-      (assert-equal #:expect "0.2.0"
+      (assert-equal #:expect "0.3.0"
         #:got (version-of 'auga-lens)
         #:name "The name is a symbol or a string, whichever a caller has"))
     (test "A Name The Catalog Does Not Know Is An Error"

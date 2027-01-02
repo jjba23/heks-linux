@@ -52,15 +52,15 @@ rewrites a line rather than a form it would have to pretty-print.
 
 @example
 (assoc \"auga-lens\" (version-catalog))
-@result{} (\"auga-lens\" . \"0.2.0\")
+@result{} (\"auga-lens\" . \"0.3.0\")
 @end example"
   '(;; The collection's own programs: one release per name, packaged twice - as
     ;; an xbps package under packaging/void and as a .deb under packaging/debian.
     ("araneola" . "0.2.20")
-    ("auga-lens" . "0.2.0")
+    ("auga-lens" . "0.3.0")
     ("balkr" . "1.3.0")
     ("gagn" . "0.8.0")
-    ("ggg" . "2.4.8")
+    ("ggg" . "2.5.0")
     ("gna" . "0.9.0")
     ("guile-dokgen" . "0.29.1")
     ("guile-openapi-generator" . "0.1.23")
@@ -71,13 +71,13 @@ rewrites a line rather than a form it would have to pretty-print.
     ("lambdock" . "2.4.2")
     ("lenkesamler" . "0.2.8")
     ("loka" . "0.7.2")
-    ("maak" . "1.6.11")
+    ("maak" . "1.7.0")
     ("mimir" . "0.7.2")
-    ("mutastructura" . "0.9.28")
+    ("mutastructura" . "0.11.0")
     ("sift" . "1.46.5")
     ("skapa" . "0.0.29")
     ("skyla" . "0.7.2")
-    ("veritas" . "1.6.10")
+    ("veritas" . "1.7.1")
     ("vindauga" . "0.4.2")
     ;; The Guile libraries those programs import: Void carries none of them and
     ;; Debian carries some, which is what packaging/void carries recipes for.
@@ -118,7 +118,7 @@ rewrites a line rather than a form it would have to pretty-print.
 
 @example
 (version-of 'auga-lens)
-@result{} \"0.2.0\"
+@result{} \"0.3.0\"
 @end example"
   (let ((entry (version-entry name)))
     (or entry

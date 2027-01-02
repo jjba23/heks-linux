@@ -84,7 +84,7 @@
       (reverse pairs)
       (loop (cddr rest) (cons (cons (car rest) (cadr rest)) pairs)))))
 
-;; The keys auga-lens 0.2.0's `auga-lens!' accepts: the whole language the
+;; The keys auga-lens 0.3.0's `auga-lens!' accepts: the whole language the
 ;; settings file is written in, so a key the program gains is a line here.
 (define auga-lens-settings-keys
   '(#:style-css #:foreground #:background #:accent #:border-color #:border-width
