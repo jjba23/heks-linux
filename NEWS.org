@@ -6,6 +6,49 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 12.0.1 — the collection's packages moved to their releases
+
+Released 2027-01-02.
+
+** Five of the collection's packages moved to the release upstream has
+
+`maak versions-update` moved each one through the catalog, the Void template's
+`version=` and `checksum=` - measured from the archive the template's
+`distfiles` names - and a new Debian changelog entry:
+
+- `auga-lens` 0.2.0 → 0.3.0: Guix manifest fixes upstream, and nothing in the
+  binary, the settings language, the command line or the settings keys changed,
+  so the settings file this tree renders is the same file;
+- `ggg` 2.4.8 → 2.5.0: a self-contained container image upstream;
+- `maak` 1.6.11 → 1.7.0: the release ritual the sibling repositories copy is
+  now a module, `(maak release)`;
+- `mutastructura` 0.9.28 → 0.11.0: a configuration file for the working
+  directory, and optional live PostgreSQL and MySQL integration tests;
+- `veritas` 1.6.10 → 1.7.1: GNU Guix installs it from the checkout.
+
+The other eighteen of the collection's programs, and the eight libraries they
+import, are at the release upstream publishes as its latest.
+
+** The bump stops rewriting a sentence, and stops adding a blank line
+
+Two faults in `maak versions-update`, both of them found by using it on the
+catalog:
+
+- `catalog-with-version` matched the first `("name" . "version")` in the file,
+  and the catalog's own commentary shows one as an example of the shape.  An
+  `auga-lens` bump rewrote the sentence `@code{("auga-lens" . "0.2.0")} becomes
+  @code{("auga-lens" . "0.3.0")}` and left the table at 0.2.0, which the suite
+  then reported as drift.  The entry is matched on a line that is not a comment
+  now, and a case pins that.
+- `template-with-field` appended a newline of its own to a file that already
+  ended in one, so every bump left a blank line at the foot of the template.
+  The join restores the file's own newline; the case asserts that a bump which
+  writes the version a template already has is no change to the file.
+
+The case that asserts drift, and the version-spec's own expectations, read the
+catalog's release instead of naming last release's number, so the next bump
+does not have to edit them.
+
 * 12.0.0 — the installer's passphrase never touches a filesystem
 
 Released 2027-01-02.
