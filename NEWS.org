@@ -6,6 +6,51 @@
 What changed in each release, newest first.  A change a user can notice has a
 line here; the commit that made it has the reason.
 
+* 12.0.0 — the installer's passphrase never touches a filesystem
+
+Released 2027-01-02.
+
+** The passphrase goes to cryptsetup on its standard input
+
+`heks-install` used to write the disk's passphrase into a file that only its
+owner could read, hand `cryptsetup --key-file` the path, and shred the file as
+soon as the container existed.  That is one fewer place than a command line,
+which `ps` reads, and it is still a passphrase on a disk: an install killed
+between the two left it in `/tmp` for the next person at the machine, and the
+window between the write and the shred was the whole of the format.
+
+There is no file now.  The wizard keeps the answer in its own state - in
+memory, in the one process that asked for it - and hands it over on the standard
+input of the two commands that need it: `cryptsetup luksFormat --key-file -` and
+`cryptsetup open --key-file -`.  `command-run` grew the `#:input` that
+`command-capture` already had, the disk phase passes the secret to the rows that
+read it, and `installer-secret-row?` is the one predicate that says which rows
+those are.
+
+What that costs is one API: `installer-keyfile` is gone, so there is no path to
+name, and `installer-write-secret-file` and `installer-shred-keyfile` went with
+it, as did the `shred` row of the plan and `#:keyfile` of
+`installer-mount-commands`.  The harness the installer's specs run against
+(`test/installer/fake-disk.sh`) stopped making an empty key file to stand in for
+the one the wizard used to write.
+
+The spec that walks the plan now asserts the other direction: every
+`cryptsetup` row reads its key from standard input, `luksFormat` names `-`, no
+row names a key file, and nothing in the plan is left to shred.  A second case
+runs the whole answered wizard and reads every file it wrote into the target,
+asserting that no one of them holds the passphrase.
+
+** A gate that failed for its own hardware
+
+`model-spec`'s "the doctor takes a tier override" case expected
+`heks-model doctor --tier small` to exit zero.  The doctor exits zero when the
+machine can hold a model and non-zero when it cannot - and the machine the
+pipeline runs on has less than the eight gibibytes the smallest tier asks for.
+The gates therefore failed on 11.43.2 and 11.44.0, and because a failed gate is
+no deploy, `maak deploy` has not published the website since before 11.45.0.
+The case asks the machine it is running on, the way it already asks about a
+GPU: the same contract, asserted against the hardware in front of it.
+
 * 11.45.0 — the manual is read in a terminal's ink
 
 Released 2027-01-02.
