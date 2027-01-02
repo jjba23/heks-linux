@@ -335,10 +335,16 @@ that file is the umask it was started under."
              (run (machine-run machine (runner-on machine)
                                '("doctor" "--tier" "small")))
              (bogus (machine-run machine (runner-on machine)
-                                 '("doctor" "--tier" "bogus"))))
-        (assert-equal #:expect 0
+                                 '("doctor" "--tier" "bogus")))
+             ;; The doctor exits zero on a machine that can hold a tier and
+             ;; non-zero on one that cannot, so the case asks the machine it is
+             ;; running on rather than assuming one with the memory for a
+             ;; model: the pipeline's machine has less than eight gibibytes,
+             ;; and a gate that fails for its own hardware is not a gate.
+             (fits? (and (model-recommended-tier) #t)))
+        (assert-equal #:expect (if fits? 0 1)
           #:got (car run)
-          #:name "A tier the table has is answered")
+          #:name "A tier the table has is answered, in the machine's own terms")
         (assert-true (contains? (cdr run) "tier     small")
           #:name "And the report speaks about the tier that was asked for")
         (assert-equal #:expect 2
